@@ -4,48 +4,56 @@
 @source "../js/**/*.js";
 
 /*
- | Tema Resmi Dashboard PA × BPL — HMI Cabang (P) Kabupaten Bekasi
- | Diekstrak langsung dari Logo BPL HMI Cabang (P) Kabupaten Bekasi:
- | - Hijau HMI (Bingkai Perisai, Bulan Bintang, Sinar): #0F6A36 / #083D1E
- | - Hitam Sunburst (Tipografi & Sinar Hitam):          #0E1310
- | - Putih Perisai (Dasar Bersih):                      #FFFFFF / #F4F8F5
- | - Emas Kompas (Bintang Kompas di bawah Golok):       #B59F45
- | - Perak Golok (Bilah Logam):                         #5D6B63 / #DDE5E0
+ | Sistem Desain Institusional — Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi
+ | Mengikuti prinsip desain bersih, datar, dan bernada formal (Tabler / Shadcn / Portal Lembaga):
+ | - Kanvas netral terang (#F7F8F7) dengan panel putih bersih (#FFFFFF) & garis tepi 1px (#E2E7E4)
+ | - Hijau HMI Institusional (#0B3B21 sidebar, #0F6A36 aksi utama)
+ | - Aksen Kuningan/Emas Kompas logo (#9A7D1E) secara hemat
+ | - Tanpa gradasi sunburst, tanpa glassmorphism, tanpa dot-pill generik
  */
 @theme {
     --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    --color-hmi-950: #052613;
-    --color-hmi-900: #083D1E;
-    --color-hmi-800: #0C532A;
+    --color-canvas: #F7F8F7;
+    --color-surface: #FFFFFF;
+    --color-line-200: #E2E7E4;
+    --color-line-300: #CBD4CF;
+
+    --color-hmi-950: #072A17;
+    --color-hmi-900: #0B3B21;
+    --color-hmi-800: #0D522B;
     --color-hmi-700: #0F6A36;
-    --color-hmi-600: #168245;
-    --color-hmi-500: #1FA056;
-    --color-hmi-100: #E3F3EA;
+    --color-hmi-600: #157D42;
+    --color-hmi-500: #1D9450;
+    --color-hmi-200: #C5DFD0;
+    --color-hmi-100: #EBF4EE;
     --color-hmi-50: #F4F8F5;
 
-    --color-ink-950: #0E1310;
-    --color-ink-800: #1E2822;
-    --color-ink-600: #4A5950;
-    --color-ink-500: #5D6B63;
-    --color-ink-200: #DDE5E0;
+    --color-ink-950: #141A17;
+    --color-ink-800: #26312B;
+    --color-ink-600: #526058;
+    --color-ink-500: #6B7871;
+    --color-ink-200: #E2E7E4;
 
-    --color-gold-700: #826E1E;
-    --color-gold-600: #9C8528;
-    --color-gold-500: #B59F45;
-    --color-gold-100: #F8F3DF;
+    --color-gold-700: #7D6414;
+    --color-gold-600: #9A7D1E;
+    --color-gold-500: #B39632;
+    --color-gold-200: #E5D7A3;
+    --color-gold-100: #F7F1DA;
     --color-gold-50: #FCF9EE;
 
     --color-danger-700: #991B1B;
-    --color-danger-600: #B9261C;
-    --color-danger-50: #FDF1F0;
+    --color-danger-600: #B42318;
+    --color-danger-200: #F5C2BE;
+    --color-danger-50: #FEF3F2;
 }
 
 @layer base {
     html {
         scroll-behavior: smooth;
         color: var(--color-ink-950);
-        background-color: var(--color-hmi-50);
+        background-color: var(--color-canvas);
     }
 
     body {
@@ -58,30 +66,22 @@
     }
 }
 
-/* Pola sinar lembut terinspirasi dari sunburst perisai logo BPL HMI */
-.hero-sunburst {
-    background-color: #083D1E;
-    background-image:
-        radial-gradient(circle at 82% 24%, rgba(181, 159, 69, 0.22) 0%, transparent 45%),
-        repeating-conic-gradient(
-            from -12deg at 85% 30%,
-            rgba(15, 106, 54, 0.28) 0deg 8deg,
-            rgba(14, 19, 16, 0.28) 8deg 16deg
-        );
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
 
-/* Scrollbar tipis rapi */
+/* Scrollbar tipis netral */
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 ::-webkit-scrollbar-track {
-    background: #F4F8F5;
+    background: #F7F8F7;
 }
 ::-webkit-scrollbar-thumb {
-    background: #C4D2C9;
-    border-radius: 999px;
+    background: #CBD4CF;
+    border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-    background: #91A699;
+    background: #9BA9A1;
 }

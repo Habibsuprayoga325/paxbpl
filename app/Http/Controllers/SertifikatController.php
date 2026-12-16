@@ -64,6 +64,7 @@ class SertifikatController extends Controller
             'jenis_lpp.required_if' => 'Nama lembaga/jenis LPP wajib diisi (misalnya: LKBH, Lapmi, Lembaga Kesehatan, dll).',
             'pelaksana_nama.required' => 'Nama pelaksana pelatihan wajib diisi.',
             'berkas.required' => 'File PDF sertifikat wajib diunggah.',
+            'berkas.max' => 'Ukuran file PDF sertifikat maksimal '.round($maxKb / 1024, 1).' MB.',
         ]);
 
         $kader = Kader::with('akun')->findOrFail($data['kader_id']);

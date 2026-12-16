@@ -99,6 +99,37 @@ class KaderBerkasPdfTest extends TestCase
         ]);
     }
 
+    public function test_pesan_validasi_menggunakan_bahasa_indonesia_bukan_kode_mentah(): void
+    {
+        // Uji username terlalu pendek di /akun -> tidak boleh muncul 'validation.min.string'
+        $resAkun = $this->actingAs($this->superAdmin)->post('/akun', [
+            'nama' => 'Admin Baru',
+            'username' => 'ab',
+            'role' => User::ROLE_ADMIN_PA,
+            'password_manual' => '123',
+        ]);
+        $resAkun->assertSessionHasErrors(['username', 'password_manual']);
+        $errorsAkun = implode(' ', session('errors')->all());
+        $this->assertStringNotContainsString('validation.', $errorsAkun);
+
+        // Uji foto terlalu besar (> 5 MB) di /kader -> tidak boleh muncul 'validation.max.file'
+        $fotoBesar = UploadedFile::fake()->create('besar.jpg', 6000, 'image/jpeg');
+        $resKader = $this->actingAs($this->adminPa)->post('/kader', [
+            'nama' => 'Kader Foto Besar',
+            'nim' => '2409999',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Bekasi',
+            'kampus' => 'UPB',
+            'fakultas' => 'FT',
+            'jurusan' => 'TI',
+            'komisariat_id' => $this->kom->id,
+            'foto' => $fotoBesar,
+        ]);
+        $resKader->assertSessionHasErrors('foto');
+        $errorsKader = implode(' ', session('errors')->all());
+        $this->assertStringNotContainsString('validation.', $errorsKader);
+    }
+
     public function test_upload_sertifikat_pdf_valid_dan_tolak_file_palsu_serta_aturan_lkk_dan_sc(): void
     {
         $kaderL = Kader::create([

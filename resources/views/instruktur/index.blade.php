@@ -8,25 +8,25 @@
         ins: { id: 0, nama: '', nim: '', komisariat: '', kampus: '', hp: '', sc: '', aktif: true, keterangan: '', materiIds: [] },
         bukaModal(data) { this.ins = data; this.modalEdit = true; }
     }">
-        <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h1 class="text-2xl font-extrabold text-ink-950">Data Instruktur BPL</h1>
+                <h1 class="text-xl font-bold text-ink-950 tracking-tight">Data Instruktur BPL</h1>
                 <p class="text-sm text-ink-600 mt-0.5">Kelola spesialisasi materi dan status aktif instruktur (otomatis terisi dari kader lulus Senior Course).</p>
             </div>
-            <div class="flex gap-2 text-xs font-bold">
-                <span class="px-3 py-1.5 rounded-xl bg-hmi-100 text-hmi-800">Aktif: {{ $ringkasan['aktif'] }}</span>
-                <span class="px-3 py-1.5 rounded-xl bg-danger-50 text-danger-700">Nonaktif: {{ $ringkasan['nonaktif'] }}</span>
+            <div class="flex gap-2 text-xs font-semibold">
+                <span class="px-2.5 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-800">Aktif: {{ $ringkasan['aktif'] }}</span>
+                <span class="px-2.5 py-1 rounded border border-danger-200 bg-danger-50 text-danger-700">Nonaktif: {{ $ringkasan['nonaktif'] }}</span>
             </div>
         </div>
 
         {{-- Filter --}}
-        <form method="GET" action="{{ route('instruktur.index') }}" class="bg-white rounded-2xl border border-ink-200 p-4 mb-5 grid sm:grid-cols-12 gap-3">
+        <form method="GET" action="{{ route('instruktur.index') }}" class="bg-white rounded-lg border border-line-200 p-4 mb-5 grid sm:grid-cols-12 gap-3 items-center">
             <div class="sm:col-span-5">
                 <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama instruktur atau spesialisasi materi..."
-                       class="w-full rounded-xl border border-ink-200 px-3.5 py-2 text-sm focus:border-hmi-700 outline-none">
+                       class="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-hmi-700 outline-none">
             </div>
             <div class="sm:col-span-3">
-                <select name="komisariat_id" class="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm">
+                <select name="komisariat_id" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                     <option value="">Semua Komisariat</option>
                     @foreach($komisariatList as $kom)
                         <option value="{{ $kom->id }}" @selected((int) $komisariatId === (int) $kom->id)>{{ $kom->namaSingkat() }}</option>
@@ -34,38 +34,38 @@
                 </select>
             </div>
             <div class="sm:col-span-2">
-                <select name="status" class="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm">
+                <select name="status" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                     <option value="">Semua Status</option>
                     <option value="aktif" @selected($status === 'aktif')>Aktif</option>
                     <option value="nonaktif" @selected($status === 'nonaktif')>Nonaktif</option>
                 </select>
             </div>
             <div class="sm:col-span-2 flex gap-2">
-                <button type="submit" class="flex-1 px-3 py-2 rounded-xl bg-hmi-700 hover:bg-hmi-600 text-white text-sm font-semibold cursor-pointer">Filter</button>
+                <button type="submit" class="flex-1 px-3 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">Filter</button>
                 @if($q !== '' || $komisariatId > 0 || $status !== '')
-                    <a href="{{ route('instruktur.index') }}" class="px-3 py-2 rounded-xl border border-ink-200 text-xs font-semibold text-ink-600 flex items-center">Reset</a>
+                    <a href="{{ route('instruktur.index') }}" class="px-3 py-2 rounded-md border border-line-300 text-xs font-semibold text-ink-600 flex items-center">Reset</a>
                 @endif
             </div>
         </form>
 
         {{-- Daftar Instruktur --}}
-        <div class="bg-white rounded-2xl border border-ink-200 overflow-hidden">
+        <div class="bg-white rounded-lg border border-line-200 overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
-                    <thead class="bg-hmi-50 border-b border-ink-200 text-xs uppercase text-ink-600">
+                    <thead class="bg-canvas border-b border-line-200 text-xs uppercase tracking-wider text-ink-600">
                         <tr>
-                            <th class="px-4 py-3 font-bold">Nama Instruktur</th>
-                            <th class="px-4 py-3 font-bold">Spesialisasi Materi</th>
-                            <th class="px-4 py-3 font-bold">Status</th>
-                            <th class="px-4 py-3 font-bold text-right">Aksi</th>
+                            <th class="px-4 py-3 font-semibold">Nama Instruktur</th>
+                            <th class="px-4 py-3 font-semibold">Spesialisasi Materi</th>
+                            <th class="px-4 py-3 font-semibold">Status</th>
+                            <th class="px-4 py-3 font-semibold text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-ink-200/70">
+                    <tbody class="divide-y divide-line-200">
                         @forelse($instrukturList as $item)
                             @php($sc = $item->sertifikatSc())
-                            <tr class="hover:bg-hmi-50/40">
+                            <tr class="hover:bg-canvas/70">
                                 <td class="px-4 py-3.5">
-                                    <div class="font-bold text-ink-950">{{ $item->nama }}</div>
+                                    <div class="font-semibold text-ink-950">{{ $item->nama }}</div>
                                     <div class="text-xs text-ink-500">
                                         {{ $item->komisariat?->namaSingkat() }}
                                         @if($sc) &middot; SC {{ $sc->pelaksana }} ({{ $sc->tahun }}) @endif
@@ -74,19 +74,19 @@
                                 <td class="px-4 py-3.5">
                                     <div class="flex flex-wrap gap-1.5">
                                         @forelse($item->spesialisasi as $m)
-                                            <span class="px-2.5 py-0.5 rounded-lg bg-gold-100 text-gold-700 text-xs font-semibold">
+                                            <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-medium">
                                                 {{ $m->nama }}
                                             </span>
                                         @empty
-                                            <span class="text-xs text-ink-500 italic">Belum diatur</span>
+                                            <span class="text-xs text-ink-500">Belum diatur</span>
                                         @endforelse
                                     </div>
                                 </td>
                                 <td class="px-4 py-3.5">
                                     @if($item->instruktur_aktif)
-                                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-hmi-100 text-hmi-800 text-xs font-bold">Aktif</span>
+                                        <span class="inline-block px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold">Aktif</span>
                                     @else
-                                        <span class="inline-flex px-2.5 py-0.5 rounded-full bg-danger-50 text-danger-700 text-xs font-bold">Nonaktif</span>
+                                        <span class="inline-block px-2 py-0.5 rounded border border-danger-200 bg-danger-50 text-danger-700 text-xs font-semibold">Nonaktif</span>
                                         @if($item->instruktur_keterangan)
                                             <div class="text-[11px] text-ink-500 mt-1 max-w-xs">{{ $item->instruktur_keterangan }}</div>
                                         @endif
@@ -106,7 +106,7 @@
                                                 keterangan: @js($item->instruktur_keterangan ?? ''),
                                                 materiIds: @js($item->spesialisasi->pluck('id')->map(fn ($id) => (int) $id)->values())
                                             })"
-                                            class="px-3.5 py-1.5 rounded-xl bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-bold cursor-pointer">
+                                            class="px-3 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
                                         Edit
                                     </button>
                                 </td>

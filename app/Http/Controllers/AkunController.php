@@ -81,9 +81,11 @@ class AkunController extends Controller
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL])],
             'password_manual' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
         ], [
+            'username.min' => 'Username minimal 3 karakter.',
             'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, dan garis bawah.',
             'username.unique' => 'Username sudah digunakan akun lain.',
             'email.unique' => 'Email sudah terdaftar pada akun lain.',
+            'password_manual.min' => 'Kata sandi sementara minimal 8 karakter dan harus mengandung huruf serta angka.',
         ]);
 
         $sandi = ! empty($data['password_manual'])

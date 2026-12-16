@@ -75,11 +75,12 @@ class ProfilController extends Controller
             abort(404, 'Data profil kader tidak ditemukan.');
         }
 
-        $maxKb = (int) config('pabpl.foto_max_kb', 2048);
+        $maxKb = (int) config('pabpl.foto_max_kb', 5120);
         $request->validate([
             'foto' => ['required', 'file', "max:{$maxKb}"],
         ], [
             'foto.required' => 'Pilih file foto profil terlebih dahulu.',
+            'foto.max' => 'Ukuran foto profil maksimal '.round($maxKb / 1024, 1).' MB.',
         ]);
 
         $fotoLama = $kader->foto;

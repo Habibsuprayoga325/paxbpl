@@ -25,11 +25,11 @@
                 <p class="text-xs text-hmi-800 font-semibold mt-0.5">{{ $kader->komisariat?->nama ?? '-' }}</p>
                 <p class="text-xs font-mono text-ink-500 mt-1">Username: {{ $user->username }}</p>
 
-                <form method="POST" action="{{ route('profil.foto') }}" enctype="multipart/form-data" class="mt-5 pt-4 border-t border-ink-200 space-y-2.5 text-left">
+                <form method="POST" action="{{ route('profil.foto') }}" enctype="multipart/form-data" class="mt-5 pt-4 border-t border-line-200 space-y-2.5 text-left">
                     @csrf
-                    <label class="block text-xs font-semibold text-ink-800">Ganti Foto Profil (JPG/PNG/WEBP maks. 2 MB)</label>
+                    <label class="block text-xs font-semibold text-ink-800">Ganti Foto Profil (JPG/PNG/WEBP maks. 5 MB)</label>
                     <input name="foto" type="file" accept=".jpg,.jpeg,.png,.webp" required class="w-full text-xs text-ink-600">
-                    <button type="submit" class="w-full py-2 rounded-xl bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-bold cursor-pointer">
+                    <button type="submit" class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
                         Unggah Foto Baru
                     </button>
                 </form>

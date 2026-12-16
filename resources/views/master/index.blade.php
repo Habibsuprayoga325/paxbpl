@@ -3,17 +3,17 @@
 @section('judul', 'Master Data')
 
 @section('konten')
-    <div class="mb-6">
-        <h1 class="text-2xl font-extrabold text-ink-950">Master Data Sistem</h1>
-        <p class="text-sm text-ink-600 mt-0.5">Kelola daftar komisariat, referensi jenjang pelatihan HMI, serta materi Follow Up & Upgrading BPL.</p>
+    <div class="mb-5">
+        <h1 class="text-xl font-bold text-ink-950 tracking-tight">Master Data Sistem</h1>
+        <p class="text-sm text-ink-600 mt-0.5">Kelola daftar komisariat, referensi jenjang pelatihan HMI, serta materi Follow Up &amp; Upgrading BPL.</p>
     </div>
 
     {{-- Tab Navigasi --}}
-    <div class="flex flex-wrap gap-2 mb-6 border-b border-ink-200 pb-3">
+    <div class="flex flex-wrap gap-2 mb-5 border-b border-line-200 pb-3">
         @foreach(['komisariat' => 'Komisariat', 'pelatihan' => 'Jenis Pelatihan', 'materi' => 'Materi Follow Up & Upgrading'] as $kodeTab => $labelTab)
             <a href="{{ route('master.index', ['tab' => $kodeTab]) }}"
-               class="px-4 py-2 rounded-xl text-sm font-bold transition
-               {{ $tab === $kodeTab ? 'bg-hmi-700 text-white shadow-xs' : 'bg-white border border-ink-200 text-ink-700 hover:bg-hmi-50' }}">
+               class="px-3.5 py-2 rounded-md text-sm font-semibold transition
+               {{ $tab === $kodeTab ? 'bg-hmi-700 text-white' : 'bg-white border border-line-300 text-ink-700 hover:bg-canvas' }}">
                 {{ $labelTab }}
             </a>
         @endforeach

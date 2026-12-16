@@ -3,8 +3,8 @@
 @section('judul', 'Input Sertifikat Pelatihan')
 
 @section('konten')
-    <div class="mb-6">
-        <h1 class="text-2xl font-extrabold text-ink-950">Input Sertifikat Pelatihan</h1>
+    <div class="mb-5">
+        <h1 class="text-xl font-bold text-ink-950 tracking-tight">Input Sertifikat Pelatihan</h1>
         <p class="text-sm text-ink-600 mt-0.5">Unggah dokumen PDF sertifikat pelatihan kader. Menambahkan sertifikat <strong>SC</strong> otomatis mengaktifkan peran ganda Instruktur.</p>
     </div>
 

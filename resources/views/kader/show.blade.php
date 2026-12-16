@@ -46,9 +46,9 @@
                         <h1 class="text-xl font-extrabold text-ink-950 leading-tight">{{ $kader->nama }}</h1>
                         <div class="text-xs text-hmi-800 font-semibold mt-1">{{ $kader->komisariat?->nama ?? '-' }}</div>
                         <div class="flex flex-wrap gap-1.5 mt-2">
-                            <span class="px-2 py-0.5 rounded-full bg-hmi-100 text-hmi-800 text-[11px] font-bold">{{ ucfirst($kader->status) }}</span>
+                            <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-[11px] font-semibold">{{ ucfirst($kader->status) }}</span>
                             @if($kader->is_instruktur)
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $kader->instruktur_aktif ? 'bg-gold-100 text-gold-700' : 'bg-danger-50 text-danger-700' }}">
+                                <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $kader->instruktur_aktif ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-danger-50 border-danger-200 text-danger-700' }}">
                                     Instruktur {{ $kader->instruktur_aktif ? 'Aktif' : 'Nonaktif' }}
                                 </span>
                             @endif

@@ -9,7 +9,7 @@ return [
 
     // Batas ukuran unggahan (KB)
     'pdf_max_kb' => (int) env('PABPL_PDF_MAX_KB', 5120),    // 5 MB
-    'foto_max_kb' => (int) env('PABPL_FOTO_MAX_KB', 2048),  // 2 MB
+    'foto_max_kb' => (int) env('PABPL_FOTO_MAX_KB', 5120),  // 5 MB
     'xlsx_max_kb' => (int) env('PABPL_XLSX_MAX_KB', 5120),  // 5 MB
 
     // Proteksi brute-force login (dual-layer: per IP+identifier & lockout lintas IP)

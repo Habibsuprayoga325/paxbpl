@@ -356,7 +356,7 @@ class KaderController extends Controller
      */
     private function validasiKader(Request $request, ?int $ignoreId = null): array
     {
-        $fotoMaxKb = (int) config('pabpl.foto_max_kb', 2048);
+        $fotoMaxKb = (int) config('pabpl.foto_max_kb', 5120);
 
         return $request->validate([
             'nama' => ['required', 'string', 'max:150'],
@@ -384,6 +384,7 @@ class KaderController extends Controller
             'nim.unique' => 'NIM ini sudah terdaftar pada kader lain.',
             'nim.regex' => 'Format NIM hanya boleh berisi huruf, angka, titik, strip, atau garis miring tanpa spasi.',
             'jenis_kelamin.in' => 'Pilih jenis kelamin Laki-laki atau Perempuan.',
+            'foto.max' => 'Ukuran foto profil maksimal '.round($fotoMaxKb / 1024, 1).' MB.',
         ]);
     }
 }

@@ -47,7 +47,7 @@ class BerkasService
 
     public function simpanGambar(UploadedFile $file, ?User $pengunggah, string $field = 'foto'): Berkas
     {
-        $maxKb = (int) config('pabpl.foto_max_kb', 2048);
+        $maxKb = (int) config('pabpl.foto_max_kb', 5120);
         if ($file->getSize() === false || $file->getSize() > $maxKb * 1024) {
             throw ValidationException::withMessages([
                 $field => 'Ukuran foto maksimal '.round($maxKb / 1024, 1).' MB.',
