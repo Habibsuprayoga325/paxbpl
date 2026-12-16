@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Services\AkunService;
+use App\Services\AuditService;
+use App\Services\NotifikasiService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+class AkunController extends Controller
+{
+    public function __construct(
+        private AkunService $akunService,
+        private AuditService $audit,
+        private NotifikasiService $notifikasi,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $q = trim((string) $request->query('q', ''));
+        $role = (string) $request->query('role', '');
+        $status = (string) $request->query('status', '');
+
+        $query = User::with(['kader.komisariat', 'komisariat'])
+            ->orderByRaw("CASE role
+                WHEN 'super_admin' THEN 1
+                WHEN 'admin_pa' THEN 2
+                WHEN 'admin_bpl' THEN 3
+                WHEN 'komisariat' THEN 4
+                ELSE 5 END")
+            ->orderBy('nama');
+
+        if ($q !== '') {
+            $like = '%'.mb_strtolower($q).'%';
+            $query->where(function ($sub) use ($like) {
+                $sub->whereRaw('LOWER(username) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(nama) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$like]);
+            });
+        }
+
+        if ($role !== '' && in_array($role, [
+            User::ROLE_SUPER_ADMIN,
+            User::ROLE_ADMIN_PA,
+            User::ROLE_ADMIN_BPL,
+            User::ROLE_KOMISARIAT,
+            User::ROLE_KADER,
+        ], true)) {
+            $query->where('role', $role);
+        }
+
+        if ($status === 'aktif') {
+            $query->where('aktif', true);
+        } elseif ($status === 'nonaktif') {
+            $query->where('aktif', false);
+        }
+
+        $akunList = $query->paginate(20)->withQueryString();
+
+        $ringkasan = [
+            'total' => User::count(),
+            'aktif' => User::where('aktif', true)->count(),
+            'nonaktif' => User::where('aktif', false)->count(),
+            'belum_ganti_sandi' => User::where('aktif', true)->where('wajib_ganti_sandi', true)->count(),
+        ];
+
+        return view('akun.index', compact('akunList', 'ringkasan', 'q', 'role', 'status'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'nama' => ['required', 'string', 'max:120'],
+            'username' => ['required', 'string', 'min:3', 'max:40', 'regex:/^[a-zA-Z0-9._]+$/', 'unique:users,username'],
+            'email' => ['nullable', 'email', 'max:120', 'unique:users,email'],
+            'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL])],
+            'password_manual' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+        ], [
+            'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, dan garis bawah.',
+            'username.unique' => 'Username sudah digunakan akun lain.',
+            'email.unique' => 'Email sudah terdaftar pada akun lain.',
+        ]);
+
+        $sandi = ! empty($data['password_manual'])
+            ? (string) $data['password_manual']
+            : $this->akunService->buatSandiAcak();
+
+        $user = User::create([
+            'username' => mb_strtolower(trim($data['username'])),
+            'nama' => trim($data['nama']),
+            'email' => ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null,
+            'role' => $data['role'],
+            'password' => $sandi,
+            'aktif' => true,
+            'wajib_ganti_sandi' => true,
+        ]);
+
+        $this->audit->catat($request, 'Membuat akun admin baru', "{$user->username} ({$user->nama}) — ".User::labelPeran($user->role));
+
+        return redirect()->route('akun.index')
+            ->with('sukses', "Akun {$user->username} berhasil dibuat.")
+            ->with('sandi_sementara', [
+                'judul' => 'Akun Baru Berhasil Dibuat',
+                'username' => $user->username,
+                'nama' => $user->nama,
+                'sandi' => $sandi,
+            ]);
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $peranAdmin = [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL];
+        $adalahAdmin = in_array($user->role, $peranAdmin, true);
+
+        $rules = [
+            'nama' => ['required', 'string', 'max:120'],
+            'email' => ['nullable', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
+        ];
+
+        if ($adalahAdmin) {
+            $rules['role'] = ['required', Rule::in($peranAdmin)];
+        }
+
+        $data = $request->validate($rules);
+
+        if ($adalahAdmin && $user->role === User::ROLE_SUPER_ADMIN && $data['role'] !== User::ROLE_SUPER_ADMIN) {
+            $jumlahSuperAdmin = User::where('role', User::ROLE_SUPER_ADMIN)->where('aktif', true)->count();
+            if ($jumlahSuperAdmin <= 1) {
+                return back()->with('galat', 'Tidak dapat mengubah peran Super Admin aktif terakhir.');
+            }
+        }
+
+        $peranLama = $user->role;
+        $user->nama = trim($data['nama']);
+        $user->email = ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null;
+
+        if ($adalahAdmin && isset($data['role']) && $data['role'] !== $peranLama) {
+            $user->role = $data['role'];
+            $user->session_version = ((int) $user->session_version) + 1;
+        }
+
+        $user->save();
+
+        $this->audit->catat($request, 'Mengubah data akun', "{$user->username} ({$user->nama}) — ".User::labelPeran($user->role));
+
+        return redirect()->route('akun.index')->with('sukses', "Data akun {$user->username} berhasil diperbarui.");
+    }
+
+    public function toggleAktif(Request $request, User $user): RedirectResponse
+    {
+        if ((int) $user->id === (int) $request->user()->id) {
+            return back()->with('galat', 'Anda tidak dapat menonaktifkan akun yang sedang Anda gunakan.');
+        }
+
+        if ($user->aktif && $user->role === User::ROLE_SUPER_ADMIN) {
+            $jumlahSuperAdmin = User::where('role', User::ROLE_SUPER_ADMIN)->where('aktif', true)->count();
+            if ($jumlahSuperAdmin <= 1) {
+                return back()->with('galat', 'Minimal harus ada satu akun Super Admin yang tetap aktif.');
+            }
+        }
+
+        $user->aktif = ! $user->aktif;
+        $user->save();
+
+        if (! $user->aktif) {
+            $user->putuskanSemuaSesi();
+        }
+
+        $aksi = $user->aktif ? 'Mengaktifkan akun' : 'Menonaktifkan akun';
+        $this->audit->catat($request, $aksi, "{$user->username} ({$user->nama})");
+
+        return redirect()->route('akun.index')
+            ->with('sukses', "Akun {$user->username} berhasil ".($user->aktif ? 'diaktifkan kembali.' : 'dinonaktifkan dan semua sesinya diputus.'));
+    }
+
+    public function resetSandi(Request $request, User $user): RedirectResponse
+    {
+        $data = $request->validate([
+            'password_manual' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+        ]);
+
+        $sandi = ! empty($data['password_manual'])
+            ? (string) $data['password_manual']
+            : $this->akunService->buatSandiAcak();
+
+        $user->password = $sandi;
+        $user->wajib_ganti_sandi = true;
+        $user->session_version = ((int) $user->session_version) + 1;
+        $user->save();
+
+        $this->notifikasi->kirimKeUser(
+            $user->id,
+            'Kata sandi akun Anda telah direset oleh Super Admin. Segera ganti kata sandi setelah masuk.',
+            '/ganti-sandi'
+        );
+
+        $this->audit->catat($request, 'Mereset kata sandi akun', "{$user->username} ({$user->nama})");
+
+        return redirect()->route('akun.index')
+            ->with('sukses', "Kata sandi {$user->username} berhasil direset dan seluruh sesi lama diputus.")
+            ->with('sandi_sementara', [
+                'judul' => 'Kata Sandi Sementara (Reset)',
+                'username' => $user->username,
+                'nama' => $user->nama,
+                'sandi' => $sandi,
+            ]);
+    }
+}
