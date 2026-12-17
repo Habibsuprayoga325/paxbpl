@@ -36,6 +36,18 @@ class NotifikasiController extends Controller
         // Lindungi dari open-redirect: hanya izinkan path internal yang diawali "/" (bukan "//")
         $tautan = $notifikasi->tautan;
         if (is_string($tautan) && str_starts_with($tautan, '/') && ! str_starts_with($tautan, '//')) {
+            // Jika kader instruktur mengklik notifikasi menu khusus Instruktur saat sedang di Mode Kader,
+            // otomatis alihkan sesi ke Mode Instruktur agar langsung terbuka tanpa 403.
+            $user = $request->user();
+            if ($user && $user->bisaInstruktur()) {
+                foreach (['/peserta-lk1', '/jadwal-memandu', '/riwayat-pengelolaan', '/absensi-nilai'] as $prefix) {
+                    if ($tautan === $prefix || str_starts_with($tautan, $prefix.'/') || str_starts_with($tautan, $prefix.'?')) {
+                        $request->session()->put('peran_aktif', \App\Models\User::ROLE_INSTRUKTUR);
+                        break;
+                    }
+                }
+            }
+
             return redirect($tautan);
         }
 

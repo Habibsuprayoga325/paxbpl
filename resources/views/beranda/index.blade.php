@@ -279,6 +279,35 @@
 
     {{-- ================= KADER ================= --}}
     @else
+        @if(! empty($ringkasan['kartuMot']) && $ringkasan['kartuMot']->isNotEmpty())
+            <div class="bg-gold-50 border border-gold-200 rounded-lg p-5 mb-6 space-y-2.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-gold-700">Penugasan MoT LK I Aktif (Mode Instruktur)</div>
+                <p class="text-xs text-ink-700">
+                    Saat ini Anda masih berada di <strong>Mode Kader</strong>. Klik tombol di bawah untuk langsung masuk ke <strong>Mode Instruktur</strong> dan mengelola penilaian peserta serta SK Kelulusan LK I.
+                </p>
+                @foreach($ringkasan['kartuMot'] as $p)
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2.5 border-t border-gold-200">
+                        <div>
+                            <div class="text-sm font-bold text-ink-950">LK I {{ $p->komisariat?->nama }} ({{ $p->tanggal_mulai?->format('d/m/Y') ?? 'Jadwal menyusul' }})</div>
+                            <div class="text-xs text-ink-600 mt-0.5">
+                                Peserta terverifikasi: <strong class="font-mono">{{ $p->penilaian->count() }}</strong>
+                                &middot; Penilaian: <strong>{{ $p->penilaian_dikunci_at ? 'Sudah dikunci' : 'Belum dikunci' }}</strong>
+                                &middot; SK Kelulusan: <strong>{{ $p->sk_kelulusan_berkas_id ? 'Sudah diunggah' : 'Belum diunggah' }}</strong>
+                            </div>
+                        </div>
+                        <form method="POST" action="{{ route('peran.beralih') }}" class="shrink-0">
+                            @csrf
+                            <input type="hidden" name="ke" value="instruktur">
+                            <input type="hidden" name="tujuan" value="{{ route('peserta-lk1.index', ['pengajuan_id' => $p->id], false) }}">
+                            <button type="submit" class="px-3.5 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
+                                Masuk Mode Instruktur &amp; Buka Penilaian &rarr;
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
         <div class="bg-white border border-line-200 rounded-lg grid sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-line-200 mb-6">
             <div class="p-5"><div class="text-xs text-ink-500">Jumlah Sertifikat</div><div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-hmi-700">{{ $ringkasan['sertifikat']->count() }}</div><a href="{{ route('sertifikat.saya') }}" class="text-xs text-hmi-700 hover:underline">Lihat sertifikat &rarr;</a></div>
             <div class="p-5"><div class="text-xs text-ink-500">Follow Up / Upgrading (6 Bulan)</div><div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink-950">{{ $ringkasan['followUp6Bulan'] }}</div><a href="{{ route('follow-up.index') }}" class="text-xs text-hmi-700 hover:underline">Lihat grafik &rarr;</a></div>

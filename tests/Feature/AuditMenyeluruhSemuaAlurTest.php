@@ -17,6 +17,7 @@ use App\Models\Pengurus;
 use App\Models\PenilaianLk1;
 use App\Models\RiwayatPengelolaan;
 use App\Models\Sertifikat;
+use App\Models\SkLk1;
 use App\Models\SuratMandat;
 use App\Models\SuratMasuk;
 use App\Models\User;
@@ -1294,5 +1295,109 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->assertDatabaseHas('notifikasi', ['user_id' => $uKom->id]);
         $this->assertDatabaseHas('notifikasi', ['user_id' => $uKader->id]);
         $this->assertDatabaseHas('notifikasi', ['user_id' => $pa->id]);
+    }
+
+    public function test_pemulihan_deadlock_lk1_tanpa_peserta_dan_akses_mot_dari_mode_kader(): void
+    {
+        $kom = Komisariat::create(['nomor' => 4, 'nama' => 'KOMISARIAT PELITA BANGSA', 'kampus' => 'UPB', 'aktif' => true]);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $uKom = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom->id]);
+        $kaderMot = $this->buatKader($kom, ['nama' => 'Fajar Ramadhan', 'is_instruktur' => true, 'instruktur_aktif' => true]);
+        $uMot = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kaderMot->id, 'nama' => 'Fajar Ramadhan', 'username' => 'fajar.ramadhan']);
+
+        // 1. Pengajuan berjalan dengan 0 peserta: kirim laporan harus ditolak dengan pesan jelas
+        $pBerjalan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_BERJALAN,
+            'tanggal_mulai' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(8)->format('Y-m-d'),
+            'tempat' => 'Cikarang',
+        ]);
+        $this->actingAs($uKom)->post("/pengajuan-lk1/{$pBerjalan->id}/laporan", [
+            'catatan_pelaksanaan' => str_repeat('Catatan pelaksanaan kegiatan. ', 3),
+            'kendala' => 'Kendala teknis ringan saat registrasi.',
+            'saran' => 'Siapkan formulir cadangan untuk peserta.',
+            'dokumen_laporan' => $this->pdf('lap.pdf'),
+        ])->assertRedirect()->assertSessionHas('galat');
+        $this->assertEquals(PengajuanLk1::STATUS_BERJALAN, $pBerjalan->fresh()->status);
+
+        // 2. Simulasikan pengajuan yang SUDAH terlanjur di tinjau_laporan dengan 0 peserta & SK MoT terbit
+        $pBerjalan->update(['status' => PengajuanLk1::STATUS_TINJAU_LAPORAN]);
+        SkLk1::create([
+            'pengajuan_id' => $pBerjalan->id,
+            'jenis' => 'mot',
+            'nomor' => '01/KPTS/BPL-HMI/2026',
+            'anggota' => ['koordinator_id' => $kaderMot->id, 'koordinator_nama' => 'Fajar Ramadhan', 'anggota_ids' => []],
+        ]);
+
+        // 3. Fajar login di Mode Kader: Beranda menampilkan banner MoT aktif + klik notifikasi MoT auto-switch ke Mode Instruktur
+        $this->actingAs($uMot)->get('/beranda')
+            ->assertOk()
+            ->assertSee('Penugasan MoT LK I Aktif')
+            ->assertSee('Masuk Mode Instruktur');
+
+        $notifMot = Notifikasi::create([
+            'user_id' => $uMot->id,
+            'pesan' => 'Anda ditunjuk dalam SK MoT LK I KOMISARIAT PELITA BANGSA.',
+            'tautan' => '/peserta-lk1',
+            'created_at' => now(),
+        ]);
+        $this->actingAs($uMot)->post("/notifikasi/{$notifMot->id}/baca")
+            ->assertRedirect('/peserta-lk1')
+            ->assertSessionHas('peran_aktif', User::ROLE_INSTRUKTUR);
+
+        // 4. Komisariat di /pendaftar-lk1 tetap bisa tambah pendaftar manual meski status sudah tinjau_laporan
+        $this->flushSession();
+        $this->actingAs($uKom)->get('/pendaftar-lk1')
+            ->assertOk()
+            ->assertSee('+ Tambah Pendaftar Manual');
+
+        $this->actingAs($uKom)->post('/pendaftar-lk1', [
+            'nama' => 'Peserta Pemulihan',
+            'nim' => '2609999',
+            'jenis_kelamin' => 'L',
+            'hp' => '081234567899',
+            'alamat' => 'Cikarang',
+            'kampus' => 'UPB',
+            'fakultas' => 'Teknik',
+            'jurusan' => 'Informatika',
+            'semester' => 3,
+            'status_awal' => 'diterima',
+        ])->assertRedirect('/pendaftar-lk1');
+
+        $pen = PenilaianLk1::where('pengajuan_id', $pBerjalan->id)->firstOrFail();
+
+        // 5. Fajar (Mode Instruktur) memberi nilai, mengunci penilaian, dan mengunggah SK Kelulusan
+        $this->flushSession();
+        $this->actingAs($uMot)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/peserta-lk1/nilai/{$pen->id}", [
+                'afektif' => 85, 'tugas' => 80, 'tes' => 82, 'hafalan' => 80, 'psikomotorik' => 84,
+            ])->assertRedirect();
+        $this->actingAs($uMot)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/peserta-lk1/{$pBerjalan->id}/kunci")->assertRedirect();
+        $this->actingAs($uMot)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/peserta-lk1/{$pBerjalan->id}/sk-kelulusan", [
+                'sk_kelulusan' => $this->pdf('sk_lulus.pdf'),
+            ])->assertRedirect();
+
+        // 6. Komisariat di /pengajuan-lk1 (masih tinjau_laporan) melihat form unggah Sertifikat LK I dan mengunggahnya
+        $this->flushSession();
+        $this->actingAs($uKom)->get('/pengajuan-lk1')
+            ->assertOk()
+            ->assertSee('Unggah Sertifikat LK I Peserta Lulus')
+            ->assertSee('Peserta Pemulihan');
+
+        $sert = Sertifikat::where('kader_id', $pen->fresh()->kader_id)->where('jenjang', 'LK I')->firstOrFail();
+        $this->actingAs($uKom)->post("/pengajuan-lk1/sertifikat/{$sert->id}", [
+            'berkas' => $this->pdf('sert_lk1.pdf'),
+        ])->assertRedirect();
+
+        // 7. Admin PA menyetujui laporan akhir -> LK I selesai & Berita Acara terbit
+        $this->flushSession();
+        $this->actingAs($pa)->post("/pengajuan-lk1/{$pBerjalan->id}/tinjau", [
+            'keputusan' => 'setuju',
+        ])->assertRedirect('/tugas');
+        $this->assertEquals(PengajuanLk1::STATUS_SELESAI, $pBerjalan->fresh()->status);
+        $this->assertNotNull($pBerjalan->fresh()->berita_acara_berkas_id);
     }
 }

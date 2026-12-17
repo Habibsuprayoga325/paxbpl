@@ -225,7 +225,11 @@ class BerandaController extends Controller
             ->limit(5)
             ->get();
 
-        return compact('kader', 'sertifikat', 'jenjangDimiliki', 'jalur', 'berikutnya', 'followUp6Bulan', 'mandatTerakhir', 'agendaTerdekat');
+        $kartuMot = ($user->bisaInstruktur() && $kader)
+            ? $this->tugasService->pengajuanMotAktifUntuk((int) $kader->id)
+            : collect();
+
+        return compact('kader', 'sertifikat', 'jenjangDimiliki', 'jalur', 'berikutnya', 'followUp6Bulan', 'mandatTerakhir', 'agendaTerdekat', 'kartuMot');
     }
 
     private function dataInstruktur(User $user): array

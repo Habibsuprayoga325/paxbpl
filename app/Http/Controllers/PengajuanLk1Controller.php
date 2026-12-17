@@ -376,6 +376,10 @@ class PengajuanLk1Controller extends Controller
             return back()->with('galat', 'Laporan pelaksanaan hanya dapat dikirim saat LK I berjalan atau revisi laporan.');
         }
 
+        if ($pengajuan->penilaian()->doesntExist()) {
+            return back()->with('galat', 'Laporan pelaksanaan belum dapat dikirim karena belum ada peserta LK I yang diterima. Verifikasi pendaftar atau tambahkan peserta manual di menu Pendaftar LK I terlebih dahulu.');
+        }
+
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
         $val = $request->validate([
             'catatan_pelaksanaan' => ['required', 'string', 'min:30'],

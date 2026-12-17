@@ -33,8 +33,13 @@
                             Pendaftaran peserta (publik maupun manual) otomatis dibuka setelah <strong>Hasil Rakor I disetujui Admin PA</strong> di menu
                             <a href="{{ route('lk1.index') }}" class="text-hmi-700 font-semibold underline">Pengajuan LK I</a>.
                         @elseif($pengajuanAktif->nomorTahap() >= 7)
-                            Pengajuan LK I ini sudah berada di tahap pelaporan akhir sehingga pendaftaran peserta (publik maupun manual) sudah ditutup.
-                            Setelah siklus ini selesai di <a href="{{ route('lk1.index') }}" class="text-hmi-700 font-semibold underline">Pengajuan LK I</a>, Anda dapat mengajukan gelombang LK I baru.
+                            @if($bolehTambahManual)
+                                Laporan pelaksanaan sudah masuk tahap tinjau/revisi, namun Koordinator MoT belum mengunci penilaian.
+                                Anda masih dapat menambahkan peserta lewat <strong>+ Tambah Pendaftar Manual</strong> agar MoT dapat menilai, mengunci kelulusan, dan mengunggah SK Kelulusan.
+                            @else
+                                Penilaian LK I sudah dikunci dan laporan berada di tahap akhir sehingga pendaftaran peserta sudah ditutup.
+                                Setelah siklus ini selesai di <a href="{{ route('lk1.index') }}" class="text-hmi-700 font-semibold underline">Pengajuan LK I</a>, Anda dapat mengajukan gelombang LK I baru.
+                            @endif
                         @else
                             Pendaftaran publik telah melewati tanggal mulai LK I ({{ $pengajuanAktif->tanggal_mulai?->format('d/m/Y') ?? '—' }}).
                             @if($bolehTambahManual) Anda masih dapat menambah peserta susulan lewat tombol <strong>+ Tambah Pendaftar Manual</strong> sebelum MoT mengunci nilai. @endif

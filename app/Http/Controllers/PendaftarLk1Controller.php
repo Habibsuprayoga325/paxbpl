@@ -126,6 +126,8 @@ class PendaftarLk1Controller extends Controller
                 PengajuanLk1::STATUS_REVISI_HASIL_RAKOR2,
                 PengajuanLk1::STATUS_MENUNGGU_SK,
                 PengajuanLk1::STATUS_BERJALAN,
+                PengajuanLk1::STATUS_TINJAU_LAPORAN,
+                PengajuanLk1::STATUS_REVISI_LAPORAN,
             ], true);
 
         return view('pendaftar_lk1.index', compact('pendaftarList', 'ringkasan', 'status', 'pengajuanAktif', 'bolehTambahManual'));

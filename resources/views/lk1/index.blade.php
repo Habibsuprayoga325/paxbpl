@@ -105,8 +105,10 @@
                         </div>
 
                     @elseif(in_array($aktif->status, ['isi_rakor1', 'revisi_rakor1', 'isi_rakor2', 'revisi_rakor2'], true))
-                        @php($rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2)
-                        @php($revisi = str_starts_with($aktif->status, 'revisi_'))
+                        @php
+                            $rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2;
+                            $revisi = str_starts_with($aktif->status, 'revisi_');
+                        @endphp
                         <div class="bg-white border border-line-200 rounded-lg p-6">
                             <h2 class="text-base font-bold text-ink-950">{{ $revisi ? "Isi Jadwal Pengganti / Perbaikan Rakor {$rkKe}" : "Isi Rencana Rapat Koordinasi {$rkKe}" }}</h2>
                             <form method="POST" action="{{ route('lk1.rakor.rencana', [$aktif, $rkKe]) }}" class="mt-4 space-y-3.5">
@@ -124,7 +126,9 @@
                         </div>
 
                     @elseif(in_array($aktif->status, ['rakor1_disetujui', 'revisi_hasil_rakor1', 'rakor2_disetujui', 'revisi_hasil_rakor2'], true))
-                        @php($rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2)
+                        @php
+                            $rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2;
+                        @endphp
                         <div class="bg-white border border-line-200 rounded-lg p-6 space-y-5" x-data="{ hasil: 'terlaksana' }">
                             <h2 class="text-base font-bold text-ink-950">Laporkan Pelaksanaan Rakor {{ $rkKe }}</h2>
 
@@ -173,8 +177,48 @@
                             </form>
                         </div>
 
-                    @elseif(in_array($aktif->status, ['berjalan', 'revisi_laporan'], true))
-                        {{-- Upload Sertifikat LK I peserta lulus (M3) --}}
+                    @elseif(in_array($aktif->status, ['berjalan', 'tinjau_laporan', 'revisi_laporan'], true))
+                        @php
+                            $jmlPeserta = $aktif->penilaian->count();
+                            $namaKoordMot = $aktif->skMot()?->anggota['koordinator_nama'] ?? 'Koordinator MoT';
+                            $sudahKunci = $aktif->penilaian_dikunci_at !== null;
+                            $sudahSkLulus = $aktif->sk_kelulusan_berkas_id !== null;
+                            $sertifikatLengkap = $aktif->semuaPesertaLulusBersertifikat();
+                        @endphp
+
+                        {{-- Checklist Kesiapan Penyelesaian LK I (tampil di tahap 6 & 7 termasuk saat laporan ditinjau Admin PA) --}}
+                        <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-xs font-bold uppercase tracking-wider text-ink-700">Checklist Syarat Penyelesaian LK I</h2>
+                                <span class="text-[11px] font-mono text-ink-500">MoT: {{ $namaKoordMot }}</span>
+                            </div>
+                            <div class="divide-y divide-line-200 text-xs">
+                                <div class="py-2 flex items-center justify-between gap-2">
+                                    <span class="text-ink-700">1. Peserta LK I terverifikasi (Komisariat)</span>
+                                    @if($jmlPeserta > 0)
+                                        <span class="font-mono font-semibold text-hmi-700">{{ $jmlPeserta }} peserta</span>
+                                    @else
+                                        <a href="{{ route('pendaftar-lk1.index') }}" class="font-semibold text-danger-600 underline">0 peserta — Tambah di Pendaftar LK I &rarr;</a>
+                                    @endif
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-2">
+                                    <span class="text-ink-700">2. Penilaian &amp; kunci kelulusan (Koordinator MoT)</span>
+                                    <span class="font-semibold {{ $sudahKunci ? 'text-hmi-700' : 'text-gold-700' }}">{{ $sudahKunci ? 'Sudah dikunci' : 'Belum dikunci' }}</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-2">
+                                    <span class="text-ink-700">3. SK Kelulusan LK I PDF (Koordinator MoT)</span>
+                                    <span class="font-semibold {{ $sudahSkLulus ? 'text-hmi-700' : 'text-danger-600' }}">{{ $sudahSkLulus ? 'Sudah diunggah' : 'Belum diunggah' }}</span>
+                                </div>
+                                <div class="py-2 flex items-center justify-between gap-2">
+                                    <span class="text-ink-700">4. Sertifikat LK I seluruh peserta lulus (Komisariat)</span>
+                                    <span class="font-semibold {{ $sertifikatLengkap ? 'text-hmi-700' : 'text-danger-600' }}">
+                                        {{ $sertifikatLengkap ? 'Lengkap' : ($menungguSertifikat->count() > 0 ? $menungguSertifikat->count().' menunggu unggah' : 'Menunggu kunci MoT') }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- Upload Sertifikat LK I peserta lulus (M3) — tetap tersedia saat status tinjau_laporan --}}
                         @if($menungguSertifikat->isNotEmpty())
                             <div class="bg-white border border-gold-200 rounded-lg p-5">
                                 <h2 class="text-sm font-bold text-ink-950 uppercase tracking-wider">Unggah Sertifikat LK I Peserta Lulus ({{ $menungguSertifikat->count() }})</h2>
@@ -194,43 +238,52 @@
                             </div>
                         @endif
 
-                        {{-- Laporan Pelaksanaan LK I (C5b) --}}
-                        <div class="bg-white border border-line-200 rounded-lg p-6"
-                             x-data="{
-                                catatan: @js(old('catatan_pelaksanaan', $aktif->data['laporan']['catatan_pelaksanaan'] ?? '')),
-                                kendala: @js(old('kendala', $aktif->data['laporan']['kendala'] ?? '')),
-                                saran: @js(old('saran', $aktif->data['laporan']['saran'] ?? '')),
-                                hitungKata(s) { const t = (s || '').trim(); return t ? t.split(/\s+/).length : 0; }
-                             }">
-                            <h2 class="text-base font-bold text-ink-950">Kirim Laporan Pelaksanaan LK I</h2>
-                            <p class="text-xs text-ink-600 mt-1">Isi ringkasan pelaksanaan, kendala, dan saran (panduan Flowchart: 100–200 kata per bagian) serta unggah dokumen laporan PDF.</p>
-                            <form method="POST" action="{{ route('lk1.laporan', $aktif) }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
-                                @csrf
-                                <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label class="block text-xs font-semibold">Catatan Pelaksanaan *</label>
-                                        <span class="font-mono text-[11px]" :class="hitungKata(catatan) >= 100 && hitungKata(catatan) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(catatan) + ' kata (panduan 100–200)'"></span>
+                        @if($aktif->status === 'tinjau_laporan')
+                            <div class="bg-white border border-line-200 rounded-lg p-5 text-sm text-ink-700 space-y-1.5">
+                                <div class="font-bold text-ink-950">Laporan Pelaksanaan Sedang Ditinjau Admin PA</div>
+                                <p class="text-xs text-ink-600">
+                                    Pastikan seluruh 4 poin pada checklist di atas sudah berstatus selesai/lengkap agar Admin PA dapat langsung menyetujui laporan tanpa perlu revisi.
+                                </p>
+                            </div>
+                        @else
+                            {{-- Laporan Pelaksanaan LK I (C5b) --}}
+                            <div class="bg-white border border-line-200 rounded-lg p-6"
+                                 x-data="{
+                                    catatan: @js(old('catatan_pelaksanaan', $aktif->data['laporan']['catatan_pelaksanaan'] ?? '')),
+                                    kendala: @js(old('kendala', $aktif->data['laporan']['kendala'] ?? '')),
+                                    saran: @js(old('saran', $aktif->data['laporan']['saran'] ?? '')),
+                                    hitungKata(s) { const t = (s || '').trim(); return t ? t.split(/\s+/).length : 0; }
+                                 }">
+                                <h2 class="text-base font-bold text-ink-950">Kirim Laporan Pelaksanaan LK I</h2>
+                                <p class="text-xs text-ink-600 mt-1">Isi ringkasan pelaksanaan, kendala, dan saran (panduan Flowchart: 100–200 kata per bagian) serta unggah dokumen laporan PDF.</p>
+                                <form method="POST" action="{{ route('lk1.laporan', $aktif) }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
+                                    @csrf
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="block text-xs font-semibold">Catatan Pelaksanaan *</label>
+                                            <span class="font-mono text-[11px]" :class="hitungKata(catatan) >= 100 && hitungKata(catatan) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(catatan) + ' kata (panduan 100–200)'"></span>
+                                        </div>
+                                        <textarea name="catatan_pelaksanaan" rows="4" required x-model="catatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                                     </div>
-                                    <textarea name="catatan_pelaksanaan" rows="4" required x-model="catatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
-                                </div>
-                                <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label class="block text-xs font-semibold">Kendala *</label>
-                                        <span class="font-mono text-[11px]" :class="hitungKata(kendala) >= 100 && hitungKata(kendala) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(kendala) + ' kata (panduan 100–200)'"></span>
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="block text-xs font-semibold">Kendala *</label>
+                                            <span class="font-mono text-[11px]" :class="hitungKata(kendala) >= 100 && hitungKata(kendala) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(kendala) + ' kata (panduan 100–200)'"></span>
+                                        </div>
+                                        <textarea name="kendala" rows="3" required x-model="kendala" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                                     </div>
-                                    <textarea name="kendala" rows="3" required x-model="kendala" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
-                                </div>
-                                <div>
-                                    <div class="flex items-center justify-between mb-1">
-                                        <label class="block text-xs font-semibold">Saran &amp; Rekomendasi *</label>
-                                        <span class="font-mono text-[11px]" :class="hitungKata(saran) >= 100 && hitungKata(saran) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(saran) + ' kata (panduan 100–200)'"></span>
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="block text-xs font-semibold">Saran &amp; Rekomendasi *</label>
+                                            <span class="font-mono text-[11px]" :class="hitungKata(saran) >= 100 && hitungKata(saran) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(saran) + ' kata (panduan 100–200)'"></span>
+                                        </div>
+                                        <textarea name="saran" rows="3" required x-model="saran" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                                     </div>
-                                    <textarea name="saran" rows="3" required x-model="saran" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
-                                </div>
-                                <div><label class="block text-xs font-semibold mb-1">Dokumen Laporan Pelaksanaan (PDF) *</label><input name="dokumen_laporan" type="file" accept="application/pdf,.pdf" required class="w-full text-xs border border-line-300 rounded-md p-2"></div>
-                                <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 text-white text-sm font-semibold cursor-pointer">Kirim Laporan Akhir ke Admin PA</button>
-                            </form>
-                        </div>
+                                    <div><label class="block text-xs font-semibold mb-1">Dokumen Laporan Pelaksanaan (PDF) *</label><input name="dokumen_laporan" type="file" accept="application/pdf,.pdf" required class="w-full text-xs border border-line-300 rounded-md p-2"></div>
+                                    <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 text-white text-sm font-semibold cursor-pointer">Kirim Laporan Akhir ke Admin PA</button>
+                                </form>
+                            </div>
+                        @endif
 
                     @else
                         <div class="bg-white border border-line-200 rounded-lg p-6 text-sm text-ink-600">

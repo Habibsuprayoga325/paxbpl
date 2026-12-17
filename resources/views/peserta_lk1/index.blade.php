@@ -41,6 +41,28 @@
         </div>
     </div>
 
+    {{-- Ringkasan 3 Langkah Kerja MoT --}}
+    <div class="grid sm:grid-cols-3 gap-3 mb-5">
+        <div class="bg-white border border-line-200 rounded-lg p-3.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Langkah 1 &middot; Peserta Terverifikasi</div>
+            <div class="mt-1 font-mono tabular-nums text-lg font-bold {{ $penilaianList->isNotEmpty() ? 'text-hmi-700' : 'text-danger-600' }}">
+                {{ $penilaianList->count() }} orang
+            </div>
+        </div>
+        <div class="bg-white border border-line-200 rounded-lg p-3.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Langkah 2 &middot; Kunci Kelulusan</div>
+            <div class="mt-1 text-sm font-bold {{ $pengajuan->penilaian_dikunci_at ? 'text-hmi-700' : 'text-gold-700' }}">
+                {{ $pengajuan->penilaian_dikunci_at ? 'Sudah dikunci' : 'Menunggu penilaian & kunci Koordinator' }}
+            </div>
+        </div>
+        <div class="bg-white border border-line-200 rounded-lg p-3.5">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Langkah 3 &middot; SK Kelulusan (PDF)</div>
+            <div class="mt-1 text-sm font-bold {{ $pengajuan->skKelulusanBerkas ? 'text-hmi-700' : 'text-ink-600' }}">
+                {{ $pengajuan->skKelulusanBerkas ? 'Sudah diunggah' : 'Aktif setelah penilaian dikunci' }}
+            </div>
+        </div>
+    </div>
+
     {{-- Banner Akun Kader Baru hasil kelulusan LK I --}}
     @if(session('akun_lulus_lk1') && count(session('akun_lulus_lk1')) > 0)
         <div class="mb-5 bg-gold-50 border border-gold-200 rounded-lg p-5">
@@ -152,8 +174,11 @@
                 </form>
             </div>
         @empty
-            <div class="bg-white border border-line-200 rounded-lg p-10 text-center text-sm text-ink-500">
-                Belum ada peserta terverifikasi dari Komisariat untuk LK I ini.
+            <div class="bg-white border border-gold-200 rounded-lg p-8 text-center space-y-2">
+                <div class="text-sm font-bold text-ink-950">Belum ada peserta terverifikasi dari {{ $pengajuan->komisariat?->nama }} untuk LK I ini.</div>
+                <p class="text-xs text-ink-600 max-w-xl mx-auto leading-relaxed">
+                    Tombol <strong>Kunci Penilaian &amp; Tetapkan Kelulusan</strong> serta form <strong>Unggah SK Kelulusan LK I</strong> otomatis muncul begitu minimal 1 peserta diverifikasi oleh Admin Komisariat di menu <strong>Pendaftar LK I</strong> (lewat pendaftaran publik maupun tombol <strong>+ Tambah Pendaftar Manual</strong>).
+                </p>
             </div>
         @endforelse
     </div>

@@ -200,6 +200,12 @@ class AuthController extends Controller
         $request->attributes->set('peran_aktif', $target);
         $this->audit->catat($request, 'Beralih ke peran '.User::labelPeran($target));
 
+        $tujuan = (string) $request->input('tujuan', '');
+        if ($tujuan !== '' && str_starts_with($tujuan, '/') && ! str_starts_with($tujuan, '//')) {
+            return redirect($tujuan)
+                ->with('sukses', 'Sekarang Anda masuk sebagai '.User::labelPeran($target).'.');
+        }
+
         return redirect()->route('beranda')
             ->with('sukses', 'Sekarang Anda masuk sebagai '.User::labelPeran($target).'.');
     }
