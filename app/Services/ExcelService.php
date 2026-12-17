@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Agenda;
 use App\Models\Kader;
 use App\Models\Komisariat;
 use App\Models\LogAktivitas;
+use App\Models\PengajuanLk1;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -352,6 +354,132 @@ class ExcelService
         $this->lebarOtomatis($ws, count($headers));
 
         return $this->streamXlsx($spreadsheet, 'Log_Aktivitas_'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    public function eksporPesertaLk1(PengajuanLk1 $pengajuan): StreamedResponse
+    {
+        $pengajuan->load(['komisariat', 'penilaian.pendaftar', 'penilaian.kader']);
+        $spreadsheet = new Spreadsheet;
+        $ws = $spreadsheet->getActiveSheet();
+        $ws->setTitle('Penilaian LK I');
+
+        $headers = [
+            'No', 'Nama', 'NIM', 'JK', 'Kampus', 'Jurusan',
+            'Afektif (50%)', 'Tugas', 'Tes', 'Hafalan', 'Psikomotorik (30%)',
+            'Total', 'Kelulusan', 'Catatan Afektif', 'Catatan Kognitif', 'Catatan Psikomotorik', 'Kesimpulan & Rekomendasi',
+        ];
+        $this->tulisHeader($ws, $headers);
+
+        $r = 2;
+        foreach ($pengajuan->penilaian->sortByDesc('total_nilai')->values() as $idx => $p) {
+            $n = $p->nilai ?? [];
+            $k = $p->kualitatif ?? [];
+            $row = [
+                $idx + 1,
+                $this->amanSel($p->kader?->nama ?? $p->pendaftar?->nama ?? '-'),
+                $this->amanSel($p->kader?->nim ?? $p->pendaftar?->nim ?? '-'),
+                $this->amanSel($p->kader?->jenis_kelamin ?? $p->pendaftar?->jenis_kelamin ?? '-'),
+                $this->amanSel($p->kader?->kampus ?? $p->pendaftar?->kampus ?? '-'),
+                $this->amanSel($p->kader?->jurusan ?? $p->pendaftar?->jurusan ?? '-'),
+                (string) ($n['afektif'] ?? 0),
+                (string) ($n['tugas'] ?? 0),
+                (string) ($n['tes'] ?? 0),
+                (string) ($n['hafalan'] ?? 0),
+                (string) ($n['psikomotorik'] ?? 0),
+                number_format((float) $p->total_nilai, 2),
+                $p->lulus ? 'LULUS' : 'TIDAK LULUS',
+                $this->amanSel($k['afektif'] ?? ''),
+                $this->amanSel($k['kognitif'] ?? ''),
+                $this->amanSel($k['psikomotorik'] ?? ''),
+                $this->amanSel($k['rekomendasi'] ?? ''),
+            ];
+            foreach ($row as $cIdx => $v) {
+                $ws->setCellValueExplicit([$cIdx + 1, $r], (string) $v, $cIdx === 0 ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING);
+            }
+            $r++;
+        }
+        $this->lebarOtomatis($ws, count($headers));
+
+        $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
+
+        return $this->streamXlsx($spreadsheet, "Peserta_Penilaian_LK1_{$slug}_".now()->format('Y-m-d').'.xlsx');
+    }
+
+    public function eksporRekapKehadiranAgenda(Agenda $agenda): StreamedResponse
+    {
+        $agenda->load('penerima.kader.komisariat');
+        $spreadsheet = new Spreadsheet;
+        $ws = $spreadsheet->getActiveSheet();
+        $ws->setTitle('Kehadiran Agenda');
+
+        $headers = ['No', 'Nama', 'Komisariat', 'Konfirmasi', 'Alasan', 'Verifikasi Lapangan', 'Catatan Kualitatif'];
+        $this->tulisHeader($ws, $headers);
+
+        $r = 2;
+        foreach ($agenda->penerima->values() as $idx => $p) {
+            $row = [
+                $idx + 1,
+                $this->amanSel($p->kader?->nama ?? $p->penerima_key),
+                $this->amanSel($p->kader?->komisariat?->namaSingkat() ?? '-'),
+                $this->amanSel($p->konfirmasi ? ucfirst(str_replace('_', ' ', $p->konfirmasi)) : 'Belum konfirmasi'),
+                $this->amanSel($p->alasan ?? ''),
+                $this->amanSel($p->status_verifikasi ? ucfirst(str_replace('_', ' ', $p->status_verifikasi)) : '-'),
+                $this->amanSel($p->penilaian_kualitatif ?? ''),
+            ];
+            foreach ($row as $cIdx => $v) {
+                $ws->setCellValueExplicit([$cIdx + 1, $r], (string) $v, $cIdx === 0 ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING);
+            }
+            $r++;
+        }
+        $this->lebarOtomatis($ws, count($headers));
+
+        return $this->streamXlsx($spreadsheet, 'Rekap_Kehadiran_Agenda_'.$agenda->id.'_'.now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Rekap Riwayat Pengelolaan Instruktur per jenis training (Alur G7).
+     *
+     * @param  Collection<int, Kader>  $instrukturList
+     */
+    public function eksporRekapInstruktur(Collection $instrukturList, ?int $tahun = null): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet;
+        $ws = $spreadsheet->getActiveSheet();
+        $ws->setTitle('Rekap Instruktur');
+
+        $jenjangList = config('pabpl.urutan_jenjang');
+        $headers = array_merge(['No', 'Nama Instruktur', 'Komisariat', 'Status', 'Spesialisasi Materi', 'Total Terverifikasi'], $jenjangList);
+        $this->tulisHeader($ws, $headers);
+
+        $r = 2;
+        foreach ($instrukturList->values() as $idx => $ins) {
+            $riwayat = $ins->riwayatPengelolaan->where('status', 'diverifikasi');
+            if ($tahun) {
+                $riwayat = $riwayat->filter(fn ($rw) => (int) $rw->tanggal_mulai?->year === $tahun);
+            }
+
+            $row = [
+                $idx + 1,
+                $this->amanSel($ins->nama),
+                $this->amanSel($ins->komisariat?->namaSingkat() ?? '-'),
+                $ins->instruktur_aktif ? 'Aktif' : 'Nonaktif',
+                $this->amanSel($ins->spesialisasi->pluck('nama')->implode(', ')),
+                (string) $riwayat->count(),
+            ];
+            foreach ($jenjangList as $j) {
+                $row[] = (string) $riwayat->where('jenjang', $j)->count();
+            }
+
+            foreach ($row as $cIdx => $v) {
+                $ws->setCellValueExplicit([$cIdx + 1, $r], (string) $v, $cIdx === 0 ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING);
+            }
+            $r++;
+        }
+        $this->lebarOtomatis($ws, count($headers));
+
+        $suffix = $tahun ? "_{$tahun}" : '';
+
+        return $this->streamXlsx($spreadsheet, "Rekap_Instruktur_BPL{$suffix}_".now()->format('Y-m-d').'.xlsx');
     }
 
     private function tulisHeader($ws, array $headers): void

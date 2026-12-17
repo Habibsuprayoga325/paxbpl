@@ -13,15 +13,19 @@
                 <h1 class="text-xl font-bold text-ink-950 tracking-tight">Data Instruktur BPL</h1>
                 <p class="text-sm text-ink-600 mt-0.5">Kelola spesialisasi materi dan status aktif instruktur (otomatis terisi dari kader lulus Senior Course).</p>
             </div>
-            <div class="flex gap-2 text-xs font-semibold">
+            <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <span class="px-2.5 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-800">Aktif: {{ $ringkasan['aktif'] }}</span>
                 <span class="px-2.5 py-1 rounded border border-danger-200 bg-danger-50 text-danger-700">Nonaktif: {{ $ringkasan['nonaktif'] }}</span>
+                <a href="{{ route('instruktur.ekspor', $tahun ? ['tahun' => $tahun] : []) }}"
+                   class="px-3 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white font-semibold">
+                    Unduh Laporan (.xlsx)
+                </a>
             </div>
         </div>
 
         {{-- Filter --}}
         <form method="GET" action="{{ route('instruktur.index') }}" class="bg-white rounded-lg border border-line-200 p-4 mb-5 grid sm:grid-cols-12 gap-3 items-center">
-            <div class="sm:col-span-5">
+            <div class="sm:col-span-4">
                 <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama instruktur atau spesialisasi materi..."
                        class="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-hmi-700 outline-none">
             </div>
@@ -40,9 +44,17 @@
                     <option value="nonaktif" @selected($status === 'nonaktif')>Nonaktif</option>
                 </select>
             </div>
+            <div class="sm:col-span-1">
+                <select name="tahun" class="w-full rounded-md border border-line-300 px-2 py-2 text-xs font-mono">
+                    <option value="">Thn</option>
+                    @foreach($daftarTahun as $th)
+                        <option value="{{ $th }}" @selected((int) $tahun === (int) $th)>{{ $th }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="sm:col-span-2 flex gap-2">
                 <button type="submit" class="flex-1 px-3 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">Filter</button>
-                @if($q !== '' || $komisariatId > 0 || $status !== '')
+                @if($q !== '' || $komisariatId > 0 || $status !== '' || $tahun > 0)
                     <a href="{{ route('instruktur.index') }}" class="px-3 py-2 rounded-md border border-line-300 text-xs font-semibold text-ink-600 flex items-center">Reset</a>
                 @endif
             </div>
@@ -56,6 +68,7 @@
                         <tr>
                             <th class="px-4 py-3 font-semibold">Nama Instruktur</th>
                             <th class="px-4 py-3 font-semibold">Spesialisasi Materi</th>
+                            <th class="px-4 py-3 font-semibold">Rekap Pengelolaan</th>
                             <th class="px-4 py-3 font-semibold">Status</th>
                             <th class="px-4 py-3 font-semibold text-right">Aksi</th>
                         </tr>
@@ -63,6 +76,7 @@
                     <tbody class="divide-y divide-line-200">
                         @forelse($instrukturList as $item)
                             @php($sc = $item->sertifikatSc())
+                            @php($rwVerif = $item->riwayatPengelolaan->where('status', 'diverifikasi')->filter(fn ($r) => ! $tahun || (int) $r->tanggal_mulai?->year === (int) $tahun))
                             <tr class="hover:bg-canvas/70">
                                 <td class="px-4 py-3.5">
                                     <div class="font-semibold text-ink-950">{{ $item->nama }}</div>
@@ -81,6 +95,14 @@
                                             <span class="text-xs text-ink-500">Belum diatur</span>
                                         @endforelse
                                     </div>
+                                </td>
+                                <td class="px-4 py-3.5 text-xs">
+                                    <div class="font-mono font-semibold text-ink-950">{{ $rwVerif->count() }} pelatihan</div>
+                                    @if($rwVerif->isNotEmpty())
+                                        <div class="text-[11px] text-ink-500 mt-0.5">
+                                            {{ $rwVerif->groupBy('jenjang')->map(fn ($g, $k) => "{$k}: ".$g->count())->implode(', ') }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3.5">
                                     @if($item->instruktur_aktif)
@@ -187,6 +209,29 @@
                         </button>
                     </div>
                 </form>
+
+                {{-- Input Riwayat Pengelolaan Langsung oleh Admin BPL (Alur G5) --}}
+                <div class="pt-4 border-t border-line-200">
+                    <div class="text-xs font-bold uppercase tracking-wider text-ink-700 mb-2">Input Riwayat Pengelolaan Langsung (Otomatis Terverifikasi)</div>
+                    <form method="POST" :action="'/instruktur/' + ins.id + '/riwayat'" enctype="multipart/form-data" class="grid sm:grid-cols-2 gap-2.5 text-xs">
+                        @csrf
+                        <select name="jenjang" required class="rounded-md border border-line-300 px-2.5 py-1.5">
+                            @foreach($jenjangList as $j)<option value="{{ $j }}">{{ $j }}</option>@endforeach
+                        </select>
+                        <select name="peran" required class="rounded-md border border-line-300 px-2.5 py-1.5">
+                            <option value="Koordinator">Koordinator MoT</option>
+                            <option value="Anggota">Anggota MoT</option>
+                            <option value="Screener">Screener</option>
+                            <option value="Pemateri">Pemateri</option>
+                        </select>
+                        <input name="pelaksana" type="text" required placeholder="Pelaksana (mis. Cab. Bekasi)" class="rounded-md border border-line-300 px-2.5 py-1.5">
+                        <input name="tanggal_mulai" type="date" required class="rounded-md border border-line-300 px-2.5 py-1.5">
+                        <div class="sm:col-span-2 flex items-center justify-between gap-2">
+                            <input name="sk_berkas" type="file" accept="application/pdf,.pdf" class="text-[11px] text-ink-600">
+                            <button type="submit" class="px-3.5 py-1.5 rounded-md bg-hmi-700 text-white font-semibold cursor-pointer shrink-0">+ Simpan Riwayat</button>
+                        </div>
+                    </form>
+                </div>
 
                 {{-- Form Aktifkan / Nonaktifkan Peran Instruktur --}}
                 <div class="pt-4 border-t border-ink-200">

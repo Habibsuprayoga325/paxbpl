@@ -2,8 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Agenda;
+use App\Models\Berkas;
+use App\Models\DokumenTahap;
 use App\Models\Kader;
+use App\Models\PengajuanLk1;
+use App\Models\Pengaturan;
+use App\Models\Pengurus;
+use App\Models\RiwayatPengelolaan;
 use App\Models\Sertifikat;
+use App\Models\SkLk1;
+use App\Models\SuratMandat;
+use App\Models\SuratMasuk;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\BerkasService;
@@ -11,8 +21,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Pengiriman berkas privat (PDF sertifikat & foto kader) dengan pemeriksaan hak akses ketat.
- * File fisik tidak pernah diletakkan di public/ sehingga URL tidak bisa ditebak atau diakses tanpa izin.
+ * Pengiriman berkas privat (PDF, Word .docx, foto) dengan pemeriksaan hak akses ketat.
+ * File fisik tidak pernah disimpan di public/ sehingga URL tidak bisa ditebak atau diakses tanpa otorisasi.
  */
 class BerkasController extends Controller
 {
@@ -32,6 +42,19 @@ class BerkasController extends Controller
         return $this->berkasService->responStream($kader->foto, download: false);
     }
 
+    /**
+     * Foto pengurus bidang yang ditampilkan pada halaman publik (terbatas khusus berkas yang tercatat di tabel pengurus).
+     */
+    public function fotoPengurusPublik(Pengurus $pengurus): StreamedResponse
+    {
+        $berkas = $pengurus->foto ?? $pengurus->kader?->foto;
+        if (! $berkas) {
+            abort(404);
+        }
+
+        return $this->berkasService->responStream($berkas, download: false);
+    }
+
     public function sertifikat(Request $request, Sertifikat $sertifikat): StreamedResponse
     {
         $sertifikat->load(['kader', 'berkas']);
@@ -49,6 +72,141 @@ class BerkasController extends Controller
         }
 
         return $this->berkasService->responStream($sertifikat->berkas, $download, $nama);
+    }
+
+    /**
+     * Akses terotorisasi untuk seluruh dokumen privat Tahap 2–5 (Dokumen LK I, SK MoT/Screener,
+     * Surat Mandat, Riwayat Pengelolaan, Lampiran/Berita Acara Agenda, Surat Masuk, Template SK, Kop Surat).
+     */
+    public function dokumen(Request $request, Berkas $berkas): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if (! $this->bolehAksesDokumen($berkas, $user, $peran)) {
+            abort(403, 'Anda tidak memiliki hak akses untuk dokumen ini.');
+        }
+
+        $download = $request->boolean('unduh') || $berkas->mime !== 'application/pdf';
+        if ($download) {
+            $this->audit->catat($request, 'Mengunduh dokumen privat', $berkas->nama_asli);
+        }
+
+        return $this->berkasService->responStream($berkas, $download, $berkas->nama_asli);
+    }
+
+    private function bolehAksesDokumen(Berkas $berkas, User $user, string $peran): bool
+    {
+        // 1. Cek dokumen tahapan LK I / SK / Berita Acara LK I / SK Kelulusan
+        $dokTahap = DokumenTahap::with('pengajuan')->where('berkas_id', $berkas->id)->first();
+        if ($dokTahap) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+
+            return $peran === User::ROLE_KOMISARIAT
+                && (int) $dokTahap->pengajuan?->komisariat_id === (int) $user->komisariat_id;
+        }
+
+        $sk = SkLk1::with('pengajuan')->where('pdf_berkas_id', $berkas->id)->orWhere('docx_berkas_id', $berkas->id)->first();
+        if ($sk) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+            if ($peran === User::ROLE_KOMISARIAT && (int) $sk->pengajuan?->komisariat_id === (int) $user->komisariat_id) {
+                return true;
+            }
+            if ($peran === User::ROLE_INSTRUKTUR && $user->kader_id) {
+                $anggota = $sk->anggota ?? [];
+                $ids = array_merge(
+                    [(int) ($anggota['koordinator_id'] ?? 0)],
+                    array_map('intval', (array) ($anggota['anggota_ids'] ?? [])),
+                    array_map('intval', (array) ($anggota['screener_ids'] ?? []))
+                );
+
+                return in_array((int) $user->kader_id, $ids, true);
+            }
+
+            return false;
+        }
+
+        $pengajuan = PengajuanLk1::where('sk_kelulusan_berkas_id', $berkas->id)
+            ->orWhere('berita_acara_berkas_id', $berkas->id)
+            ->first();
+        if ($pengajuan) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+            if ($peran === User::ROLE_KOMISARIAT && (int) $pengajuan->komisariat_id === (int) $user->komisariat_id) {
+                return true;
+            }
+            if ($peran === User::ROLE_INSTRUKTUR && $user->kader_id && $pengajuan->peranInstrukturMot((int) $user->kader_id) !== null) {
+                return true;
+            }
+            if ($peran === User::ROLE_KADER && $user->kader_id && $pengajuan->sk_kelulusan_berkas_id === $berkas->id) {
+                return $pengajuan->penilaian()->where('kader_id', $user->kader_id)->where('lulus', true)->exists();
+            }
+
+            return false;
+        }
+
+        // 2. Surat Mandat Training
+        $mandat = SuratMandat::where('berkas_id', $berkas->id)->first();
+        if ($mandat) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+
+            return in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true)
+                && (int) $mandat->kader_id === (int) $user->kader_id;
+        }
+
+        // 3. Riwayat Pengelolaan Instruktur (SK / Surat Tugas)
+        $riwayat = RiwayatPengelolaan::where('sk_berkas_id', $berkas->id)->first();
+        if ($riwayat) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+
+            return $peran === User::ROLE_INSTRUKTUR && (int) $riwayat->kader_id === (int) $user->kader_id;
+        }
+
+        // 4. Agenda (lampiran & berita acara kegiatan / rapat harian)
+        $agenda = Agenda::where('lampiran_berkas_id', $berkas->id)
+            ->orWhere('berita_acara_berkas_id', $berkas->id)
+            ->first();
+        if ($agenda) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+            if ((int) $agenda->pembuat_id === (int) $user->id) {
+                return true;
+            }
+            if ($user->kader_id && ((int) $agenda->pemateri_kader_id === (int) $user->kader_id || $agenda->penerima()->where('kader_id', $user->kader_id)->exists())) {
+                return true;
+            }
+            if ($peran === User::ROLE_KOMISARIAT && $agenda->penerima()->where('penerima_key', 'kom:'.$user->komisariat_id)->exists()) {
+                return true;
+            }
+
+            return false;
+        }
+
+        // 5. Surat Masuk
+        if (SuratMasuk::where('berkas_id', $berkas->id)->exists()) {
+            return in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_SUPER_ADMIN], true);
+        }
+
+        // 6. Pengaturan (Template SK BPL & Kop Surat Super Admin)
+        $pengaturan = Pengaturan::whereIn('kunci', ['TEMPLATE_SK_MOT', 'TEMPLATE_SK_SCREENER', 'KOP_SURAT'])->get();
+        foreach ($pengaturan as $cfg) {
+            if ((int) ($cfg->nilai['berkas_id'] ?? 0) === (int) $berkas->id) {
+                return in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL, User::ROLE_ADMIN_PA], true);
+            }
+        }
+
+        return false;
     }
 
     private function pastikanBolehLihatKader(Request $request, Kader $kader, bool $izinkanSuperAdmin): void

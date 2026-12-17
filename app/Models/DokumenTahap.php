@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class DokumenTahap extends Model
+{
+    protected $table = 'dokumen_tahap';
+
+    protected $fillable = [
+        'pengajuan_id',
+        'tahap',
+        'jenis',
+        'berkas_id',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'tahap' => 'integer',
+        ];
+    }
+
+    public function pengajuan(): BelongsTo
+    {
+        return $this->belongsTo(PengajuanLk1::class, 'pengajuan_id');
+    }
+
+    public function berkas(): BelongsTo
+    {
+        return $this->belongsTo(Berkas::class, 'berkas_id');
+    }
+
+    public function labelJenis(): string
+    {
+        return match ($this->jenis) {
+            'surat_pengajuan' => 'Surat Pengajuan LK I',
+            'proposal_lk1' => 'Proposal Kegiatan LK I',
+            'susunan_panitia' => 'SK / Susunan Panitia',
+            'hasil_rakor1' => 'Dokumen Hasil Rakor I',
+            'surat_pemberitahuan_pa' => 'Surat Pemberitahuan ke Bidang PA',
+            'konsep_lk1' => 'Konsep Pelaksanaan LK I',
+            'surat_permohonan_mot' => 'Surat Permohonan MoT',
+            'surat_permohonan_screener' => 'Surat Permohonan Screener',
+            'hasil_rakor2' => 'Dokumen Hasil Rakor II',
+            'laporan_pelaksanaan' => 'Dokumen Laporan Pelaksanaan LK I',
+            default => ucfirst(str_replace('_', ' ', $this->jenis)),
+        };
+    }
+}

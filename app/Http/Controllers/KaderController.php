@@ -107,7 +107,15 @@ class KaderController extends Controller
             abort(403, 'Komisariat hanya dapat melihat data kader komisariatnya sendiri.');
         }
 
-        $kader->load(['komisariat', 'foto', 'akun', 'sertifikat.berkas', 'spesialisasi']);
+        $kader->load([
+            'komisariat',
+            'foto',
+            'akun',
+            'sertifikat.berkas',
+            'spesialisasi',
+            'penilaianLk1.pengajuan.komisariat',
+            'agendaPenerima' => fn ($q) => $q->with('agenda')->whereNotNull('penilaian_kualitatif'),
+        ]);
         $komisariatList = Komisariat::where('aktif', true)->orderBy('nomor')->get();
 
         return view('kader.show', [
@@ -116,6 +124,8 @@ class KaderController extends Controller
             'komisariatList' => $komisariatList,
             'bolehKelola' => $peran === User::ROLE_ADMIN_PA,
             'bolehLihatNim' => $peran !== User::ROLE_KOMISARIAT,
+            'bolehLihatPenilaian' => in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL, User::ROLE_INSTRUKTUR], true),
+            'bolehUploadSertifikatLk1' => $peran === User::ROLE_KOMISARIAT && (int) $kader->komisariat_id === (int) $user->komisariat_id,
             'peran' => $peran,
         ]);
     }

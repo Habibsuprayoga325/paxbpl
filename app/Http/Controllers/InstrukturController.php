@@ -23,8 +23,9 @@ class InstrukturController extends Controller
         $q = trim((string) $request->query('q', ''));
         $komisariatId = (int) $request->query('komisariat_id', 0);
         $status = (string) $request->query('status', '');
+        $tahun = $request->filled('tahun') ? $request->integer('tahun') : 0;
 
-        $query = Kader::with(['komisariat', 'spesialisasi', 'sertifikat', 'foto'])
+        $query = Kader::with(['komisariat', 'spesialisasi', 'sertifikat', 'foto', 'riwayatPengelolaan.skBerkas'])
             ->where('is_instruktur', true)
             ->orderByDesc('instruktur_aktif')
             ->orderBy('nama');
@@ -59,12 +60,18 @@ class InstrukturController extends Controller
             'nonaktif' => Kader::where('is_instruktur', true)->where('instruktur_aktif', false)->count(),
         ];
 
+        $jenjangList = config('pabpl.urutan_jenjang');
+        $daftarTahun = range((int) date('Y') + 1, 2020);
+
         return view('instruktur.index', compact(
             'instrukturList',
             'komisariatList',
             'materiFollowUp',
             'materiUpgrading',
             'ringkasan',
+            'jenjangList',
+            'daftarTahun',
+            'tahun',
             'q',
             'komisariatId',
             'status'

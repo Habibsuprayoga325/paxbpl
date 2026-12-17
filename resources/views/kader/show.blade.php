@@ -135,6 +135,9 @@
                                         {{ $s->labelLengkap() }}
                                     </span>
                                     <span class="text-xs font-bold text-ink-600">{{ $s->tahun }}</span>
+                                    @if($s->status === 'sk_kelulusan')
+                                        <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-[10px] font-semibold">SK Kelulusan</span>
+                                    @endif
                                 </div>
                                 <div class="mt-1.5 font-semibold text-sm text-ink-950">{{ $s->pelaksana }}</div>
                                 @if($s->berkas)
@@ -150,13 +153,20 @@
                                 @if($s->berkas)
                                     <button type="button"
                                             @click="pdfUrl = @js(route('berkas.sertifikat', $s)); pdfJudul = @js($s->labelLengkap().' — '.$kader->nama)"
-                                            class="px-3 py-1.5 rounded-lg bg-hmi-100 hover:bg-hmi-700 hover:text-white text-hmi-900 text-xs font-bold transition cursor-pointer">
+                                            class="px-3 py-1.5 rounded bg-hmi-100 hover:bg-hmi-700 hover:text-white text-hmi-900 text-xs font-semibold transition cursor-pointer">
                                         Pratinjau PDF
                                     </button>
                                     <a href="{{ route('berkas.sertifikat', [$s, 'unduh' => 1]) }}"
-                                       class="px-3 py-1.5 rounded-lg border border-ink-200 hover:bg-hmi-50 text-ink-800 text-xs font-semibold">
+                                       class="px-3 py-1.5 rounded border border-line-300 hover:bg-canvas text-ink-800 text-xs font-semibold">
                                         Unduh
                                     </a>
+                                @endif
+                                @if(($bolehUploadSertifikatLk1 ?? false) && $s->jenjang === 'LK I' && $s->status === 'sk_kelulusan')
+                                    <form method="POST" action="{{ route('lk1.sertifikat-peserta', $s) }}" enctype="multipart/form-data" class="flex items-center gap-1.5">
+                                        @csrf
+                                        <input name="berkas" type="file" accept="application/pdf,.pdf" required class="text-[11px] max-w-[150px]">
+                                        <button type="submit" class="px-2.5 py-1.5 rounded bg-hmi-700 text-white text-xs font-semibold cursor-pointer">Unggah Sertifikat LK I</button>
+                                    </form>
                                 @endif
                                 @if($bolehKelola)
                                     <form method="POST" action="{{ route('sertifikat.destroy', $s) }}"
@@ -171,11 +181,54 @@
                             </div>
                         </div>
                     @empty
-                        <div class="rounded-xl border border-dashed border-ink-200 p-8 text-center text-sm text-ink-500">
+                        <div class="rounded-md border border-dashed border-line-300 p-8 text-center text-sm text-ink-500">
                             Belum ada sertifikat yang tercatat untuk kader ini.
                         </div>
                     @endforelse
                 </div>
+
+                {{-- Arsip Penilaian (HANYA untuk Admin PA, Admin BPL, dan Instruktur sesuai Flowchart) --}}
+                @if($bolehLihatPenilaian ?? false)
+                    <div class="mt-6 pt-5 border-t border-line-200 space-y-4">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-ink-700">Arsip Penilaian (LK I &amp; Follow Up / Upgrading)</h3>
+
+                        @if($kader->penilaianLk1->isNotEmpty())
+                            @foreach($kader->penilaianLk1 as $pen)
+                                @php($n = $pen->nilai ?? [])
+                                @php($kl = $pen->kualitatif ?? [])
+                                <div class="rounded-md border border-line-200 bg-canvas p-3.5 text-xs space-y-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <strong>Penilaian LK I — {{ $pen->pengajuan?->komisariat?->namaSingkat() }}</strong>
+                                        <span class="font-mono font-bold text-hmi-800">Total {{ number_format((float) $pen->total_nilai, 2) }} ({{ $pen->lulus ? 'LULUS' : 'TIDAK LULUS' }})</span>
+                                    </div>
+                                    <div class="font-mono text-[11px] text-ink-600">
+                                        Afektif: {{ $n['afektif'] ?? 0 }} · Tugas: {{ $n['tugas'] ?? 0 }} · Tes: {{ $n['tes'] ?? 0 }} · Hafalan: {{ $n['hafalan'] ?? 0 }} · Psikomotorik: {{ $n['psikomotorik'] ?? 0 }}
+                                    </div>
+                                    @if(! empty($kl['rekomendasi']) || ! empty($kl['afektif']))
+                                        <div class="text-ink-700 pt-1 border-t border-line-200">
+                                            Catatan: {{ $kl['rekomendasi'] ?: ($kl['afektif'] ?? '-') }}
+                                        </div>
+                                    @endif
+                                </div>
+                            @endforeach
+                        @endif
+
+                        @if($kader->agendaPenerima->isNotEmpty())
+                            <div class="divide-y divide-line-200 border border-line-200 rounded-md">
+                                @foreach($kader->agendaPenerima as $ap)
+                                    <div class="p-3 text-xs">
+                                        <div class="font-semibold text-ink-950">{{ $ap->agenda?->judul }} <span class="font-mono text-ink-500">({{ $ap->agenda?->tanggal?->format('d/m/Y') }})</span></div>
+                                        <div class="text-ink-700 mt-0.5">{{ $ap->penilaian_kualitatif }}</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if($kader->penilaianLk1->isEmpty() && $kader->agendaPenerima->isEmpty())
+                            <p class="text-xs text-ink-500">Belum ada arsip penilaian LK I maupun catatan kualitatif Follow Up/Upgrading.</p>
+                        @endif
+                    </div>
+                @endif
             </div>
         </div>
 

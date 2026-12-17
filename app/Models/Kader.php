@@ -70,6 +70,26 @@ class Kader extends Model
             ->orderBy('urutan');
     }
 
+    public function riwayatPengelolaan(): HasMany
+    {
+        return $this->hasMany(RiwayatPengelolaan::class, 'kader_id')->orderByDesc('tanggal_mulai');
+    }
+
+    public function suratMandat(): HasMany
+    {
+        return $this->hasMany(SuratMandat::class, 'kader_id')->orderByDesc('created_at');
+    }
+
+    public function penilaianLk1(): HasMany
+    {
+        return $this->hasMany(PenilaianLk1::class, 'kader_id')->orderByDesc('dikunci_at');
+    }
+
+    public function agendaPenerima(): HasMany
+    {
+        return $this->hasMany(AgendaPenerima::class, 'kader_id');
+    }
+
     public function sertifikatTerurut()
     {
         $urutan = array_flip(config('pabpl.urutan_jenjang'));

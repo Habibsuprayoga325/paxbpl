@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Notifikasi;
 use App\Models\User;
 use App\Services\MenuService;
+use App\Services\TugasService;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,7 +18,6 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Suntikkan data navigasi, peran aktif, & jumlah notifikasi belum dibaca ke layout dashboard
         View::composer('layouts.app', function ($view) {
             $request = request();
             /** @var User|null $user */
@@ -31,7 +31,14 @@ class AppServiceProvider extends ServiceProvider
             $peranAktif = (string) ($request->attributes->get('peran_aktif')
                 ?? $request->session()->get('peran_aktif', $user->role));
 
-            $menuSidebar = MenuService::untukPeran($peranAktif);
+            /** @var TugasService $tugasService */
+            $tugasService = app(TugasService::class);
+            $punyaAksesMot = $peranAktif === User::ROLE_INSTRUKTUR && $tugasService->punyaAksesMot($user);
+            $tugasMenunggu = in_array($peranAktif, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)
+                ? $tugasService->ringkasan($peranAktif)['total']
+                : 0;
+
+            $menuSidebar = MenuService::untukPeran($peranAktif, $punyaAksesMot);
             $notifBelumDibaca = Notifikasi::where('user_id', $user->id)
                 ->whereNull('dibaca_at')
                 ->count();
@@ -43,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
                 'bisaBeralihInstruktur' => $user->bisaInstruktur(),
                 'menuSidebar' => $menuSidebar,
                 'notifBelumDibaca' => $notifBelumDibaca,
+                'tugasMenunggu' => $tugasMenunggu,
             ]);
         });
     }

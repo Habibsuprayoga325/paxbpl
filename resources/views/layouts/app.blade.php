@@ -39,35 +39,24 @@
             </div>
 
             @foreach($menuSidebar as $item)
-                @if(isset($item['route']))
-                    @php($aktif = request()->routeIs($item['pattern'] ?? $item['route']))
-                    <a href="{{ route($item['route']) }}"
-                       class="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-sm transition
-                       {{ $aktif
-                           ? 'bg-white/12 text-white font-semibold border-l-2 border-gold-500 rounded-l-none'
-                           : 'text-white/80 hover:bg-white/8 hover:text-white font-medium' }}">
-                        <span class="truncate">{{ $item['label'] }}</span>
-                        @if(($item['route'] ?? '') === 'notifikasi.index' && $notifBelumDibaca > 0)
-                            <span class="px-1.5 py-0.5 rounded bg-gold-500 text-ink-950 font-mono text-[10px] font-bold">
-                                {{ $notifBelumDibaca > 99 ? '99+' : $notifBelumDibaca }}
-                            </span>
-                        @endif
-                    </a>
-                @endif
+                @php($aktif = request()->routeIs($item['pattern'] ?? $item['route']))
+                <a href="{{ route($item['route']) }}"
+                   class="flex items-center justify-between gap-2 px-3 py-2 rounded-md text-sm transition
+                   {{ $aktif
+                       ? 'bg-white/12 text-white font-semibold border-l-2 border-gold-500 rounded-l-none'
+                       : 'text-white/80 hover:bg-white/8 hover:text-white font-medium' }}">
+                    <span class="truncate">{{ $item['label'] }}</span>
+                    @if(($item['badge'] ?? '') === 'tugas' && ($tugasMenunggu ?? 0) > 0)
+                        <span class="px-1.5 py-0.5 rounded bg-gold-500 text-ink-950 font-mono text-[10px] font-bold">
+                            {{ $tugasMenunggu > 99 ? '99+' : $tugasMenunggu }}
+                        </span>
+                    @elseif(($item['route'] ?? '') === 'notifikasi.index' && $notifBelumDibaca > 0)
+                        <span class="px-1.5 py-0.5 rounded bg-gold-500 text-ink-950 font-mono text-[10px] font-bold">
+                            {{ $notifBelumDibaca > 99 ? '99+' : $notifBelumDibaca }}
+                        </span>
+                    @endif
+                </a>
             @endforeach
-
-            @php($menuTahapBerikut = collect($menuSidebar)->filter(fn ($m) => isset($m['tahap'])))
-            @if($menuTahapBerikut->isNotEmpty())
-                <div class="px-2.5 pt-6 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/40">
-                    Tahap Selanjutnya
-                </div>
-                @foreach($menuTahapBerikut as $item)
-                    <div class="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-white/45 select-none">
-                        <span class="truncate">{{ $item['label'] }}</span>
-                        <span class="font-mono text-[10px] text-white/40 shrink-0">T{{ $item['tahap'] }}</span>
-                    </div>
-                @endforeach
-            @endif
         </nav>
 
         {{-- Ringkasan Akun di Dasar Sidebar --}}

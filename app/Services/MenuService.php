@@ -5,77 +5,79 @@ namespace App\Services;
 use App\Models\User;
 
 /**
- * Definisi menu sidebar per peran, 100% sinkron dengan Flowchart Dashboard PA × BPL.
- * Menu Tahap 2–5 ditampilkan dengan tanda tahap agar peta fitur terlihat jelas sejak awal.
+ * Definisi menu sidebar lengkap (Tahap 1–5) sesuai Flowchart Dashboard PA × BPL.
+ * Seluruh menu aktif tanpa placeholder. Menu "Peserta LK I" muncul otomatis bagi Instruktur
+ * yang tercantum dalam SK MoT aktif (mulai SK terbit hingga Laporan LK I disetujui).
  */
 class MenuService
 {
     /**
-     * @return array<int, array{label: string, route?: string, pattern?: string, tahap?: int, ikon: string}>
+     * @return array<int, array{label: string, route: string, pattern: string, badge?: string}>
      */
-    public static function untukPeran(string $peran): array
+    public static function untukPeran(string $peran, bool $punyaAksesMot = false): array
     {
         return match ($peran) {
             User::ROLE_SUPER_ADMIN => [
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Akun & hak akses', 'route' => 'akun.index', 'pattern' => 'akun.*', 'ikon' => 'users'],
-                ['label' => 'Master data', 'route' => 'master.index', 'pattern' => 'master.*', 'ikon' => 'database'],
-                ['label' => 'Log aktivitas', 'route' => 'log.index', 'pattern' => 'log.*', 'ikon' => 'shield'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Arsip dokumen', 'tahap' => 5, 'ikon' => 'archive'],
-                ['label' => 'Kop surat', 'tahap' => 5, 'ikon' => 'file'],
-                ['label' => 'Backup & pemulihan', 'tahap' => 5, 'ikon' => 'hard-drive'],
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Akun & hak akses', 'route' => 'akun.index', 'pattern' => 'akun.*'],
+                ['label' => 'Master data', 'route' => 'master.index', 'pattern' => 'master.*'],
+                ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
+                ['label' => 'Kop surat', 'route' => 'kop.index', 'pattern' => 'kop.*'],
+                ['label' => 'Log aktivitas', 'route' => 'log.index', 'pattern' => 'log.*'],
+                ['label' => 'Backup & pemulihan', 'route' => 'backup.index', 'pattern' => 'backup.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_ADMIN_PA => [
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*', 'ikon' => 'users'],
-                ['label' => 'Input sertifikat', 'route' => 'sertifikat.create', 'pattern' => 'sertifikat.*', 'ikon' => 'award'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Tugas', 'tahap' => 2, 'ikon' => 'check-square'],
-                ['label' => 'Agenda', 'tahap' => 3, 'ikon' => 'calendar'],
-                ['label' => 'Surat mandat training', 'tahap' => 4, 'ikon' => 'mail'],
-                ['label' => 'Surat masuk', 'tahap' => 4, 'ikon' => 'inbox'],
-                ['label' => 'Arsip dokumen', 'tahap' => 5, 'ikon' => 'archive'],
-                ['label' => 'Profil & struktur', 'tahap' => 5, 'ikon' => 'building'],
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Tugas', 'route' => 'tugas.index', 'pattern' => 'tugas.*', 'badge' => 'tugas'],
+                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
+                ['label' => 'Input sertifikat', 'route' => 'sertifikat.create', 'pattern' => 'sertifikat.create'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
+                ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
+                ['label' => 'Surat masuk', 'route' => 'surat-masuk.index', 'pattern' => 'surat-masuk.*'],
+                ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
+                ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_ADMIN_BPL => [
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Data instruktur', 'route' => 'instruktur.index', 'pattern' => 'instruktur.*', 'ikon' => 'star'],
-                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*', 'ikon' => 'users'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Tugas', 'tahap' => 2, 'ikon' => 'check-square'],
-                ['label' => 'Template SK', 'tahap' => 2, 'ikon' => 'file'],
-                ['label' => 'Jadwal pelatihan', 'tahap' => 2, 'ikon' => 'calendar'],
-                ['label' => 'Agenda', 'tahap' => 3, 'ikon' => 'calendar'],
-                ['label' => 'Surat mandat training', 'tahap' => 4, 'ikon' => 'mail'],
-                ['label' => 'Arsip dokumen', 'tahap' => 5, 'ikon' => 'archive'],
-                ['label' => 'Profil & struktur', 'tahap' => 5, 'ikon' => 'building'],
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Tugas', 'route' => 'tugas.index', 'pattern' => 'tugas.*', 'badge' => 'tugas'],
+                ['label' => 'Jadwal pelatihan', 'route' => 'jadwal-pelatihan.index', 'pattern' => 'jadwal-pelatihan.*'],
+                ['label' => 'Data instruktur', 'route' => 'instruktur.index', 'pattern' => 'instruktur.*'],
+                ['label' => 'Template SK', 'route' => 'template-sk.index', 'pattern' => 'template-sk.*'],
+                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
+                ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
+                ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
+                ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_KOMISARIAT => [
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*', 'ikon' => 'users'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Pengajuan LK I', 'tahap' => 2, 'ikon' => 'file'],
-                ['label' => 'Pendaftar LK I', 'tahap' => 2, 'ikon' => 'user-plus'],
-                ['label' => 'Agenda', 'tahap' => 3, 'ikon' => 'calendar'],
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Pengajuan LK I', 'route' => 'lk1.index', 'pattern' => 'lk1.*'],
+                ['label' => 'Pendaftar LK I', 'route' => 'pendaftar-lk1.index', 'pattern' => 'pendaftar-lk1.*'],
+                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
-            User::ROLE_INSTRUKTUR => [
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*', 'ikon' => 'users'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Jadwal memandu', 'tahap' => 3, 'ikon' => 'calendar'],
-                ['label' => 'Absensi & nilai', 'tahap' => 3, 'ikon' => 'check-square'],
-                ['label' => 'Agenda', 'tahap' => 3, 'ikon' => 'calendar'],
-                ['label' => 'Riwayat pengelolaan', 'tahap' => 4, 'ikon' => 'award'],
-            ],
+            User::ROLE_INSTRUKTUR => array_values(array_filter([
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
+                ['label' => 'Absensi & nilai', 'route' => 'absensi.index', 'pattern' => 'absensi.*'],
+                ['label' => 'Jadwal memandu', 'route' => 'jadwal-memandu.index', 'pattern' => 'jadwal-memandu.*'],
+                $punyaAksesMot ? ['label' => 'Peserta LK I', 'route' => 'peserta-lk1.index', 'pattern' => 'peserta-lk1.*'] : null,
+                ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
+                ['label' => 'Riwayat pengelolaan', 'route' => 'riwayat-pengelolaan.index', 'pattern' => 'riwayat-pengelolaan.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
+            ])),
             default => [ // kader
-                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda', 'ikon' => 'home'],
-                ['label' => 'Profil & biodata', 'route' => 'profil.show', 'pattern' => 'profil.*', 'ikon' => 'user'],
-                ['label' => 'Sertifikat', 'route' => 'sertifikat.saya', 'pattern' => 'sertifikat.saya', 'ikon' => 'award'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*', 'ikon' => 'bell'],
-                ['label' => 'Follow up & upgrading', 'tahap' => 3, 'ikon' => 'chart'],
-                ['label' => 'Agenda', 'tahap' => 3, 'ikon' => 'calendar'],
-                ['label' => 'Surat mandat training', 'tahap' => 4, 'ikon' => 'mail'],
+                ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
+                ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
+                ['label' => 'Profil & biodata', 'route' => 'profil.show', 'pattern' => 'profil.*'],
+                ['label' => 'Sertifikat', 'route' => 'sertifikat.saya', 'pattern' => 'sertifikat.saya'],
+                ['label' => 'Follow up & upgrading', 'route' => 'follow-up.index', 'pattern' => 'follow-up.*'],
+                ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
+                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
         };
     }

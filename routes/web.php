@@ -1,29 +1,53 @@
 <?php
 
+use App\Http\Controllers\AbsensiController;
+use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AkunController;
+use App\Http\Controllers\ArsipController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\BerkasController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\InstrukturController;
 use App\Http\Controllers\KaderController;
+use App\Http\Controllers\KopSuratController;
 use App\Http\Controllers\LogController;
 use App\Http\Controllers\MasterController;
 use App\Http\Controllers\NotifikasiController;
+use App\Http\Controllers\PendaftarLk1Controller;
+use App\Http\Controllers\PengajuanLk1Controller;
+use App\Http\Controllers\PenilaianLk1Controller;
+use App\Http\Controllers\ProfilBidangController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\PublikController;
+use App\Http\Controllers\RiwayatPengelolaanController;
 use App\Http\Controllers\SertifikatController;
+use App\Http\Controllers\SuratMandatController;
+use App\Http\Controllers\SuratMasukController;
+use App\Http\Controllers\TemplateSkController;
+use App\Http\Controllers\TugasController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman publik (tanpa login)
+// ================= HALAMAN PUBLIK (TANPA LOGIN) =================
 Route::get('/', [PublikController::class, 'index'])->name('publik');
+Route::get('/publik/pengurus/{pengurus}/foto', [BerkasController::class, 'fotoPengurusPublik'])
+    ->whereNumber('pengurus')
+    ->name('publik.pengurus.foto');
+Route::post('/daftar-lk1', [PendaftarLk1Controller::class, 'daftarPublik'])
+    ->middleware('throttle:15,1')
+    ->name('publik.daftar-lk1');
+Route::post('/surat-permohonan', [SuratMasukController::class, 'kirimPublik'])
+    ->middleware('throttle:10,1')
+    ->name('publik.surat-permohonan');
 
-// Autentikasi tamu
+// ================= AUTENTIKASI TAMU =================
 Route::middleware(['guest', 'nocache'])->group(function () {
     Route::get('/masuk', [AuthController::class, 'formMasuk'])->name('login');
     Route::post('/masuk', [AuthController::class, 'masuk'])->name('login.proses');
 });
 
-// Ganti sandi (termasuk saat wajib_ganti_sandi = true) & keluar
+// ================= GANTI SANDI & KELUAR =================
 Route::middleware(['auth', 'nocache'])->group(function () {
     Route::post('/keluar', [AuthController::class, 'keluar'])->name('logout');
 
@@ -33,7 +57,7 @@ Route::middleware(['auth', 'nocache'])->group(function () {
     });
 });
 
-// Area terautentikasi penuh (wajib aktif + sudah ganti sandi awal + no-cache)
+// ================= AREA TERAUTENTIKASI PENUH (TAHAP 1–5) =================
 Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::get('/beranda', [BerandaController::class, 'index'])->name('beranda');
     Route::post('/beralih-peran', [AuthController::class, 'beralihPeran'])->name('peran.beralih');
@@ -52,8 +76,11 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::get('/berkas/sertifikat/{sertifikat}', [BerkasController::class, 'sertifikat'])
         ->whereNumber('sertifikat')
         ->name('berkas.sertifikat');
+    Route::get('/berkas/dokumen/{berkas}', [BerkasController::class, 'dokumen'])
+        ->whereNumber('berkas')
+        ->name('berkas.dokumen');
 
-    // SUPER ADMIN (tidak berhak mengakses /kader dan /instruktur)
+    // ---------------- SUPER ADMIN (strict: tanpa /kader, /instruktur, /agenda) ----------------
     Route::middleware('peran:super_admin')->group(function () {
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
         Route::post('/akun', [AkunController::class, 'store'])->name('akun.store');
@@ -70,11 +97,44 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::put('/master/materi/{materi}', [MasterController::class, 'updateMateri'])->whereNumber('materi')->name('master.materi.update');
         Route::delete('/master/materi/{materi}', [MasterController::class, 'destroyMateri'])->whereNumber('materi')->name('master.materi.destroy');
 
+        Route::get('/kop-surat', [KopSuratController::class, 'index'])->name('kop.index');
+        Route::post('/kop-surat', [KopSuratController::class, 'simpan'])->name('kop.simpan');
+
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');
+
+        Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
+        Route::get('/backup/unduh', [BackupController::class, 'unduh'])->name('backup.unduh');
+        Route::post('/backup/pulihkan', [BackupController::class, 'pulihkan'])->name('backup.pulihkan');
     });
 
-    // ADMIN PA: Kelola penuh data kader, impor/ekspor Excel, & input sertifikat
+    // ---------------- TUGAS & PROFIL BIDANG (ADMIN PA + ADMIN BPL) ----------------
+    Route::middleware('peran:admin_pa,admin_bpl')->group(function () {
+        Route::get('/tugas', [TugasController::class, 'index'])->name('tugas.index');
+        Route::post('/surat-mandat/{mandat}/putuskan', [SuratMandatController::class, 'putuskan'])
+            ->whereNumber('mandat')
+            ->name('mandat.putuskan');
+
+        Route::get('/profil-struktur', [ProfilBidangController::class, 'index'])->name('profil-bidang.index');
+        Route::post('/profil-struktur/profil', [ProfilBidangController::class, 'updateProfil'])->name('profil-bidang.update');
+        Route::post('/profil-struktur/pengurus', [ProfilBidangController::class, 'storePengurus'])->name('profil-bidang.pengurus.store');
+        Route::delete('/profil-struktur/pengurus/{pengurus}', [ProfilBidangController::class, 'destroyPengurus'])
+            ->whereNumber('pengurus')
+            ->name('profil-bidang.pengurus.destroy');
+    });
+
+    // ---------------- ARSIP DOKUMEN (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
+    Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
+        Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
+    });
+
+    Route::middleware('peran:super_admin,admin_pa')->group(function () {
+        Route::get('/pengajuan-lk1/{pengajuan}/zip', [PengajuanLk1Controller::class, 'unduhZip'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.zip');
+    });
+
+    // ---------------- ADMIN PA ----------------
     Route::middleware('peran:admin_pa')->group(function () {
         Route::get('/kader/template', [KaderController::class, 'unduhTemplate'])->name('kader.template');
         Route::post('/kader/impor', [KaderController::class, 'impor'])->name('kader.impor');
@@ -86,27 +146,118 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/sertifikat/tambah', [SertifikatController::class, 'create'])->name('sertifikat.create');
         Route::post('/sertifikat', [SertifikatController::class, 'store'])->name('sertifikat.store');
         Route::delete('/sertifikat/{sertifikat}', [SertifikatController::class, 'destroy'])->whereNumber('sertifikat')->name('sertifikat.destroy');
+
+        Route::post('/pengajuan-lk1/{pengajuan}/tinjau', [PengajuanLk1Controller::class, 'tinjauAdminPa'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.tinjau');
+
+        Route::get('/surat-masuk', [SuratMasukController::class, 'index'])->name('surat-masuk.index');
+        Route::post('/surat-masuk/{suratMasuk}/tindaklanjuti', [SuratMasukController::class, 'tindaklanjuti'])
+            ->whereNumber('suratMasuk')
+            ->name('surat-masuk.tindak');
     });
 
-    // DATA KADER (lihat): Admin PA, Admin BPL, Komisariat (hanya sendiri & tanpa NIM), Instruktur
-    // Super Admin & Kader secara ketat ditolak (403)
+    // ---------------- DATA KADER (LIHAT): PA, BPL, KOMISARIAT (tanpa NIM), INSTRUKTUR ----------------
     Route::middleware('peran:admin_pa,admin_bpl,komisariat,instruktur')->group(function () {
         Route::get('/kader', [KaderController::class, 'index'])->name('kader.index');
         Route::get('/kader/{kader}', [KaderController::class, 'show'])->whereNumber('kader')->name('kader.show');
     });
 
-    // ADMIN BPL: Kelola Data Instruktur (spesialisasi & status aktif/nonaktif)
+    // ---------------- ADMIN BPL ----------------
     Route::middleware('peran:admin_bpl')->group(function () {
         Route::get('/instruktur', [InstrukturController::class, 'index'])->name('instruktur.index');
         Route::put('/instruktur/{kader}/spesialisasi', [InstrukturController::class, 'updateSpesialisasi'])->whereNumber('kader')->name('instruktur.spesialisasi');
         Route::post('/instruktur/{kader}/toggle-status', [InstrukturController::class, 'toggleStatus'])->whereNumber('kader')->name('instruktur.toggle');
+        Route::post('/instruktur/{kader}/riwayat', [RiwayatPengelolaanController::class, 'storeAdminBpl'])->whereNumber('kader')->name('instruktur.riwayat.store');
+        Route::get('/instruktur/ekspor', [RiwayatPengelolaanController::class, 'eksporRekap'])->name('instruktur.ekspor');
+
+        Route::post('/pengajuan-lk1/{pengajuan}/terbitkan-sk', [PengajuanLk1Controller::class, 'terbitkanSk'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.terbitkan-sk');
+        Route::post('/agenda/{agenda}/tinjau-bpl', [AgendaController::class, 'tinjauBpl'])
+            ->whereNumber('agenda')
+            ->name('agenda.tinjau-bpl');
+        Route::post('/riwayat-pengelolaan/{riwayat}/verifikasi', [RiwayatPengelolaanController::class, 'verifikasi'])
+            ->whereNumber('riwayat')
+            ->name('riwayat-pengelolaan.verifikasi');
+
+        Route::get('/template-sk', [TemplateSkController::class, 'index'])->name('template-sk.index');
+        Route::post('/template-sk', [TemplateSkController::class, 'simpan'])->name('template-sk.simpan');
+        Route::get('/jadwal-pelatihan', [TemplateSkController::class, 'jadwalPelatihan'])->name('jadwal-pelatihan.index');
     });
 
-    // KADER (dan Instruktur yang merupakan akun Kader): Profil & Sertifikat pribadi
+    // ---------------- KOMISARIAT ----------------
+    Route::middleware('peran:komisariat')->group(function () {
+        Route::get('/pengajuan-lk1', [PengajuanLk1Controller::class, 'index'])->name('lk1.index');
+        Route::post('/pengajuan-lk1/ajuan', [PengajuanLk1Controller::class, 'storeAjuan'])->name('lk1.ajuan');
+        Route::post('/pengajuan-lk1/{pengajuan}/rakor/{rakorKe}/rencana', [PengajuanLk1Controller::class, 'simpanRencanaRakor'])
+            ->whereNumber('pengajuan')
+            ->whereIn('rakorKe', ['1', '2'])
+            ->name('lk1.rakor.rencana');
+        Route::post('/pengajuan-lk1/{pengajuan}/rakor/{rakorKe}/lapor', [PengajuanLk1Controller::class, 'laporRakor'])
+            ->whereNumber('pengajuan')
+            ->whereIn('rakorKe', ['1', '2'])
+            ->name('lk1.rakor.lapor');
+        Route::post('/pengajuan-lk1/{pengajuan}/pendukung-rakor2', [PengajuanLk1Controller::class, 'simpanPendukungRakor2'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.pendukung-rakor2');
+        Route::post('/pengajuan-lk1/{pengajuan}/laporan', [PengajuanLk1Controller::class, 'simpanLaporan'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.laporan');
+        Route::post('/pengajuan-lk1/sertifikat/{sertifikat}', [PengajuanLk1Controller::class, 'uploadSertifikatPeserta'])
+            ->whereNumber('sertifikat')
+            ->name('lk1.sertifikat-peserta');
+
+        Route::get('/pendaftar-lk1', [PendaftarLk1Controller::class, 'index'])->name('pendaftar-lk1.index');
+        Route::post('/pendaftar-lk1/{pendaftar}/verifikasi', [PendaftarLk1Controller::class, 'verifikasi'])
+            ->whereNumber('pendaftar')
+            ->name('pendaftar-lk1.verifikasi');
+    });
+
+    // ---------------- AGENDA (SEMUA PERAN KECUALI SUPER ADMIN) ----------------
+    Route::middleware('peran:admin_pa,admin_bpl,komisariat,instruktur,kader')->group(function () {
+        Route::get('/agenda', [AgendaController::class, 'index'])->name('agenda.index');
+        Route::post('/agenda', [AgendaController::class, 'store'])->name('agenda.store');
+        Route::post('/agenda/{agenda}/kirim-ulang', [AgendaController::class, 'kirimUlang'])->whereNumber('agenda')->name('agenda.kirim-ulang');
+        Route::post('/agenda/{agenda}/konfirmasi', [AgendaController::class, 'konfirmasi'])->whereNumber('agenda')->name('agenda.konfirmasi');
+        Route::post('/agenda/{agenda}/notulensi', [AgendaController::class, 'simpanNotulensi'])->whereNumber('agenda')->name('agenda.notulensi');
+        Route::post('/agenda/{agenda}/batalkan', [AgendaController::class, 'batalkan'])->whereNumber('agenda')->name('agenda.batalkan');
+        Route::get('/agenda/{agenda}/ekspor', [AgendaController::class, 'eksporKehadiran'])->whereNumber('agenda')->name('agenda.ekspor');
+    });
+
+    // ---------------- ABSENSI & NILAI (INSTRUKTUR, ADMIN PA, ADMIN BPL) ----------------
+    Route::middleware('peran:instruktur,admin_pa,admin_bpl')->group(function () {
+        Route::get('/absensi-nilai', [AbsensiController::class, 'index'])->name('absensi.index');
+        Route::post('/absensi-nilai/{agenda}/simpan', [AbsensiController::class, 'simpanVerifikasi'])->whereNumber('agenda')->name('absensi.simpan');
+        Route::post('/absensi-nilai/{agenda}/ingatkan/{penerima}', [AbsensiController::class, 'ingatkanKader'])->whereNumber(['agenda', 'penerima'])->name('absensi.ingatkan');
+        Route::post('/absensi-nilai/{agenda}/sahkan', [AbsensiController::class, 'sahkan'])->whereNumber('agenda')->name('absensi.sahkan');
+        Route::get('/peserta-lk1/{pengajuan}/ekspor', [PenilaianLk1Controller::class, 'eksporExcel'])->whereNumber('pengajuan')->name('peserta-lk1.ekspor');
+    });
+
+    // ---------------- INSTRUKTUR ----------------
+    Route::middleware('peran:instruktur')->group(function () {
+        Route::get('/jadwal-memandu', [AbsensiController::class, 'jadwalMemandu'])->name('jadwal-memandu.index');
+        Route::get('/peserta-lk1', [PenilaianLk1Controller::class, 'index'])->name('peserta-lk1.index');
+        Route::post('/peserta-lk1/nilai/{penilaian}', [PenilaianLk1Controller::class, 'simpanNilai'])->whereNumber('penilaian')->name('peserta-lk1.nilai');
+        Route::post('/peserta-lk1/{pengajuan}/kunci', [PenilaianLk1Controller::class, 'kunciPenilaian'])->whereNumber('pengajuan')->name('peserta-lk1.kunci');
+        Route::post('/peserta-lk1/{pengajuan}/sk-kelulusan', [PenilaianLk1Controller::class, 'uploadSkKelulusan'])->whereNumber('pengajuan')->name('peserta-lk1.sk-kelulusan');
+
+        Route::get('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'index'])->name('riwayat-pengelolaan.index');
+        Route::post('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'storeInstruktur'])->name('riwayat-pengelolaan.store');
+    });
+
+    // ---------------- SURAT MANDAT (KADER, INSTRUKTUR, ADMIN PA, ADMIN BPL) ----------------
+    Route::middleware('peran:kader,instruktur,admin_pa,admin_bpl')->group(function () {
+        Route::get('/surat-mandat', [SuratMandatController::class, 'index'])->name('mandat.index');
+    });
+
+    // ---------------- KADER (& INSTRUKTUR SEBAGAI AKUN KADER) ----------------
     Route::middleware('peran:kader,instruktur')->group(function () {
         Route::get('/profil', [ProfilController::class, 'show'])->name('profil.show');
         Route::put('/profil/kontak', [ProfilController::class, 'updateKontak'])->name('profil.kontak');
         Route::post('/profil/foto', [ProfilController::class, 'updateFoto'])->name('profil.foto');
         Route::get('/sertifikat', [SertifikatController::class, 'saya'])->name('sertifikat.saya');
+        Route::get('/follow-up', [FollowUpController::class, 'index'])->name('follow-up.index');
+        Route::post('/surat-mandat', [SuratMandatController::class, 'store'])->name('mandat.store');
     });
 });

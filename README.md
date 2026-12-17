@@ -1,106 +1,84 @@
 # Dashboard Bidang PA × BPL — HMI Cabang (P) Kabupaten Bekasi
 
-Sistem manajemen perkaderan terpadu untuk **Bidang Pembinaan Anggota (PA)** dan **Badan Pengelola Latihan (BPL)** HMI Cabang (Persiapan) Kabupaten Bekasi.
+Sistem manajemen perkaderan terpadu untuk **Bidang Pembinaan Anggota (PA)** dan **Badan Pengelola Latihan (BPL)** HMI Cabang (Persiapan) Kabupaten Bekasi — **Lengkap Tahap 1 hingga Tahap 5 sesuai Flowchart**.
 
-Dibangun menggunakan arsitektur **Full Laravel 12 (PHP 8.3) + PostgreSQL 16 + Blade + Tailwind CSS v4 + Alpine.js** yang siap dijalankan di lokal maupun di-deploy ke **VPS (Ubuntu + Nginx + PHP-FPM + PostgreSQL)**.
+Dibangun menggunakan arsitektur **Full Laravel 12 (PHP 8.3) + PostgreSQL 16 + Blade + Tailwind CSS v4 + Alpine.js**, dilengkapi **DomPDF** (SK & Berita Acara PDF ber-kop), **PhpWord** (SK Word `.docx` berbasis template), **PhpSpreadsheet** (Impor/Ekspor Excel `.xlsx`), dan **ZipArchive** (arsip ZIP LK I).
 
 ---
 
-## Fitur Tahap 1 (Selesai & Terverifikasi)
+## Ringkasan Lengkap Fitur (Tahap 1–5)
 
-- **Halaman Publik (`/`)**: Identitas visual resmi berbasis Logo BPL HMI Cabang (P) Kabupaten Bekasi (Hijau HMI `#0F6A36`, Hijau Gelap `#083D1E`, Hitam Sunburst `#0E1310`, Emas Kompas `#B59F45`), statistik kader/instruktur/komisariat real-time, sambutan, profil & struktur PA dan BPL.
-- **6 Peran Pengguna & RBAC Ketat (Strict Whitelist)**:
-  - **Super Admin**: Kelola Akun & Hak Akses, Master Data (Komisariat dengan pembuatan akun otomatis `kom[nomor].bekasi`, Jenis Pelatihan, Materi Follow Up & Upgrading yang otomatis sinkron ke spesialisasi instruktur), Log Aktivitas + Ekspor Excel. *(Sesuai Flowchart, Super Admin tidak memiliki akses ke Data Kader dan Data Instruktur)*.
-  - **Admin PA**: Kelola penuh Data Kader (CRUD + pembuatan akun otomatis & notifikasi ke Super Admin), Impor Excel `.xlsx` dengan validasi per baris + Ekspor multi-komisariat, serta Input Sertifikat PDF (aturan LKK khusus perempuan, LPP = Lembaga Pengembangan Profesi, prefiks pelaksana otomatis `Kom.`/`Badko`/`Cab.`, dan sertifikat SC otomatis mengaktifkan peran ganda Instruktur).
-  - **Admin BPL**: Kelola Data Instruktur (spesialisasi materi dari Master Materi, aktif/nonaktif dengan alasan wajib + notifikasi) serta akses lihat Data Kader.
-  - **Komisariat**: Melihat statistik dan Data Kader khusus komisariatnya sendiri **tanpa NIM** (disembunyikan di daftar, detail, maupun pencarian).
-  - **Kader**: Melihat jalur perkaderan, memperbarui foto profil dan kontak pribadi (biodata inti read-only), serta melihat/mengunduh PDF sertifikat miliknya.
-  - **Instruktur (Peran Ganda)**: Kader lulus SC aktif dapat beralih cepat antara mode Kader ↔ Instruktur di bilah atas. Bila dinonaktifkan Admin BPL, akses Instruktur otomatis turun kembali ke mode Kader secara real-time.
+### Halaman Publik (`/`, tanpa login)
+- Identitas institusional resmi berbasis Logo BPL HMI Cabang (P) Kabupaten Bekasi dengan antarmuka bersih tanpa ciri AI slop.
+- Statistik live (Kader Aktif, Instruktur, Komisariat), Sambutan, Profil & Struktur Bidang PA dan BPL.
+- **Agenda Kegiatan LK I & Pendaftaran Online** (otomatis terbuka saat Hasil Rakor I disetujui hingga tanggal mulai) + **Cek Status Pendaftaran memakai NIM**.
+- **Jadwal Kegiatan** (Daftar + Kalender): jadwal LK II cabang & agenda instruktur yang disetujui BPL (kegiatan selesai otomatis hilang).
+- **Form Pengajuan Surat Permohonan** (langsung masuk ke Surat Masuk Admin PA) + kontak sekretariat.
+
+### Tahap 1 — Pondasi, Database Kader, Sertifikat, & Instruktur
+- **Super Admin**: Akun & Hak Akses, Master Data (Komisariat dengan akun otomatis `kom[n].bekasi`, Jenis Pelatihan, Materi Follow Up & Upgrading yang otomatis sinkron ke spesialisasi instruktur), Log Aktivitas + Ekspor `.xlsx`. *(Strict RBAC: tanpa akses `/kader`, `/instruktur`, `/agenda`).*
+- **Admin PA**: CRUD Data Kader + foto profil (maks. 5 MB), Impor `.xlsx` tervalidasi per baris, Ekspor multi-komisariat `.xlsx`, Input Sertifikat PDF (LKK khusus perempuan, LPP = Lembaga Pengembangan Profesi, prefiks pelaksana otomatis, SC otomatis mengaktifkan peran ganda Instruktur).
+- **Admin BPL**: Data Instruktur (spesialisasi materi, aktif/nonaktif dengan alasan wajib) + akses lihat Data Kader.
+- **Komisariat**: Data Kader komisariat sendiri **tanpa NIM** (disembunyikan di daftar, detail, dan pencarian).
+- **Kader & Peran Ganda Instruktur**: Biodata inti *read-only*, ubah foto & kontak, lihat/unduh PDF sertifikat, dan tombol beralih peran cepat **Kader ↔ Instruktur**.
+
+### Tahap 2 — Alur Pengajuan LK I, SK MoT/Screener, & Penilaian Peserta
+- **Menu Tugas Terpusat** (Admin PA & Admin BPL) dengan keterangan **"Untuk apa"** per kelompok verifikasi.
+- **Pengajuan LK I 7 Tahap (C1–C5)**: ajuan 3 dokumen PDF → Rakor I (termasuk pengaman tidak terlaksana + jadwal pengganti) → otomatis buka pendaftaran publik → 4 dokumen pendukung Rakor II + fiksasi peserta → Rakor II → Admin BPL terbitkan **SK MoT & SK Screener otomatis (PDF + Word `.docx`)** → pelaksanaan → Laporan Pelaksanaan LK I → **Berita Acara LK I PDF + Lampiran I/II/III** & paket **ZIP**.
+- **Pendaftar LK I**: Verifikasi pendaftar publik oleh Komisariat (Diterima → otomatis masuk Penilaian MoT; Ditolak + alasan terlihat di cek status).
+- **Peserta LK I (Akses Sementara MoT)**: Aktif sejak SK MoT terbit dan otomatis berakhir saat Laporan LK I disetujui. Penilaian kuantitatif (Afektif 50% + Kognitif 20% + Psikomotorik 30%, lulus ≥ 60) + kualitatif; Koordinator mengunci penilaian (peserta lulus otomatis menjadi Kader baru + akun + SK Kelulusan), unduh `.xlsx`, unggah SK Kelulusan PDF; Komisariat unggah Sertifikat LK I peserta lulus.
+- **Template SK Word (`.docx`) & Jadwal Pelatihan** untuk Admin BPL.
+
+### Tahap 3 — Agenda, Rapat Harian, Absensi & Nilai, dan Grafik Follow Up
+- **Agenda (Daftar + Kalender + Riwayat)** untuk Admin PA, Admin BPL, Komisariat, Instruktur, dan Kader.
+- Agenda buatan Instruktur melalui persetujuan Admin BPL di menu Tugas sebelum terbit ke Jadwal Kegiatan publik.
+- **Konfirmasi Kehadiran** (wajib untuk Follow Up/Upgrading) + ekspor rekap `.xlsx` + **Verifikasi Absensi & Penilaian Kualitatif** (`Ingatkan kader`, `tanpa kabar`, Sahkan absensi) → grafik Follow Up & Upgrading Kader + arsip penilaian di biodata kader (khusus PA/BPL/Instruktur).
+- **Notulensi & Berita Acara Rapat Harian / Kegiatan (.pdf ber-kop)** tersimpan otomatis di Arsip Dokumen.
+- **Jadwal Memandu** Instruktur (penugasan SK MoT/Screener LK I + agenda sebagai pemateri).
+
+### Tahap 4 — Surat Mandat, Riwayat Pengelolaan, & Surat Masuk
+- **Surat Mandat Training**: Kader ajukan LK II (diproses Admin PA) & SC (diproses Admin BPL) di menu Tugas dengan unggahan PDF surat mandat.
+- **Riwayat Pengelolaan Instruktur**: Instruktur ajukan + SK PDF → verifikasi BPL di Tugas; BPL bisa input langsung terverifikasi; penugasan SK LK I tercatat otomatis; rekap per jenis training + filter tahun + ekspor `.xlsx`.
+- **Surat Masuk Admin PA**: menindaklanjuti surat permohonan publik dengan status Baru / Ditindaklanjuti + catatan.
+
+### Tahap 5 — Arsip Dokumen, Profil Publik, Kop Surat, & Backup
+- **Arsip Dokumen per hak lihat** (20/halaman, cari, filter tahun & kategori): Dokumen LK I + ZIP, Berita Acara Rapat Harian, Notulensi & Lampiran Agenda, Surat Mandat, SK Riwayat Pengelolaan.
+- **Profil & Struktur Bidang PA / BPL**: ubah periode, profil, sambutan, kontak, dan struktur pengurus langsung ke Halaman Publik.
+- **Kop Surat Resmi** (Super Admin) & **Backup / Pemulihan `.json`**.
 
 ---
 
 ## Arsitektur Keamanan & Penyimpanan PDF
-
-Diadopsi dari standar keamanan produksi (`erpPS`) dan ditingkatkan lebih lanjut:
-
-1. **Autentikasi & Anti Brute-Force Berlapis**:
-   - Dual-layer rate limiting (per `IP + identifier` & lockout akun lintas IP setelah 5 percobaan gagal selama 15 menit) — **diperiksa sebelum verifikasi hash password**.
-   - Pesan error login seragam (anti user-enumeration).
-   - Tanpa kolom `plain_password` dan tanpa default password backdoor. Kata sandi sementara acak hanya ditampilkan **sekali** saat pembuatan/reset akun dan wajib diganti saat login pertama (minimal 8 karakter kombinasi huruf & angka, tidak boleh sama dengan sandi lama).
-   - **Session Revocation (`session_version`)**: Menonaktifkan akun, mengubah peran, atau mereset sandi langsung memutus seluruh sesi aktif akun tersebut di semua perangkat.
-2. **Keamanan HTTP & Error**:
-   - Security Headers (`CSP`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` saat HTTPS).
-   - `Cache-Control: no-store` pada seluruh halaman terautentikasi (mencegah data tampil lewat tombol *Back* browser setelah logout).
-   - Sanitasi pesan error database (`PDOException`/`QueryException`) agar tidak membocorkan struktur SQL di produksi.
-   - Perlindungan *Excel Formula Injection* pada seluruh ekspor `.xlsx`.
-3. **Penyimpanan PDF Privat & Siap Skala Besar**:
-   - Seluruh file PDF sertifikat & foto profil disimpan di disk privat `private_docs` (`storage/app/private/dokumen/YYYY/MM/<uuid>.pdf`) **di luar `public/`** sehingga tidak bisa diakses melalui URL langsung.
-   - Validasi header biner (*magic bytes* `%PDF-` untuk PDF dan signature JPG/PNG/WEBP untuk gambar) serta pencatatan hash `SHA-256`.
-   - File dikirim secara streaming (`BerkasController`) hanya setelah pemeriksaan hak akses per peran, dan penghapusan sertifikat/kader/penggantian foto otomatis menghapus file fisik lama (bebas *orphan files*).
-   - Siap dipindahkan ke Object Storage (Cloudflare R2 / S3 / MinIO) cukup lewat `.env` (`FILESYSTEM_DOCS_DISK=s3`) tanpa mengubah kode.
+1. **Dual-layer brute-force login** (IP+identifier & lockout akun lintas IP 5× gagal → 15 menit, diperiksa sebelum verifikasi hash) + pesan error seragam.
+2. **Tanpa `plain_password` & tanpa default password backdoor**; kata sandi sementara acak tampil 1× dan wajib diganti (min. 8 karakter huruf+angka, dilarang sama dengan sandi lama).
+3. **Pemutusan sesi real-time (`session_version`)** saat nonaktif akun, ubah peran, atau reset sandi; **RBAC Strict Whitelist** tanpa bypass Super Admin.
+4. **Penyimpanan berkas privat di luar `public/`** (`storage/app/private/dokumen/YYYY/MM/<uuid>.*`) dengan validasi *magic bytes* (`%PDF-`, JPG/PNG/WEBP, `PK` `.docx`) + hash SHA-256 + streaming berotorisasi + siap pindah ke S3/R2 via `.env`.
+5. **HTTP Security Headers** (`CSP`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `HSTS`), `Cache-Control: no-store` untuk area login, sanitasi error SQL/PDO, dan perlindungan *Excel Formula Injection*.
 
 ---
 
-## Menjalankan di Lokal (Windows)
+## Menjalankan di Lokal (Windows) & Deploy VPS
 
-### Prasyarat
-- PHP 8.3+ dengan ekstensi `pdo_pgsql`, `pgsql`, `mbstring`, `gd`, `zip`, `fileinfo`, `openssl`, `intl`
-- PostgreSQL 16
-- Composer & Node.js
-
-### Cara Cepat (Jika PostgreSQL 16 Lokal Sudah Terpasang di `~/.local/pgsql16`)
+### Cara Cepat Lokal
 ```powershell
 .\scripts\start-lokal.ps1
 ```
-Buka browser ke `http://127.0.0.1:8000`. Untuk menghentikan PostgreSQL lokal:
-```powershell
-.\scripts\stop-lokal.ps1
-```
+Buka `http://127.0.0.1:8000`. Menghentikan PostgreSQL lokal: `.\scripts\stop-lokal.ps1`.
 
-### Instalasi dari Awal
-```powershell
-composer install
-npm install && npm run build
-copy .env.example .env
-php artisan key:generate
-# Sesuaikan DB_DATABASE, DB_USERNAME, DB_PASSWORD di .env
-php artisan migrate --seed --seeder=ContohSeeder
-php artisan serve
-```
+### Akun Uji Coba Lokal (`ContohSeeder`, kata sandi: `Demo1234`)
+| Peran | Username |
+|---|---|
+| Super Admin | `superadmin` |
+| Admin PA | `adminpa` |
+| Admin BPL | `adminbpl` |
+| Komisariat 1 | `kom1.bekasi` |
+| Kader + Instruktur (SC) | `fajar.ramadhan` |
+| Kader Biasa | `rizky.pratama` |
 
-### Akun Uji Coba Lokal (`ContohSeeder` dengan `PABPL_SEED_DEMO_PASSWORD=Demo1234`)
-| Peran | Username | Kata Sandi |
-|---|---|---|
-| Super Admin | `superadmin` | `Demo1234` |
-| Admin PA | `adminpa` | `Demo1234` |
-| Admin BPL | `adminbpl` | `Demo1234` |
-| Komisariat 1 | `kom1.bekasi` | `Demo1234` |
-| Kader + Instruktur (SC) | `fajar.ramadhan` | `Demo1234` |
-| Kader Biasa | `rizky.pratama` | `Demo1234` |
-
-> **Penting untuk Produksi VPS**: Kosongkan `PABPL_SEED_DEMO_PASSWORD=` di `.env` dan jalankan `php artisan db:seed` (`IntiSeeder`) agar seluruh akun awal memakai kata sandi acak yang wajib diganti saat login pertama.
-
----
-
-## Pengujian Otomatis
-
-Seluruh pengujian fitur dijalankan langsung pada database PostgreSQL 16 terpisah (`pabpl_test`):
+### Pengujian Otomatis (PostgreSQL 16 `pabpl_test`)
 ```powershell
 php artisan test
 ```
 
----
-
-## Panduan Ringkas Deploy VPS (Ubuntu + Nginx + PHP 8.3-FPM + PostgreSQL 16)
-
-1. Pasang PHP 8.3-FPM (`php8.3-pgsql php8.3-mbstring php8.3-xml php8.3-gd php8.3-zip php8.3-curl php8.3-intl`), Nginx, PostgreSQL 16, Composer, dan Node.js.
-2. Clone repository ke `/var/www/dashboard-pa-bpl`, jalankan `composer install --no-dev --optimize-autoloader` dan `npm ci && npm run build`.
-3. Salin `.env.example` → `.env`, isi kredensial PostgreSQL produksi, pastikan `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, dan `PABPL_SEED_DEMO_PASSWORD=` kosong.
-4. Jalankan:
-   ```bash
-   php artisan key:generate
-   php artisan migrate --force
-   php artisan db:seed --force
-   php artisan optimize
-   ```
-5. Gunakan konfigurasi Nginx di `deploy/nginx-pabpl.conf`, aktifkan HTTPS dengan Certbot (`certbot --nginx`), dan jadwalkan `deploy/backup-vps.sh` di cron harian untuk backup database + arsip PDF.
+### Deploy VPS (Ubuntu + Nginx + PHP 8.3-FPM + PostgreSQL 16)
+Gunakan `deploy/nginx-pabpl.conf` dan jadwalkan `deploy/backup-vps.sh` harian via cron. Pastikan di `.env` produksi: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, dan `PABPL_SEED_DEMO_PASSWORD=` kosong sebelum menjalankan `php artisan db:seed --force`.

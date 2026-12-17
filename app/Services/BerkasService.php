@@ -71,6 +71,49 @@ class BerkasService
         return $this->simpanKeStorage($file, $mime, $ext, $pengunggah);
     }
 
+    public function simpanDocx(UploadedFile $file, ?User $pengunggah, string $field = 'template'): Berkas
+    {
+        $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
+        if ($file->getSize() === false || $file->getSize() > $maxKb * 1024) {
+            throw ValidationException::withMessages([
+                $field => 'Ukuran dokumen Word maksimal '.round($maxKb / 1024, 1).' MB.',
+            ]);
+        }
+
+        $header = $this->bacaAwalBytes($file, 4);
+        if ($header !== "PK\x03\x04") {
+            throw ValidationException::withMessages([
+                $field => 'File tidak valid: gunakan dokumen Microsoft Word (.docx) asli.',
+            ]);
+        }
+
+        return $this->simpanKeStorage(
+            $file,
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'docx',
+            $pengunggah
+        );
+    }
+
+    public function simpanDariKonten(string $konten, string $namaAsli, string $mime, string $ext, ?User $pengunggah): Berkas
+    {
+        $diskName = $this->diskName();
+        $subFolder = now()->format('Y/m');
+        $relPath = $subFolder.'/'.Str::uuid()->toString().'.'.$ext;
+
+        Storage::disk($diskName)->put($relPath, $konten);
+
+        return Berkas::create([
+            'nama_asli' => $this->sanitasiNamaFile($namaAsli),
+            'disk' => $diskName,
+            'path' => $relPath,
+            'mime' => $mime,
+            'ukuran' => strlen($konten),
+            'sha256' => hash('sha256', $konten),
+            'diunggah_oleh' => $pengunggah?->id,
+        ]);
+    }
+
     public function hapus(?Berkas $berkas): void
     {
         if (! $berkas) {

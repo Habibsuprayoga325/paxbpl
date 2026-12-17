@@ -1,0 +1,111 @@
+@extends('layouts.app')
+
+@section('judul', 'Surat Mandat Training')
+
+@section('konten')
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-bold text-ink-950 tracking-tight">Surat Mandat Training</h1>
+            <p class="text-sm text-ink-600 mt-0.5">
+                @if(in_array($peran, ['kader', 'instruktur'], true))
+                    Ajukan surat mandat untuk Latihan Kader II (diproses Admin PA) atau Senior Course (diproses Admin BPL).
+                @else
+                    Riwayat surat mandat {{ $peran === 'admin_bpl' ? 'SC' : 'LK II' }}. Permohonan baru yang menunggu verifikasi diproses melalui menu Tugas.
+                @endif
+            </p>
+        </div>
+        @if(in_array($peran, ['admin_pa', 'admin_bpl'], true) && $menungguCount > 0)
+            <a href="{{ route('tugas.index') }}" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold shrink-0">
+                Proses {{ $menungguCount }} Menunggu di Tugas &rarr;
+            </a>
+        @endif
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-6">
+        @if(in_array($peran, ['kader', 'instruktur'], true))
+            <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700 mb-3">Ajukan Permohonan Baru</h2>
+                <form method="POST" action="{{ route('mandat.store') }}" class="space-y-3.5">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">Jenjang Pelatihan *</label>
+                        <select name="jenjang" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                            <option value="LK II">LK II (Intermediate Training — ke Admin PA)</option>
+                            <option value="SC">SC (Senior Course — ke Admin BPL)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">Cabang Penyelenggara *</label>
+                        <input name="penyelenggara" type="text" required placeholder="contoh: HMI Cabang Bogor" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div><label class="block text-xs font-semibold mb-1">Tanggal Mulai *</label><input name="tanggal_mulai" type="date" required class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Tanggal Selesai *</label><input name="tanggal_selesai" type="date" required class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                    </div>
+                    <button type="submit" class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
+                        Kirim Permohonan Mandat
+                    </button>
+                </form>
+            </div>
+        @endif
+
+        <div class="{{ in_array($peran, ['kader', 'instruktur'], true) ? 'lg:col-span-8' : 'lg:col-span-12' }} bg-white border border-line-200 rounded-lg overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-canvas border-b border-line-200 text-xs uppercase tracking-wider text-ink-600">
+                        <tr>
+                            @if(in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                <th class="px-4 py-3 font-semibold">Kader</th>
+                            @endif
+                            <th class="px-4 py-3 font-semibold">Jenjang &amp; Penyelenggara</th>
+                            <th class="px-4 py-3 font-semibold">Tanggal</th>
+                            <th class="px-4 py-3 font-semibold">Status</th>
+                            <th class="px-4 py-3 font-semibold text-right">Berkas</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line-200">
+                        @forelse($mandatList as $m)
+                            <tr>
+                                @if(in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                    <td class="px-4 py-3">
+                                        <div class="font-semibold text-ink-950">{{ $m->kader?->nama }}</div>
+                                        <div class="text-xs text-ink-500">{{ $m->kader?->komisariat?->namaSingkat() }}</div>
+                                    </td>
+                                @endif
+                                <td class="px-4 py-3">
+                                    <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $m->jenjang === 'SC' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-hmi-50 border-hmi-200 text-hmi-800' }}">{{ $m->jenjang }}</span>
+                                    <div class="font-medium text-ink-950 mt-1">{{ $m->penyelenggara }}</div>
+                                </td>
+                                <td class="px-4 py-3 font-mono text-xs text-ink-600 whitespace-nowrap">
+                                    {{ $m->tanggal_mulai?->format('d/m/Y') }} – {{ $m->tanggal_selesai?->format('d/m/Y') }}
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if($m->status === 'disetujui')
+                                        <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold">Disetujui</span>
+                                    @elseif($m->status === 'ditolak')
+                                        <span class="px-2 py-0.5 rounded border border-danger-200 bg-danger-50 text-danger-700 text-xs font-semibold">Ditolak</span>
+                                        @if($m->alasan_tolak)<div class="text-[11px] text-ink-500 mt-1">{{ $m->alasan_tolak }}</div>@endif
+                                    @else
+                                        <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold">Menunggu</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-right">
+                                    @if($m->berkas)
+                                        <a href="{{ route('berkas.dokumen', [$m->berkas, 'unduh' => 1]) }}" class="px-3 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh PDF</a>
+                                    @else
+                                        <span class="text-xs text-ink-500">-</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="px-4 py-8 text-center text-ink-500">Belum ada permohonan surat mandat.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            @if($mandatList->hasPages())
+                <div class="px-4 py-3 border-t border-line-200">{{ $mandatList->links() }}</div>
+            @endif
+        </div>
+    </div>
+@endsection
