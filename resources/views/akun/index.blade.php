@@ -160,7 +160,10 @@
                                         </button>
                                         @if((int) $u->id !== (int) auth()->id())
                                             <form method="POST" action="{{ route('akun.toggle', $u) }}"
-                                                  onsubmit="return confirm('{{ $u->aktif ? 'Nonaktifkan akun ini dan putus semua sesinya?' : 'Aktifkan kembali akun ini?' }}')">
+                                                  data-konfirmasi="{{ $u->aktif ? 'Nonaktifkan akun ' . $u->username . ' dan putus semua sesi login aktifnya?' : 'Aktifkan kembali akun ' . $u->username . ' agar dapat login?' }}"
+                                                  data-konfirmasi-judul="{{ $u->aktif ? 'Nonaktifkan Akun' : 'Aktifkan Kembali Akun' }}"
+                                                  data-konfirmasi-tombol="{{ $u->aktif ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan' }}"
+                                                  data-konfirmasi-jenis="{{ $u->aktif ? 'bahaya' : 'utama' }}">
                                                 @csrf
                                                 <button type="submit"
                                                         class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer

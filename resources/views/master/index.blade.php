@@ -183,7 +183,10 @@
                                     </button>
                                 </form>
                                 <form method="POST" action="{{ route('master.materi.destroy', $m) }}"
-                                      onsubmit="return confirm('Hapus materi {{ $m->nama }}?')">
+                                      data-konfirmasi="Hapus materi {{ $m->nama }} dari daftar master?"
+                                      data-konfirmasi-judul="Hapus Materi"
+                                      data-konfirmasi-tombol="Ya, Hapus Materi"
+                                      data-konfirmasi-jenis="bahaya">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-danger-600/30 text-danger-600 hover:bg-danger-50 text-xs font-semibold cursor-pointer">

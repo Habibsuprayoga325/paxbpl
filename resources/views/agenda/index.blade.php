@@ -162,7 +162,11 @@
                                             class="px-2.5 py-1.5 rounded border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
                                         Ubah
                                     </button>
-                                    <form method="POST" action="{{ route('agenda.batalkan', $a) }}" onsubmit="return confirm('Batalkan agenda ini?')">
+                                    <form method="POST" action="{{ route('agenda.batalkan', $a) }}"
+                                          data-konfirmasi="Batalkan agenda '{{ $a->judul }}'? Peserta yang diundang akan menerima pemberitahuan pembatalan."
+                                          data-konfirmasi-judul="Batalkan Agenda"
+                                          data-konfirmasi-tombol="Ya, Batalkan Agenda"
+                                          data-konfirmasi-jenis="bahaya">
                                         @csrf
                                         <button type="submit" class="px-2.5 py-1.5 rounded border border-danger-200 text-danger-700 hover:bg-danger-50 text-xs font-semibold cursor-pointer">Batalkan</button>
                                     </form>

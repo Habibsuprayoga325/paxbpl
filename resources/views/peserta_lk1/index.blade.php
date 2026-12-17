@@ -31,7 +31,10 @@
             </a>
             @if($peranMot === 'koordinator' && ! $pengajuan->penilaian_dikunci_at && $penilaianList->isNotEmpty())
                 <form method="POST" action="{{ route('peserta-lk1.kunci', $pengajuan) }}"
-                      onsubmit="return confirm('Kunci penilaian LK I sekarang? Nilai tidak bisa diubah lagi dan peserta yang lulus (>= 60) otomatis menjadi kader baru beserta akun login.')">
+                      data-konfirmasi="Kunci penilaian LK I sekarang? Nilai tidak bisa diubah lagi dan peserta yang lulus (>= 60) otomatis menjadi kader baru beserta akun login."
+                      data-konfirmasi-judul="Kunci Penilaian & Tetapkan Kelulusan"
+                      data-konfirmasi-tombol="Ya, Kunci Penilaian"
+                      data-konfirmasi-jenis="utama">
                     @csrf
                     <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
                         Kunci Penilaian &amp; Tetapkan Kelulusan

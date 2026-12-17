@@ -18,7 +18,10 @@
                         Ubah Biodata
                     </button>
                     <form method="POST" action="{{ route('kader.destroy', $kader) }}"
-                          onsubmit="return confirm('Hapus kader {{ $kader->nama }} beserta seluruh akun dan PDF sertifikatnya? Tindakan ini tidak bisa dibatalkan.')">
+                          data-konfirmasi="Hapus kader {{ $kader->nama }} beserta seluruh akun dan PDF sertifikatnya? Tindakan ini tidak bisa dibatalkan."
+                          data-konfirmasi-judul="Hapus Data Kader"
+                          data-konfirmasi-tombol="Ya, Hapus Kader"
+                          data-konfirmasi-jenis="bahaya">
                         @csrf
                         @method('DELETE')
                         <button type="submit"
@@ -170,7 +173,10 @@
                                 @endif
                                 @if($bolehKelola)
                                     <form method="POST" action="{{ route('sertifikat.destroy', $s) }}"
-                                          onsubmit="return confirm('Hapus sertifikat {{ $s->labelLengkap() }} beserta file PDF-nya?')">
+                                          data-konfirmasi="Hapus sertifikat {{ $s->labelLengkap() }} beserta file PDF-nya?"
+                                          data-konfirmasi-judul="Hapus Sertifikat"
+                                          data-konfirmasi-tombol="Ya, Hapus Sertifikat"
+                                          data-konfirmasi-jenis="bahaya">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1.5 rounded-lg border border-danger-600/30 text-danger-600 hover:bg-danger-50 text-xs font-semibold cursor-pointer">

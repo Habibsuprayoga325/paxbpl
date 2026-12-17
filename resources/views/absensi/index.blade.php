@@ -28,7 +28,10 @@
 
             @if($agendaAktif && ! $agendaAktif->absensi_disahkan_at)
                 <form method="POST" action="{{ route('absensi.sahkan', $agendaAktif) }}"
-                      onsubmit="return confirm('Sahkan absensi sekarang? Kader yang belum konfirmasi akan otomatis tercatat Tidak Hadir dan hasil dikirim ke semua kader.')">
+                      data-konfirmasi="Sahkan absensi sekarang? Kader yang belum konfirmasi akan otomatis tercatat Tidak Hadir dan hasil dikirim ke semua kader."
+                      data-konfirmasi-judul="Sahkan Absensi & Nilai"
+                      data-konfirmasi-tombol="Ya, Sahkan Absensi"
+                      data-konfirmasi-jenis="utama">
                     @csrf
                     <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
                         Sahkan Absensi

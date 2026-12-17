@@ -202,5 +202,74 @@
             @yield('konten')
         </main>
     </div>
+
+    {{-- Dialog Konfirmasi & Pemberitahuan Resmi Sistem (pengganti confirm/alert bawaan browser) --}}
+    <div x-data="{
+            buka: false,
+            mode: 'konfirmasi',
+            judul: '',
+            pesan: '',
+            tombol: 'Ya, Lanjutkan',
+            jenis: 'utama',
+            aksi: null,
+            tampil(d) {
+                this.mode = d.mode || 'konfirmasi';
+                this.judul = d.judul || 'Konfirmasi Tindakan';
+                this.pesan = d.pesan || '';
+                this.tombol = d.tombol || (this.mode === 'konfirmasi' ? 'Ya, Lanjutkan' : 'Tutup');
+                this.jenis = d.jenis || 'utama';
+                this.aksi = d.aksi || null;
+                this.buka = true;
+                this.$nextTick(() => this.$refs.tombolUtama?.focus());
+            },
+            tutup() {
+                this.buka = false;
+                this.aksi = null;
+            },
+            lanjutkan() {
+                const fn = this.aksi;
+                this.buka = false;
+                this.aksi = null;
+                if (typeof fn === 'function') fn();
+            }
+        }"
+         @pabpl:dialog.window="tampil($event.detail)"
+         @keydown.escape.window="if (buka) tutup()"
+         x-show="buka" x-cloak
+         class="fixed inset-0 z-50 bg-ink-950/55 flex items-center justify-center p-4"
+         @click.self="tutup()">
+        <div role="dialog" aria-modal="true" :aria-label="judul"
+             class="bg-white rounded-lg border border-line-200 shadow-lg max-w-md w-full overflow-hidden">
+            <div class="h-1 w-full" :class="jenis === 'bahaya' ? 'bg-danger-600' : 'bg-hmi-700'"></div>
+            <div class="p-5 flex items-start gap-3.5">
+                <div class="w-9 h-9 rounded-md border flex items-center justify-center shrink-0"
+                     :class="jenis === 'bahaya'
+                        ? 'bg-danger-50 border-danger-200 text-danger-700'
+                        : 'bg-hmi-50 border-hmi-200 text-hmi-700'">
+                    <svg x-show="jenis === 'bahaya'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+                    </svg>
+                    <svg x-show="jenis !== 'bahaya'" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-base font-bold text-ink-950 leading-snug" x-text="judul"></h3>
+                    <p class="mt-1.5 text-sm text-ink-600 leading-relaxed break-words" x-text="pesan"></p>
+                </div>
+            </div>
+            <div class="px-5 py-3.5 bg-canvas border-t border-line-200 flex items-center justify-end gap-2">
+                <button type="button" x-show="mode === 'konfirmasi'" @click="tutup()"
+                        class="px-3.5 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-700 text-xs sm:text-sm font-semibold cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" x-ref="tombolUtama" @click="lanjutkan()"
+                        class="px-4 py-2 rounded-md text-white text-xs sm:text-sm font-semibold cursor-pointer"
+                        :class="jenis === 'bahaya' ? 'bg-danger-600 hover:bg-danger-700' : 'bg-hmi-700 hover:bg-hmi-800'"
+                        x-text="tombol">
+                </button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

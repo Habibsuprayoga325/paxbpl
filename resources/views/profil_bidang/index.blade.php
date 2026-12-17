@@ -116,7 +116,11 @@
                                     <div class="text-xs text-ink-500 truncate">{{ $p->jabatan }} &middot; Urutan #{{ $p->urutan }}</div>
                                 </div>
                             </div>
-                            <form method="POST" action="{{ route('profil-bidang.pengurus.destroy', $p) }}" onsubmit="return confirm('Hapus pengurus ini dari struktur publik?')">
+                            <form method="POST" action="{{ route('profil-bidang.pengurus.destroy', $p) }}"
+                                  data-konfirmasi="Hapus {{ $p->namaTampil() }} dari struktur pengurus publik?"
+                                  data-konfirmasi-judul="Hapus Pengurus"
+                                  data-konfirmasi-tombol="Ya, Hapus Pengurus"
+                                  data-konfirmasi-jenis="bahaya">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="px-2.5 py-1 rounded border border-danger-200 text-danger-700 hover:bg-danger-50 text-xs font-semibold cursor-pointer">Hapus</button>
