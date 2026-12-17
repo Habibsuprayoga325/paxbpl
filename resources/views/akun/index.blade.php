@@ -5,16 +5,24 @@
 @section('konten')
     <div x-data="{
         modalTambah: {{ old('_form') === 'tambah_akun' && $errors->any() ? 'true' : 'false' }},
-        modalEdit: false,
+        modalEdit: {{ old('_form') === 'edit_akun' && $errors->any() ? 'true' : 'false' }},
         modalReset: false,
-        terpilih: { id: null, nama: '', username: '', email: '', role: '' },
-        bukaEdit(u) { this.terpilih = u; this.modalEdit = true; },
+        tampilSandiEdit: false,
+        terpilih: {
+            id: {{ old('_form') === 'edit_akun' ? (int) old('_edit_id', 0) : 'null' }},
+            nama: @js(old('_form') === 'edit_akun' ? old('nama', '') : ''),
+            username: @js(old('_form') === 'edit_akun' ? old('_edit_username', '') : ''),
+            email: @js(old('_form') === 'edit_akun' ? old('email', '') : ''),
+            role: @js(old('_form') === 'edit_akun' ? old('role', '') : ''),
+            sandi: @js(old('_form') === 'edit_akun' ? old('_edit_sandi', '') : '')
+        },
+        bukaEdit(u) { this.terpilih = u; this.tampilSandiEdit = false; this.modalEdit = true; },
         bukaReset(u) { this.terpilih = u; this.modalReset = true; }
     }">
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h1 class="text-xl font-bold text-ink-950 tracking-tight">Akun &amp; Hak Akses</h1>
-                <p class="text-sm text-ink-600 mt-0.5">Kelola akun pengurus, komisariat, dan kader. Kata sandi tersimpan terenkripsi (bcrypt).</p>
+                <p class="text-sm text-ink-600 mt-0.5">Kelola akun pengurus, komisariat, dan kader. Kata sandi tersimpan aman dengan bcrypt + enkripsi AES-256 khusus pemantauan Super Admin.</p>
             </div>
             <button type="button" @click="modalTambah = true"
                     class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold transition cursor-pointer shrink-0">
@@ -79,6 +87,7 @@
                         <tr>
                             <th class="px-4 py-3 font-semibold">Nama &amp; Username</th>
                             <th class="px-4 py-3 font-semibold">Peran</th>
+                            <th class="px-4 py-3 font-semibold">Kata Sandi Aktif</th>
                             <th class="px-4 py-3 font-semibold">Status</th>
                             <th class="px-4 py-3 font-semibold">Login Terakhir</th>
                             <th class="px-4 py-3 font-semibold text-right">Tindakan</th>
@@ -86,6 +95,7 @@
                     </thead>
                     <tbody class="divide-y divide-line-200">
                         @forelse($akunList as $u)
+                            @php($sandiAktif = $u->lihatSandi())
                             <tr class="hover:bg-canvas/70">
                                 <td class="px-4 py-3">
                                     <div class="font-semibold text-ink-950">{{ $u->nama }}</div>
@@ -102,6 +112,23 @@
                                         <span class="inline-block px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-medium ml-1">
                                             Instruktur
                                         </span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap" x-data="{ tampil: false }">
+                                    @if($sandiAktif !== null)
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <span class="font-mono text-xs px-2 py-0.5 rounded border border-line-200 bg-canvas text-ink-900"
+                                                  x-text="tampil ? @js($sandiAktif) : '••••••••'"></span>
+                                            <button type="button" @click="tampil = !tampil"
+                                                    class="px-2 py-0.5 rounded border border-line-300 bg-white hover:bg-canvas text-[11px] font-semibold text-ink-700 cursor-pointer"
+                                                    x-text="tampil ? 'Sembunyi' : 'Lihat'"></button>
+                                            <button type="button" @click="salinTeks(@js($sandiAktif), $el)"
+                                                    class="px-2 py-0.5 rounded border border-line-300 bg-white hover:bg-canvas text-[11px] font-semibold text-hmi-800 cursor-pointer">
+                                                Salin
+                                            </button>
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-ink-500 italic">Belum tercatat (ubah / reset)</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 space-y-1">
@@ -122,12 +149,12 @@
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex flex-wrap justify-end gap-1.5">
                                         <button type="button"
-                                                @click="bukaEdit({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: @js($u->email ?? ''), role: @js($u->role) })"
+                                                @click="bukaEdit({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: @js($u->email ?? ''), role: @js($u->role), sandi: @js($sandiAktif ?? '') })"
                                                 class="px-2.5 py-1 rounded border border-line-300 hover:bg-canvas text-xs font-semibold text-ink-800 cursor-pointer">
                                             Ubah
                                         </button>
                                         <button type="button"
-                                                @click="bukaReset({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: '', role: @js($u->role) })"
+                                                @click="bukaReset({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: '', role: @js($u->role), sandi: '' })"
                                                 class="px-2.5 py-1 rounded border border-gold-200 bg-gold-50 hover:bg-gold-100 text-xs font-semibold text-gold-700 cursor-pointer">
                                             Reset Sandi
                                         </button>
@@ -147,7 +174,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-ink-500">Tidak ada akun yang cocok dengan filter.</td>
+                                <td colspan="6" class="px-4 py-8 text-center text-ink-500">Tidak ada akun yang cocok dengan filter.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -210,13 +237,26 @@
             </div>
         </div>
 
-        {{-- Modal Edit Akun --}}
-        <div x-show="modalEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60">
-            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-200 max-w-md w-full p-6 shadow-xl">
+        {{-- Modal Edit Akun (Nama, Email, Peran, Lihat & Ubah Kata Sandi) --}}
+        <div x-show="modalEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto">
+            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-200 max-w-md w-full p-6 shadow-xl my-8">
                 <h2 class="text-lg font-bold text-ink-950">Ubah Akun <span class="font-mono text-hmi-800" x-text="terpilih.username"></span></h2>
                 <form method="POST" :action="'/akun/' + terpilih.id" class="mt-4 space-y-3.5">
                     @csrf
                     @method('PUT')
+                    <input type="hidden" name="_form" value="edit_akun">
+                    <input type="hidden" name="_edit_id" :value="terpilih.id">
+                    <input type="hidden" name="_edit_username" :value="terpilih.username">
+                    <input type="hidden" name="_edit_sandi" :value="terpilih.sandi">
+
+                    @if(old('_form') === 'edit_akun' && $errors->any())
+                        <div class="rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3 py-2 text-xs space-y-0.5">
+                            @foreach($errors->all() as $err)
+                                <div>- {{ $err }}</div>
+                            @endforeach
+                        </div>
+                    @endif
+
                     <div>
                         <label class="block text-xs font-semibold text-ink-800 mb-1">Nama</label>
                         <input name="nama" type="text" required x-model="terpilih.nama" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
@@ -235,6 +275,35 @@
                             </select>
                         </div>
                     </template>
+
+                    {{-- Panel Kata Sandi Saat Ini + Ubah Kata Sandi Langsung --}}
+                    <div class="p-3.5 rounded-md bg-canvas border border-line-200 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-ink-700">Kata Sandi Aktif Saat Ini</span>
+                            <div class="flex items-center gap-1.5" x-show="terpilih.sandi">
+                                <button type="button" @click="tampilSandiEdit = !tampilSandiEdit"
+                                        class="px-2 py-0.5 rounded border border-line-300 bg-white text-[11px] font-semibold text-ink-700 cursor-pointer"
+                                        x-text="tampilSandiEdit ? 'Sembunyi' : 'Lihat'"></button>
+                                <button type="button" @click="salinTeks(terpilih.sandi, $el)"
+                                        class="px-2 py-0.5 rounded border border-line-300 bg-white text-[11px] font-semibold text-hmi-800 cursor-pointer">
+                                    Salin
+                                </button>
+                            </div>
+                        </div>
+                        <div class="font-mono text-xs px-2.5 py-1.5 rounded bg-white border border-line-200 text-ink-900"
+                             x-text="terpilih.sandi ? (tampilSandiEdit ? terpilih.sandi : '••••••••••••') : 'Belum tercatat — isi kata sandi baru di bawah'"></div>
+
+                        <div class="pt-1">
+                            <label class="block text-xs font-semibold text-ink-800 mb-1">Ubah Kata Sandi (Opsional)</label>
+                            <input name="password_baru" type="text" placeholder="Kosongkan jika tidak mengubah (min. 8 huruf & angka)"
+                                   class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm font-mono">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-ink-600 cursor-pointer">
+                            <input type="checkbox" name="wajib_ganti_sandi" value="1" class="rounded">
+                            <span>Wajibkan pengguna mengganti sandi saat login berikutnya</span>
+                        </label>
+                    </div>
+
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalEdit = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
                         <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>

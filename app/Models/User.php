@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 
 class User extends Authenticatable
@@ -20,6 +21,7 @@ class User extends Authenticatable
         'username',
         'email',
         'password',
+        'sandi_terenkripsi',
         'role',
         'nama',
         'aktif',
@@ -32,6 +34,7 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'sandi_terenkripsi',
         'remember_token',
     ];
 
@@ -46,7 +49,8 @@ class User extends Authenticatable
     }
 
     /**
-     * Mutator anti double-hashing (diadopsi dari erpPS, tanpa menyimpan plain_password).
+     * Mutator anti double-hashing: menyimpan hash bcrypt untuk autentikasi sekaligus
+     * salinan terenkripsi AES-256 (terikat APP_KEY) agar hanya Super Admin yang dapat melihatnya di menu Akun.
      */
     public function setPasswordAttribute(?string $value): void
     {
@@ -59,6 +63,23 @@ class User extends Authenticatable
             $this->attributes['password'] = $value;
         } else {
             $this->attributes['password'] = Hash::make($value);
+            $this->attributes['sandi_terenkripsi'] = Crypt::encryptString($value);
+        }
+    }
+
+    /**
+     * Dekripsi kata sandi aktif khusus tampilan menu Akun Super Admin.
+     */
+    public function lihatSandi(): ?string
+    {
+        if (! $this->sandi_terenkripsi) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($this->sandi_terenkripsi);
+        } catch (\Throwable) {
+            return null;
         }
     }
 

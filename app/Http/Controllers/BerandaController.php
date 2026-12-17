@@ -104,6 +104,10 @@ class BerandaController extends Controller
 
         $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
             ->whereDate('tanggal', '>=', now()->toDateString())
+            ->where(function ($sub) {
+                $sub->where('jenis', '!=', Agenda::JENIS_RAPAT_HARIAN)
+                    ->orWhere('pembuat_role', User::ROLE_ADMIN_PA);
+            })
             ->orderBy('tanggal')
             ->limit(5)
             ->get();
@@ -141,6 +145,10 @@ class BerandaController extends Controller
 
         $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
             ->whereDate('tanggal', '>=', now()->toDateString())
+            ->where(function ($sub) {
+                $sub->where('jenis', '!=', Agenda::JENIS_RAPAT_HARIAN)
+                    ->orWhere('pembuat_role', User::ROLE_ADMIN_BPL);
+            })
             ->orderBy('tanggal')
             ->limit(5)
             ->get();
@@ -167,8 +175,14 @@ class BerandaController extends Controller
             'jumlah' => Kader::where('komisariat_id', $komId)->whereHas('sertifikat', fn ($q) => $q->where('jenjang', $j))->count(),
         ])->all();
 
+        $komKey = 'kom:'.$komId;
         $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
             ->whereDate('tanggal', '>=', now()->toDateString())
+            ->where(function ($sub) use ($user, $komKey) {
+                $sub->where('pembuat_id', $user->id)
+                    ->orWhereHas('penerima', fn ($p) => $p->where('penerima_key', $komKey))
+                    ->orWhere('jenis', Agenda::JENIS_LK1);
+            })
             ->orderBy('tanggal')
             ->limit(5)
             ->get();

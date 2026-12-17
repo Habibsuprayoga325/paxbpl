@@ -31,15 +31,21 @@ use Illuminate\Support\Facades\Route;
 
 // ================= HALAMAN PUBLIK (TANPA LOGIN) =================
 Route::get('/', [PublikController::class, 'index'])->name('publik');
+Route::get('/csrf-token', function () {
+    return response()->json(['token' => csrf_token()])
+        ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
+})->name('csrf.token');
 Route::get('/publik/pengurus/{pengurus}/foto', [BerkasController::class, 'fotoPengurusPublik'])
     ->whereNumber('pengurus')
     ->name('publik.pengurus.foto');
 Route::post('/daftar-lk1', [PendaftarLk1Controller::class, 'daftarPublik'])
     ->middleware('throttle:15,1')
     ->name('publik.daftar-lk1');
+Route::get('/daftar-lk1', fn () => redirect()->to(route('publik').'#agenda-lk1'));
 Route::post('/surat-permohonan', [SuratMasukController::class, 'kirimPublik'])
     ->middleware('throttle:10,1')
     ->name('publik.surat-permohonan');
+Route::get('/surat-permohonan', fn () => redirect()->to(route('publik').'#surat-permohonan'));
 
 // ================= AUTENTIKASI TAMU =================
 Route::middleware(['guest', 'nocache'])->group(function () {
@@ -209,6 +215,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->name('lk1.sertifikat-peserta');
 
         Route::get('/pendaftar-lk1', [PendaftarLk1Controller::class, 'index'])->name('pendaftar-lk1.index');
+        Route::post('/pendaftar-lk1', [PendaftarLk1Controller::class, 'storeManual'])->name('pendaftar-lk1.store');
         Route::post('/pendaftar-lk1/{pendaftar}/verifikasi', [PendaftarLk1Controller::class, 'verifikasi'])
             ->whereNumber('pendaftar')
             ->name('pendaftar-lk1.verifikasi');
@@ -218,6 +225,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::middleware('peran:admin_pa,admin_bpl,komisariat,instruktur,kader')->group(function () {
         Route::get('/agenda', [AgendaController::class, 'index'])->name('agenda.index');
         Route::post('/agenda', [AgendaController::class, 'store'])->name('agenda.store');
+        Route::put('/agenda/{agenda}', [AgendaController::class, 'update'])->whereNumber('agenda')->name('agenda.update');
         Route::post('/agenda/{agenda}/kirim-ulang', [AgendaController::class, 'kirimUlang'])->whereNumber('agenda')->name('agenda.kirim-ulang');
         Route::post('/agenda/{agenda}/konfirmasi', [AgendaController::class, 'konfirmasi'])->whereNumber('agenda')->name('agenda.konfirmasi');
         Route::post('/agenda/{agenda}/notulensi', [AgendaController::class, 'simpanNotulensi'])->whereNumber('agenda')->name('agenda.notulensi');
@@ -225,12 +233,15 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/agenda/{agenda}/ekspor', [AgendaController::class, 'eksporKehadiran'])->whereNumber('agenda')->name('agenda.ekspor');
     });
 
-    // ---------------- ABSENSI & NILAI (INSTRUKTUR, ADMIN PA, ADMIN BPL) ----------------
-    Route::middleware('peran:instruktur,admin_pa,admin_bpl')->group(function () {
+    // ---------------- ABSENSI & NILAI (INSTRUKTUR, ADMIN PA, ADMIN BPL, KOMISARIAT) ----------------
+    Route::middleware('peran:instruktur,admin_pa,admin_bpl,komisariat')->group(function () {
         Route::get('/absensi-nilai', [AbsensiController::class, 'index'])->name('absensi.index');
         Route::post('/absensi-nilai/{agenda}/simpan', [AbsensiController::class, 'simpanVerifikasi'])->whereNumber('agenda')->name('absensi.simpan');
         Route::post('/absensi-nilai/{agenda}/ingatkan/{penerima}', [AbsensiController::class, 'ingatkanKader'])->whereNumber(['agenda', 'penerima'])->name('absensi.ingatkan');
         Route::post('/absensi-nilai/{agenda}/sahkan', [AbsensiController::class, 'sahkan'])->whereNumber('agenda')->name('absensi.sahkan');
+    });
+
+    Route::middleware('peran:instruktur,admin_pa,admin_bpl')->group(function () {
         Route::get('/peserta-lk1/{pengajuan}/ekspor', [PenilaianLk1Controller::class, 'eksporExcel'])->whereNumber('pengajuan')->name('peserta-lk1.ekspor');
     });
 

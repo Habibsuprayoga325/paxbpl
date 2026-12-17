@@ -9,9 +9,14 @@ class SuratMandat extends Model
 {
     protected $table = 'surat_mandat';
 
+    public const JENJANG_ADMIN_PA = ['LK II', 'LK III', 'LKK', 'LPP'];
+    public const JENJANG_ADMIN_BPL = ['SC'];
+    public const SEMUA_JENJANG = ['LK II', 'LK III', 'LKK', 'SC', 'LPP'];
+
     protected $fillable = [
         'kader_id',
         'jenjang',
+        'jenis_lpp',
         'penyelenggara',
         'tanggal_mulai',
         'tanggal_selesai',
@@ -21,6 +26,18 @@ class SuratMandat extends Model
         'diputus_oleh',
         'diputus_at',
     ];
+
+    public function labelJenjang(): string
+    {
+        return $this->jenjang === 'LPP' && $this->jenis_lpp
+            ? "LPP ({$this->jenis_lpp})"
+            : $this->jenjang;
+    }
+
+    public function adalahWewenangBpl(): bool
+    {
+        return $this->jenjang === 'SC';
+    }
 
     protected function casts(): array
     {

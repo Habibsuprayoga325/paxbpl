@@ -44,6 +44,8 @@ class AbsensiController extends Controller
                 $sub->where('pemateri_kader_id', $user->kader_id)
                     ->orWhere('pembuat_id', $user->id);
             });
+        } elseif ($peran === User::ROLE_KOMISARIAT) {
+            $query->where('pembuat_id', $user->id)->where('pembuat_role', User::ROLE_KOMISARIAT);
         } elseif (in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
             $query->where('pembuat_role', $peran)->whereNull('pemateri_kader_id');
         }
@@ -226,6 +228,7 @@ class AbsensiController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
         $boleh = ($peran === User::ROLE_INSTRUKTUR && ((int) $agenda->pemateri_kader_id === (int) $user->kader_id || (int) $agenda->pembuat_id === (int) $user->id))
+            || ($peran === User::ROLE_KOMISARIAT && (int) $agenda->pembuat_id === (int) $user->id && $agenda->pembuat_role === User::ROLE_KOMISARIAT)
             || (in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true) && $agenda->pembuat_role === $peran && $agenda->pemateri_kader_id === null);
 
         if (! $boleh) {

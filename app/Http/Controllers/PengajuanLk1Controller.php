@@ -664,11 +664,22 @@ class PengajuanLk1Controller extends Controller
             'screener_ids.required' => 'Pilih minimal 1 instruktur Screener.',
         ]);
 
-        $koordinator = Kader::with('akun')->where('is_instruktur', true)->where('instruktur_aktif', true)->findOrFail($val['koordinator_id']);
+        $koordinator = Kader::with('akun')->where('is_instruktur', true)->where('instruktur_aktif', true)->find($val['koordinator_id']);
+        if (! $koordinator) {
+            return back()->withInput()->withErrors(['koordinator_id' => 'Koordinator MoT harus dipilih dari instruktur BPL yang berstatus aktif.']);
+        }
+
         $anggotaIds = array_values(array_diff(array_unique(array_map('intval', $val['anggota_ids'] ?? [])), [$koordinator->id]));
-        $anggotaKader = Kader::with('akun')->whereIn('id', $anggotaIds)->where('is_instruktur', true)->get();
+        $anggotaKader = Kader::with('akun')->whereIn('id', $anggotaIds)->where('is_instruktur', true)->where('instruktur_aktif', true)->get();
+        if (count($anggotaIds) > 0 && $anggotaKader->count() !== count($anggotaIds)) {
+            return back()->withInput()->withErrors(['anggota_ids' => 'Seluruh Anggota MoT harus merupakan instruktur BPL yang berstatus aktif.']);
+        }
+
         $screenerIds = array_values(array_unique(array_map('intval', $val['screener_ids'])));
-        $screenerKader = Kader::with('akun')->whereIn('id', $screenerIds)->where('is_instruktur', true)->get();
+        $screenerKader = Kader::with('akun')->whereIn('id', $screenerIds)->where('is_instruktur', true)->where('instruktur_aktif', true)->get();
+        if ($screenerKader->isEmpty() || $screenerKader->count() !== count($screenerIds)) {
+            return back()->withInput()->withErrors(['screener_ids' => 'Seluruh Tim Screener harus merupakan instruktur BPL yang berstatus aktif.']);
+        }
 
         $motData = [
             'koordinator_id' => $koordinator->id,

@@ -85,7 +85,9 @@ class BackupController extends Controller
     }
 
     /**
-     * Pemulihan aman dari file cadangan JSON (memulihkan tabel master, profil, pengaturan, dan referensi data).
+     * Pemulihan penuh & aman dari file cadangan JSON:
+     * Memulihkan seluruh 17 tabel cadangan sesuai urutan ketergantungan Foreign Key,
+     * membersihkan referensi berkas/user yang tak ada di DB target, lalu menyinkronkan sequence PostgreSQL.
      */
     public function pulihkan(Request $request): RedirectResponse
     {
@@ -104,28 +106,67 @@ class BackupController extends Controller
             return back()->with('galat', 'Format file cadangan JSON tidak valid atau rusak.');
         }
 
+        $aktorId = (int) $request->user()->id;
         $dipulihkan = 0;
-        DB::transaction(function () use ($decoded, &$dipulihkan) {
-            $tabelAman = ['komisariat', 'jenis_pelatihan', 'materi', 'profil_bidang', 'pengaturan'];
-            foreach ($tabelAman as $tbl) {
+
+        DB::transaction(function () use ($decoded, $aktorId, &$dipulihkan) {
+            $berkasIds = array_flip(DB::table('berkas')->pluck('id')->all());
+            $userIds = array_flip(DB::table('users')->pluck('id')->all());
+
+            $kolomBerkas = ['foto_berkas_id', 'berkas_id', 'sk_kelulusan_berkas_id', 'berita_acara_berkas_id', 'lampiran_berkas_id', 'sk_berkas_id'];
+            $kolomUserNullable = ['diputus_oleh', 'oleh_user_id'];
+
+            foreach (self::TABEL_BACKUP as $tbl) {
                 $rows = $decoded['tabel'][$tbl] ?? [];
                 if (! is_array($rows)) {
                     continue;
                 }
+
+                $kolomTabel = array_flip(\Illuminate\Support\Facades\Schema::getColumnListing($tbl));
+
                 foreach ($rows as $row) {
                     if (! is_array($row)) {
                         continue;
                     }
+
+                    // Hanya sertakan kolom yang masih ada pada skema saat ini
+                    $clean = array_intersect_key($row, $kolomTabel);
+
+                    // Sanitasi referensi berkas & user agar pemulihan ke database baru tidak gagal FK
+                    foreach ($kolomBerkas as $kb) {
+                        if (array_key_exists($kb, $clean) && $clean[$kb] !== null && ! isset($berkasIds[$clean[$kb]])) {
+                            $clean[$kb] = null;
+                        }
+                    }
+                    foreach ($kolomUserNullable as $ku) {
+                        if (array_key_exists($ku, $clean) && $clean[$ku] !== null && ! isset($userIds[$clean[$ku]])) {
+                            $clean[$ku] = null;
+                        }
+                    }
+                    if ($tbl === 'agenda' && array_key_exists('pembuat_id', $clean) && ! isset($userIds[$clean['pembuat_id']])) {
+                        $clean['pembuat_id'] = $aktorId;
+                    }
+
                     $pk = match ($tbl) {
-                        'profil_bidang' => ['bidang' => $row['bidang'] ?? null],
-                        'pengaturan' => ['kunci' => $row['kunci'] ?? null],
-                        default => ['id' => $row['id'] ?? null],
+                        'profil_bidang' => ['bidang' => $clean['bidang'] ?? null],
+                        'pengaturan' => ['kunci' => $clean['kunci'] ?? null],
+                        'kader_spesialisasi' => ['kader_id' => $clean['kader_id'] ?? null, 'materi_id' => $clean['materi_id'] ?? null],
+                        default => ['id' => $clean['id'] ?? null],
                     };
                     if (in_array(null, $pk, true)) {
                         continue;
                     }
-                    DB::table($tbl)->updateOrInsert($pk, $row);
+
+                    DB::table($tbl)->updateOrInsert($pk, $clean);
                     $dipulihkan++;
+                }
+
+                // Sinkronkan sequence PostgreSQL setelah penyisipan ID eksplisit agar insert berikutnya tidak bentrok PK
+                if (DB::getDriverName() === 'pgsql' && isset($kolomTabel['id'])) {
+                    $maxId = DB::table($tbl)->max('id');
+                    if ($maxId !== null) {
+                        DB::statement("SELECT setval(pg_get_serial_sequence('{$tbl}', 'id'), ?, true)", [(int) $maxId]);
+                    }
                 }
             }
         });
@@ -133,6 +174,6 @@ class BackupController extends Controller
         $this->audit->catat($request, 'Memulihkan data dari cadangan JSON', "{$dipulihkan} baris diproses");
 
         return redirect()->route('backup.index')
-            ->with('sukses', "Pemulihan selesai: {$dipulihkan} baris data master & konfigurasi berhasil disinkronkan dari file cadangan.");
+            ->with('sukses', "Pemulihan selesai: {$dipulihkan} baris data dari seluruh tabel cadangan berhasil disinkronkan.");
     }
 }

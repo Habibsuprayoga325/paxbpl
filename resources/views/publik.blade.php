@@ -99,9 +99,14 @@
         </div>
     </section>
 
-    <main class="flex-1" x-data="{ modalDaftar: false, daftarPengajuanId: 0, daftarKomNama: '', tabJadwal: 'daftar' }">
+    <main class="flex-1" x-data="{
+        modalDaftar: {{ old('_form') === 'daftar_lk1' && ($errors->any() || session('galat_publik')) ? 'true' : 'false' }},
+        daftarPengajuanId: {{ (int) old('pengajuan_id', 0) }},
+        daftarKomNama: @js(old('_daftar_kom_nama', '')),
+        tabJadwal: 'daftar'
+    }">
         {{-- AGENDA KEGIATAN LK I & CEK STATUS PENDAFTARAN (ALUR C2b) --}}
-        <section id="agenda-lk1" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <section id="agenda-lk1" class="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12">
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
                 <div>
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-hmi-700">Pendaftaran Terbuka</p>
@@ -112,7 +117,7 @@
                 {{-- Cek Status Pendaftaran dengan NIM --}}
                 <form method="GET" action="{{ route('publik') }}#agenda-lk1" class="flex gap-2">
                     <input name="cek_nim" type="text" value="{{ $cekNim }}" placeholder="Cek status pakai NIM..."
-                           class="rounded-md border border-line-300 bg-white px-3 py-2 text-sm font-mono w-52">
+                           class="rounded-md border border-line-300 bg-white px-3 py-2 text-sm font-mono w-60 sm:w-64">
                     <button type="submit" class="px-3.5 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-xs font-semibold cursor-pointer">
                         Cek Status
                     </button>
@@ -181,7 +186,7 @@
         </section>
 
         {{-- JADWAL KEGIATAN PUBLIK (DAFTAR + KALENDER) --}}
-        <section id="jadwal-kegiatan" class="bg-white border-y border-line-200 py-12">
+        <section id="jadwal-kegiatan" class="scroll-mt-20 bg-white border-y border-line-200 py-12">
             <div class="max-w-6xl mx-auto px-4 sm:px-6">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                     <div>
@@ -246,7 +251,7 @@
         </section>
 
         {{-- SAMBUTAN --}}
-        <section id="sambutan" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <section id="sambutan" class="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12">
             <div class="bg-white border border-line-200 rounded-lg p-6 sm:p-9 grid md:grid-cols-12 gap-8 items-start">
                 <div class="md:col-span-4 md:border-r md:border-line-200 md:pr-6">
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-hmi-700">Sambutan Pengantar</p>
@@ -276,7 +281,7 @@
         </section>
 
         {{-- PROFIL & STRUKTUR PA & BPL --}}
-        <section id="profil" class="bg-white border-y border-line-200 py-12">
+        <section id="profil" class="scroll-mt-20 bg-white border-y border-line-200 py-12">
             <div class="max-w-6xl mx-auto px-4 sm:px-6">
                 <div class="max-w-2xl mb-8">
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-hmi-700">Profil Kelembagaan</p>
@@ -325,7 +330,7 @@
         </section>
 
         {{-- SURAT PERMOHONAN & KONTAK --}}
-        <section id="surat-permohonan" class="max-w-6xl mx-auto px-4 sm:px-6 py-12">
+        <section id="surat-permohonan" class="scroll-mt-20 max-w-6xl mx-auto px-4 sm:px-6 py-12">
             <div class="grid lg:grid-cols-12 gap-6">
                 <div class="lg:col-span-7 bg-white border border-line-200 rounded-lg p-6">
                     <p class="text-xs font-bold uppercase tracking-[0.12em] text-hmi-700">Layanan Persuratan</p>
@@ -335,15 +340,21 @@
                     @if(session('sukses_surat'))
                         <div class="mt-4 rounded-md bg-hmi-100 border border-hmi-200 text-hmi-900 px-3.5 py-2.5 text-sm font-medium">{{ session('sukses_surat') }}</div>
                     @endif
-
-                    <form method="POST" action="{{ route('publik.surat-permohonan') }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
-                        @csrf
-                        <div class="grid sm:grid-cols-2 gap-3">
-                            <div><label class="block text-xs font-semibold mb-1">Nama / Instansi Pengirim *</label><input name="dari" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                            <div><label class="block text-xs font-semibold mb-1">Kontak (No. WA / Email) *</label><input name="kontak" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    @if(old('_form') === 'surat_permohonan' && $errors->any())
+                        <div class="mt-4 rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3.5 py-2.5 text-xs space-y-0.5">
+                            @foreach($errors->all() as $err)<div>- {{ $err }}</div>@endforeach
                         </div>
-                        <div><label class="block text-xs font-semibold mb-1">Perihal Permohonan *</label><input name="perihal" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Isi Permohonan *</label><textarea name="isi" rows="3" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea></div>
+                    @endif
+
+                    <form id="form-surat-permohonan" method="POST" action="{{ route('publik.surat-permohonan') }}" enctype="multipart/form-data" class="mt-4 space-y-3.5" data-refresh-csrf="1">
+                        @csrf
+                        <input type="hidden" name="_form" value="surat_permohonan">
+                        <div class="grid sm:grid-cols-2 gap-3">
+                            <div><label class="block text-xs font-semibold mb-1">Nama / Instansi Pengirim *</label><input name="dari" type="text" required value="{{ old('_form') === 'surat_permohonan' ? old('dari') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                            <div><label class="block text-xs font-semibold mb-1">Kontak (No. WA / Email) *</label><input name="kontak" type="text" required value="{{ old('_form') === 'surat_permohonan' ? old('kontak') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                        </div>
+                        <div><label class="block text-xs font-semibold mb-1">Perihal Permohonan *</label><input name="perihal" type="text" required value="{{ old('_form') === 'surat_permohonan' ? old('perihal') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Isi Permohonan *</label><textarea name="isi" rows="3" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('_form') === 'surat_permohonan' ? old('isi') : '' }}</textarea></div>
                         <div><label class="block text-xs font-semibold mb-1">Lampiran Surat PDF (Opsional, maks. 5 MB)</label><input name="berkas" type="file" accept="application/pdf,.pdf" class="w-full text-xs text-ink-600"></div>
                         <button type="submit" class="px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">Kirim Permohonan</button>
                     </form>
@@ -370,24 +381,32 @@
                 <h2 class="text-lg font-bold text-ink-950">Formulir Pendaftaran LK I</h2>
                 <p class="text-xs text-ink-600 mt-0.5" x-text="'Pelaksana: ' + daftarKomNama"></p>
 
-                <form method="POST" action="{{ route('publik.daftar-lk1') }}" class="mt-4 grid sm:grid-cols-2 gap-3">
+                @if(old('_form') === 'daftar_lk1' && $errors->any())
+                    <div class="mt-3 rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3.5 py-2.5 text-xs space-y-0.5">
+                        @foreach($errors->all() as $err)<div>- {{ $err }}</div>@endforeach
+                    </div>
+                @endif
+
+                <form id="form-daftar-lk1" method="POST" action="{{ route('publik.daftar-lk1') }}" class="mt-4 grid sm:grid-cols-2 gap-3" data-refresh-csrf="1">
                     @csrf
+                    <input type="hidden" name="_form" value="daftar_lk1">
+                    <input type="hidden" name="_daftar_kom_nama" :value="daftarKomNama">
                     <input type="hidden" name="pengajuan_id" :value="daftarPengajuanId">
-                    <div><label class="block text-xs font-semibold mb-1">Nama Lengkap *</label><input name="nama" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                    <div><label class="block text-xs font-semibold mb-1">NIM *</label><input name="nim" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono"></div>
+                    <div><label class="block text-xs font-semibold mb-1">Nama Lengkap *</label><input name="nama" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('nama') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold mb-1">NIM *</label><input name="nim" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('nim') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono"></div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Jenis Kelamin *</label>
                         <select name="jenis_kelamin" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
-                            <option value="L">Laki-laki</option>
-                            <option value="P">Perempuan</option>
+                            <option value="L" @selected(old('jenis_kelamin') === 'L')>Laki-laki</option>
+                            <option value="P" @selected(old('jenis_kelamin') === 'P')>Perempuan</option>
                         </select>
                     </div>
-                    <div><label class="block text-xs font-semibold mb-1">No. HP / WhatsApp *</label><input name="hp" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                    <div><label class="block text-xs font-semibold mb-1">Kampus *</label><input name="kampus" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                    <div><label class="block text-xs font-semibold mb-1">Fakultas *</label><input name="fakultas" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                    <div><label class="block text-xs font-semibold mb-1">Program Studi / Jurusan *</label><input name="jurusan" type="text" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                    <div><label class="block text-xs font-semibold mb-1">Semester *</label><input name="semester" type="number" min="1" max="14" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono"></div>
-                    <div class="sm:col-span-2"><label class="block text-xs font-semibold mb-1">Alamat Domisili *</label><textarea name="alamat" rows="2" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea></div>
+                    <div><label class="block text-xs font-semibold mb-1">No. HP / WhatsApp *</label><input name="hp" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('hp') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold mb-1">Kampus *</label><input name="kampus" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('kampus') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold mb-1">Fakultas *</label><input name="fakultas" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('fakultas') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold mb-1">Program Studi / Jurusan *</label><input name="jurusan" type="text" required value="{{ old('_form') === 'daftar_lk1' ? old('jurusan') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    <div><label class="block text-xs font-semibold mb-1">Semester *</label><input name="semester" type="number" min="1" max="14" required value="{{ old('_form') === 'daftar_lk1' ? old('semester') : '' }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono"></div>
+                    <div class="sm:col-span-2"><label class="block text-xs font-semibold mb-1">Alamat Domisili *</label><textarea name="alamat" rows="2" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('_form') === 'daftar_lk1' ? old('alamat') : '' }}</textarea></div>
                     <div class="sm:col-span-2 flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalDaftar = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
                         <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Kirim Pendaftaran</button>
@@ -396,6 +415,37 @@
             </div>
         </div>
     </main>
+
+    {{-- Sinkronisasi CSRF otomatis agar form publik tidak terkena 419 Page Expired saat tab lain login/logout atau idle lama --}}
+    <script>
+        (function () {
+            async function segarkanCsrf() {
+                try {
+                    const res = await fetch('{{ route('csrf.token') }}', { credentials: 'same-origin', cache: 'no-store' });
+                    if (!res.ok) return null;
+                    const data = await res.json();
+                    if (data && data.token) {
+                        document.querySelectorAll('form[data-refresh-csrf] input[name="_token"]').forEach((el) => {
+                            el.value = data.token;
+                        });
+                        return data.token;
+                    }
+                } catch (_) {}
+                return null;
+            }
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) segarkanCsrf(); });
+            window.addEventListener('focus', segarkanCsrf);
+            document.querySelectorAll('form[data-refresh-csrf]').forEach((form) => {
+                form.addEventListener('submit', async (e) => {
+                    if (form.dataset.csrfRefreshed === '1') return;
+                    e.preventDefault();
+                    await segarkanCsrf();
+                    form.dataset.csrfRefreshed = '1';
+                    form.submit();
+                });
+            });
+        })();
+    </script>
 
     {{-- Footer Datar Institusional --}}
     <footer class="bg-hmi-900 text-white/80 py-7 border-t border-hmi-950">

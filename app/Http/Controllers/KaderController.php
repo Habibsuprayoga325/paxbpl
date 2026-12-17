@@ -258,9 +258,9 @@ class KaderController extends Controller
             $kader->delete();
         });
 
-        // Hapus file fisik setelah transaksi DB sukses agar tidak ada orphan file
+        // Hapus file fisik setelah transaksi DB sukses hanya jika tidak dipakai entitas lain (aman untuk SK Kelulusan kolektif)
         foreach ($berkasHapus as $berkas) {
-            $this->berkasService->hapus($berkas);
+            $this->berkasService->hapusJikaTidakDipakai($berkas);
         }
 
         $this->audit->catat($request, 'Menghapus data kader', "{$nama} (NIM: {$nim})");

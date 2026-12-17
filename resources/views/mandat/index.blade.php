@@ -8,9 +8,9 @@
             <h1 class="text-xl font-bold text-ink-950 tracking-tight">Surat Mandat Training</h1>
             <p class="text-sm text-ink-600 mt-0.5">
                 @if(in_array($peran, ['kader', 'instruktur'], true))
-                    Ajukan surat mandat untuk Latihan Kader II (diproses Admin PA) atau Senior Course (diproses Admin BPL).
+                    Ajukan surat mandat untuk LK II, LK III, LKK (khusus Kohati), LPP (diproses Admin PA) atau Senior Course / SC (diproses Admin BPL).
                 @else
-                    Riwayat surat mandat {{ $peran === 'admin_bpl' ? 'SC' : 'LK II' }}. Permohonan baru yang menunggu verifikasi diproses melalui menu Tugas.
+                    Riwayat surat mandat {{ $peran === 'admin_bpl' ? 'Senior Course (SC)' : 'LK II, LK III, LKK, dan LPP' }}. Permohonan baru diproses melalui menu Tugas.
                 @endif
             </p>
         </div>
@@ -23,25 +23,58 @@
 
     <div class="grid lg:grid-cols-12 gap-6">
         @if(in_array($peran, ['kader', 'instruktur'], true))
-            <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit">
+            @php
+                $rekomendasiJenjang = old('jenjang');
+                if (! $rekomendasiJenjang) {
+                    if (in_array('LK II', $jenjangDimiliki, true) && ! in_array('LK III', $jenjangDimiliki, true)) {
+                        $rekomendasiJenjang = 'LK III';
+                    } else {
+                        $rekomendasiJenjang = 'LK II';
+                    }
+                }
+            @endphp
+            <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit"
+                 x-data="{ jenjang: @js($rekomendasiJenjang) }">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700 mb-3">Ajukan Permohonan Baru</h2>
+
+                @if(count($jenjangDimiliki) > 0)
+                    <div class="mb-3.5 px-3 py-2 rounded-md bg-canvas border border-line-200 text-xs text-ink-600">
+                        Jenjang tercatat Anda: <strong class="text-ink-950">{{ implode(', ', $jenjangDimiliki) }}</strong>
+                    </div>
+                @endif
+
                 <form method="POST" action="{{ route('mandat.store') }}" class="space-y-3.5">
                     @csrf
                     <div>
                         <label class="block text-xs font-semibold text-ink-800 mb-1">Jenjang Pelatihan *</label>
-                        <select name="jenjang" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <select name="jenjang" x-model="jenjang" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                             <option value="LK II">LK II (Intermediate Training — ke Admin PA)</option>
+                            <option value="LK III">LK III (Advance Training — ke Admin PA)</option>
+                            @if($bolehLkk)
+                                <option value="LKK">LKK (Latihan Khusus Kohati — ke Admin PA)</option>
+                            @endif
                             <option value="SC">SC (Senior Course — ke Admin BPL)</option>
+                            <option value="LPP">LPP (Lembaga Pengembangan Profesi — ke Admin PA)</option>
                         </select>
                     </div>
+
+                    <div x-show="jenjang === 'LPP'" x-cloak>
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">Jenis / Lembaga LPP *</label>
+                        <input name="jenis_lpp" type="text" value="{{ old('jenis_lpp') }}" :required="jenjang === 'LPP'"
+                               placeholder="contoh: LAPMI, LKBH, Lembaga Kesehatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                    </div>
+
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Cabang Penyelenggara *</label>
-                        <input name="penyelenggara" type="text" required placeholder="contoh: HMI Cabang Bogor" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">Cabang / Badko Penyelenggara *</label>
+                        <input name="penyelenggara" type="text" required value="{{ old('penyelenggara') }}"
+                               placeholder="contoh: HMI Cabang Bogor / Badko Jabodetabeka-Banten" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                     </div>
+
                     <div class="grid grid-cols-2 gap-2.5">
-                        <div><label class="block text-xs font-semibold mb-1">Tanggal Mulai *</label><input name="tanggal_mulai" type="date" required class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Tanggal Selesai *</label><input name="tanggal_selesai" type="date" required class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Tanggal Mulai *</label><input name="tanggal_mulai" type="date" required value="{{ old('tanggal_mulai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Tanggal Selesai *</label><input name="tanggal_selesai" type="date" required value="{{ old('tanggal_selesai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
                     </div>
+
                     <button type="submit" class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
                         Kirim Permohonan Mandat
                     </button>
@@ -73,7 +106,9 @@
                                     </td>
                                 @endif
                                 <td class="px-4 py-3">
-                                    <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $m->jenjang === 'SC' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-hmi-50 border-hmi-200 text-hmi-800' }}">{{ $m->jenjang }}</span>
+                                    <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $m->jenjang === 'SC' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-hmi-50 border-hmi-200 text-hmi-800' }}">
+                                        {{ $m->labelJenjang() }}
+                                    </span>
                                     <div class="font-medium text-ink-950 mt-1">{{ $m->penyelenggara }}</div>
                                 </td>
                                 <td class="px-4 py-3 font-mono text-xs text-ink-600 whitespace-nowrap">

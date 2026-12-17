@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Models\Berkas;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 /**
  * Layanan manajemen berkas privat (PDF & gambar) untuk VPS dan cloud object storage (S3/R2).
@@ -87,6 +89,20 @@ class BerkasService
             ]);
         }
 
+        // Validasi struktur OOXML: dokumen .docx asli wajib berisi word/document.xml (bukan ZIP/XLSX sembarangan)
+        $zip = new ZipArchive;
+        $buka = $file->getRealPath() ? $zip->open($file->getRealPath()) : false;
+        $punyaDocumentXml = false;
+        if ($buka === true) {
+            $punyaDocumentXml = $zip->locateName('word/document.xml') !== false;
+            $zip->close();
+        }
+        if (! $punyaDocumentXml) {
+            throw ValidationException::withMessages([
+                $field => 'File bukan dokumen Microsoft Word (.docx) yang valid (tidak ditemukan struktur word/document.xml).',
+            ]);
+        }
+
         return $this->simpanKeStorage(
             $file,
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -126,6 +142,32 @@ class BerkasService
         }
 
         $berkas->delete();
+    }
+
+    /**
+     * Hapus berkas hanya jika tidak lagi direferensikan oleh entitas lain (penting untuk PDF kolektif seperti SK Kelulusan LK I).
+     */
+    public function hapusJikaTidakDipakai(?Berkas $berkas): void
+    {
+        if (! $berkas) {
+            return;
+        }
+
+        $id = $berkas->id;
+        $masihDipakai = DB::table('sertifikat')->where('berkas_id', $id)->exists()
+            || DB::table('pengajuan_lk1')->where('sk_kelulusan_berkas_id', $id)->orWhere('berita_acara_berkas_id', $id)->exists()
+            || DB::table('dokumen_tahap')->where('berkas_id', $id)->exists()
+            || DB::table('sk_lk1')->where('pdf_berkas_id', $id)->orWhere('docx_berkas_id', $id)->exists()
+            || DB::table('agenda')->where('lampiran_berkas_id', $id)->orWhere('berita_acara_berkas_id', $id)->exists()
+            || DB::table('surat_mandat')->where('berkas_id', $id)->exists()
+            || DB::table('riwayat_pengelolaan')->where('sk_berkas_id', $id)->exists()
+            || DB::table('surat_masuk')->where('berkas_id', $id)->exists()
+            || DB::table('kader')->where('foto_berkas_id', $id)->exists()
+            || DB::table('pengurus')->where('foto_berkas_id', $id)->exists();
+
+        if (! $masihDipakai) {
+            $this->hapus($berkas);
+        }
     }
 
     public function responStream(Berkas $berkas, bool $download = false, ?string $namaUnduh = null): StreamedResponse

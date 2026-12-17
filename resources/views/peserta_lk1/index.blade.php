@@ -13,7 +13,18 @@
             </p>
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            @if($daftarPengajuan->count() > 1)
+                <form method="GET" action="{{ route('peserta-lk1.index') }}" class="flex items-center">
+                    <select name="pengajuan_id" onchange="this.form.submit()" class="rounded-md border border-line-300 bg-white px-3 py-2 text-xs font-semibold text-ink-800">
+                        @foreach($daftarPengajuan as $dp)
+                            <option value="{{ $dp->id }}" @selected($dp->id === $pengajuan->id)>
+                                LK I: {{ $dp->komisariat?->namaSingkat() }} ({{ $dp->tanggal_mulai?->format('d/m/Y') ?? '#' . $dp->id }})
+                            </option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
             <a href="{{ route('peserta-lk1.ekspor', $pengajuan) }}"
                class="px-3.5 py-2 rounded-md bg-white hover:bg-canvas border border-line-300 text-ink-800 text-xs sm:text-sm font-semibold">
                 Unduh Data Peserta (.xlsx)
@@ -146,4 +157,20 @@
             </div>
         @endforelse
     </div>
+
+    {{-- Pengaman Flowchart C5: peringatan pop-up jika keluar halaman sebelum menyimpan perubahan nilai --}}
+    <script>
+        (function () {
+            let adaPerubahan = false;
+            document.querySelectorAll('form[action*="/peserta-lk1/nilai/"]').forEach((form) => {
+                form.addEventListener('input', () => { adaPerubahan = true; });
+                form.addEventListener('submit', () => { adaPerubahan = false; });
+            });
+            window.addEventListener('beforeunload', (e) => {
+                if (!adaPerubahan) return;
+                e.preventDefault();
+                e.returnValue = '';
+            });
+        })();
+    </script>
 @endsection

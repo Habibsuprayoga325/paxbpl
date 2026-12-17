@@ -122,13 +122,17 @@ class AkunController extends Controller
         $rules = [
             'nama' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
+            'password_baru' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+            'wajib_ganti_sandi' => ['nullable', 'boolean'],
         ];
 
         if ($adalahAdmin) {
             $rules['role'] = ['required', Rule::in($peranAdmin)];
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'password_baru.min' => 'Kata sandi baru minimal 8 karakter dan harus mengandung huruf serta angka.',
+        ]);
 
         if ($adalahAdmin && $user->role === User::ROLE_SUPER_ADMIN && $data['role'] !== User::ROLE_SUPER_ADMIN) {
             $jumlahSuperAdmin = User::where('role', User::ROLE_SUPER_ADMIN)->where('aktif', true)->count();
@@ -141,6 +145,14 @@ class AkunController extends Controller
         $user->nama = trim($data['nama']);
         $user->email = ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null;
 
+        $sandiDiubah = false;
+        if (! empty($data['password_baru'])) {
+            $user->password = (string) $data['password_baru'];
+            $user->wajib_ganti_sandi = $request->boolean('wajib_ganti_sandi');
+            $user->session_version = ((int) $user->session_version) + 1;
+            $sandiDiubah = true;
+        }
+
         if ($adalahAdmin && isset($data['role']) && $data['role'] !== $peranLama) {
             $user->role = $data['role'];
             $user->session_version = ((int) $user->session_version) + 1;
@@ -148,9 +160,20 @@ class AkunController extends Controller
 
         $user->save();
 
-        $this->audit->catat($request, 'Mengubah data akun', "{$user->username} ({$user->nama}) — ".User::labelPeran($user->role));
+        // Jika Super Admin mengubah sandinya sendiri, perbarui session_version lokal agar tidak ikut ter-logout
+        if ($sandiDiubah && (int) $user->id === (int) $request->user()->id) {
+            $request->session()->put('session_version', (int) $user->session_version);
+        }
 
-        return redirect()->route('akun.index')->with('sukses', "Data akun {$user->username} berhasil diperbarui.");
+        $detail = "{$user->username} ({$user->nama}) — ".User::labelPeran($user->role).($sandiDiubah ? ' [kata sandi diperbarui]' : '');
+        $this->audit->catat($request, 'Mengubah data akun', $detail);
+
+        $pesan = "Data akun {$user->username} berhasil diperbarui.";
+        if ($sandiDiubah) {
+            $pesan .= ' Kata sandi baru telah disimpan dan sesi perangkat lain diputus.';
+        }
+
+        return redirect()->route('akun.index')->with('sukses', $pesan);
     }
 
     public function toggleAktif(Request $request, User $user): RedirectResponse

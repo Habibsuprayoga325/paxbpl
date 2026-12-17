@@ -26,7 +26,7 @@ class SuratMandatController extends Controller
     public function index(Request $request): View
     {
         /** @var User $user */
-        $user = $request->user();
+        $user = $request->user()->loadMissing('kader.sertifikat');
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
         $query = SuratMandat::with(['kader.komisariat', 'berkas', 'pemutus'])
@@ -35,17 +35,21 @@ class SuratMandatController extends Controller
         if (in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true)) {
             $query->where('kader_id', $user->kader_id);
         } elseif ($peran === User::ROLE_ADMIN_PA) {
-            $query->where('jenjang', 'LK II');
+            $query->whereIn('jenjang', SuratMandat::JENJANG_ADMIN_PA);
         } elseif ($peran === User::ROLE_ADMIN_BPL) {
-            $query->where('jenjang', 'SC');
+            $query->whereIn('jenjang', SuratMandat::JENJANG_ADMIN_BPL);
         }
 
         $mandatList = $query->paginate(20);
         $menungguCount = $peran === User::ROLE_ADMIN_PA
-            ? SuratMandat::where('jenjang', 'LK II')->where('status', 'menunggu')->count()
-            : ($peran === User::ROLE_ADMIN_BPL ? SuratMandat::where('jenjang', 'SC')->where('status', 'menunggu')->count() : 0);
+            ? SuratMandat::whereIn('jenjang', SuratMandat::JENJANG_ADMIN_PA)->where('status', 'menunggu')->count()
+            : ($peran === User::ROLE_ADMIN_BPL ? SuratMandat::whereIn('jenjang', SuratMandat::JENJANG_ADMIN_BPL)->where('status', 'menunggu')->count() : 0);
 
-        return view('mandat.index', compact('peran', 'mandatList', 'menungguCount'));
+        $kader = $user->kader;
+        $jenjangDimiliki = $kader ? $kader->jenjangUnik() : [];
+        $bolehLkk = $kader?->jenis_kelamin === 'P';
+
+        return view('mandat.index', compact('peran', 'mandatList', 'menungguCount', 'kader', 'jenjangDimiliki', 'bolehLkk'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -57,34 +61,44 @@ class SuratMandatController extends Controller
         }
 
         $val = $request->validate([
-            'jenjang' => ['required', Rule::in(['LK II', 'SC'])],
+            'jenjang' => ['required', Rule::in(SuratMandat::SEMUA_JENJANG)],
+            'jenis_lpp' => ['nullable', 'required_if:jenjang,LPP', 'string', 'max:120'],
             'penyelenggara' => ['required', 'string', 'max:160'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
+        ], [
+            'jenis_lpp.required_if' => 'Sebutkan lembaga / jenis LPP yang dituju (mis. LAPMI, LKBH, Lembaga Kesehatan).',
         ]);
+
+        if ($val['jenjang'] === 'LKK' && $user->kader->jenis_kelamin !== 'P') {
+            return back()->withInput()->withErrors([
+                'jenjang' => 'Surat mandat LKK (Latihan Khusus Kohati) hanya dapat diajukan oleh kader perempuan.',
+            ]);
+        }
 
         $mandat = SuratMandat::create([
             'kader_id' => $user->kader_id,
             'jenjang' => $val['jenjang'],
+            'jenis_lpp' => $val['jenjang'] === 'LPP' ? trim((string) $val['jenis_lpp']) : null,
             'penyelenggara' => trim($val['penyelenggara']),
             'tanggal_mulai' => $val['tanggal_mulai'],
             'tanggal_selesai' => $val['tanggal_selesai'],
             'status' => 'menunggu',
         ]);
 
-        $tujuanRole = $val['jenjang'] === 'SC' ? User::ROLE_ADMIN_BPL : User::ROLE_ADMIN_PA;
+        $tujuanRole = $mandat->adalahWewenangBpl() ? User::ROLE_ADMIN_BPL : User::ROLE_ADMIN_PA;
         $this->notifikasi->kirimKePeran(
             $tujuanRole,
-            "Permohonan Surat Mandat {$mandat->jenjang} dari {$user->kader->nama} ({$mandat->penyelenggara}) menunggu verifikasi di menu Tugas.",
+            "Permohonan Surat Mandat {$mandat->labelJenjang()} dari {$user->kader->nama} ({$mandat->penyelenggara}) menunggu verifikasi di menu Tugas.",
             '/tugas'
         );
-        $this->audit->catat($request, "Mengajukan surat mandat {$mandat->jenjang}", $mandat->penyelenggara);
+        $this->audit->catat($request, "Mengajukan surat mandat {$mandat->labelJenjang()}", $mandat->penyelenggara);
 
-        return redirect()->route('mandat.index')->with('sukses', "Permohonan surat mandat {$mandat->jenjang} berhasil dikirim ke ".User::labelPeran($tujuanRole).'.');
+        return redirect()->route('mandat.index')->with('sukses', "Permohonan surat mandat {$mandat->labelJenjang()} berhasil dikirim ke ".User::labelPeran($tujuanRole).'.');
     }
 
     /**
-     * Admin PA (LK II) / Admin BPL (SC) memutuskan permohonan dari menu Tugas.
+     * Admin PA (LK II, LK III, LKK, LPP) / Admin BPL (SC) memutuskan permohonan dari menu Tugas.
      */
     public function putuskan(Request $request, SuratMandat $mandat): RedirectResponse
     {
@@ -92,11 +106,15 @@ class SuratMandatController extends Controller
         $user = $request->user();
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
-        $boleh = ($peran === User::ROLE_ADMIN_PA && $mandat->jenjang === 'LK II')
-            || ($peran === User::ROLE_ADMIN_BPL && $mandat->jenjang === 'SC');
+        $boleh = ($peran === User::ROLE_ADMIN_PA && ! $mandat->adalahWewenangBpl())
+            || ($peran === User::ROLE_ADMIN_BPL && $mandat->adalahWewenangBpl());
 
         if (! $boleh) {
             abort(403, 'Anda tidak berwenang memproses surat mandat untuk jenjang ini.');
+        }
+
+        if ($mandat->status !== 'menunggu') {
+            return back()->with('galat', 'Permohonan surat mandat ini sudah diputus sebelumnya dan bersifat final.');
         }
 
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
@@ -125,13 +143,13 @@ class SuratMandatController extends Controller
         $mandat->load('kader.akun');
         if ($mandat->kader?->akun) {
             $pesan = $val['keputusan'] === 'disetujui'
-                ? "Permohonan Surat Mandat {$mandat->jenjang} ({$mandat->penyelenggara}) disetujui. File PDF sudah dapat diunduh."
-                : "Permohonan Surat Mandat {$mandat->jenjang} ({$mandat->penyelenggara}) ditolak. Alasan: {$mandat->alasan_tolak}";
+                ? "Permohonan Surat Mandat {$mandat->labelJenjang()} ({$mandat->penyelenggara}) disetujui. File PDF sudah dapat diunduh."
+                : "Permohonan Surat Mandat {$mandat->labelJenjang()} ({$mandat->penyelenggara}) ditolak. Alasan: {$mandat->alasan_tolak}";
             $this->notifikasi->kirimKeUser($mandat->kader->akun->id, $pesan, '/surat-mandat');
         }
 
-        $this->audit->catat($request, "Memutus surat mandat {$mandat->jenjang} ({$val['keputusan']})", $mandat->kader?->nama);
+        $this->audit->catat($request, "Memutus surat mandat {$mandat->labelJenjang()} ({$val['keputusan']})", $mandat->kader?->nama);
 
-        return redirect()->route('tugas.index')->with('sukses', "Surat mandat {$mandat->jenjang} milik {$mandat->kader?->nama} berhasil diproses.");
+        return redirect()->route('tugas.index')->with('sukses', "Surat mandat {$mandat->labelJenjang()} milik {$mandat->kader?->nama} berhasil diproses.");
     }
 }

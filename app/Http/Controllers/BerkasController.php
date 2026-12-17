@@ -151,10 +151,16 @@ class BerkasController extends Controller
             return false;
         }
 
-        // 2. Surat Mandat Training
+        // 2. Surat Mandat Training (dipisah sesuai wewenang: SC -> Admin BPL, LK II–LPP -> Admin PA)
         $mandat = SuratMandat::where('berkas_id', $berkas->id)->first();
         if ($mandat) {
-            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+            if ($peran === User::ROLE_SUPER_ADMIN) {
+                return true;
+            }
+            if ($peran === User::ROLE_ADMIN_BPL && $mandat->adalahWewenangBpl()) {
+                return true;
+            }
+            if ($peran === User::ROLE_ADMIN_PA && ! $mandat->adalahWewenangBpl()) {
                 return true;
             }
 
@@ -177,11 +183,21 @@ class BerkasController extends Controller
             ->orWhere('berita_acara_berkas_id', $berkas->id)
             ->first();
         if ($agenda) {
-            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+            if ($peran === User::ROLE_SUPER_ADMIN || (int) $agenda->pembuat_id === (int) $user->id) {
                 return true;
             }
-            if ((int) $agenda->pembuat_id === (int) $user->id) {
-                return true;
+            // Rapat Harian bersifat internal per bidang (PA vs BPL), tidak boleh bocor lintas admin
+            if ($agenda->jenis === Agenda::JENIS_RAPAT_HARIAN) {
+                if ($peran === $agenda->pembuat_role) {
+                    return true;
+                }
+            } else {
+                if ($peran === User::ROLE_ADMIN_PA && $agenda->pembuat_role === User::ROLE_ADMIN_PA) {
+                    return true;
+                }
+                if ($peran === User::ROLE_ADMIN_BPL && in_array($agenda->pembuat_role, [User::ROLE_ADMIN_BPL, User::ROLE_INSTRUKTUR], true)) {
+                    return true;
+                }
             }
             if ($user->kader_id && ((int) $agenda->pemateri_kader_id === (int) $user->kader_id || $agenda->penerima()->where('kader_id', $user->kader_id)->exists())) {
                 return true;

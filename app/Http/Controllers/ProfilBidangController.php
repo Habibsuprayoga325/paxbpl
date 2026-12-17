@@ -104,7 +104,17 @@ class ProfilBidangController extends Controller
             'foto' => ['nullable', 'file', "max:{$maxKb}"],
         ]);
 
-        if (empty($val['kader_id']) && empty($val['nama'])) {
+        // Sesuai Flowchart: Struktur kepengurusan BPL wajib diambil dari data instruktur
+        if ($bidang === 'bpl') {
+            if (empty($val['kader_id'])) {
+                return back()->withInput()->withErrors(['kader_id' => 'Pengurus BPL wajib dipilih dari data instruktur yang terdaftar.']);
+            }
+            $adalahInstruktur = Kader::where('id', $val['kader_id'])->where('is_instruktur', true)->exists();
+            if (! $adalahInstruktur) {
+                return back()->withInput()->withErrors(['kader_id' => 'Kader yang dipilih belum berstatus instruktur BPL.']);
+            }
+            $val['nama'] = null;
+        } elseif (empty($val['kader_id']) && empty($val['nama'])) {
             return back()->with('galat', 'Pilih kader/instruktur atau isi nama pengurus secara manual.');
         }
 

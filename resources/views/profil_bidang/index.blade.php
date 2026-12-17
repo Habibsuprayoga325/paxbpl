@@ -69,18 +69,25 @@
                         </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Pilih dari {{ $bidang === 'bpl' ? 'Data Instruktur' : 'Data Kader' }}</label>
-                        <select name="kader_id" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
-                            <option value="">-- Atau ketik nama manual di bawah --</option>
+                        <label class="block text-xs font-semibold mb-1">
+                            Pilih dari {{ $bidang === 'bpl' ? 'Data Instruktur *' : 'Data Kader' }}
+                        </label>
+                        <select name="kader_id" @required($bidang === 'bpl') class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                            <option value="">{{ $bidang === 'bpl' ? '-- Pilih Instruktur BPL --' : '-- Atau ketik nama manual di bawah --' }}</option>
                             @foreach($kandidat as $k)
-                                <option value="{{ $k->id }}">{{ $k->nama }}</option>
+                                <option value="{{ $k->id }}" @selected((int) old('kader_id') === (int) $k->id)>{{ $k->nama }}</option>
                             @endforeach
                         </select>
+                        @if($bidang === 'bpl')
+                            <p class="text-[11px] text-ink-500 mt-1">Sesuai Flowchart, pengurus BPL wajib diambil dari data instruktur yang terdaftar.</p>
+                        @endif
                     </div>
-                    <div>
-                        <label class="block text-xs font-semibold mb-1">Nama Manual (jika tidak memilih dari daftar)</label>
-                        <input name="nama" type="text" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
-                    </div>
+                    @if($bidang !== 'bpl')
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Nama Manual (jika tidak memilih dari daftar)</label>
+                            <input name="nama" type="text" value="{{ old('nama') }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        </div>
+                    @endif
                     <div>
                         <label class="block text-xs font-semibold mb-1">Foto Profil Pengurus (Opsional, maks. 5 MB)</label>
                         <input name="foto" type="file" accept=".jpg,.jpeg,.png,.webp" class="w-full text-xs text-ink-600">

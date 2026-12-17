@@ -32,8 +32,14 @@ class TugasController extends Controller
                 ->orderBy('updated_at')
                 ->get();
 
-            $mandatLk2 = SuratMandat::with(['kader.komisariat'])
-                ->where('jenjang', 'LK II')
+            // Pengaman Rakor I & II (Flowchart C2): Rakor yang sudah disetujui dapat ditandai tidak terlaksana oleh Admin PA
+            $rakorBerjalan = PengajuanLk1::with('komisariat')
+                ->whereIn('status', [PengajuanLk1::STATUS_RAKOR1_DISETUJUI, PengajuanLk1::STATUS_RAKOR2_DISETUJUI])
+                ->orderBy('updated_at')
+                ->get();
+
+            $mandatPa = SuratMandat::with(['kader.komisariat'])
+                ->whereIn('jenjang', SuratMandat::JENJANG_ADMIN_PA)
                 ->where('status', 'menunggu')
                 ->orderBy('created_at')
                 ->get();
@@ -44,7 +50,7 @@ class TugasController extends Controller
 
             $ringkasan = $this->tugasService->ringkasan(User::ROLE_ADMIN_PA);
 
-            return view('tugas.index', compact('peran', 'ringkasan', 'pengajuanLk1', 'mandatLk2', 'absensiAgenda'));
+            return view('tugas.index', compact('peran', 'ringkasan', 'pengajuanLk1', 'rakorBerjalan', 'mandatPa', 'absensiAgenda'));
         }
 
         // Admin BPL

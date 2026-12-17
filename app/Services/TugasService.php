@@ -20,14 +20,14 @@ class TugasService
     {
         if ($peran === User::ROLE_ADMIN_PA) {
             $lk1 = PengajuanLk1::whereIn('status', PengajuanLk1::statusMenungguAdminPa())->count();
-            $mandat = SuratMandat::where('jenjang', 'LK II')->where('status', 'menunggu')->count();
+            $mandat = SuratMandat::whereIn('jenjang', SuratMandat::JENJANG_ADMIN_PA)->where('status', 'menunggu')->count();
             $absensi = $this->agendaAbsensiAdminQuery(User::ROLE_ADMIN_PA)->count();
 
             return [
                 'total' => $lk1 + $mandat + $absensi,
                 'kelompok' => [
                     'Tahapan LK I' => $lk1,
-                    'Surat mandat LK II' => $mandat,
+                    'Surat mandat (LK II–LPP)' => $mandat,
                     'Absensi Follow Up / Upgrading' => $absensi,
                 ],
             ];

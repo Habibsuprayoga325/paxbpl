@@ -246,7 +246,7 @@ class PenilaianLk1Controller extends Controller
         });
 
         if ($berkasLama && $berkasLama->id !== $berkasBaru->id) {
-            $this->berkasService->hapus($berkasLama);
+            $this->berkasService->hapusJikaTidakDipakai($berkasLama);
         }
 
         $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';

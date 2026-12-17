@@ -15,17 +15,17 @@
         </span>
     </div>
 
-    {{-- Ringkasan per kelompok --}}
-    <div class="bg-white border border-line-200 rounded-lg grid sm:grid-cols-3 lg:grid-cols-{{ max(3, count($ringkasan['kelompok'])) }} divide-y sm:divide-y-0 sm:divide-x divide-line-200 mb-6">
+    {{-- Ringkasan per kelompok (kelas statis eksplisit agar terkompilasi penuh oleh Tailwind v4 tanpa garis gantung) --}}
+    <div class="grid grid-cols-1 {{ $peran === 'admin_bpl' ? 'sm:grid-cols-2 lg:grid-cols-5' : 'sm:grid-cols-3' }} gap-3 mb-6">
         @foreach($ringkasan['kelompok'] as $label => $jml)
-            <div class="p-4">
+            <div class="bg-white border border-line-200 rounded-lg p-4">
                 <div class="text-xs text-ink-500">{{ $label }}</div>
                 <div class="mt-1 font-mono tabular-nums text-2xl font-semibold {{ $jml > 0 ? 'text-hmi-700' : 'text-ink-500' }}">{{ $jml }}</div>
             </div>
         @endforeach
     </div>
 
-    @if($ringkasan['total'] === 0)
+    @if($ringkasan['total'] === 0 && ($peran !== 'admin_pa' || $rakorBerjalan->isEmpty()))
         <div class="bg-white border border-line-200 rounded-lg p-10 text-center text-sm text-ink-500">
             Tidak ada tugas verifikasi yang menunggu saat ini.
         </div>
@@ -56,7 +56,9 @@
 
                         {{-- Detail spesifik tahap --}}
                         @if(in_array($p->status, ['tinjau_rakor1', 'tinjau_rakor2'], true))
-                            @php($rk = $p->data[$p->status === 'tinjau_rakor1' ? 'rakor1' : 'rakor2'] ?? [])
+                            @php
+                                $rk = $p->data[$p->status === 'tinjau_rakor1' ? 'rakor1' : 'rakor2'] ?? [];
+                            @endphp
                             <div class="bg-canvas border border-line-200 rounded-md p-3.5 text-xs sm:text-sm grid sm:grid-cols-3 gap-2">
                                 <div><span class="text-ink-500 block text-xs">Tanggal</span><strong class="font-mono">{{ $rk['tanggal'] ?? '-' }}</strong></div>
                                 <div><span class="text-ink-500 block text-xs">Waktu</span><strong class="font-mono">{{ $rk['waktu'] ?? '-' }}</strong></div>
@@ -70,7 +72,9 @@
                                 Fiksasi jumlah peserta: <strong class="font-mono">{{ $p->data['fiksasi_peserta'] ?? '-' }} orang</strong>
                             </div>
                         @elseif($p->status === 'tinjau_laporan')
-                            @php($lap = $p->data['laporan'] ?? [])
+                            @php
+                                $lap = $p->data['laporan'] ?? [];
+                            @endphp
                             <div class="bg-canvas border border-line-200 rounded-md p-4 space-y-2 text-xs">
                                 <div><strong>Catatan pelaksanaan:</strong> {{ $lap['catatan_pelaksanaan'] ?? '-' }}</div>
                                 <div><strong>Kendala:</strong> {{ $lap['kendala'] ?? '-' }}</div>
@@ -139,11 +143,50 @@
             </section>
         @endif
 
-        {{-- 2. Surat Mandat LK II --}}
-        @if($mandatLk2->isNotEmpty())
+        {{-- 1b. Pengawasan Rakor Berjalan (Pengaman Flowchart C2: Admin PA dapat menandai Rakor tidak terlaksana) --}}
+        @if($rakorBerjalan->isNotEmpty())
             <section class="mb-6 space-y-3">
-                <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700">Untuk apa: Permohonan Surat Mandat LK II ({{ $mandatLk2->count() }})</h2>
-                @foreach($mandatLk2 as $m)
+                <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700">Pengaman Rakor Berjalan ({{ $rakorBerjalan->count() }})</h2>
+                @foreach($rakorBerjalan as $rkP)
+                    @php
+                        $rkKe = $rkP->status === 'rakor1_disetujui' ? 1 : 2;
+                        $rkInfo = $rkP->data["rakor{$rkKe}"] ?? [];
+                    @endphp
+                    <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold">
+                                    Rakor {{ $rkKe }} Disetujui &mdash; Menunggu Laporan Komisariat
+                                </span>
+                                <h3 class="mt-1 font-bold text-ink-950">{{ $rkP->komisariat?->nama }}</h3>
+                                <div class="text-xs text-ink-600 mt-0.5">
+                                    Jadwal: <strong class="font-mono">{{ $rkInfo['tanggal'] ?? '-' }} {{ $rkInfo['waktu'] ?? '' }}</strong> &middot; {{ $rkInfo['tempat'] ?? '-' }}
+                                </div>
+                            </div>
+                        </div>
+                        <form method="POST" action="{{ route('lk1.tinjau', $rkP) }}" class="pt-3 border-t border-line-200 grid sm:grid-cols-12 gap-3 items-end">
+                            @csrf
+                            <div class="sm:col-span-8">
+                                <label class="block text-xs font-semibold text-ink-700 mb-1">Keterangan (wajib jika menandai Rakor {{ $rkKe }} tidak terlaksana)</label>
+                                <input name="keterangan" type="text" required placeholder="Alasan Rakor tidak terlaksana..." class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                            </div>
+                            <div class="sm:col-span-4 flex justify-end">
+                                <button type="submit" name="keputusan" value="tidak_terlaksana"
+                                        class="px-3.5 py-2 rounded-md border border-danger-200 bg-danger-50 hover:bg-danger-200/40 text-danger-700 text-xs font-semibold cursor-pointer">
+                                    Tandai Rakor Tidak Terlaksana
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                @endforeach
+            </section>
+        @endif
+
+        {{-- 2. Surat Mandat Jenjang Lanjutan (LK II, LK III, LKK, LPP) --}}
+        @if($mandatPa->isNotEmpty())
+            <section class="mb-6 space-y-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700">Untuk apa: Permohonan Surat Mandat Training ({{ $mandatPa->count() }})</h2>
+                @foreach($mandatPa as $m)
                     <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
@@ -153,7 +196,7 @@
                                     <span class="font-mono">{{ $m->tanggal_mulai?->format('d/m/Y') }} – {{ $m->tanggal_selesai?->format('d/m/Y') }}</span>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold w-fit">LK II</span>
+                            <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold w-fit">{{ $m->labelJenjang() }}</span>
                         </div>
                         <form method="POST" action="{{ route('mandat.putuskan', $m) }}" enctype="multipart/form-data" class="grid sm:grid-cols-12 gap-3 items-end pt-3 border-t border-line-200">
                             @csrf

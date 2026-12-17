@@ -107,7 +107,108 @@ class PendaftarLk1Controller extends Controller
             'ditolak' => PendaftarLk1::where('komisariat_id', $user->komisariat_id)->where('status', 'ditolak')->count(),
         ];
 
-        return view('pendaftar_lk1.index', compact('pendaftarList', 'ringkasan', 'status'));
+        $pengajuanAktif = PengajuanLk1::where('komisariat_id', $user->komisariat_id)
+            ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
+            ->latest()
+            ->first();
+
+        $bolehTambahManual = $pengajuanAktif !== null
+            && $pengajuanAktif->penilaian_dikunci_at === null
+            && in_array($pengajuanAktif->status, [
+                PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2,
+                PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR2,
+                PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2,
+                PengajuanLk1::STATUS_ISI_RAKOR2,
+                PengajuanLk1::STATUS_TINJAU_RAKOR2,
+                PengajuanLk1::STATUS_REVISI_RAKOR2,
+                PengajuanLk1::STATUS_RAKOR2_DISETUJUI,
+                PengajuanLk1::STATUS_TINJAU_HASIL_RAKOR2,
+                PengajuanLk1::STATUS_REVISI_HASIL_RAKOR2,
+                PengajuanLk1::STATUS_MENUNGGU_SK,
+                PengajuanLk1::STATUS_BERJALAN,
+            ], true);
+
+        return view('pendaftar_lk1.index', compact('pendaftarList', 'ringkasan', 'status', 'pengajuanAktif', 'bolehTambahManual'));
+    }
+
+    /**
+     * Input pendaftar LK I secara manual oleh Admin Komisariat (untuk peserta yang mendaftar langsung/offline ke panitia).
+     */
+    public function storeManual(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $pengajuan = PengajuanLk1::where('komisariat_id', $user->komisariat_id)
+            ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
+            ->whereNull('penilaian_dikunci_at')
+            ->latest()
+            ->first();
+
+        if (! $pengajuan || $pengajuan->nomorTahap() < 3) {
+            return back()->with('galat', 'Pendaftaran peserta baru dapat dilakukan setelah Hasil Rakor I disetujui Admin PA.');
+        }
+
+        $val = $request->validate([
+            'nama' => ['required', 'string', 'max:150'],
+            'nim' => ['required', 'string', 'max:50', 'regex:/^[0-9A-Za-z.\-\/]+$/'],
+            'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
+            'hp' => ['required', 'string', 'max:30'],
+            'alamat' => ['required', 'string', 'max:400'],
+            'jurusan' => ['required', 'string', 'max:150'],
+            'fakultas' => ['required', 'string', 'max:150'],
+            'kampus' => ['required', 'string', 'max:150'],
+            'semester' => ['required', 'integer', 'min:1', 'max:14'],
+            'status_awal' => ['nullable', Rule::in(['menunggu', 'diterima'])],
+        ]);
+
+        $nim = trim($val['nim']);
+        if (PendaftarLk1::where('pengajuan_id', $pengajuan->id)->where('nim', $nim)->exists()) {
+            return back()->withInput()->withErrors(['nim' => 'NIM tersebut sudah terdaftar pada pengajuan LK I aktif ini.']);
+        }
+
+        $statusAwal = $val['status_awal'] ?? 'diterima';
+        $nomor = 'LK1-'.now()->format('Y').'-'.str_pad((string) $pengajuan->id, 2, '0', STR_PAD_LEFT).'-'.strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
+
+        $pendaftar = DB::transaction(function () use ($pengajuan, $user, $val, $nim, $statusAwal, $nomor) {
+            $pd = PendaftarLk1::create([
+                'nomor' => $nomor,
+                'pengajuan_id' => $pengajuan->id,
+                'komisariat_id' => $user->komisariat_id,
+                'nama' => trim($val['nama']),
+                'nim' => $nim,
+                'jenis_kelamin' => $val['jenis_kelamin'],
+                'hp' => trim($val['hp']),
+                'alamat' => trim($val['alamat']),
+                'jurusan' => trim($val['jurusan']),
+                'fakultas' => trim($val['fakultas']),
+                'kampus' => trim($val['kampus']),
+                'semester' => (int) $val['semester'],
+                'status' => $statusAwal,
+            ]);
+
+            if ($statusAwal === 'diterima') {
+                PenilaianLk1::firstOrCreate(
+                    [
+                        'pengajuan_id' => $pengajuan->id,
+                        'peserta_key' => 'pendaftar:'.$pd->id,
+                    ],
+                    [
+                        'pendaftar_id' => $pd->id,
+                        'nilai' => ['afektif' => 0, 'tugas' => 0, 'tes' => 0, 'hafalan' => 0, 'psikomotorik' => 0],
+                        'total_nilai' => 0,
+                        'lulus' => false,
+                    ]
+                );
+            }
+
+            return $pd;
+        });
+
+        $this->audit->catat($request, 'Menambah pendaftar LK I secara manual', "{$pendaftar->nama} ({$pendaftar->nomor}) — status: {$statusAwal}");
+
+        return redirect()->route('pendaftar-lk1.index')
+            ->with('sukses', "Pendaftar {$pendaftar->nama} ({$pendaftar->nomor}) berhasil ditambahkan".($statusAwal === 'diterima' ? ' dan otomatis masuk daftar Peserta Penilaian MoT.' : '.'));
     }
 
     /**

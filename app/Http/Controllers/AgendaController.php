@@ -51,16 +51,20 @@ class AgendaController extends Controller
         if ($tampilan === 'riwayat') {
             $query->whereIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK]);
         } else {
-            $query->whereNotIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
+            $query->whereNotIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK]);
         }
 
         // Batasi visibilitas sesuai peran
         if ($peran === User::ROLE_KADER) {
-            $query->where('status', Agenda::STATUS_TERBIT)
-                ->where(function ($sub) use ($user) {
-                    $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
-                        ->orWhere('jenis', Agenda::JENIS_LK1);
-                });
+            if ($tampilan !== 'riwayat') {
+                $query->where('status', Agenda::STATUS_TERBIT);
+            } else {
+                $query->whereIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
+            }
+            $query->where(function ($sub) use ($user) {
+                $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
+                    ->orWhere('jenis', Agenda::JENIS_LK1);
+            });
         } elseif ($peran === User::ROLE_INSTRUKTUR) {
             $query->where(function ($sub) use ($user) {
                 $sub->where('pembuat_id', $user->id)
@@ -348,21 +352,78 @@ class AgendaController extends Controller
         $user = $request->user();
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
-        $key = $peran === User::ROLE_KOMISARIAT ? 'kom:'.$user->komisariat_id : 'kader:'.$user->kader_id;
+        if ($peran === User::ROLE_KOMISARIAT) {
+            if (! $user->komisariat_id) {
+                abort(403, 'Akun Anda tidak terhubung ke komisariat.');
+            }
+            $key = 'kom:'.$user->komisariat_id;
+        } elseif (in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true) && $user->kader_id) {
+            $key = 'kader:'.$user->kader_id;
+        } else {
+            abort(403, 'Hanya penerima undangan (kader/komisariat) yang dapat mengonfirmasi kehadiran.');
+        }
 
-        AgendaPenerima::updateOrCreate(
-            ['agenda_id' => $agenda->id, 'penerima_key' => $key],
-            [
-                'kader_id' => $peran === User::ROLE_KOMISARIAT ? null : $user->kader_id,
-                'konfirmasi' => $val['konfirmasi'],
-                'alasan' => $val['konfirmasi'] === 'tidak_hadir' ? trim((string) $val['alasan']) : null,
-                'dikonfirmasi_at' => now(),
-            ]
-        );
+        $penerima = AgendaPenerima::where('agenda_id', $agenda->id)
+            ->where('penerima_key', $key)
+            ->first();
+
+        if (! $penerima) {
+            abort(403, 'Anda tidak termasuk dalam daftar sasaran undangan agenda ini.');
+        }
+
+        if ($agenda->absensi_disahkan_at !== null) {
+            return back()->with('galat', 'Absensi agenda ini sudah disahkan dan konfirmasi telah ditutup.');
+        }
+
+        $penerima->update([
+            'konfirmasi' => $val['konfirmasi'],
+            'alasan' => $val['konfirmasi'] === 'tidak_hadir' ? trim((string) $val['alasan']) : null,
+            'dikonfirmasi_at' => now(),
+        ]);
 
         $this->audit->catat($request, "Konfirmasi kehadiran agenda ({$val['konfirmasi']})", $agenda->judul);
 
         return back()->with('sukses', 'Konfirmasi kehadiran Anda telah disimpan.');
+    }
+
+    /**
+     * E1 (E7): Pembuat mengubah jadwal/detail agenda yang masih aktif (terbit atau menunggu BPL).
+     */
+    public function update(Request $request, Agenda $agenda): RedirectResponse
+    {
+        if ((int) $agenda->pembuat_id !== (int) $request->user()->id) {
+            abort(403, 'Hanya pembuat agenda yang dapat mengubah rincian agenda.');
+        }
+
+        if (! in_array($agenda->status, [Agenda::STATUS_TERBIT, Agenda::STATUS_MENUNGGU_BPL, Agenda::STATUS_REVISI], true)) {
+            return back()->with('galat', 'Agenda yang sudah selesai, dibatalkan, atau ditolak tidak dapat diubah.');
+        }
+
+        $val = $request->validate([
+            'judul' => ['required', 'string', 'max:180'],
+            'tanggal' => ['required', 'date'],
+            'jam_mulai' => ['required', 'string', 'max:10'],
+            'jam_selesai' => ['required', 'string', 'max:10'],
+            'tempat' => ['required', 'string', 'max:200'],
+            'deskripsi' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $agenda->update([
+            'judul' => trim($val['judul']),
+            'tanggal' => $val['tanggal'],
+            'jam_mulai' => $val['jam_mulai'],
+            'jam_selesai' => $val['jam_selesai'],
+            'tempat' => trim($val['tempat']),
+            'deskripsi' => ! empty($val['deskripsi']) ? trim((string) $val['deskripsi']) : null,
+        ]);
+
+        if ($agenda->status === Agenda::STATUS_TERBIT) {
+            $this->kirimNotifikasiPembaruan($agenda, "Pembaruan agenda \"{$agenda->judul}\": {$agenda->tanggal?->format('d/m/Y')} {$agenda->jam_mulai} WIB di {$agenda->tempat}.");
+        }
+
+        $this->audit->catat($request, 'Mengubah agenda', $agenda->judul);
+
+        return back()->with('sukses', "Agenda \"{$agenda->judul}\" berhasil diperbarui.");
     }
 
     /**
@@ -434,7 +495,12 @@ class AgendaController extends Controller
             abort(403);
         }
 
+        if (in_array($agenda->status, [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN], true)) {
+            return back()->with('galat', 'Agenda yang sudah selesai atau dibatalkan tidak dapat dibatalkan lagi.');
+        }
+
         $agenda->update(['status' => Agenda::STATUS_DIBATALKAN]);
+        $this->kirimNotifikasiPembaruan($agenda, "Agenda \"{$agenda->judul}\" ({$agenda->tanggal?->format('d/m/Y')}) telah dibatalkan oleh pembuat.");
         $this->audit->catat($request, 'Membatalkan agenda', $agenda->judul);
 
         return back()->with('sukses', "Agenda \"{$agenda->judul}\" dibatalkan.");
@@ -442,9 +508,39 @@ class AgendaController extends Controller
 
     public function eksporKehadiran(Request $request, Agenda $agenda): StreamedResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        $boleh = (int) $agenda->pembuat_id === (int) $user->id
+            || ($peran === User::ROLE_INSTRUKTUR && $agenda->pemateri_kader_id && (int) $agenda->pemateri_kader_id === (int) $user->kader_id)
+            || ($peran === User::ROLE_ADMIN_PA && ($agenda->jenis !== Agenda::JENIS_RAPAT_HARIAN || $agenda->pembuat_role === User::ROLE_ADMIN_PA))
+            || ($peran === User::ROLE_ADMIN_BPL && ($agenda->jenis !== Agenda::JENIS_RAPAT_HARIAN || $agenda->pembuat_role === User::ROLE_ADMIN_BPL));
+
+        if (! $boleh) {
+            abort(403, 'Anda tidak berwenang mengunduh rekap kehadiran agenda ini.');
+        }
+
         $this->audit->catat($request, 'Mengunduh rekap kehadiran agenda', $agenda->judul);
 
         return $this->excelService->eksporRekapKehadiranAgenda($agenda);
+    }
+
+    private function kirimNotifikasiPembaruan(Agenda $agenda, string $pesan): void
+    {
+        $kaderIds = $agenda->penerima()->whereNotNull('kader_id')->pluck('kader_id');
+        if ($kaderIds->isNotEmpty()) {
+            foreach (User::whereIn('kader_id', $kaderIds)->where('aktif', true)->pluck('id') as $uid) {
+                $this->notifikasi->kirimKeUser($uid, $pesan, '/agenda');
+            }
+        }
+        $komKeys = $agenda->penerima()->where('penerima_key', 'like', 'kom:%')->pluck('penerima_key');
+        foreach ($komKeys as $k) {
+            $komId = (int) str_replace('kom:', '', $k);
+            if ($komId > 0) {
+                $this->notifikasi->kirimKeKomisariat($komId, $pesan, '/agenda');
+            }
+        }
     }
 
     private function isiPenerimaAgenda(Agenda $agenda): void

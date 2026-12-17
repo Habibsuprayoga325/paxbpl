@@ -25,8 +25,8 @@
         </div>
 
         <div class="lg:col-span-6 bg-white border border-danger-200 rounded-lg p-6">
-            <h2 class="text-base font-bold text-ink-950">Pulihkan Master &amp; Pengaturan dari JSON</h2>
-            <p class="text-xs text-ink-600 mt-1">Menyinkronkan kembali data komisariat, jenis pelatihan, materi, profil bidang, dan pengaturan kop surat dari file cadangan.</p>
+            <h2 class="text-base font-bold text-ink-950">Pulihkan Data dari Cadangan JSON</h2>
+            <p class="text-xs text-ink-600 mt-1">Memulihkan seluruh 17 tabel cadangan (master data, kader, sertifikat, LK I, agenda, mandat, riwayat, surat masuk, profil, kop surat) dan menyinkronkan ulang sequence PostgreSQL.</p>
             <form method="POST" action="{{ route('backup.pulihkan') }}" enctype="multipart/form-data" class="mt-4 space-y-3">
                 @csrf
                 <div>

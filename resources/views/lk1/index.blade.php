@@ -195,14 +195,38 @@
                         @endif
 
                         {{-- Laporan Pelaksanaan LK I (C5b) --}}
-                        <div class="bg-white border border-line-200 rounded-lg p-6">
+                        <div class="bg-white border border-line-200 rounded-lg p-6"
+                             x-data="{
+                                catatan: @js(old('catatan_pelaksanaan', $aktif->data['laporan']['catatan_pelaksanaan'] ?? '')),
+                                kendala: @js(old('kendala', $aktif->data['laporan']['kendala'] ?? '')),
+                                saran: @js(old('saran', $aktif->data['laporan']['saran'] ?? '')),
+                                hitungKata(s) { const t = (s || '').trim(); return t ? t.split(/\s+/).length : 0; }
+                             }">
                             <h2 class="text-base font-bold text-ink-950">Kirim Laporan Pelaksanaan LK I</h2>
-                            <p class="text-xs text-ink-600 mt-1">Isi ringkasan pelaksanaan, kendala, dan saran (disarankan 100–200 kata per bagian) serta unggah dokumen laporan PDF.</p>
+                            <p class="text-xs text-ink-600 mt-1">Isi ringkasan pelaksanaan, kendala, dan saran (panduan Flowchart: 100–200 kata per bagian) serta unggah dokumen laporan PDF.</p>
                             <form method="POST" action="{{ route('lk1.laporan', $aktif) }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
                                 @csrf
-                                <div><label class="block text-xs font-semibold mb-1">Catatan Pelaksanaan *</label><textarea name="catatan_pelaksanaan" rows="3" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('catatan_pelaksanaan', $aktif->data['laporan']['catatan_pelaksanaan'] ?? '') }}</textarea></div>
-                                <div><label class="block text-xs font-semibold mb-1">Kendala *</label><textarea name="kendala" rows="3" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('kendala', $aktif->data['laporan']['kendala'] ?? '') }}</textarea></div>
-                                <div><label class="block text-xs font-semibold mb-1">Saran &amp; Rekomendasi *</label><textarea name="saran" rows="3" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('saran', $aktif->data['laporan']['saran'] ?? '') }}</textarea></div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-semibold">Catatan Pelaksanaan *</label>
+                                        <span class="font-mono text-[11px]" :class="hitungKata(catatan) >= 100 && hitungKata(catatan) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(catatan) + ' kata (panduan 100–200)'"></span>
+                                    </div>
+                                    <textarea name="catatan_pelaksanaan" rows="4" required x-model="catatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-semibold">Kendala *</label>
+                                        <span class="font-mono text-[11px]" :class="hitungKata(kendala) >= 100 && hitungKata(kendala) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(kendala) + ' kata (panduan 100–200)'"></span>
+                                    </div>
+                                    <textarea name="kendala" rows="3" required x-model="kendala" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                                </div>
+                                <div>
+                                    <div class="flex items-center justify-between mb-1">
+                                        <label class="block text-xs font-semibold">Saran &amp; Rekomendasi *</label>
+                                        <span class="font-mono text-[11px]" :class="hitungKata(saran) >= 100 && hitungKata(saran) <= 200 ? 'text-hmi-700 font-semibold' : 'text-ink-500'" x-text="hitungKata(saran) + ' kata (panduan 100–200)'"></span>
+                                    </div>
+                                    <textarea name="saran" rows="3" required x-model="saran" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                                </div>
                                 <div><label class="block text-xs font-semibold mb-1">Dokumen Laporan Pelaksanaan (PDF) *</label><input name="dokumen_laporan" type="file" accept="application/pdf,.pdf" required class="w-full text-xs border border-line-300 rounded-md p-2"></div>
                                 <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 text-white text-sm font-semibold cursor-pointer">Kirim Laporan Akhir ke Admin PA</button>
                             </form>

@@ -148,25 +148,40 @@ class DokumenGeneratorService
             abort(500, 'Gagal menyiapkan arsip ZIP.');
         }
 
-        $tambahBerkas = function (?Berkas $berkas, string $folder) use ($zip): void {
+        $usedEntries = [];
+        $tambahBerkas = function (?Berkas $berkas, string $folder, string $prefix = '') use ($zip, &$usedEntries): void {
             if (! $berkas) {
                 return;
             }
             $disk = Storage::disk($berkas->disk);
-            if ($disk->exists($berkas->path)) {
-                $zip->addFromString($folder.'/'.$berkas->nama_asli, (string) $disk->get($berkas->path));
+            if (! $disk->exists($berkas->path)) {
+                return;
             }
+
+            $base = ($prefix !== '' ? $prefix.'_' : '').$berkas->nama_asli;
+            $entry = $folder.'/'.$base;
+            if (isset($usedEntries[$entry])) {
+                $info = pathinfo($base);
+                $ext = isset($info['extension']) ? '.'.$info['extension'] : '';
+                $n = 2;
+                do {
+                    $entry = $folder.'/'.$info['filename'].'_'.$n.$ext;
+                    $n++;
+                } while (isset($usedEntries[$entry]));
+            }
+            $usedEntries[$entry] = true;
+            $zip->addFromString($entry, (string) $disk->get($berkas->path));
         };
 
         foreach ($pengajuan->dokumenTahap as $dok) {
-            $tambahBerkas($dok->berkas, 'Tahap_'.$dok->tahap);
+            $tambahBerkas($dok->berkas, 'Tahap_'.$dok->tahap, $dok->jenis);
         }
         foreach ($pengajuan->sk as $sk) {
-            $tambahBerkas($sk->pdfBerkas, 'SK_BPL');
-            $tambahBerkas($sk->docxBerkas, 'SK_BPL');
+            $tambahBerkas($sk->pdfBerkas, 'SK_BPL', $sk->jenis);
+            $tambahBerkas($sk->docxBerkas, 'SK_BPL', $sk->jenis);
         }
-        $tambahBerkas($pengajuan->skKelulusanBerkas, 'Kelulusan');
-        $tambahBerkas($pengajuan->beritaAcaraBerkas, 'Berita_Acara');
+        $tambahBerkas($pengajuan->skKelulusanBerkas, 'Kelulusan', 'sk_kelulusan');
+        $tambahBerkas($pengajuan->beritaAcaraBerkas, 'Berita_Acara', 'berita_acara');
 
         // Jika zip masih kosong, sertakan ringkasan teks agar ZIP tetap valid
         if ($zip->numFiles === 0) {

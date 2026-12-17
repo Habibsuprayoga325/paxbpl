@@ -8,6 +8,9 @@
         jenisBaru: '{{ old('jenis', 'follow_up') }}',
         pemateriTipe: '{{ old('pemateri_tipe', 'instruktur') }}',
         sasaranTipe: '{{ old('sasaran_tipe', 'semua_kader') }}',
+        modalEdit: false,
+        editAgenda: { id: 0, judul: '', tanggal: '', jam_mulai: '', jam_selesai: '', tempat: '', deskripsi: '' },
+        bukaEdit(a) { this.editAgenda = a; this.modalEdit = true; },
         modalNotulensi: false,
         notAgenda: { id: 0, judul: '', jenis: '', ringkasan: '', poin_penting: '', tindak_lanjut: '', pimpinan: '', notulis: '', hadir_lainnya: '' },
         bukaNotulensi(a) { this.notAgenda = a; this.modalNotulensi = true; }
@@ -146,6 +149,19 @@
                                     </button>
                                 @endif
                                 @if($adalahPembuat && in_array($a->status, ['terbit', 'menunggu_bpl', 'revisi'], true))
+                                    <button type="button"
+                                            @click="bukaEdit({
+                                                id: {{ $a->id }},
+                                                judul: @js($a->judul),
+                                                tanggal: @js($a->tanggal?->format('Y-m-d') ?? ''),
+                                                jam_mulai: @js($a->jam_mulai),
+                                                jam_selesai: @js($a->jam_selesai),
+                                                tempat: @js($a->tempat),
+                                                deskripsi: @js($a->deskripsi ?? '')
+                                            })"
+                                            class="px-2.5 py-1.5 rounded border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
+                                        Ubah
+                                    </button>
                                     <form method="POST" action="{{ route('agenda.batalkan', $a) }}" onsubmit="return confirm('Batalkan agenda ini?')">
                                         @csrf
                                         <button type="submit" class="px-2.5 py-1.5 rounded border border-danger-200 text-danger-700 hover:bg-danger-50 text-xs font-semibold cursor-pointer">Batalkan</button>
@@ -231,6 +247,11 @@
                     <form method="POST" action="{{ route('agenda.store') }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
                         @csrf
                         <input type="hidden" name="_form" value="buat_agenda">
+                        @if(old('_form') === 'buat_agenda' && $errors->any())
+                            <div class="rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3 py-2 text-xs space-y-0.5">
+                                @foreach($errors->all() as $err)<div>- {{ $err }}</div>@endforeach
+                            </div>
+                        @endif
 
                         <div class="grid sm:grid-cols-2 gap-3.5">
                             <div>
@@ -253,7 +274,7 @@
                                 <select :name="jenisBaru === 'follow_up' ? 'sub' : ''" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                                     <option value="">-- Pilih Materi --</option>
                                     @foreach($materiFollowUp as $m)
-                                        <option value="{{ $m->nama }}">{{ $m->nama }}</option>
+                                        <option value="{{ $m->nama }}" @selected(old('sub') === $m->nama)>{{ $m->nama }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -263,14 +284,14 @@
                                 <select :name="jenisBaru === 'upgrading' ? 'sub' : ''" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                                     <option value="">-- Pilih Materi --</option>
                                     @foreach($materiUpgrading as $m)
-                                        <option value="{{ $m->nama }}">{{ $m->nama }}</option>
+                                        <option value="{{ $m->nama }}" @selected(old('sub') === $m->nama)>{{ $m->nama }}</option>
                                     @endforeach
                                 </select>
                             </div>
 
                             <div x-show="!['follow_up', 'upgrading'].includes(jenisBaru)" x-cloak>
                                 <label class="block text-xs font-semibold text-ink-800 mb-1">Judul / Tema Kegiatan *</label>
-                                <input name="judul" type="text" placeholder="Judul kegiatan..." class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                                <input name="judul" type="text" value="{{ old('_form') === 'buat_agenda' ? old('judul') : '' }}" placeholder="Judul kegiatan..." class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                             </div>
                         </div>
 
@@ -282,7 +303,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-ink-800 mb-1">Tempat / Tautan Rapat *</label>
-                            <input name="tempat" type="text" required placeholder="Sekretariat Cabang / Google Meet" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                            <input name="tempat" type="text" required value="{{ old('_form') === 'buat_agenda' ? old('tempat') : '' }}" placeholder="Sekretariat Cabang / Google Meet" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                         </div>
 
                         {{-- Pemateri (hanya Admin PA & Admin BPL non-Rahar) --}}
@@ -332,7 +353,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-ink-800 mb-1">Deskripsi (Opsional)</label>
-                            <textarea name="deskripsi" rows="2" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                            <textarea name="deskripsi" rows="2" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">{{ old('_form') === 'buat_agenda' ? old('deskripsi') : '' }}</textarea>
                         </div>
 
                         <div>
@@ -348,6 +369,40 @@
                 </div>
             </div>
         @endif
+
+        {{-- MODAL UBAH AGENDA AKTIF (E1) --}}
+        <div x-show="modalEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto">
+            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-200 max-w-xl w-full p-6 shadow-xl my-8">
+                <h2 class="text-lg font-bold text-ink-950">Ubah Rincian Agenda</h2>
+                <p class="text-xs text-ink-600 mt-0.5">Perubahan jadwal akan mengirimkan notifikasi pembaruan ke seluruh penerima.</p>
+
+                <form method="POST" :action="'/agenda/' + editAgenda.id" class="mt-4 space-y-3.5">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Judul Agenda *</label>
+                        <input name="judul" type="text" required x-model="editAgenda.judul" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                    </div>
+                    <div class="grid sm:grid-cols-3 gap-3">
+                        <div><label class="block text-xs font-semibold mb-1">Tanggal *</label><input name="tanggal" type="date" required x-model="editAgenda.tanggal" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Jam Mulai *</label><input name="jam_mulai" type="time" required x-model="editAgenda.jam_mulai" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                        <div><label class="block text-xs font-semibold mb-1">Jam Selesai *</label><input name="jam_selesai" type="time" required x-model="editAgenda.jam_selesai" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Tempat / Tautan *</label>
+                        <input name="tempat" type="text" required x-model="editAgenda.tempat" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">Deskripsi (Opsional)</label>
+                        <textarea name="deskripsi" rows="2" x-model="editAgenda.deskripsi" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="modalEdit = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
+                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
 
         {{-- MODAL NOTULENSI & TERBITKAN BERITA ACARA --}}
         <div x-show="modalNotulensi" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto">

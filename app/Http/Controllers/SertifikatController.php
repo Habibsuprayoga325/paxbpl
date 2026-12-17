@@ -174,8 +174,8 @@ class SertifikatController extends Controller
             }
         });
 
-        // Hapus file fisik PDF agar tidak menyisakan orphan file di server
-        $this->berkasService->hapus($berkas);
+        // Hapus file fisik PDF hanya jika tidak lagi dipakai peserta/entitas lain (aman untuk SK Kelulusan kolektif)
+        $this->berkasService->hapusJikaTidakDipakai($berkas);
 
         $this->audit->catat(
             $request,

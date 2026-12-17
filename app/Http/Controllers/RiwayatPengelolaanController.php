@@ -139,6 +139,10 @@ class RiwayatPengelolaanController extends Controller
      */
     public function verifikasi(Request $request, RiwayatPengelolaan $riwayat): RedirectResponse
     {
+        if ($riwayat->status !== 'menunggu') {
+            return back()->with('galat', 'Riwayat pengelolaan ini sudah diproses sebelumnya.');
+        }
+
         $val = $request->validate([
             'keputusan' => ['required', Rule::in(['diverifikasi', 'ditolak'])],
             'keterangan' => ['nullable', 'required_if:keputusan,ditolak', 'string', 'max:400'],

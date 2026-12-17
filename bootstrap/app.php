@@ -10,7 +10,9 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -35,6 +37,44 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectUsersTo('/beranda');
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Tangani 419 Page Expired (CSRF token kedaluwarsa / sesi login berubah di tab lain) secara ramah
+        $exceptions->render(function (TokenMismatchException $e, Request $request) {
+            $pesan = 'Sesi halaman telah diperbarui. Silakan kirim ulang formulir Anda.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $pesan], 419);
+            }
+
+            $target = url()->previous();
+            if (! $target || $target === $request->fullUrl()) {
+                $target = route('publik');
+            }
+
+            return redirect()->to($target)
+                ->withInput($request->except(['password', 'password_lama', 'password_baru', 'password_baru_confirmation', '_token']))
+                ->with('galat', $pesan)
+                ->with('galat_publik', $pesan);
+        });
+
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() !== 419) {
+                return null;
+            }
+            $pesan = 'Sesi halaman telah diperbarui. Silakan kirim ulang formulir Anda.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $pesan], 419);
+            }
+
+            $target = url()->previous();
+            if (! $target || $target === $request->fullUrl()) {
+                $target = route('publik');
+            }
+
+            return redirect()->to($target)
+                ->withInput($request->except(['password', 'password_lama', 'password_baru', 'password_baru_confirmation', '_token']))
+                ->with('galat', $pesan)
+                ->with('galat_publik', $pesan);
+        });
+
         // Diadopsi & ditingkatkan dari erpPS: sanitasi pesan SQL/DB & rate limit agar tak pernah bocor ke layar pengguna
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             $pesan = 'Terlalu banyak permintaan dalam waktu singkat. Mohon tunggu beberapa saat sebelum mencoba kembali.';
