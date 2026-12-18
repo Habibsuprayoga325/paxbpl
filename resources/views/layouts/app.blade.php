@@ -103,16 +103,59 @@
                     {{ $labelPeranAktif }}
                 </span>
 
-                {{-- Notifikasi --}}
-                <a href="{{ route('notifikasi.index') }}"
-                   class="relative p-2 rounded-md border border-line-200 text-ink-600 hover:bg-canvas hover:text-ink-950 transition" title="Notifikasi">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>
-                    @if($notifBelumDibaca > 0)
-                        <span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded bg-hmi-700 text-white font-mono text-[10px] font-bold flex items-center justify-center">
-                            {{ $notifBelumDibaca > 99 ? '99+' : $notifBelumDibaca }}
-                        </span>
-                    @endif
-                </a>
+                {{-- Ikon Lonceng Notifikasi (Dropdown Detail Interaktif — menu sidebar Notifikasi dihapus) --}}
+                <div class="relative" x-data="{ bukaNotif: false }" @click.outside="bukaNotif = false">
+                    <button type="button" @click="bukaNotif = !bukaNotif"
+                            class="relative p-2 rounded-md border border-line-200 text-ink-600 hover:bg-canvas hover:text-ink-950 transition cursor-pointer"
+                            title="Notifikasi" aria-label="Buka notifikasi">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"/></svg>
+                        @if($notifBelumDibaca > 0)
+                            <span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded bg-hmi-700 text-white font-mono text-[10px] font-bold flex items-center justify-center">
+                                {{ $notifBelumDibaca > 99 ? '99+' : $notifBelumDibaca }}
+                            </span>
+                        @endif
+                    </button>
+
+                    <div x-show="bukaNotif" x-cloak x-transition
+                         style="width: 22rem; max-width: calc(100vw - 2rem);"
+                         class="absolute right-0 mt-1.5 rounded-lg bg-white text-ink-950 shadow-lg border border-line-200 overflow-hidden z-50">
+                        <div class="px-4 py-2 bg-canvas border-b border-line-200 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-ink-800">Notifikasi ({{ $notifBelumDibaca }})</span>
+                            @if($notifBelumDibaca > 0)
+                                <form method="POST" action="{{ route('notifikasi.baca-semua') }}">
+                                    @csrf
+                                    <button type="submit" class="text-[11px] font-semibold text-hmi-700 hover:underline cursor-pointer">Tandai dibaca</button>
+                                </form>
+                            @endif
+                        </div>
+
+                        <div class="overflow-y-auto divide-y divide-line-200" style="max-height: 20rem;">
+                            @forelse($notifDropdown ?? [] as $n)
+                                <form method="POST" action="{{ route('notifikasi.baca', $n) }}">
+                                    @csrf
+                                    <button type="submit"
+                                            class="w-full text-left px-4 py-2 hover:bg-canvas transition cursor-pointer {{ $n->dibaca_at ? '' : 'bg-hmi-50 border-l-2 border-hmi-700' }}">
+                                        <div class="text-xs leading-snug {{ $n->dibaca_at ? 'text-ink-600' : 'text-ink-950 font-semibold' }}">{{ $n->pesan }}</div>
+                                        <div class="mt-1 flex items-center justify-between text-[10px] text-ink-500">
+                                            <span class="font-mono">{{ $n->created_at?->format('d/m/Y H:i') }} WIB</span>
+                                            @if($n->tautan)
+                                                <span class="text-hmi-700 font-semibold">Lihat detail &rarr;</span>
+                                            @endif
+                                        </div>
+                                    </button>
+                                </form>
+                            @empty
+                                <div class="px-4 py-6 text-center text-xs text-ink-500">Belum ada notifikasi.</div>
+                            @endforelse
+                        </div>
+
+                        <div class="px-4 py-2 bg-canvas border-t border-line-200 text-center">
+                            <a href="{{ route('notifikasi.index') }}" class="text-xs font-semibold text-hmi-700 hover:underline">
+                                Lihat semua riwayat notifikasi &rarr;
+                            </a>
+                        </div>
+                    </div>
+                </div>
 
                 {{-- Dropdown Akun --}}
                 <div class="relative" x-data="{ buka: false }" @click.outside="buka = false">

@@ -15,6 +15,7 @@ class Agenda extends Model
     public const JENIS_DISKUSI = 'diskusi';
     public const JENIS_KAJIAN = 'kajian';
     public const JENIS_RAPAT_HARIAN = 'rapat_harian';
+    public const JENIS_RAPAT_KOORDINASI = 'rapat_koordinasi';
     public const JENIS_LK1 = 'lk1';
     public const JENIS_LK2 = 'lk2';
     public const JENIS_LAINNYA = 'lainnya';
@@ -109,6 +110,7 @@ class Agenda extends Model
             self::JENIS_DISKUSI => 'Diskusi',
             self::JENIS_KAJIAN => 'Kajian',
             self::JENIS_RAPAT_HARIAN => 'Rapat Harian',
+            self::JENIS_RAPAT_KOORDINASI => 'Rapat Koordinasi',
             self::JENIS_LK1 => 'Latihan Kader I',
             self::JENIS_LK2 => 'Latihan Kader II',
             default => 'Lainnya',
@@ -118,7 +120,7 @@ class Agenda extends Model
     public function namaPemateri(): string
     {
         if ($this->pemateriKader) {
-            return $this->pemateriKader->nama.' (Instruktur BPL)';
+            return $this->pemateriKader->nama.' (Instruktur)';
         }
         if (is_array($this->pemateri_lain) && ! empty($this->pemateri_lain['nama'])) {
             $asal = ! empty($this->pemateri_lain['asal']) ? ' — '.$this->pemateri_lain['asal'] : '';

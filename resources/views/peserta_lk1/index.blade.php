@@ -87,7 +87,7 @@
     @if($pengajuan->penilaian_dikunci_at)
         <div class="mb-5 bg-white border border-hmi-200 rounded-lg p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-hmi-700">Penilaian Sudah Dikunci ({{ $pengajuan->penilaian_dikunci_at->format('d/m/Y H:i') }})</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-hmi-700">Penilaian Sudah Dikunci ({{ $pengajuan->penilaian_dikunci_at->format('d/m/Y H:i') }} WIB)</div>
                 <p class="text-xs text-ink-600 mt-1">
                     @if($pengajuan->skKelulusanBerkas)
                         SK Kelulusan LK I sudah diunggah dan tersedia di profil peserta lulus serta Arsip Dokumen Admin PA.

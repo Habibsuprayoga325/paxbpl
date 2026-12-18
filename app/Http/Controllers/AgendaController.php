@@ -131,9 +131,10 @@ class AgendaController extends Controller
             Agenda::JENIS_KAJIAN,
             Agenda::JENIS_LAINNYA,
         ];
-        if (in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+        if ($peran === User::ROLE_ADMIN_PA) {
+            $jenisDiizinkan[] = Agenda::JENIS_RAPAT_KOORDINASI;
+        } elseif ($peran === User::ROLE_ADMIN_BPL) {
             $jenisDiizinkan[] = Agenda::JENIS_RAPAT_HARIAN;
-            $jenisDiizinkan[] = Agenda::JENIS_LK2;
         }
 
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
@@ -143,8 +144,8 @@ class AgendaController extends Controller
             'judul' => ['nullable', 'string', 'max:180'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'tanggal' => ['required', 'date'],
-            'jam_mulai' => ['required', 'string', 'max:10'],
-            'jam_selesai' => ['required', 'string', 'max:10'],
+            'jam_mulai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'jam_selesai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'tempat' => ['required', 'string', 'max:200'],
             'minta_konfirmasi' => ['nullable', 'boolean'],
             'pemateri_tipe' => ['nullable', Rule::in(['tanpa', 'instruktur', 'lain'])],
@@ -168,7 +169,10 @@ class AgendaController extends Controller
             $judul = ($jenis === Agenda::JENIS_FOLLOW_UP ? 'Follow Up: ' : 'Upgrading: ').$sub;
         } elseif ($jenis === Agenda::JENIS_RAPAT_HARIAN) {
             $sub = 'Rapat Harian';
-            $judul = $judul !== '' ? $judul : 'Rapat Harian '.($peran === User::ROLE_ADMIN_BPL ? 'BPL' : 'Bidang PA');
+            $judul = $judul !== '' ? $judul : 'Rapat Harian BPL';
+        } elseif ($jenis === Agenda::JENIS_RAPAT_KOORDINASI) {
+            $sub = 'Rapat Koordinasi';
+            $judul = $judul !== '' ? $judul : 'Rapat Koordinasi Bidang PA';
         } elseif ($judul === '') {
             return back()->withInput()->withErrors(['judul' => 'Judul atau tema kegiatan wajib diisi.']);
         }
@@ -315,8 +319,8 @@ class AgendaController extends Controller
 
         $val = $request->validate([
             'tanggal' => ['required', 'date'],
-            'jam_mulai' => ['required', 'string', 'max:10'],
-            'jam_selesai' => ['required', 'string', 'max:10'],
+            'jam_mulai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'jam_selesai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'tempat' => ['required', 'string', 'max:200'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -422,8 +426,8 @@ class AgendaController extends Controller
         $val = $request->validate([
             'judul' => ['required', 'string', 'max:180'],
             'tanggal' => ['required', 'date'],
-            'jam_mulai' => ['required', 'string', 'max:10'],
-            'jam_selesai' => ['required', 'string', 'max:10'],
+            'jam_mulai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
+            'jam_selesai' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'tempat' => ['required', 'string', 'max:200'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
         ]);

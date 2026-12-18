@@ -39,6 +39,41 @@ class SuratMandat extends Model
         return $this->jenjang === 'SC';
     }
 
+    /**
+     * Tentukan jenjang Surat Mandat yang boleh diajukan berdasarkan riwayat pelatihan kader:
+     * - Jenjang yang sudah pernah diikuti tidak ditampilkan lagi.
+     * - LK III dan SC mensyaratkan kader sudah lulus LK II terlebih dahulu.
+     * - LKK khusus kader perempuan (Kohati) yang belum pernah mengikuti LKK.
+     *
+     * @return array<int, string>
+     */
+    public static function jenjangTersediaUntuk(Kader $kader): array
+    {
+        $dimiliki = $kader->jenjangUnik();
+        $sudahLk2 = in_array('LK II', $dimiliki, true);
+        $sudahLk3 = in_array('LK III', $dimiliki, true);
+
+        $opsi = [];
+
+        if (! $sudahLk2 && ! $sudahLk3) {
+            $opsi[] = 'LK II';
+        }
+        if ($sudahLk2 && ! $sudahLk3) {
+            $opsi[] = 'LK III';
+        }
+        if ($kader->jenis_kelamin === 'P' && ! in_array('LKK', $dimiliki, true)) {
+            $opsi[] = 'LKK';
+        }
+        if ($sudahLk2 && ! in_array('SC', $dimiliki, true)) {
+            $opsi[] = 'SC';
+        }
+        if (! in_array('LPP', $dimiliki, true)) {
+            $opsi[] = 'LPP';
+        }
+
+        return $opsi;
+    }
+
     protected function casts(): array
     {
         return [

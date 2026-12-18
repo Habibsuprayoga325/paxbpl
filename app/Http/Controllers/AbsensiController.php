@@ -51,10 +51,19 @@ class AbsensiController extends Controller
         }
 
         $agendaList = $query->get();
-        $terpilihId = (int) $request->query('agenda_id', $agendaList->first()?->id ?? 0);
-        $agendaAktif = $agendaList->firstWhere('id', $terpilihId) ?? $agendaList->first();
 
-        return view('absensi.index', compact('peran', 'agendaList', 'agendaAktif'));
+        $agendaAktifList = $agendaList->filter(
+            fn (Agenda $a) => $a->absensi_disahkan_at === null && $a->status !== Agenda::STATUS_SELESAI
+        )->values();
+
+        $agendaDisahkanList = $agendaList->filter(
+            fn (Agenda $a) => $a->absensi_disahkan_at !== null || $a->status === Agenda::STATUS_SELESAI
+        )->values();
+
+        $terpilihId = (int) $request->query('agenda_id', $agendaAktifList->first()?->id ?? 0);
+        $agendaAktif = $agendaAktifList->firstWhere('id', $terpilihId) ?? $agendaAktifList->first();
+
+        return view('absensi.index', compact('peran', 'agendaList', 'agendaAktifList', 'agendaDisahkanList', 'agendaAktif'));
     }
 
     /**

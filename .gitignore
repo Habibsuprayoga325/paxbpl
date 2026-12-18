@@ -8,8 +8,15 @@
 /storage/app/private/dokumen
 /vendor
 .env
-.env.backup
-.env.production
+.env.example
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.secret
+/storage/app/private/*
 .phpactor.json
 .phpunit.result.cache
 Homestead.json

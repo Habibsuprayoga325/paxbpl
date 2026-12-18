@@ -144,7 +144,7 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 font-mono text-xs text-ink-600 whitespace-nowrap">
-                                    {{ $u->last_login_at ? $u->last_login_at->format('d/m/Y H:i') : 'Belum pernah' }}
+                                    {{ $u->last_login_at ? $u->last_login_at->format('d/m/Y H:i').' WIB' : 'Belum pernah' }}
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex flex-wrap justify-end gap-1.5">

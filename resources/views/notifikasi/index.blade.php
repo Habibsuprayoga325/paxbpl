@@ -28,7 +28,7 @@
                     <div class="min-w-0">
                         <p class="text-sm {{ $n->dibaca_at ? 'text-ink-600' : 'text-ink-950 font-semibold' }}">{{ $n->pesan }}</p>
                         <div class="text-xs text-ink-500 mt-1 flex items-center gap-2">
-                            <span class="font-mono">{{ $n->created_at?->format('d/m/Y H:i') }}</span>
+                            <span class="font-mono">{{ $n->created_at?->format('d/m/Y H:i') }} WIB</span>
                             @if(! $n->dibaca_at)
                                 <span class="px-1.5 py-0.5 rounded bg-hmi-100 text-hmi-800 text-[10px] font-semibold">Baru</span>
                             @endif

@@ -676,6 +676,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $pa = $this->buatUser(User::ROLE_ADMIN_PA);
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
         $kader = $this->buatKader($kom, ['is_instruktur' => true, 'instruktur_aktif' => true]);
+        Sertifikat::create(['kader_id' => $kader->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2024, 'status' => 'sertifikat']);
         $uKader = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kader->id]);
 
         // Surat Mandat SC -> Admin PA wajib ditolak (403), Admin BPL boleh menolak + alasan
@@ -945,26 +946,26 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $pa = $this->buatUser(User::ROLE_ADMIN_PA);
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
 
-        $this->actingAs($pa)->post('/agenda', [
+        $this->actingAs($bpl)->post('/agenda', [
             'jenis' => Agenda::JENIS_RAPAT_HARIAN,
-            'judul' => 'Rahar Internal PA',
+            'judul' => 'Rahar Internal BPL',
             'tanggal' => now()->format('Y-m-d'),
             'jam_mulai' => '19:00',
             'jam_selesai' => '21:00',
-            'tempat' => 'Ruang PA',
+            'tempat' => 'Ruang BPL',
         ])->assertRedirect('/agenda');
 
-        $raharPa = Agenda::firstOrFail();
-        $this->actingAs($pa)->post("/agenda/{$raharPa->id}/notulensi", [
+        $raharBpl = Agenda::firstOrFail();
+        $this->actingAs($bpl)->post("/agenda/{$raharBpl->id}/notulensi", [
             'mode' => 'terbitkan',
-            'ringkasan' => 'Pembahasan internal Bidang PA.',
-            'poin_penting' => 'Evaluasi database kader cabang.',
-            'tindak_lanjut' => 'Pemutakhiran data komisariat.',
+            'ringkasan' => 'Pembahasan internal BPL.',
+            'poin_penting' => 'Evaluasi penugasan instruktur.',
+            'tindak_lanjut' => 'Penyusunan jadwal korps instruktur.',
         ])->assertRedirect();
 
-        $baId = $raharPa->fresh()->berita_acara_berkas_id;
-        // Admin BPL tidak seharusnya bisa mengunduh Berita Acara Rapat Harian internal PA
-        $this->actingAs($bpl)->get("/berkas/dokumen/{$baId}")->assertForbidden();
+        $baId = $raharBpl->fresh()->berita_acara_berkas_id;
+        // Admin PA tidak seharusnya bisa mengunduh Berita Acara Rapat Harian internal BPL
+        $this->actingAs($pa)->get("/berkas/dokumen/{$baId}")->assertForbidden();
     }
 
     public function test_audit_bug_09_admin_pa_harus_melihat_aksi_rakor_tidak_terlaksana_di_tugas(): void
@@ -1128,6 +1129,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $kom = Komisariat::create(['nomor' => 1, 'nama' => 'KOMISARIAT SATU', 'kampus' => 'UPB', 'aktif' => true]);
         $pa = $this->buatUser(User::ROLE_ADMIN_PA);
         $kaderL = $this->buatKader($kom, ['jenis_kelamin' => 'L']);
+        Sertifikat::create(['kader_id' => $kaderL->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2024, 'status' => 'sertifikat']);
         $uL = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kaderL->id]);
         $kaderP = $this->buatKader($kom, ['jenis_kelamin' => 'P']);
         $uP = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kaderP->id]);
@@ -1434,6 +1436,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($pa)->get("/sertifikat/tambah?kader_id={$k1->id}")->assertOk()->assertSee('Pelaksana Latihan');
 
         // 2: LK III terkunci menjadi Badko (bukan Cabang) di Surat Mandat, Sertifikat, & Riwayat Pengelolaan
+        Sertifikat::create(['kader_id' => $k1->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2024, 'status' => 'sertifikat']);
         $this->actingAs($u1)->post('/surat-mandat', [
             'jenjang' => 'LK III',
             'penyelenggara' => 'Cabang Jabodetabeka-Banten',
@@ -1603,5 +1606,138 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             ->assertSee('Diskusi Kebangsaan')
             ->assertSee('Kajian Dibatalkan')
             ->assertSee('Kajian Menunggu BPL');
+    }
+
+    public function test_sembilan_revisi_wib_absensi_agenda_mandat_dan_lonceng(): void
+    {
+        $kom = Komisariat::create(['nomor' => 1, 'nama' => 'KOMISARIAT SATU', 'kampus' => 'UPB', 'aktif' => true]);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+
+        $kIns = $this->buatKader($kom, ['nama' => 'Fajar Ramadhan', 'is_instruktur' => true, 'instruktur_aktif' => true]);
+        $uIns = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kIns->id, 'nama' => 'Fajar Ramadhan']);
+
+        $kLk1 = $this->buatKader($kom, ['nama' => 'Kader Baru LK1', 'jenis_kelamin' => 'L']);
+        Sertifikat::create(['kader_id' => $kLk1->id, 'jenjang' => 'LK I', 'pelaksana' => 'Kom. Satu', 'tahun' => 2025, 'status' => 'sertifikat']);
+        $uLk1 = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kLk1->id]);
+
+        $kLk2 = $this->buatKader($kom, ['nama' => 'Rizky Pratama', 'jenis_kelamin' => 'L']);
+        Sertifikat::create(['kader_id' => $kLk2->id, 'jenjang' => 'LK I', 'pelaksana' => 'Kom. Satu', 'tahun' => 2023, 'status' => 'sertifikat']);
+        Sertifikat::create(['kader_id' => $kLk2->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2025, 'status' => 'sertifikat']);
+        $uLk2 = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kLk2->id]);
+
+        // 1, 4, 5: Dashboard Admin PA pakai WIB (bukan input type=time), opsi "Pemateri Luar",
+        // ada "Rapat Koordinasi", TIDAK ada "Rapat Harian" & "Latihan Kader II"
+        $this->actingAs($pa)->get('/agenda')
+            ->assertOk()
+            ->assertDontSee('type="time"', false)
+            ->assertSee('Jam Mulai (WIB)')
+            ->assertSee('Pemateri Luar')
+            ->assertDontSee('Pemateri lain (bukan instruktur)')
+            ->assertSee('Rapat Koordinasi')
+            ->assertDontSee('Rapat Harian (Format Berita Acara)')
+            ->assertDontSee('Latihan Kader II (LK II Cabang)');
+
+        $this->actingAs($pa)->post('/agenda', [
+            'jenis' => Agenda::JENIS_RAPAT_HARIAN,
+            'judul' => 'Coba Rahar PA',
+            'tanggal' => now()->addDay()->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Sekre',
+        ])->assertSessionHasErrors('jenis');
+
+        $this->actingAs($pa)->post('/agenda', [
+            'jenis' => Agenda::JENIS_LK2,
+            'judul' => 'Coba LK2 PA',
+            'tanggal' => now()->addDay()->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Sekre',
+        ])->assertSessionHasErrors('jenis');
+
+        $this->actingAs($pa)->post('/agenda', [
+            'jenis' => Agenda::JENIS_RAPAT_KOORDINASI,
+            'judul' => 'Rakor Bidang PA Cabang',
+            'tanggal' => now()->addDay()->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Sekre',
+            'pemateri_tipe' => 'tanpa',
+            'sasaran_tipe' => 'semua_kader',
+        ])->assertRedirect('/agenda');
+        $this->assertDatabaseHas('agenda', ['jenis' => Agenda::JENIS_RAPAT_KOORDINASI, 'judul' => 'Rakor Bidang PA Cabang']);
+
+        // 6: Dashboard Admin BPL tidak ada opsi LK II (tetap ada Rapat Harian)
+        $this->actingAs($bpl)->get('/agenda')
+            ->assertOk()
+            ->assertSee('Rapat Harian (Format Berita Acara)')
+            ->assertDontSee('Latihan Kader II (LK II Cabang)');
+        $this->actingAs($bpl)->post('/agenda', [
+            'jenis' => Agenda::JENIS_LK2,
+            'judul' => 'Coba LK2 BPL',
+            'tanggal' => now()->addDay()->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Sekre',
+        ])->assertSessionHasErrors('jenis');
+
+        // 3: Deskripsi pemateri cukup "Fajar Ramadhan (Instruktur)" (bukan Instruktur BPL)
+        $agIns = Agenda::create([
+            'jenis' => Agenda::JENIS_FOLLOW_UP,
+            'sub' => 'NDP',
+            'judul' => 'Follow Up: NDP',
+            'tanggal' => now()->subDay()->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Aula',
+            'status' => Agenda::STATUS_SELESAI,
+            'pembuat_id' => $pa->id,
+            'pembuat_role' => User::ROLE_ADMIN_PA,
+            'pemateri_kader_id' => $kIns->id,
+            'sasaran' => ['tipe' => 'semua_kader', 'komisariat_ids' => []],
+            'absensi_disahkan_at' => now(),
+            'selesai_at' => now(),
+        ]);
+        $this->assertEquals('Fajar Ramadhan (Instruktur)', $agIns->fresh('pemateriKader')->namaPemateri());
+
+        // 2: Absensi & Nilai -> agenda sudah disahkan masuk section Riwayat klik-detail (tidak tampil di form aktif)
+        $this->actingAs($uIns)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->get('/absensi-nilai')
+            ->assertOk()
+            ->assertSee('Riwayat Absensi Sudah Disahkan')
+            ->assertSee('Lihat Detail')
+            ->assertDontSee('Simpan Progres Verifikasi');
+
+        // 7: Filter historis Surat Mandat Training
+        // Baru LK I -> boleh LK II & LPP, TIDAK boleh LK III & SC
+        $this->assertEquals(['LK II', 'LPP'], SuratMandat::jenjangTersediaUntuk($kLk1));
+        $this->actingAs($uLk1)->post('/surat-mandat', [
+            'jenjang' => 'LK III',
+            'penyelenggara' => 'Jabodetabeka',
+            'tanggal_mulai' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(10)->format('Y-m-d'),
+        ])->assertSessionHasErrors('jenjang');
+        $this->actingAs($uLk1)->post('/surat-mandat', [
+            'jenjang' => 'SC',
+            'penyelenggara' => 'Bekasi',
+            'tanggal_mulai' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(10)->format('Y-m-d'),
+        ])->assertSessionHasErrors('jenjang');
+
+        // Sudah lulus LK II (seperti Rizky) -> TIDAK boleh ajukan LK II lagi, boleh LK III, SC, LPP
+        $this->assertEquals(['LK III', 'SC', 'LPP'], SuratMandat::jenjangTersediaUntuk($kLk2));
+        $this->actingAs($uLk2)->post('/surat-mandat', [
+            'jenjang' => 'LK II',
+            'penyelenggara' => 'Bekasi',
+            'tanggal_mulai' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(10)->format('Y-m-d'),
+        ])->assertSessionHasErrors('jenjang');
+
+        // 9: Menu sidebar Notifikasi dihapus untuk seluruh peran, lonceng dropdown tetap hadir
+        $this->actingAs($pa)->get('/beranda')
+            ->assertOk()
+            ->assertSee('Lihat semua riwayat notifikasi')
+            ->assertDontSee('<span class="truncate">Notifikasi</span>', false);
     }
 }

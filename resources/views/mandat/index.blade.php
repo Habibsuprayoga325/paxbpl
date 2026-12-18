@@ -24,13 +24,16 @@
     <div class="grid lg:grid-cols-12 gap-6">
         @if(in_array($peran, ['kader', 'instruktur'], true))
             @php
+                $labelJenjangMap = [
+                    'LK II' => 'LK II (Intermediate Training — ke Admin PA)',
+                    'LK III' => 'LK III (Advance Training — ke Admin PA)',
+                    'LKK' => 'LKK (Latihan Khusus Kohati — ke Admin PA)',
+                    'SC' => 'SC (Senior Course — ke Admin BPL)',
+                    'LPP' => 'LPP (Lembaga Pengembangan Profesi — ke Admin PA)',
+                ];
                 $rekomendasiJenjang = old('jenjang');
-                if (! $rekomendasiJenjang) {
-                    if (in_array('LK II', $jenjangDimiliki, true) && ! in_array('LK III', $jenjangDimiliki, true)) {
-                        $rekomendasiJenjang = 'LK III';
-                    } else {
-                        $rekomendasiJenjang = 'LK II';
-                    }
+                if (! $rekomendasiJenjang || ! in_array($rekomendasiJenjang, $jenjangTersedia, true)) {
+                    $rekomendasiJenjang = $jenjangTersedia[0] ?? '';
                 }
             @endphp
             <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit"
@@ -53,47 +56,50 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('mandat.store') }}" class="space-y-3.5">
-                    @csrf
-                    <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Jenjang Pelatihan *</label>
-                        <select name="jenjang" x-model="jenjang" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
-                            <option value="LK II">LK II (Intermediate Training — ke Admin PA)</option>
-                            <option value="LK III">LK III (Advance Training — ke Admin PA)</option>
-                            @if($bolehLkk)
-                                <option value="LKK">LKK (Latihan Khusus Kohati — ke Admin PA)</option>
-                            @endif
-                            <option value="SC">SC (Senior Course — ke Admin BPL)</option>
-                            <option value="LPP">LPP (Lembaga Pengembangan Profesi — ke Admin PA)</option>
-                        </select>
+                @if(empty($jenjangTersedia))
+                    <div class="rounded-md bg-hmi-50 border border-hmi-200 text-hmi-900 p-3.5 text-xs leading-relaxed">
+                        Seluruh jenjang pelatihan lanjutan yang tersedia sudah tercatat Anda ikuti. Tidak ada pengajuan surat mandat baru yang diperlukan.
                     </div>
-
-                    <div x-show="jenjang === 'LPP'" x-cloak>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Jenis / Lembaga LPP *</label>
-                        <input name="jenis_lpp" type="text" value="{{ old('jenis_lpp') }}" :required="jenjang === 'LPP'"
-                               placeholder="contoh: LAPMI, LKBH, Lembaga Kesehatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Pelaksana Latihan *</label>
-                        <div class="flex rounded-md border border-line-300 overflow-hidden focus-within:border-hmi-700">
-                            <span class="px-3 py-2 bg-hmi-100 text-hmi-900 font-bold text-sm border-r border-line-300 shrink-0 select-none"
-                                  x-text="prefiksPelaksana"></span>
-                            <input name="penyelenggara" type="text" required value="{{ old('penyelenggara') }}"
-                                   :placeholder="contohPelaksana" class="flex-1 px-3 py-2 text-sm outline-none">
+                @else
+                    <form method="POST" action="{{ route('mandat.store') }}" class="space-y-3.5">
+                        @csrf
+                        <div>
+                            <label class="block text-xs font-semibold text-ink-800 mb-1">Jenjang Pelatihan *</label>
+                            <select name="jenjang" x-model="jenjang" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                                @foreach($jenjangTersedia as $kodeJ)
+                                    <option value="{{ $kodeJ }}">{{ $labelJenjangMap[$kodeJ] ?? $kodeJ }}</option>
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-ink-500 mt-1">Opsi otomatis menyesuaikan riwayat pelatihan Anda (jenjang yang sudah lulus tidak muncul; LK III &amp; SC terbuka setelah lulus LK II).</p>
                         </div>
-                        <p class="text-[11px] text-ink-500 mt-1">Prefiks otomatis terkunci: LK III &rarr; <strong>Badko</strong>, lainnya &rarr; <strong>Cab.</strong></p>
-                    </div>
 
-                    <div class="grid grid-cols-2 gap-2.5">
-                        <div><label class="block text-xs font-semibold mb-1">Tanggal Mulai *</label><input name="tanggal_mulai" type="date" required value="{{ old('tanggal_mulai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Tanggal Selesai *</label><input name="tanggal_selesai" type="date" required value="{{ old('tanggal_selesai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
-                    </div>
+                        <div x-show="jenjang === 'LPP'" x-cloak>
+                            <label class="block text-xs font-semibold text-ink-800 mb-1">Jenis / Lembaga LPP *</label>
+                            <input name="jenis_lpp" type="text" value="{{ old('jenis_lpp') }}" :required="jenjang === 'LPP'"
+                                   placeholder="contoh: LAPMI, LKBH, Lembaga Kesehatan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        </div>
 
-                    <button type="submit" class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
-                        Kirim Permohonan Mandat
-                    </button>
-                </form>
+                        <div>
+                            <label class="block text-xs font-semibold text-ink-800 mb-1">Pelaksana Latihan *</label>
+                            <div class="flex rounded-md border border-line-300 overflow-hidden focus-within:border-hmi-700">
+                                <span class="px-3 py-2 bg-hmi-100 text-hmi-900 font-bold text-sm border-r border-line-300 shrink-0 select-none"
+                                      x-text="prefiksPelaksana"></span>
+                                <input name="penyelenggara" type="text" required value="{{ old('penyelenggara') }}"
+                                       :placeholder="contohPelaksana" class="flex-1 px-3 py-2 text-sm outline-none">
+                            </div>
+                            <p class="text-[11px] text-ink-500 mt-1">Prefiks otomatis terkunci: LK III &rarr; <strong>Badko</strong>, lainnya &rarr; <strong>Cab.</strong></p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div><label class="block text-xs font-semibold mb-1">Tanggal Mulai *</label><input name="tanggal_mulai" type="date" required value="{{ old('tanggal_mulai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                            <div><label class="block text-xs font-semibold mb-1">Tanggal Selesai *</label><input name="tanggal_selesai" type="date" required value="{{ old('tanggal_selesai') }}" class="w-full rounded-md border border-line-300 px-2.5 py-2 text-xs"></div>
+                        </div>
+
+                        <button type="submit" class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
+                            Kirim Permohonan Mandat
+                        </button>
+                    </form>
+                @endif
             </div>
         @endif
 
@@ -139,9 +145,9 @@
                                         <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold">Menunggu</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right">
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
                                     @if($m->berkas)
-                                        <a href="{{ route('berkas.dokumen', [$m->berkas, 'unduh' => 1]) }}" class="px-3 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh PDF</a>
+                                        <a href="{{ route('berkas.dokumen', [$m->berkas, 'unduh' => 1]) }}" class="inline-block px-3 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh PDF</a>
                                     @else
                                         <span class="text-xs text-ink-500">-</span>
                                     @endif

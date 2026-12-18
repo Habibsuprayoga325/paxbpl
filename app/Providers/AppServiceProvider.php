@@ -42,6 +42,10 @@ class AppServiceProvider extends ServiceProvider
             $notifBelumDibaca = Notifikasi::where('user_id', $user->id)
                 ->whereNull('dibaca_at')
                 ->count();
+            $notifDropdown = Notifikasi::where('user_id', $user->id)
+                ->orderByDesc('created_at')
+                ->limit(8)
+                ->get();
 
             $view->with([
                 'pengguna' => $user,
@@ -50,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
                 'bisaBeralihInstruktur' => $user->bisaInstruktur(),
                 'menuSidebar' => $menuSidebar,
                 'notifBelumDibaca' => $notifBelumDibaca,
+                'notifDropdown' => $notifDropdown,
                 'tugasMenunggu' => $tugasMenunggu,
             ]);
         });

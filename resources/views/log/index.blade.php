@@ -59,7 +59,7 @@
                     @forelse($logs as $log)
                         <tr class="hover:bg-canvas/70">
                             <td class="px-4 py-3 font-mono text-xs text-ink-600 whitespace-nowrap">
-                                {{ $log->created_at?->format('d/m/Y H:i:s') }}
+                                {{ $log->created_at?->format('d/m/Y H:i:s') }} WIB
                             </td>
                             <td class="px-4 py-3">
                                 <div class="font-semibold text-ink-950">{{ $log->nama }}</div>

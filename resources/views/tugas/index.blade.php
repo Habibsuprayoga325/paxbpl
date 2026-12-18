@@ -51,7 +51,7 @@
                                     </p>
                                 @endif
                             </div>
-                            <span class="font-mono text-xs text-ink-500">Diperbarui {{ $p->updated_at?->format('d/m/Y H:i') }}</span>
+                            <span class="font-mono text-xs text-ink-500">Diperbarui {{ $p->updated_at?->format('d/m/Y H:i') }} WIB</span>
                         </div>
 
                         {{-- Detail spesifik tahap --}}

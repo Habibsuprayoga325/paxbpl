@@ -9,8 +9,13 @@
         pemateriTipe: '{{ old('pemateri_tipe', 'instruktur') }}',
         sasaranTipe: '{{ old('sasaran_tipe', 'semua_kader') }}',
         modalEdit: false,
-        editAgenda: { id: 0, judul: '', tanggal: '', jam_mulai: '', jam_selesai: '', tempat: '', deskripsi: '' },
-        bukaEdit(a) { this.editAgenda = a; this.modalEdit = true; },
+        editAgenda: { id: 0, judul: '', tanggal: '', jam_mulai: '14:00', jam_selesai: '16:30', jmH: '14', jmM: '00', jsH: '16', jsM: '30', tempat: '', deskripsi: '' },
+        bukaEdit(a) {
+            const [jmH = '14', jmM = '00'] = (a.jam_mulai || '14:00').split(':');
+            const [jsH = '16', jsM = '30'] = (a.jam_selesai || '16:30').split(':');
+            this.editAgenda = { ...a, jmH, jmM, jsH, jsM };
+            this.modalEdit = true;
+        },
         modalNotulensi: false,
         notAgenda: { id: 0, judul: '', jenis: '', ringkasan: '', poin_penting: '', tindak_lanjut: '', pimpinan: '', notulis: '', hadir_lainnya: '' },
         bukaNotulensi(a) { this.notAgenda = a; this.modalNotulensi = true; },
@@ -311,11 +316,41 @@
 
                         {{-- Form Kirim Ulang jika Agenda Instruktur berstatus Revisi --}}
                         @if($adalahPembuat && $a->status === 'revisi')
-                            <form method="POST" action="{{ route('agenda.kirim-ulang', $a) }}" class="pt-3 border-t border-line-200 grid sm:grid-cols-4 gap-2 items-end">
+                            @php
+                                [$revJmH, $revJmM] = array_pad(explode(':', (string) $a->jam_mulai), 2, '00');
+                                [$revJsH, $revJsM] = array_pad(explode(':', (string) $a->jam_selesai), 2, '00');
+                            @endphp
+                            <form method="POST" action="{{ route('agenda.kirim-ulang', $a) }}"
+                                  x-data="{ jmH: @js($revJmH), jmM: @js($revJmM), jsH: @js($revJsH), jsM: @js($revJsM) }"
+                                  class="pt-3 border-t border-line-200 grid sm:grid-cols-4 gap-2 items-end">
                                 @csrf
                                 <div><label class="block text-[11px] font-semibold mb-1">Tanggal</label><input name="tanggal" type="date" value="{{ $a->tanggal?->format('Y-m-d') }}" required class="w-full rounded border border-line-300 px-2 py-1.5 text-xs"></div>
-                                <div><label class="block text-[11px] font-semibold mb-1">Jam Mulai</label><input name="jam_mulai" type="time" value="{{ $a->jam_mulai }}" required class="w-full rounded border border-line-300 px-2 py-1.5 text-xs"></div>
-                                <div><label class="block text-[11px] font-semibold mb-1">Jam Selesai</label><input name="jam_selesai" type="time" value="{{ $a->jam_selesai }}" required class="w-full rounded border border-line-300 px-2 py-1.5 text-xs"></div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1">Jam Mulai (WIB)</label>
+                                    <input type="hidden" name="jam_mulai" :value="jmH + ':' + jmM">
+                                    <div class="flex items-center gap-1">
+                                        <select x-model="jmH" class="w-full rounded border border-line-300 px-1.5 py-1.5 text-xs font-mono">
+                                            @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                        </select>
+                                        <span class="font-mono text-xs">:</span>
+                                        <select x-model="jmM" class="w-full rounded border border-line-300 px-1.5 py-1.5 text-xs font-mono">
+                                            @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-semibold mb-1">Jam Selesai (WIB)</label>
+                                    <input type="hidden" name="jam_selesai" :value="jsH + ':' + jsM">
+                                    <div class="flex items-center gap-1">
+                                        <select x-model="jsH" class="w-full rounded border border-line-300 px-1.5 py-1.5 text-xs font-mono">
+                                            @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                        </select>
+                                        <span class="font-mono text-xs">:</span>
+                                        <select x-model="jsM" class="w-full rounded border border-line-300 px-1.5 py-1.5 text-xs font-mono">
+                                            @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                        </select>
+                                    </div>
+                                </div>
                                 <div><label class="block text-[11px] font-semibold mb-1">Tempat</label><input name="tempat" type="text" value="{{ $a->tempat }}" required class="w-full rounded border border-line-300 px-2 py-1.5 text-xs"></div>
                                 <div class="sm:col-span-4 flex justify-end"><button type="submit" class="px-3.5 py-1.5 rounded bg-hmi-700 text-white text-xs font-semibold cursor-pointer">Kirim Ulang ke Admin BPL</button></div>
                             </form>
@@ -355,9 +390,10 @@
                                     <option value="upgrading">Upgrading</option>
                                     <option value="diskusi">Diskusi</option>
                                     <option value="kajian">Kajian</option>
-                                    @if(in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                    @if($peran === 'admin_pa')
+                                        <option value="rapat_koordinasi">Rapat Koordinasi</option>
+                                    @elseif($peran === 'admin_bpl')
                                         <option value="rapat_harian">Rapat Harian (Format Berita Acara)</option>
-                                        <option value="lk2">Latihan Kader II (LK II Cabang)</option>
                                     @endif
                                     <option value="lainnya">Lainnya</option>
                                 </select>
@@ -389,10 +425,40 @@
                             </div>
                         </div>
 
-                        <div class="grid sm:grid-cols-3 gap-3">
+                        @php
+                            [$oldJmH, $oldJmM] = array_pad(explode(':', (string) old('jam_mulai', '14:00')), 2, '00');
+                            [$oldJsH, $oldJsM] = array_pad(explode(':', (string) old('jam_selesai', '16:30')), 2, '30');
+                        @endphp
+                        <div class="grid sm:grid-cols-3 gap-3" x-data="{ jmH: @js($oldJmH), jmM: @js($oldJmM), jsH: @js($oldJsH), jsM: @js($oldJsM) }">
                             <div><label class="block text-xs font-semibold mb-1">Tanggal *</label><input name="tanggal" type="date" required value="{{ old('tanggal', now()->format('Y-m-d')) }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                            <div><label class="block text-xs font-semibold mb-1">Jam Mulai *</label><input name="jam_mulai" type="time" required value="{{ old('jam_mulai', '14:00') }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                            <div><label class="block text-xs font-semibold mb-1">Jam Selesai *</label><input name="jam_selesai" type="time" required value="{{ old('jam_selesai', '16:30') }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Jam Mulai (WIB) *</label>
+                                <input type="hidden" name="jam_mulai" :value="jmH + ':' + jmM">
+                                <div class="flex items-center gap-1">
+                                    <select x-model="jmH" aria-label="Jam mulai" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                        @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                    </select>
+                                    <span class="font-mono text-sm font-semibold text-ink-600">:</span>
+                                    <select x-model="jmM" aria-label="Menit mulai" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                        @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                    </select>
+                                    <span class="text-[11px] font-semibold text-ink-500 pl-0.5">WIB</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Jam Selesai (WIB) *</label>
+                                <input type="hidden" name="jam_selesai" :value="jsH + ':' + jsM">
+                                <div class="flex items-center gap-1">
+                                    <select x-model="jsH" aria-label="Jam selesai" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                        @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                    </select>
+                                    <span class="font-mono text-sm font-semibold text-ink-600">:</span>
+                                    <select x-model="jsM" aria-label="Menit selesai" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                        @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                    </select>
+                                    <span class="text-[11px] font-semibold text-ink-500 pl-0.5">WIB</span>
+                                </div>
+                            </div>
                         </div>
 
                         <div>
@@ -406,7 +472,7 @@
                                 <label class="block text-xs font-semibold text-ink-800">Pemateri</label>
                                 <div class="flex flex-wrap gap-3 text-xs">
                                     <label class="flex items-center gap-1.5"><input type="radio" name="pemateri_tipe" value="instruktur" x-model="pemateriTipe"> Instruktur BPL</label>
-                                    <label class="flex items-center gap-1.5"><input type="radio" name="pemateri_tipe" value="lain" x-model="pemateriTipe"> Pemateri lain (bukan instruktur)</label>
+                                    <label class="flex items-center gap-1.5"><input type="radio" name="pemateri_tipe" value="lain" x-model="pemateriTipe"> Pemateri Luar</label>
                                     <label class="flex items-center gap-1.5"><input type="radio" name="pemateri_tipe" value="tanpa" x-model="pemateriTipe"> Tanpa pemateri</label>
                                 </div>
                                 <div x-show="pemateriTipe === 'instruktur'">
@@ -479,8 +545,34 @@
                     </div>
                     <div class="grid sm:grid-cols-3 gap-3">
                         <div><label class="block text-xs font-semibold mb-1">Tanggal *</label><input name="tanggal" type="date" required x-model="editAgenda.tanggal" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Jam Mulai *</label><input name="jam_mulai" type="time" required x-model="editAgenda.jam_mulai" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
-                        <div><label class="block text-xs font-semibold mb-1">Jam Selesai *</label><input name="jam_selesai" type="time" required x-model="editAgenda.jam_selesai" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Jam Mulai (WIB) *</label>
+                            <input type="hidden" name="jam_mulai" :value="editAgenda.jmH + ':' + editAgenda.jmM">
+                            <div class="flex items-center gap-1">
+                                <select x-model="editAgenda.jmH" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                    @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                </select>
+                                <span class="font-mono text-sm font-semibold text-ink-600">:</span>
+                                <select x-model="editAgenda.jmM" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                    @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                </select>
+                                <span class="text-[11px] font-semibold text-ink-500 pl-0.5">WIB</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Jam Selesai (WIB) *</label>
+                            <input type="hidden" name="jam_selesai" :value="editAgenda.jsH + ':' + editAgenda.jsM">
+                            <div class="flex items-center gap-1">
+                                <select x-model="editAgenda.jsH" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                    @for($h = 0; $h < 24; $h++)<option value="{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                </select>
+                                <span class="font-mono text-sm font-semibold text-ink-600">:</span>
+                                <select x-model="editAgenda.jsM" class="flex-1 rounded-md border border-line-300 px-2 py-2 text-sm font-mono">
+                                    @for($m = 0; $m < 60; $m += 5)<option value="{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}">{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>@endfor
+                                </select>
+                                <span class="text-[11px] font-semibold text-ink-500 pl-0.5">WIB</span>
+                            </div>
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Tempat / Tautan *</label>
@@ -506,7 +598,7 @@
 
                 <form method="POST" :action="'/agenda/' + notAgenda.id + '/notulensi'" class="mt-4 space-y-3.5">
                     @csrf
-                    <div class="grid sm:grid-cols-2 gap-3" x-show="notAgenda.jenis === 'rapat_harian'">
+                    <div class="grid sm:grid-cols-2 gap-3" x-show="['rapat_harian', 'rapat_koordinasi'].includes(notAgenda.jenis)">
                         <div><label class="block text-xs font-semibold mb-1">Pimpinan Rapat</label><input name="pimpinan" type="text" x-model="notAgenda.pimpinan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
                         <div><label class="block text-xs font-semibold mb-1">Notulis</label><input name="notulis" type="text" x-model="notAgenda.notulis" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></div>
                     </div>

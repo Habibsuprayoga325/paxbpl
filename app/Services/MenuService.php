@@ -25,7 +25,6 @@ class MenuService
                 ['label' => 'Kop surat', 'route' => 'kop.index', 'pattern' => 'kop.*'],
                 ['label' => 'Log aktivitas', 'route' => 'log.index', 'pattern' => 'log.*'],
                 ['label' => 'Backup & pemulihan', 'route' => 'backup.index', 'pattern' => 'backup.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_ADMIN_PA => [
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
@@ -36,7 +35,6 @@ class MenuService
                 ['label' => 'Surat masuk', 'route' => 'surat-masuk.index', 'pattern' => 'surat-masuk.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
                 ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_ADMIN_BPL => [
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
@@ -48,7 +46,6 @@ class MenuService
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
                 ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_KOMISARIAT => [
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
@@ -56,7 +53,6 @@ class MenuService
                 ['label' => 'Pendaftar LK I', 'route' => 'pendaftar-lk1.index', 'pattern' => 'pendaftar-lk1.*'],
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
             User::ROLE_INSTRUKTUR => array_values(array_filter([
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
@@ -66,7 +62,6 @@ class MenuService
                 $punyaAksesMot ? ['label' => 'Peserta LK I', 'route' => 'peserta-lk1.index', 'pattern' => 'peserta-lk1.*'] : null,
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
                 ['label' => 'Riwayat pengelolaan', 'route' => 'riwayat-pengelolaan.index', 'pattern' => 'riwayat-pengelolaan.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ])),
             default => [ // kader
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
@@ -75,7 +70,6 @@ class MenuService
                 ['label' => 'Sertifikat', 'route' => 'sertifikat.saya', 'pattern' => 'sertifikat.saya'],
                 ['label' => 'Follow up & upgrading', 'route' => 'follow-up.index', 'pattern' => 'follow-up.*'],
                 ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
-                ['label' => 'Notifikasi', 'route' => 'notifikasi.index', 'pattern' => 'notifikasi.*'],
             ],
         };
     }

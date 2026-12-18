@@ -303,7 +303,7 @@
                                     <div class="text-ink-600 mt-0.5">{{ $r->keterangan }}</div>
                                 @endif
                                 <div class="text-ink-500 font-mono text-[11px] mt-1">
-                                    {{ $r->created_at?->format('d/m/Y H:i') }} &middot; {{ $r->oleh?->nama ?? 'Sistem' }}
+                                    {{ $r->created_at?->format('d/m/Y H:i') }} WIB &middot; {{ $r->oleh?->nama ?? 'Sistem' }}
                                 </div>
                             </div>
                         @endforeach

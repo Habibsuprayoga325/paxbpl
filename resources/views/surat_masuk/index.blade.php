@@ -31,7 +31,7 @@
                             <span class="px-2 py-0.5 rounded border text-xs font-semibold {{ $s->status === 'baru' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-hmi-50 border-hmi-200 text-hmi-800' }}">
                                 {{ $s->status === 'baru' ? 'Baru' : 'Ditindaklanjuti' }}
                             </span>
-                            <span class="font-mono text-xs text-ink-500">{{ $s->created_at?->format('d/m/Y H:i') }}</span>
+                            <span class="font-mono text-xs text-ink-500">{{ $s->created_at?->format('d/m/Y H:i') }} WIB</span>
                         </div>
                         <h2 class="mt-1.5 font-bold text-ink-950">{{ $s->perihal ?: 'Permohonan Surat' }}</h2>
                         <div class="text-xs text-ink-600">Dari: <strong>{{ $s->dari }}</strong> &middot; Kontak: <span class="font-mono">{{ $s->kontak }}</span></div>

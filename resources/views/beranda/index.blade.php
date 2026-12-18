@@ -66,7 +66,7 @@
                                 <span class="font-mono text-xs text-ink-500">({{ $log->username }})</span> &mdash;
                                 <span class="text-ink-800">{{ $log->aksi }}</span>
                             </div>
-                            <span class="text-[11px] font-mono text-ink-500 shrink-0">{{ $log->created_at?->format('H:i') }}</span>
+                            <span class="text-[11px] font-mono text-ink-500 shrink-0">{{ $log->created_at?->format('H:i') }} WIB</span>
                         </div>
                     @empty
                         <p class="text-sm text-ink-500 py-4 text-center">Belum ada catatan aktivitas.</p>
@@ -371,7 +371,7 @@
                             class="w-full text-left py-2.5 px-3 -mx-3 flex items-start justify-between gap-3 hover:bg-canvas transition cursor-pointer
                             {{ $n->dibaca_at ? '' : 'border-l-2 border-hmi-700 bg-hmi-50/60' }}">
                         <span class="text-xs sm:text-sm {{ $n->dibaca_at ? 'text-ink-600' : 'text-ink-950 font-semibold' }}">{{ $n->pesan }}</span>
-                        <span class="text-[11px] font-mono text-ink-500 shrink-0">{{ $n->created_at?->format('d/m H:i') }}</span>
+                        <span class="text-[11px] font-mono text-ink-500 shrink-0">{{ $n->created_at?->format('d/m H:i') }} WIB</span>
                     </button>
                 </form>
             @empty

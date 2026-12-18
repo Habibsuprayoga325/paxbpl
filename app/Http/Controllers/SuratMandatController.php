@@ -48,18 +48,21 @@ class SuratMandatController extends Controller
 
         $kader = $user->kader;
         $jenjangDimiliki = $kader ? $kader->jenjangUnik() : [];
-        $bolehLkk = $kader?->jenis_kelamin === 'P';
+        $jenjangTersedia = $kader ? SuratMandat::jenjangTersediaUntuk($kader) : [];
+        $bolehLkk = in_array('LKK', $jenjangTersedia, true);
 
-        return view('mandat.index', compact('peran', 'mandatList', 'menungguCount', 'kader', 'jenjangDimiliki', 'bolehLkk'));
+        return view('mandat.index', compact('peran', 'mandatList', 'menungguCount', 'kader', 'jenjangDimiliki', 'jenjangTersedia', 'bolehLkk'));
     }
 
     public function store(Request $request): RedirectResponse
     {
         /** @var User $user */
-        $user = $request->user()->loadMissing('kader');
+        $user = $request->user()->loadMissing('kader.sertifikat');
         if (! $user->kader) {
             abort(403);
         }
+
+        $jenjangTersedia = SuratMandat::jenjangTersediaUntuk($user->kader);
 
         $val = $request->validate([
             'jenjang' => ['required', Rule::in(SuratMandat::SEMUA_JENJANG)],
@@ -75,6 +78,19 @@ class SuratMandatController extends Controller
             return back()->withInput()->withErrors([
                 'jenjang' => 'Surat mandat LKK (Latihan Khusus Kohati) hanya dapat diajukan oleh kader perempuan.',
             ]);
+        }
+
+        if (! in_array($val['jenjang'], $jenjangTersedia, true)) {
+            $dimiliki = $user->kader->jenjangUnik();
+            if (in_array($val['jenjang'], $dimiliki, true)) {
+                $pesan = "Anda sudah tercatat lulus {$val['jenjang']}, sehingga tidak dapat mengajukan surat mandat untuk jenjang tersebut lagi.";
+            } elseif (in_array($val['jenjang'], ['LK III', 'SC'], true)) {
+                $pesan = "Jenjang {$val['jenjang']} hanya dapat diajukan setelah Anda lulus LK II terlebih dahulu.";
+            } else {
+                $pesan = "Jenjang {$val['jenjang']} tidak tersedia berdasarkan riwayat pelatihan Anda.";
+            }
+
+            return back()->withInput()->withErrors(['jenjang' => $pesan]);
         }
 
         $penyelenggara = JenisPelatihan::formatPelaksana($val['jenjang'], $val['penyelenggara']);
