@@ -13,7 +13,10 @@
         bukaEdit(a) { this.editAgenda = a; this.modalEdit = true; },
         modalNotulensi: false,
         notAgenda: { id: 0, judul: '', jenis: '', ringkasan: '', poin_penting: '', tindak_lanjut: '', pimpinan: '', notulis: '', hadir_lainnya: '' },
-        bukaNotulensi(a) { this.notAgenda = a; this.modalNotulensi = true; }
+        bukaNotulensi(a) { this.notAgenda = a; this.modalNotulensi = true; },
+        modalKalender: false,
+        kalItem: { judul: '', jenis: '', status: '', kategori: '', tanggal: '', jam: '', tempat: '', pemateri: '', ringkasan_hadir: '' },
+        bukaKalender(k) { this.kalItem = k; this.modalKalender = true; }
     }">
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -45,12 +48,19 @@
                 $jumlahHari = $awalBulan->daysInMonth;
             @endphp
             <div class="bg-white border border-line-200 rounded-lg overflow-hidden">
-                <div class="px-5 py-3.5 border-b border-line-200 bg-canvas flex items-center justify-between">
+                <div class="px-5 py-3.5 border-b border-line-200 bg-canvas flex flex-wrap items-center justify-between gap-2">
                     <a href="{{ route('agenda.index', ['tampilan' => 'kalender', 'bulan' => $awalBulan->copy()->subMonth()->format('Y-m')]) }}"
                        class="px-3 py-1 rounded border border-line-300 bg-white text-xs font-semibold">&larr; Sebelumnya</a>
                     <div class="font-bold text-sm text-ink-950">{{ $awalBulan->translatedFormat('F Y') }}</div>
                     <a href="{{ route('agenda.index', ['tampilan' => 'kalender', 'bulan' => $awalBulan->copy()->addMonth()->format('Y-m')]) }}"
                        class="px-3 py-1 rounded border border-line-300 bg-white text-xs font-semibold">Berikutnya &rarr;</a>
+                </div>
+                <div class="px-5 py-2.5 border-b border-line-200 bg-white flex flex-wrap items-center gap-2 text-[11px] text-ink-600">
+                    <span class="font-semibold text-ink-700 mr-1">Keterangan warna:</span>
+                    <span class="px-2 py-0.5 rounded border bg-hmi-100 border-hmi-600 text-hmi-900 font-semibold">Hijau: Terlaksana</span>
+                    <span class="px-2 py-0.5 rounded border bg-gold-100 border-gold-500 text-gold-700 font-semibold">Kuning: Proses</span>
+                    <span class="px-2 py-0.5 rounded border bg-danger-50 border-danger-600 text-danger-700 font-semibold">Merah: Batal</span>
+                    <span class="px-2 py-0.5 rounded border bg-ink-200 border-line-300 text-ink-800 font-semibold">Abu-abu: Terjadwal</span>
                 </div>
                 <div class="grid grid-cols-7 border-b border-line-200 bg-canvas/60 text-[11px] font-semibold uppercase text-ink-500 text-center py-2">
                     @foreach(['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as $h)
@@ -70,13 +80,56 @@
                             <div class="font-mono text-xs {{ $tglStr === now()->format('Y-m-d') ? 'font-bold text-hmi-700' : 'text-ink-500' }}">{{ $d }}</div>
                             <div class="mt-1 space-y-1">
                                 @foreach($itemsHari as $ag)
-                                    <div class="px-1.5 py-0.5 rounded bg-hmi-100 border border-hmi-200 text-hmi-900 text-[10px] font-semibold truncate" title="{{ $ag->judul }} ({{ $ag->jam_mulai }})">
+                                    @php
+                                        $kat = $ag->kategoriKalender();
+                                        $rkKal = $ag->ringkasanKehadiran();
+                                        $teksHadir = $rkKal['sasaran'] > 0
+                                            ? ($rkKal['final']
+                                                ? "Sasaran {$rkKal['sasaran']} · Hadir {$rkKal['hadir']} · Tidak Hadir {$rkKal['tidak_hadir']}"
+                                                : "Sasaran {$rkKal['sasaran']} · Hadir {$rkKal['hadir']} · Tidak Hadir {$rkKal['tidak_hadir']} · Belum {$rkKal['belum']}")
+                                            : '';
+                                    @endphp
+                                    <button type="button"
+                                            @click="bukaKalender({
+                                                judul: @js($ag->judul),
+                                                jenis: @js($ag->labelJenis()),
+                                                status: @js($ag->labelStatus()),
+                                                kategori: @js($kat['label']),
+                                                tanggal: @js($ag->tanggal?->format('d/m/Y') ?? '-'),
+                                                jam: @js($ag->jam_mulai.'–'.$ag->jam_selesai.' WIB'),
+                                                tempat: @js($ag->tempat),
+                                                pemateri: @js($ag->namaPemateri()),
+                                                ringkasan_hadir: @js($teksHadir)
+                                            })"
+                                            class="w-full text-left px-1.5 py-0.5 rounded border text-[10px] font-semibold truncate cursor-pointer {{ $kat['kelas'] }}"
+                                            @if($kat['kode'] === 'batal') style="text-decoration: line-through;" @endif
+                                            title="[{{ $kat['label'] }}] {{ $ag->judul }} ({{ $ag->jam_mulai }} WIB)">
                                         {{ $ag->jam_mulai }} {{ $ag->judul }}
-                                    </div>
+                                    </button>
                                 @endforeach
                             </div>
                         </div>
                     @endfor
+                </div>
+            </div>
+
+            {{-- Modal Detail Agenda dari Kalender --}}
+            <div x-show="modalKalender" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalKalender = false">
+                <div class="bg-white rounded-lg border border-line-200 max-w-md w-full p-5 shadow-xl space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500" x-text="kalItem.jenis + ' · ' + kalItem.kategori"></div>
+                            <h3 class="text-base font-bold text-ink-950 mt-0.5" x-text="kalItem.judul"></h3>
+                        </div>
+                        <button type="button" @click="modalKalender = false" class="text-xs text-ink-500 hover:text-ink-950 cursor-pointer">Tutup</button>
+                    </div>
+                    <dl class="text-xs space-y-1.5 border-t border-line-200 pt-3">
+                        <div class="flex justify-between gap-3"><dt class="text-ink-500">Status</dt><dd class="font-semibold text-ink-950" x-text="kalItem.status"></dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-ink-500">Tanggal &amp; Jam</dt><dd class="font-mono text-ink-800" x-text="kalItem.tanggal + ' · ' + kalItem.jam"></dd></div>
+                        <div class="flex justify-between gap-3"><dt class="text-ink-500">Tempat</dt><dd class="text-ink-800 text-right" x-text="kalItem.tempat"></dd></div>
+                        <div class="flex justify-between gap-3" x-show="kalItem.pemateri !== '-'"><dt class="text-ink-500">Pemateri</dt><dd class="font-semibold text-ink-950 text-right" x-text="kalItem.pemateri"></dd></div>
+                        <div class="pt-1.5 border-t border-line-200 text-ink-700" x-show="kalItem.ringkasan_hadir !== ''" x-text="kalItem.ringkasan_hadir"></div>
+                    </dl>
                 </div>
             </div>
         @else
@@ -89,9 +142,16 @@
                             ? $a->penerima->firstWhere('penerima_key', 'kom:'.$user->komisariat_id)
                             : $a->penerima->firstWhere('kader_id', $user->kader_id);
                         $adalahPembuat = (int) $a->pembuat_id === (int) $user->id;
-                        $bolehNotulensi = $a->status === 'terbit' && ($adalahPembuat || ($a->pemateri_kader_id && (int) $a->pemateri_kader_id === (int) $user->kader_id));
-                        $hadirCount = $a->penerima->where('konfirmasi', 'hadir')->count();
-                        $tidakCount = $a->penerima->where('konfirmasi', 'tidak_hadir')->count();
+                        $adalahPemateri = $a->pemateri_kader_id && $user->kader_id && (int) $a->pemateri_kader_id === (int) $user->kader_id;
+                        $bolehNotulensi = $a->status === 'terbit' && ($adalahPembuat || $adalahPemateri);
+                        $bolehLihatRekap = $adalahPembuat || $adalahPemateri || in_array($peran, ['admin_pa', 'admin_bpl'], true);
+                        $rekap = $a->ringkasanKehadiran();
+                        $bolehKonfirmasiSaya = in_array($peran, ['kader', 'komisariat'], true)
+                            && $a->status === 'terbit'
+                            && $a->minta_konfirmasi
+                            && $penerimaSaya
+                            && ! $adalahPembuat
+                            && ! $adalahPemateri;
                     @endphp
                     <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
                         <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
@@ -128,7 +188,7 @@
                                 @if($a->beritaAcara)
                                     <a href="{{ route('berkas.dokumen', [$a->beritaAcara, 'unduh' => 1]) }}" class="px-2.5 py-1.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh Berita Acara PDF</a>
                                 @endif
-                                @if($adalahPembuat || in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                @if($bolehLihatRekap)
                                     <a href="{{ route('agenda.ekspor', $a) }}" class="px-2.5 py-1.5 rounded border border-line-300 text-xs font-semibold">Unduh Rekap (.xlsx)</a>
                                 @endif
                                 @if($bolehNotulensi)
@@ -174,13 +234,22 @@
                             </div>
                         </div>
 
-                        {{-- Rekap Singkat Kehadiran untuk Pembuat / Admin --}}
-                        @if($a->penerima->isNotEmpty() && ($adalahPembuat || in_array($peran, ['admin_pa', 'admin_bpl'], true)))
+                        {{-- Rekap Singkat Kehadiran untuk Pembuat / Pemateri / Admin --}}
+                        @if($rekap['sasaran'] > 0 && $bolehLihatRekap)
                             <div class="pt-2.5 border-t border-line-200 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-600">
                                 <div>
-                                    Sasaran: <strong class="font-mono">{{ $a->penerima->count() }}</strong> &middot;
-                                    Konfirmasi Hadir: <strong class="font-mono text-hmi-700">{{ $hadirCount }}</strong> &middot;
-                                    Tidak Hadir: <strong class="font-mono text-danger-600">{{ $tidakCount }}</strong>
+                                    Sasaran: <strong class="font-mono">{{ $rekap['sasaran'] }}</strong> &middot;
+                                    @if($rekap['final'])
+                                        Hadir: <strong class="font-mono text-hmi-700">{{ $rekap['hadir'] }}</strong> &middot;
+                                        Tidak Hadir: <strong class="font-mono text-danger-600">{{ $rekap['tidak_hadir'] }}</strong>
+                                        @if($rekap['tanpa_kabar'] > 0)
+                                            <span class="text-ink-500">(termasuk <strong class="font-mono">{{ $rekap['tanpa_kabar'] }}</strong> tanpa kabar)</span>
+                                        @endif
+                                    @else
+                                        Konfirmasi Hadir: <strong class="font-mono text-hmi-700">{{ $rekap['hadir'] }}</strong> &middot;
+                                        Tidak Hadir: <strong class="font-mono text-danger-600">{{ $rekap['tidak_hadir'] }}</strong> &middot;
+                                        Belum Konfirmasi: <strong class="font-mono text-gold-700">{{ $rekap['belum'] }}</strong>
+                                    @endif
                                 </div>
                                 @if($a->adalahFollowUpAtauUpgrading() && $a->status === 'terbit' && ($peran === 'instruktur' || ! $a->pemateri_kader_id))
                                     <a href="{{ route('absensi.index', ['agenda_id' => $a->id]) }}" class="font-semibold text-hmi-700 hover:underline">Buka Verifikasi Absensi &rarr;</a>
@@ -188,13 +257,13 @@
                             </div>
                         @endif
 
-                        {{-- Form Konfirmasi Kehadiran untuk Kader / Komisariat / Penerima --}}
-                        @if($a->status === 'terbit' && $a->minta_konfirmasi && $penerimaSaya && ! $adalahPembuat)
+                        {{-- Form Konfirmasi Kehadiran (HANYA Mode Kader / Komisariat, BUKAN Pembuat/Pemateri, dan hilang permanen jika sudah Hadir) --}}
+                        @if($bolehKonfirmasiSaya)
                             <div class="pt-3 border-t border-line-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3" x-data="{ formTidak: false }">
                                 <div class="text-xs">
                                     Status konfirmasi Anda:
                                     @if($penerimaSaya->konfirmasi === 'hadir')
-                                        <span class="font-semibold text-hmi-700">Hadir</span>
+                                        <span class="font-semibold text-hmi-700">Hadir (Terkonfirmasi)</span>
                                     @elseif($penerimaSaya->konfirmasi === 'tidak_hadir')
                                         <span class="font-semibold text-danger-700">Tidak hadir ({{ $penerimaSaya->alasan }})</span>
                                     @else
@@ -205,16 +274,37 @@
                                     @endif
                                 </div>
 
-                                @if(! $a->absensi_disahkan_at)
-                                    <form method="POST" action="{{ route('agenda.konfirmasi', $a) }}" class="flex flex-wrap items-center gap-2">
-                                        @csrf
-                                        <button type="submit" name="konfirmasi" value="hadir" class="px-3 py-1.5 rounded bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Konfirmasi Hadir</button>
-                                        <button type="button" @click="formTidak = !formTidak" class="px-3 py-1.5 rounded border border-line-300 text-ink-800 text-xs font-semibold cursor-pointer">Tidak Hadir</button>
-                                        <div x-show="formTidak" x-cloak class="w-full sm:w-auto flex gap-1.5">
-                                            <input name="alasan" type="text" placeholder="Tuliskan alasan..." class="rounded border border-line-300 px-2.5 py-1 text-xs">
-                                            <button type="submit" name="konfirmasi" value="tidak_hadir" class="px-2.5 py-1 rounded bg-danger-600 text-white text-xs font-semibold cursor-pointer">Kirim</button>
-                                        </div>
-                                    </form>
+                                @if(! $a->absensi_disahkan_at && $penerimaSaya->konfirmasi !== 'hadir')
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <form method="POST" action="{{ route('agenda.konfirmasi', $a) }}"
+                                              data-konfirmasi="Apakah kamu yakin akan hadir?"
+                                              data-konfirmasi-judul="Konfirmasi Kehadiran"
+                                              data-konfirmasi-tombol="Ya, Hadir"
+                                              data-konfirmasi-jenis="utama">
+                                            @csrf
+                                            <input type="hidden" name="konfirmasi" value="hadir">
+                                            <button type="submit" class="px-3 py-1.5 rounded bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
+                                                Konfirmasi Hadir
+                                            </button>
+                                        </form>
+
+                                        <button type="button" @click="formTidak = !formTidak"
+                                                class="px-3 py-1.5 rounded border border-line-300 text-ink-800 text-xs font-semibold cursor-pointer">
+                                            Tidak Hadir
+                                        </button>
+
+                                        <form x-show="formTidak" x-cloak method="POST" action="{{ route('agenda.konfirmasi', $a) }}"
+                                              class="w-full sm:w-auto flex gap-1.5"
+                                              data-konfirmasi="Apakah kamu yakin tidak hadir?"
+                                              data-konfirmasi-judul="Konfirmasi Tidak Hadir"
+                                              data-konfirmasi-tombol="Ya, Tidak Hadir"
+                                              data-konfirmasi-jenis="bahaya">
+                                            @csrf
+                                            <input type="hidden" name="konfirmasi" value="tidak_hadir">
+                                            <input name="alasan" type="text" required placeholder="Tuliskan alasan..." class="rounded border border-line-300 px-2.5 py-1 text-xs">
+                                            <button type="submit" class="px-2.5 py-1 rounded bg-danger-600 hover:bg-danger-700 text-white text-xs font-semibold cursor-pointer">Kirim</button>
+                                        </form>
+                                    </div>
                                 @endif
                             </div>
                         @endif
@@ -422,15 +512,15 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold mb-1">Ringkasan / Pembahasan *</label>
-                        <textarea name="ringkasan" rows="3" x-model="notAgenda.ringkasan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                        <textarea name="ringkasan" rows="3" @if($peran === 'instruktur') required @endif x-model="notAgenda.ringkasan" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Poin Penting</label>
-                        <textarea name="poin_penting" rows="2" x-model="notAgenda.poin_penting" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                        <label class="block text-xs font-semibold mb-1">Poin Penting *</label>
+                        <textarea name="poin_penting" rows="2" @if($peran === 'instruktur') required @endif x-model="notAgenda.poin_penting" placeholder="Tuliskan poin-poin penting pembahasan..." class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Tindak Lanjut</label>
-                        <textarea name="tindak_lanjut" rows="2" x-model="notAgenda.tindak_lanjut" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
+                        <label class="block text-xs font-semibold mb-1">Tindak Lanjut *</label>
+                        <textarea name="tindak_lanjut" rows="2" @if($peran === 'instruktur') required @endif x-model="notAgenda.tindak_lanjut" placeholder="Tuliskan rencana tindak lanjut kegiatan..." class="w-full rounded-md border border-line-300 px-3 py-2 text-sm"></textarea>
                     </div>
                     <div x-show="notAgenda.jenis === 'rapat_harian'">
                         <label class="block text-xs font-semibold mb-1">Peserta Hadir Lainnya (di luar daftar sistem)</label>

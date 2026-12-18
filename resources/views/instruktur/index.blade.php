@@ -211,11 +211,19 @@
                 </form>
 
                 {{-- Input Riwayat Pengelolaan Langsung oleh Admin BPL (Alur G5) --}}
-                <div class="pt-4 border-t border-line-200">
+                <div class="pt-4 border-t border-line-200"
+                     x-data="{
+                        rwJenjang: '{{ $jenjangList[0] ?? 'LK I' }}',
+                        get rwPrefiks() {
+                            if (this.rwJenjang === 'LK I') return 'Kom.';
+                            if (this.rwJenjang === 'LK III') return 'Badko';
+                            return 'Cab.';
+                        }
+                     }">
                     <div class="text-xs font-bold uppercase tracking-wider text-ink-700 mb-2">Input Riwayat Pengelolaan Langsung (Otomatis Terverifikasi)</div>
                     <form method="POST" :action="'/instruktur/' + ins.id + '/riwayat'" enctype="multipart/form-data" class="grid sm:grid-cols-2 gap-2.5 text-xs">
                         @csrf
-                        <select name="jenjang" required class="rounded-md border border-line-300 px-2.5 py-1.5">
+                        <select name="jenjang" x-model="rwJenjang" required class="rounded-md border border-line-300 px-2.5 py-1.5">
                             @foreach($jenjangList as $j)<option value="{{ $j }}">{{ $j }}</option>@endforeach
                         </select>
                         <select name="peran" required class="rounded-md border border-line-300 px-2.5 py-1.5">
@@ -224,7 +232,10 @@
                             <option value="Screener">Screener</option>
                             <option value="Pemateri">Pemateri</option>
                         </select>
-                        <input name="pelaksana" type="text" required placeholder="Pelaksana (mis. Cab. Bekasi)" class="rounded-md border border-line-300 px-2.5 py-1.5">
+                        <div class="flex rounded-md border border-line-300 overflow-hidden">
+                            <span class="px-2.5 py-1.5 bg-hmi-100 text-hmi-900 font-bold border-r border-line-300 shrink-0 select-none" x-text="rwPrefiks"></span>
+                            <input name="pelaksana" type="text" required placeholder="Pelaksana Latihan" class="flex-1 px-2.5 py-1.5 outline-none min-w-0">
+                        </div>
                         <input name="tanggal_mulai" type="date" required class="rounded-md border border-line-300 px-2.5 py-1.5">
                         <div class="sm:col-span-2 flex items-center justify-between gap-2">
                             <input name="sk_berkas" type="file" accept="application/pdf,.pdf" class="text-[11px] text-ink-600">

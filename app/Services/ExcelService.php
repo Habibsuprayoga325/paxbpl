@@ -416,14 +416,22 @@ class ExcelService
         $this->tulisHeader($ws, $headers);
 
         $r = 2;
-        foreach ($agenda->penerima->values() as $idx => $p) {
+        $pesertaValid = $agenda->penerima
+            ->reject(fn ($p) => $agenda->pemateri_kader_id && (int) $p->kader_id === (int) $agenda->pemateri_kader_id)
+            ->values();
+        $final = $agenda->absensi_disahkan_at !== null || $agenda->status === Agenda::STATUS_SELESAI;
+
+        foreach ($pesertaValid as $idx => $p) {
+            $verifTampil = $p->status_verifikasi
+                ? ucfirst(str_replace('_', ' ', $p->status_verifikasi))
+                : ($final ? ($p->konfirmasi === 'hadir' ? 'Hadir' : 'Tidak hadir') : '-');
             $row = [
                 $idx + 1,
                 $this->amanSel($p->kader?->nama ?? $p->penerima_key),
                 $this->amanSel($p->kader?->komisariat?->namaSingkat() ?? '-'),
                 $this->amanSel($p->konfirmasi ? ucfirst(str_replace('_', ' ', $p->konfirmasi)) : 'Belum konfirmasi'),
                 $this->amanSel($p->alasan ?? ''),
-                $this->amanSel($p->status_verifikasi ? ucfirst(str_replace('_', ' ', $p->status_verifikasi)) : '-'),
+                $this->amanSel($verifTampil),
                 $this->amanSel($p->penilaian_kualitatif ?? ''),
             ];
             foreach ($row as $cIdx => $v) {

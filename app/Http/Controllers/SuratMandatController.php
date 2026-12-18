@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\JenisPelatihan;
 use App\Models\SuratMandat;
 use App\Models\User;
 use App\Services\AuditService;
@@ -76,11 +77,13 @@ class SuratMandatController extends Controller
             ]);
         }
 
+        $penyelenggara = JenisPelatihan::formatPelaksana($val['jenjang'], $val['penyelenggara']);
+
         $mandat = SuratMandat::create([
             'kader_id' => $user->kader_id,
             'jenjang' => $val['jenjang'],
             'jenis_lpp' => $val['jenjang'] === 'LPP' ? trim((string) $val['jenis_lpp']) : null,
-            'penyelenggara' => trim($val['penyelenggara']),
+            'penyelenggara' => $penyelenggara,
             'tanggal_mulai' => $val['tanggal_mulai'],
             'tanggal_selesai' => $val['tanggal_selesai'],
             'status' => 'menunggu',

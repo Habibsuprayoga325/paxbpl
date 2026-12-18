@@ -62,7 +62,7 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line-200">
-                            @foreach($agendaAktif->penerima->whereNotNull('kader_id') as $p)
+                            @foreach($agendaAktif->penerima->whereNotNull('kader_id')->reject(fn ($p) => $agendaAktif->pemateri_kader_id && (int) $p->kader_id === (int) $agendaAktif->pemateri_kader_id) as $p)
                                 <tr>
                                     <td class="px-4 py-3">
                                         <div class="font-semibold text-ink-950">{{ $p->kader?->nama ?? '-' }}</div>

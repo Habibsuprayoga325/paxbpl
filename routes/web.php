@@ -189,7 +189,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/template-sk', [TemplateSkController::class, 'index'])->name('template-sk.index');
         Route::post('/template-sk', [TemplateSkController::class, 'simpan'])->name('template-sk.simpan');
-        Route::get('/jadwal-pelatihan', [TemplateSkController::class, 'jadwalPelatihan'])->name('jadwal-pelatihan.index');
     });
 
     // ---------------- KOMISARIAT ----------------

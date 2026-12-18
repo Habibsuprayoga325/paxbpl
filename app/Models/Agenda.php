@@ -141,4 +141,106 @@ class Agenda extends Model
             default => ucfirst($this->status),
         };
     }
+
+    /**
+     * Hitung ringkasan kehadiran sasaran secara akurat (mengecualikan pemateri sendiri).
+     * Saat agenda selesai atau absensi sudah disahkan, seluruh sasaran yang tidak hadir
+     * (termasuk yang tidak konfirmasi / tanpa kabar) terhitung sebagai Tidak Hadir
+     * agar Hadir + Tidak Hadir === Sasaran.
+     *
+     * @return array{sasaran: int, hadir: int, tidak_hadir: int, tanpa_kabar: int, belum: int, final: bool}
+     */
+    public function ringkasanKehadiran(): array
+    {
+        $peserta = $this->penerima->filter(function (AgendaPenerima $p) {
+            if ($this->pemateri_kader_id && (int) $p->kader_id === (int) $this->pemateri_kader_id) {
+                return false;
+            }
+
+            return true;
+        });
+
+        $sasaran = $peserta->count();
+        $final = $this->absensi_disahkan_at !== null || $this->status === self::STATUS_SELESAI;
+
+        if ($final) {
+            $hadir = $peserta->filter(function (AgendaPenerima $p) {
+                if ($this->absensi_disahkan_at !== null || $p->status_verifikasi !== null) {
+                    return $p->status_verifikasi === 'hadir';
+                }
+
+                return $p->konfirmasi === 'hadir';
+            })->count();
+
+            $tanpaKabar = $peserta->where('status_verifikasi', 'tanpa_kabar')->count();
+            $tidakHadir = max(0, $sasaran - $hadir);
+
+            return [
+                'sasaran' => $sasaran,
+                'hadir' => $hadir,
+                'tidak_hadir' => $tidakHadir,
+                'tanpa_kabar' => $tanpaKabar,
+                'belum' => 0,
+                'final' => true,
+            ];
+        }
+
+        $hadir = $peserta->where('konfirmasi', 'hadir')->count();
+        $tidakHadir = $peserta->where('konfirmasi', 'tidak_hadir')->count();
+        $belum = max(0, $sasaran - $hadir - $tidakHadir);
+
+        return [
+            'sasaran' => $sasaran,
+            'hadir' => $hadir,
+            'tidak_hadir' => $tidakHadir,
+            'tanpa_kabar' => 0,
+            'belum' => $belum,
+            'final' => false,
+        ];
+    }
+
+    /**
+     * Warna & label kalender untuk seluruh status agenda:
+     * - Hijau: Terlaksana (selesai)
+     * - Kuning: Proses (menunggu BPL / revisi / berlangsung hari ini atau melewati jadwal belum selesai)
+     * - Merah: Batal (dibatalkan / ditolak)
+     * - Abu-abu: Terjadwal (terbit di tanggal mendatang)
+     *
+     * @return array{kode: string, label: string, kelas: string}
+     */
+    public function kategoriKalender(): array
+    {
+        if ($this->status === self::STATUS_SELESAI) {
+            return [
+                'kode' => 'terlaksana',
+                'label' => 'Terlaksana',
+                'kelas' => 'bg-hmi-100 border-hmi-600 text-hmi-900',
+            ];
+        }
+
+        if (in_array($this->status, [self::STATUS_DIBATALKAN, self::STATUS_DITOLAK], true)) {
+            return [
+                'kode' => 'batal',
+                'label' => 'Batal',
+                'kelas' => 'bg-danger-50 border-danger-600 text-danger-700',
+            ];
+        }
+
+        $dalamProses = in_array($this->status, [self::STATUS_MENUNGGU_BPL, self::STATUS_REVISI], true)
+            || ($this->status === self::STATUS_TERBIT && $this->tanggal && $this->tanggal->lte(now()->endOfDay()));
+
+        if ($dalamProses) {
+            return [
+                'kode' => 'proses',
+                'label' => 'Proses',
+                'kelas' => 'bg-gold-100 border-gold-500 text-gold-700',
+            ];
+        }
+
+        return [
+            'kode' => 'terjadwal',
+            'label' => 'Terjadwal',
+            'kelas' => 'bg-ink-200 border-line-300 text-ink-800',
+        ];
+    }
 }

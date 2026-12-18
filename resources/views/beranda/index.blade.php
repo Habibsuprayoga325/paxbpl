@@ -13,7 +13,7 @@
         <div class="flex flex-wrap gap-2">
             @if($peran === 'admin_pa')
                 <a href="{{ route('tugas.index') }}" class="px-3.5 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold">Tugas ({{ $ringkasan['tugas']['total'] }})</a>
-                <a href="{{ route('sertifikat.create') }}" class="px-3.5 py-2 rounded-md bg-white hover:bg-canvas border border-line-300 text-ink-800 text-xs sm:text-sm font-semibold">Input Sertifikat</a>
+                <a href="{{ route('kader.index') }}" class="px-3.5 py-2 rounded-md bg-white hover:bg-canvas border border-line-300 text-ink-800 text-xs sm:text-sm font-semibold">Data Kader</a>
             @elseif($peran === 'admin_bpl')
                 <a href="{{ route('tugas.index') }}" class="px-3.5 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold">Tugas ({{ $ringkasan['tugas']['total'] }})</a>
                 <a href="{{ route('instruktur.index') }}" class="px-3.5 py-2 rounded-md bg-white hover:bg-canvas border border-line-300 text-ink-800 text-xs sm:text-sm font-semibold">Data Instruktur</a>
@@ -168,7 +168,7 @@
             <div class="p-5">
                 <div class="text-xs text-ink-500">Pelatihan Terjadwal</div>
                 <div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink-950">{{ $ringkasan['pelatihanTerjadwal'] }}</div>
-                <a href="{{ route('jadwal-pelatihan.index') }}" class="mt-1 inline-block text-xs text-hmi-700 hover:underline">Lihat jadwal &rarr;</a>
+                <a href="{{ route('agenda.index', ['tampilan' => 'kalender']) }}" class="mt-1 inline-block text-xs text-hmi-700 hover:underline">Buka kalender agenda &rarr;</a>
             </div>
             <div class="p-5">
                 <div class="text-xs text-ink-500">Instruktur Aktif</div>

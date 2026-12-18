@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\JenisPelatihan;
 use App\Models\Kader;
 use App\Models\RiwayatPengelolaan;
 use App\Models\User;
@@ -69,10 +70,12 @@ class RiwayatPengelolaanController extends Controller
 
         $berkas = $this->berkasService->simpanPdf($request->file('sk_berkas'), $user, 'sk_berkas');
 
+        $pelaksana = JenisPelatihan::formatPelaksana($val['jenjang'], $val['pelaksana']);
+
         $riwayat = RiwayatPengelolaan::create([
             'kader_id' => $user->kader_id,
             'jenjang' => $val['jenjang'],
-            'pelaksana' => trim($val['pelaksana']),
+            'pelaksana' => $pelaksana,
             'tanggal_mulai' => $val['tanggal_mulai'],
             'tanggal_selesai' => $val['tanggal_selesai'] ?? null,
             'peran' => $val['peran'],
@@ -114,10 +117,12 @@ class RiwayatPengelolaanController extends Controller
             ? $this->berkasService->simpanPdf($request->file('sk_berkas'), $request->user(), 'sk_berkas')->id
             : null;
 
+        $pelaksana = JenisPelatihan::formatPelaksana($val['jenjang'], $val['pelaksana']);
+
         RiwayatPengelolaan::create([
             'kader_id' => $kader->id,
             'jenjang' => $val['jenjang'],
-            'pelaksana' => trim($val['pelaksana']),
+            'pelaksana' => $pelaksana,
             'tanggal_mulai' => $val['tanggal_mulai'],
             'tanggal_selesai' => $val['tanggal_selesai'] ?? null,
             'peran' => $val['peran'],
@@ -127,9 +132,9 @@ class RiwayatPengelolaanController extends Controller
         ]);
 
         if ($kader->akun) {
-            $this->notifikasi->kirimKeUser($kader->akun->id, "Admin BPL menambahkan riwayat pengelolaan {$val['jenjang']} ({$val['pelaksana']}) yang langsung terverifikasi.", '/riwayat-pengelolaan');
+            $this->notifikasi->kirimKeUser($kader->akun->id, "Admin BPL menambahkan riwayat pengelolaan {$val['jenjang']} ({$pelaksana}) yang langsung terverifikasi.", '/riwayat-pengelolaan');
         }
-        $this->audit->catat($request, 'Menambahkan riwayat pengelolaan instruktur', "{$kader->nama} — {$val['jenjang']} ({$val['pelaksana']})");
+        $this->audit->catat($request, 'Menambahkan riwayat pengelolaan instruktur', "{$kader->nama} — {$val['jenjang']} ({$pelaksana})");
 
         return back()->with('sukses', "Riwayat pengelolaan untuk {$kader->nama} berhasil ditambahkan dan langsung terverifikasi.");
     }

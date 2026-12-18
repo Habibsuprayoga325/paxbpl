@@ -74,7 +74,13 @@ class KirimPengingatOtomatisCommand extends Command
 
         foreach ($agendaBesok as $ag) {
             foreach ($ag->penerima->whereNull('konfirmasi') as $pen) {
+                if ($ag->pemateri_kader_id && (int) $pen->kader_id === (int) $ag->pemateri_kader_id) {
+                    continue;
+                }
                 if ($pen->kader?->akun) {
+                    if ((int) $pen->kader->akun->id === (int) $ag->pembuat_id) {
+                        continue;
+                    }
                     $kunci = "ingat_h1_{$ag->id}_u{$pen->kader->akun->id}";
                     if (Cache::add($kunci, true, now()->addDays(2))) {
                         $notifikasi->kirimKeUser(

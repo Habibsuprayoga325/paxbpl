@@ -147,17 +147,20 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         }
 
         // Admin PA: boleh halaman PA, dilarang halaman SA/BPL/Komisariat/Kader
-        foreach (['/beranda', '/tugas', '/kader', '/sertifikat/tambah', '/surat-mandat', '/surat-masuk', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
+        foreach (['/beranda', '/tugas', '/kader', "/sertifikat/tambah?kader_id={$kader->id}", '/surat-mandat', '/surat-masuk', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($pa)->get($url)->assertOk();
         }
-        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/template-sk', '/jadwal-pelatihan', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        // Akses /sertifikat/tambah tanpa kader_id diarahkan ke Data Kader (hanya via Detail Kader)
+        $this->actingAs($pa)->get('/sertifikat/tambah')->assertRedirect('/kader');
+        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/template-sk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($pa)->get($url)->assertForbidden();
         }
 
-        // Admin BPL: boleh halaman BPL, dilarang halaman SA/PA-only/Komisariat/Kader
-        foreach (['/beranda', '/tugas', '/jadwal-pelatihan', '/instruktur', '/template-sk', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin BPL: boleh halaman BPL (menu /jadwal-pelatihan sudah dihapus), dilarang halaman SA/PA-only/Komisariat/Kader
+        foreach (['/beranda', '/tugas', '/instruktur', '/template-sk', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($bpl)->get($url)->assertOk();
         }
+        $this->actingAs($bpl)->get('/jadwal-pelatihan')->assertNotFound();
         foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($bpl)->get($url)->assertForbidden();
         }
@@ -955,6 +958,8 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($pa)->post("/agenda/{$raharPa->id}/notulensi", [
             'mode' => 'terbitkan',
             'ringkasan' => 'Pembahasan internal Bidang PA.',
+            'poin_penting' => 'Evaluasi database kader cabang.',
+            'tindak_lanjut' => 'Pemutakhiran data komisariat.',
         ])->assertRedirect();
 
         $baId = $raharPa->fresh()->berita_acara_berkas_id;
@@ -1399,5 +1404,204 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         ])->assertRedirect('/tugas');
         $this->assertEquals(PengajuanLk1::STATUS_SELESAI, $pBerjalan->fresh()->status);
         $this->assertNotNull($pBerjalan->fresh()->berita_acara_berkas_id);
+    }
+
+    public function test_delapan_revisi_menu_badko_agenda_notulensi_kalender_dan_pemateri(): void
+    {
+        Storage::fake('private_docs');
+
+        $kom = Komisariat::create(['nomor' => 1, 'nama' => 'KOMISARIAT SATU', 'kampus' => 'UPB', 'aktif' => true]);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+
+        $kFajar = $this->buatKader($kom, ['nama' => 'Fajar Ramadhan', 'is_instruktur' => true, 'instruktur_aktif' => true]);
+        $uFajar = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kFajar->id, 'nama' => 'Fajar Ramadhan', 'username' => 'fajar.ramadhan']);
+
+        $k1 = $this->buatKader($kom, ['nama' => 'Kader Satu']);
+        $u1 = $this->buatUser(User::ROLE_KADER, ['kader_id' => $k1->id]);
+        $k2 = $this->buatKader($kom, ['nama' => 'Kader Dua']);
+        $u2 = $this->buatUser(User::ROLE_KADER, ['kader_id' => $k2->id]);
+        $k3 = $this->buatKader($kom, ['nama' => 'Kader Tiga']);
+        $this->buatUser(User::ROLE_KADER, ['kader_id' => $k3->id]);
+
+        Materi::create(['kategori' => Materi::KATEGORI_UPGRADING, 'nama' => 'Ideopolitorstratak', 'urutan' => 1, 'aktif' => true]);
+
+        // 1 & 3: Menu Jadwal pelatihan BPL & Input sertifikat Admin PA dihapus dari sidebar
+        $this->actingAs($bpl)->get('/beranda')->assertOk()->assertDontSee('Jadwal pelatihan');
+        $this->actingAs($bpl)->get('/jadwal-pelatihan')->assertNotFound();
+        $this->actingAs($pa)->get('/beranda')->assertOk()->assertDontSee('Input sertifikat');
+        $this->actingAs($pa)->get('/sertifikat/tambah')->assertRedirect('/kader');
+        $this->actingAs($pa)->get("/sertifikat/tambah?kader_id={$k1->id}")->assertOk()->assertSee('Pelaksana Latihan');
+
+        // 2: LK III terkunci menjadi Badko (bukan Cabang) di Surat Mandat, Sertifikat, & Riwayat Pengelolaan
+        $this->actingAs($u1)->post('/surat-mandat', [
+            'jenjang' => 'LK III',
+            'penyelenggara' => 'Cabang Jabodetabeka-Banten',
+            'tanggal_mulai' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(10)->format('Y-m-d'),
+        ])->assertRedirect('/surat-mandat');
+        $this->assertEquals('Badko Jabodetabeka-Banten', SuratMandat::latest('id')->firstOrFail()->penyelenggara);
+
+        $this->actingAs($pa)->post('/sertifikat', [
+            'kader_id' => $k1->id,
+            'jenjang' => 'LK III',
+            'pelaksana_nama' => 'Cab. Jawa Barat',
+            'tahun' => 2026,
+            'berkas' => $this->pdf('lk3.pdf'),
+        ])->assertRedirect();
+        $this->assertEquals('Badko Jawa Barat', Sertifikat::where('kader_id', $k1->id)->where('jenjang', 'LK III')->firstOrFail()->pelaksana);
+
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post('/riwayat-pengelolaan', [
+            'jenjang' => 'LK III',
+            'peran' => 'Pemateri',
+            'pelaksana' => 'Cab. Jabodetabeka',
+            'tanggal_mulai' => '2026-05-10',
+            'sk_berkas' => $this->pdf('sk_lk3.pdf'),
+        ])->assertRedirect('/riwayat-pengelolaan');
+        $this->assertEquals('Badko Jabodetabeka', RiwayatPengelolaan::latest('id')->firstOrFail()->pelaksana);
+
+        // 8: Admin PA membuat agenda Upgrading dengan Fajar sebagai Pemateri -> Fajar tidak masuk penerima & tidak dapat box konfirmasi
+        Notifikasi::query()->delete();
+        $this->flushSession();
+        $this->actingAs($pa)->post('/agenda', [
+            'jenis' => Agenda::JENIS_UPGRADING,
+            'sub' => 'Ideopolitorstratak',
+            'tanggal' => now()->addDays(2)->format('Y-m-d'),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:30',
+            'tempat' => 'Cikpos',
+            'pemateri_tipe' => 'instruktur',
+            'pemateri_kader_id' => $kFajar->id,
+            'sasaran_tipe' => 'semua_kader',
+        ])->assertRedirect('/agenda');
+
+        $agFajar = Agenda::where('judul', 'Upgrading: Ideopolitorstratak')->firstOrFail();
+        $this->assertDatabaseMissing('agenda_penerima', ['agenda_id' => $agFajar->id, 'kader_id' => $kFajar->id]);
+        $this->assertDatabaseMissing('notifikasi', ['user_id' => $uFajar->id, 'tautan' => '/agenda']);
+        $this->assertDatabaseHas('notifikasi', ['user_id' => $uFajar->id, 'tautan' => '/jadwal-memandu']);
+
+        // Fajar di Mode Instruktur tidak melihat box konfirmasi & tidak bisa POST konfirmasi
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->get('/agenda')
+            ->assertOk()
+            ->assertDontSee('Status konfirmasi Anda:');
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/agenda/{$agFajar->id}/konfirmasi", ['konfirmasi' => 'hadir'])
+            ->assertForbidden();
+
+        // Agenda lain (tanpa Fajar sebagai pemateri): di Mode Instruktur tetap sembunyi, di Mode Kader baru muncul!
+        $this->flushSession();
+        $this->actingAs($pa)->post('/agenda', [
+            'jenis' => Agenda::JENIS_DISKUSI,
+            'judul' => 'Diskusi Kebangsaan',
+            'tanggal' => now()->addDays(3)->format('Y-m-d'),
+            'jam_mulai' => '19:00',
+            'jam_selesai' => '21:00',
+            'tempat' => 'Sekretariat',
+            'pemateri_tipe' => 'tanpa',
+            'sasaran_tipe' => 'semua_kader',
+        ])->assertRedirect('/agenda');
+        $agLain = Agenda::where('judul', 'Diskusi Kebangsaan')->firstOrFail();
+
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->get('/agenda')->assertOk()->assertDontSee('Status konfirmasi Anda:');
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/agenda/{$agLain->id}/konfirmasi", ['konfirmasi' => 'hadir'])->assertForbidden();
+
+        $this->flushSession();
+        $this->actingAs($uFajar)->get('/agenda')
+            ->assertOk()
+            ->assertSee('Apakah kamu yakin akan hadir?')
+            ->assertSee('Apakah kamu yakin tidak hadir?');
+
+        // 4: Kader 1 konfirmasi Hadir -> box konfirmasi hilang & tidak bisa di-undo ke Tidak Hadir
+        $this->flushSession();
+        $this->actingAs($u1)->get('/agenda')
+            ->assertOk()
+            ->assertSee('Apakah kamu yakin akan hadir?')
+            ->assertSee('Apakah kamu yakin tidak hadir?');
+
+        $this->actingAs($u1)->post("/agenda/{$agFajar->id}/konfirmasi", ['konfirmasi' => 'hadir'])->assertRedirect();
+        $this->actingAs($u1)->post("/agenda/{$agFajar->id}/konfirmasi", ['konfirmasi' => 'tidak_hadir', 'alasan' => 'Berubah pikiran'])
+            ->assertRedirect()
+            ->assertSessionHas('galat');
+        $this->assertEquals('hadir', AgendaPenerima::where('agenda_id', $agFajar->id)->where('kader_id', $k1->id)->value('konfirmasi'));
+
+        // Kader 2 konfirmasi Tidak Hadir (boleh dengan alasan)
+        $this->actingAs($u2)->post("/agenda/{$agFajar->id}/konfirmasi", ['konfirmasi' => 'tidak_hadir', 'alasan' => 'Sakit'])->assertRedirect();
+
+        // 5: Instruktur wajib isi Poin Penting & Tindak Lanjut pada Notulensi & Berita Acara
+        $this->flushSession();
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/agenda/{$agFajar->id}/notulensi", [
+                'mode' => 'terbitkan',
+                'ringkasan' => 'Ringkasan ada tapi poin penting dan tindak lanjut kosong.',
+            ])->assertSessionHasErrors(['poin_penting', 'tindak_lanjut']);
+
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->post("/agenda/{$agFajar->id}/notulensi", [
+                'mode' => 'terbitkan',
+                'ringkasan' => 'Materi Ideopolitorstratak tersampaikan dengan baik.',
+                'poin_penting' => 'Pemetaan kondisi sosial dan strategi gerakan.',
+                'tindak_lanjut' => 'Penyusunan kajian lanjutan komisariat.',
+            ])->assertRedirect();
+
+        // 6: Tab Riwayat & Selesai menghitung Tidak Hadir secara akurat (3 sasaran: 1 hadir, 2 tidak hadir — termasuk yang belum konfirmasi)
+        $rekap = $agFajar->fresh(['penerima'])->ringkasanKehadiran();
+        $this->assertEquals(3, $rekap['sasaran']);
+        $this->assertEquals(1, $rekap['hadir']);
+        $this->assertEquals(2, $rekap['tidak_hadir']);
+        $this->actingAs($uFajar)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->get('/agenda?tampilan=riwayat')
+            ->assertOk()
+            ->assertSee('Upgrading: Ideopolitorstratak')
+            ->assertSee('Hadir:')
+            ->assertSee('Tidak Hadir:');
+
+        // 7: Kalender mencatat SEMUA agenda (Terlaksana/Hijau, Proses/Kuning, Batal/Merah, Terjadwal/Abu-abu)
+        $agBatal = Agenda::create([
+            'jenis' => Agenda::JENIS_KAJIAN,
+            'sub' => 'Kajian',
+            'judul' => 'Kajian Dibatalkan',
+            'tanggal' => now()->addDays(4)->format('Y-m-d'),
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '12:00',
+            'tempat' => 'Aula',
+            'status' => Agenda::STATUS_DIBATALKAN,
+            'pembuat_id' => $pa->id,
+            'pembuat_role' => User::ROLE_ADMIN_PA,
+            'sasaran' => ['tipe' => 'semua_kader', 'komisariat_ids' => []],
+        ]);
+        $agProses = Agenda::create([
+            'jenis' => Agenda::JENIS_KAJIAN,
+            'sub' => 'Kajian',
+            'judul' => 'Kajian Menunggu BPL',
+            'tanggal' => now()->addDays(5)->format('Y-m-d'),
+            'jam_mulai' => '13:00',
+            'jam_selesai' => '15:00',
+            'tempat' => 'Ruang BPL',
+            'status' => Agenda::STATUS_MENUNGGU_BPL,
+            'pembuat_id' => $uFajar->id,
+            'pembuat_role' => User::ROLE_INSTRUKTUR,
+            'pemateri_kader_id' => $kFajar->id,
+            'sasaran' => ['tipe' => 'semua_kader', 'komisariat_ids' => []],
+        ]);
+
+        $this->assertEquals('terlaksana', $agFajar->fresh()->kategoriKalender()['kode']);
+        $this->assertEquals('batal', $agBatal->kategoriKalender()['kode']);
+        $this->assertEquals('proses', $agProses->kategoriKalender()['kode']);
+        $this->assertEquals('terjadwal', $agLain->kategoriKalender()['kode']);
+
+        $this->flushSession();
+        $this->actingAs($pa)->get('/agenda?tampilan=kalender&bulan='.now()->addDays(2)->format('Y-m'))
+            ->assertOk()
+            ->assertSee('Hijau: Terlaksana')
+            ->assertSee('Kuning: Proses')
+            ->assertSee('Merah: Batal')
+            ->assertSee('Abu-abu: Terjadwal')
+            ->assertSee('Upgrading: Ideopolitorstratak')
+            ->assertSee('Diskusi Kebangsaan')
+            ->assertSee('Kajian Dibatalkan')
+            ->assertSee('Kajian Menunggu BPL');
     }
 }

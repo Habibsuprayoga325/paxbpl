@@ -23,29 +23,22 @@ class SertifikatController extends Controller
         private NotifikasiService $notifikasi,
     ) {}
 
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
-        $kaderList = Kader::with('komisariat')
-            ->orderBy('nama')
-            ->get()
-            ->map(fn (Kader $k) => [
-                'id' => $k->id,
-                'nama' => $k->nama,
-                'nim' => $k->nim ?? '-',
-                'jk' => $k->jenis_kelamin,
-                'komisariat' => $k->komisariat?->namaSingkat() ?? '-',
-            ])
-            ->values();
+        $selectedKaderId = (int) $request->query('kader_id', 0);
+        $kaderTerpilih = $selectedKaderId > 0
+            ? Kader::with(['komisariat', 'sertifikat.berkas'])->find($selectedKaderId)
+            : null;
+
+        if (! $kaderTerpilih) {
+            return redirect()->route('kader.index')
+                ->with('galat', 'Input sertifikat dilakukan melalui menu Data Kader → pilih kader (Buka / Detail) → + Tambah Sertifikat.');
+        }
 
         $pelatihanList = JenisPelatihan::where('aktif', true)->orderBy('urutan')->get();
-        $selectedKaderId = (int) $request->query('kader_id', 0);
+        $sertifikatKader = $kaderTerpilih->sertifikatTerurut();
 
-        $terbaru = Sertifikat::with(['kader.komisariat', 'berkas'])
-            ->orderByDesc('created_at')
-            ->limit(10)
-            ->get();
-
-        return view('sertifikat.create', compact('kaderList', 'pelatihanList', 'selectedKaderId', 'terbaru'));
+        return view('sertifikat.create', compact('kaderTerpilih', 'pelatihanList', 'sertifikatKader'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -76,14 +69,8 @@ class SertifikatController extends Controller
                 ->withErrors(['jenjang' => 'Sertifikat LKK (Latihan Khusus Kohati) hanya dapat ditambahkan untuk kader perempuan.']);
         }
 
-        // Format pelaksana otomatis sesuai prefiks baku (Kom. / Badko / Cab.)
-        $prefiks = JenisPelatihan::prefiksPelaksana($data['jenjang']);
-        $namaPelaksana = trim($data['pelaksana_nama']);
-        if (! preg_match('/^(Kom\.|Badko|Cab\.)\s+/i', $namaPelaksana)) {
-            $pelaksana = "{$prefiks} {$namaPelaksana}";
-        } else {
-            $pelaksana = $namaPelaksana;
-        }
+        // Format pelaksana otomatis sesuai prefiks baku terkunci (LK I: Kom., LK III: Badko, lainnya: Cab.)
+        $pelaksana = JenisPelatihan::formatPelaksana($data['jenjang'], $data['pelaksana_nama']);
 
         // Simpan PDF dengan validasi signature %PDF- di luar public/
         $berkas = $this->berkasService->simpanPdf($request->file('berkas'), $request->user(), 'berkas');

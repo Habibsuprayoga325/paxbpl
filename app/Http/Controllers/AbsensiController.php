@@ -79,7 +79,10 @@ class AbsensiController extends Controller
         $kualMap = $val['kualitatif'] ?? [];
 
         DB::transaction(function () use ($agenda, $verifMap, $kualMap) {
-            $penerimaList = $agenda->penerima()->whereNotNull('kader_id')->get();
+            $penerimaList = $agenda->penerima()
+                ->whereNotNull('kader_id')
+                ->when($agenda->pemateri_kader_id, fn ($q) => $q->where('kader_id', '!=', $agenda->pemateri_kader_id))
+                ->get();
             foreach ($penerimaList as $p) {
                 // Aturan Flowchart: kader wajib konfirmasi dulu sebelum diverifikasi pemateri
                 if ($p->konfirmasi === null) {
@@ -141,7 +144,10 @@ class AbsensiController extends Controller
         }
 
         DB::transaction(function () use ($agenda) {
-            $penerimaList = $agenda->penerima()->whereNotNull('kader_id')->get();
+            $penerimaList = $agenda->penerima()
+                ->whereNotNull('kader_id')
+                ->when($agenda->pemateri_kader_id, fn ($q) => $q->where('kader_id', '!=', $agenda->pemateri_kader_id))
+                ->get();
             foreach ($penerimaList as $p) {
                 if ($p->konfirmasi === null) {
                     $p->update(['status_verifikasi' => 'tidak_hadir']);
@@ -152,8 +158,12 @@ class AbsensiController extends Controller
             $agenda->update(['absensi_disahkan_at' => now()]);
         });
 
-        // Kirim hasil absensi ke seluruh kader peserta
-        $penerimaList = $agenda->penerima()->with('kader.akun')->whereNotNull('kader_id')->get();
+        // Kirim hasil absensi ke seluruh kader peserta (kecuali pemateri sendiri)
+        $penerimaList = $agenda->penerima()
+            ->with('kader.akun')
+            ->whereNotNull('kader_id')
+            ->when($agenda->pemateri_kader_id, fn ($q) => $q->where('kader_id', '!=', $agenda->pemateri_kader_id))
+            ->get();
         foreach ($penerimaList as $p) {
             if ($p->kader?->akun) {
                 $lbl = match ($p->status_verifikasi) {

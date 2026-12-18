@@ -34,7 +34,17 @@
                 }
             @endphp
             <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit"
-                 x-data="{ jenjang: @js($rekomendasiJenjang) }">
+                 x-data="{
+                    jenjang: @js($rekomendasiJenjang),
+                    get prefiksPelaksana() {
+                        if (this.jenjang === 'LK III') return 'Badko';
+                        return 'Cab.';
+                    },
+                    get contohPelaksana() {
+                        if (this.jenjang === 'LK III') return 'contoh: Jabodetabeka-Banten / Jawa Barat';
+                        return 'contoh: Kab. Bekasi / Bogor / Bandung';
+                    }
+                 }">
                 <h2 class="text-sm font-bold uppercase tracking-wider text-ink-700 mb-3">Ajukan Permohonan Baru</h2>
 
                 @if(count($jenjangDimiliki) > 0)
@@ -65,9 +75,14 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Cabang / Badko Penyelenggara *</label>
-                        <input name="penyelenggara" type="text" required value="{{ old('penyelenggara') }}"
-                               placeholder="contoh: HMI Cabang Bogor / Badko Jabodetabeka-Banten" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">Pelaksana Latihan *</label>
+                        <div class="flex rounded-md border border-line-300 overflow-hidden focus-within:border-hmi-700">
+                            <span class="px-3 py-2 bg-hmi-100 text-hmi-900 font-bold text-sm border-r border-line-300 shrink-0 select-none"
+                                  x-text="prefiksPelaksana"></span>
+                            <input name="penyelenggara" type="text" required value="{{ old('penyelenggara') }}"
+                                   :placeholder="contohPelaksana" class="flex-1 px-3 py-2 text-sm outline-none">
+                        </div>
+                        <p class="text-[11px] text-ink-500 mt-1">Prefiks otomatis terkunci: LK III &rarr; <strong>Badko</strong>, lainnya &rarr; <strong>Cab.</strong></p>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2.5">

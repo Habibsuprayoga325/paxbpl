@@ -31,7 +31,6 @@ class MenuService
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
                 ['label' => 'Tugas', 'route' => 'tugas.index', 'pattern' => 'tugas.*', 'badge' => 'tugas'],
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
-                ['label' => 'Input sertifikat', 'route' => 'sertifikat.create', 'pattern' => 'sertifikat.create'],
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
                 ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
                 ['label' => 'Surat masuk', 'route' => 'surat-masuk.index', 'pattern' => 'surat-masuk.*'],
@@ -42,7 +41,6 @@ class MenuService
             User::ROLE_ADMIN_BPL => [
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
                 ['label' => 'Tugas', 'route' => 'tugas.index', 'pattern' => 'tugas.*', 'badge' => 'tugas'],
-                ['label' => 'Jadwal pelatihan', 'route' => 'jadwal-pelatihan.index', 'pattern' => 'jadwal-pelatihan.*'],
                 ['label' => 'Data instruktur', 'route' => 'instruktur.index', 'pattern' => 'instruktur.*'],
                 ['label' => 'Template SK', 'route' => 'template-sk.index', 'pattern' => 'template-sk.*'],
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],

@@ -50,16 +50,19 @@ class AgendaController extends Controller
 
         if ($tampilan === 'riwayat') {
             $query->whereIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK]);
-        } else {
+        } elseif ($tampilan === 'daftar') {
             $query->whereNotIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK]);
         }
+        // Tampilan kalender mencatat seluruh agenda (Terlaksana/Hijau, Proses/Kuning, Batal/Merah, Terjadwal/Abu-abu)
 
         // Batasi visibilitas sesuai peran
         if ($peran === User::ROLE_KADER) {
-            if ($tampilan !== 'riwayat') {
+            if ($tampilan === 'daftar') {
                 $query->where('status', Agenda::STATUS_TERBIT);
-            } else {
+            } elseif ($tampilan === 'riwayat') {
                 $query->whereIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
+            } else {
+                $query->whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
             }
             $query->where(function ($sub) use ($user) {
                 $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
@@ -352,12 +355,24 @@ class AgendaController extends Controller
         $user = $request->user();
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
+        if ((int) $agenda->pembuat_id === (int) $user->id) {
+            abort(403, 'Pembuat agenda tidak perlu mengonfirmasi kehadiran sebagai peserta.');
+        }
+
+        if ($agenda->pemateri_kader_id && $user->kader_id && (int) $agenda->pemateri_kader_id === (int) $user->kader_id) {
+            abort(403, 'Pemateri yang ditunjuk mengisi agenda tidak perlu mengonfirmasi kehadiran peserta.');
+        }
+
+        if ($peran === User::ROLE_INSTRUKTUR) {
+            abort(403, 'Untuk mengonfirmasi kehadiran sebagai peserta kader, silakan klik "Beralih ke Kader" terlebih dahulu.');
+        }
+
         if ($peran === User::ROLE_KOMISARIAT) {
             if (! $user->komisariat_id) {
                 abort(403, 'Akun Anda tidak terhubung ke komisariat.');
             }
             $key = 'kom:'.$user->komisariat_id;
-        } elseif (in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true) && $user->kader_id) {
+        } elseif ($peran === User::ROLE_KADER && $user->kader_id) {
             $key = 'kader:'.$user->kader_id;
         } else {
             abort(403, 'Hanya penerima undangan (kader/komisariat) yang dapat mengonfirmasi kehadiran.');
@@ -373,6 +388,11 @@ class AgendaController extends Controller
 
         if ($agenda->absensi_disahkan_at !== null) {
             return back()->with('galat', 'Absensi agenda ini sudah disahkan dan konfirmasi telah ditutup.');
+        }
+
+        // Aturan anti human-error: sekali mengonfirmasi Hadir, terkunci permanen & tidak bisa dibatalkan ke Tidak Hadir
+        if ($penerima->konfirmasi === 'hadir') {
+            return back()->with('galat', 'Anda sudah mengonfirmasi Hadir pada agenda ini dan tidak dapat membatalkan atau mengubahnya menjadi Tidak Hadir.');
         }
 
         $penerima->update([
@@ -448,14 +468,19 @@ class AgendaController extends Controller
         }
 
         $terbitkan = $request->input('mode') === 'terbitkan';
+        $wajibLengkap = $terbitkan || $peran === User::ROLE_INSTRUKTUR;
 
         $val = $request->validate([
-            'ringkasan' => [$terbitkan ? 'required' : 'nullable', 'string', 'max:3000'],
-            'poin_penting' => ['nullable', 'string', 'max:3000'],
-            'tindak_lanjut' => ['nullable', 'string', 'max:2000'],
+            'ringkasan' => [$wajibLengkap ? 'required' : 'nullable', 'string', 'max:3000'],
+            'poin_penting' => [$wajibLengkap ? 'required' : 'nullable', 'string', 'max:3000'],
+            'tindak_lanjut' => [$wajibLengkap ? 'required' : 'nullable', 'string', 'max:2000'],
             'pimpinan' => ['nullable', 'string', 'max:120'],
             'notulis' => ['nullable', 'string', 'max:120'],
             'hadir_lainnya' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'ringkasan.required' => 'Ringkasan / pembahasan wajib diisi.',
+            'poin_penting.required' => 'Kolom Poin Penting wajib diisi.',
+            'tindak_lanjut.required' => 'Kolom Tindak Lanjut wajib diisi.',
         ]);
 
         $notulensi = [
@@ -550,8 +575,18 @@ class AgendaController extends Controller
         $komIds = array_map('intval', (array) ($sasaran['komisariat_ids'] ?? []));
         $rows = [];
 
+        // Kecualikan pemateri yang ditunjuk (dan pembuat jika berasal dari kader/instruktur)
+        // agar tidak menerima undangan / notifikasi konfirmasi sebagai peserta.
+        $kecualiKaderIds = array_values(array_filter([
+            $agenda->pemateri_kader_id ? (int) $agenda->pemateri_kader_id : null,
+            $agenda->pembuat?->kader_id ? (int) $agenda->pembuat->kader_id : null,
+        ]));
+
         if ($tipe === 'semua_instruktur') {
-            $ids = Kader::where('is_instruktur', true)->where('instruktur_aktif', true)->pluck('id');
+            $ids = Kader::where('is_instruktur', true)
+                ->where('instruktur_aktif', true)
+                ->when($kecualiKaderIds !== [], fn ($q) => $q->whereNotIn('id', $kecualiKaderIds))
+                ->pluck('id');
             foreach ($ids as $id) {
                 $rows[] = ['agenda_id' => $agenda->id, 'penerima_key' => 'kader:'.$id, 'kader_id' => $id];
             }
@@ -561,12 +596,17 @@ class AgendaController extends Controller
                 $rows[] = ['agenda_id' => $agenda->id, 'penerima_key' => 'kom:'.$id, 'kader_id' => null];
             }
         } elseif ($tipe === 'komisariat' && $komIds !== []) {
-            $ids = Kader::where('status', 'aktif')->whereIn('komisariat_id', $komIds)->pluck('id');
+            $ids = Kader::where('status', 'aktif')
+                ->whereIn('komisariat_id', $komIds)
+                ->when($kecualiKaderIds !== [], fn ($q) => $q->whereNotIn('id', $kecualiKaderIds))
+                ->pluck('id');
             foreach ($ids as $id) {
                 $rows[] = ['agenda_id' => $agenda->id, 'penerima_key' => 'kader:'.$id, 'kader_id' => $id];
             }
         } else {
-            $ids = Kader::where('status', 'aktif')->pluck('id');
+            $ids = Kader::where('status', 'aktif')
+                ->when($kecualiKaderIds !== [], fn ($q) => $q->whereNotIn('id', $kecualiKaderIds))
+                ->pluck('id');
             foreach ($ids as $id) {
                 $rows[] = ['agenda_id' => $agenda->id, 'penerima_key' => 'kader:'.$id, 'kader_id' => $id];
             }
@@ -580,10 +620,16 @@ class AgendaController extends Controller
     private function kirimNotifikasiPenerima(Agenda $agenda): void
     {
         $pesan = "Agenda baru: {$agenda->judul} ({$agenda->tanggal?->format('d/m/Y')} {$agenda->jam_mulai} WIB di {$agenda->tempat}).";
-        $kaderIds = $agenda->penerima()->whereNotNull('kader_id')->pluck('kader_id');
+        $kaderIds = $agenda->penerima()
+            ->whereNotNull('kader_id')
+            ->when($agenda->pemateri_kader_id, fn ($q) => $q->where('kader_id', '!=', $agenda->pemateri_kader_id))
+            ->pluck('kader_id');
 
         if ($kaderIds->isNotEmpty()) {
-            $userIds = User::whereIn('kader_id', $kaderIds)->where('aktif', true)->pluck('id');
+            $userIds = User::whereIn('kader_id', $kaderIds)
+                ->where('aktif', true)
+                ->where('id', '!=', (int) $agenda->pembuat_id)
+                ->pluck('id');
             foreach ($userIds as $uid) {
                 $this->notifikasi->kirimKeUser($uid, $pesan, '/agenda');
             }

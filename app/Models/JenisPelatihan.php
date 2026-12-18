@@ -32,4 +32,17 @@ class JenisPelatihan extends Model
             default => 'Cab.',
         };
     }
+
+    /**
+     * Kunci prefiks pelaksana pelatihan sesuai jenjang (LK I: Kom., LK III: Badko, lainnya: Cab.).
+     */
+    public static function formatPelaksana(string $kode, string $nama): string
+    {
+        $prefiks = self::prefiksPelaksana($kode);
+        $bersih = trim($nama);
+        $bersih = preg_replace('/^(HMI\s+)?(Kom\.|Komisariat|Badko|Cab\.|Cabang)\s+/i', '', $bersih) ?? $bersih;
+        $bersih = trim($bersih);
+
+        return $bersih !== '' ? "{$prefiks} {$bersih}" : $prefiks;
+    }
 }

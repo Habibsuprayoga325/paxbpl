@@ -79,6 +79,8 @@ class Tahap345WorkflowTest extends TestCase
         $this->actingAs($userIns)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post("/agenda/{$agenda->id}/notulensi", [
             'mode' => 'terbitkan',
             'ringkasan' => 'Diskusi pendalaman Mission HMI berjalan interaktif.',
+            'poin_penting' => 'Peserta memahami lima kualitas insan cita secara utuh.',
+            'tindak_lanjut' => 'Pendampingan kajian lanjutan pekan depan.',
         ])->assertRedirect();
         $this->assertNotNull($agenda->fresh()->beritaAcara);
         $this->actingAs($adminBpl)->get('/arsip?tab=notulensi')->assertOk()->assertSee('Follow Up: Mission HMI');
@@ -99,6 +101,8 @@ class Tahap345WorkflowTest extends TestCase
             'pimpinan' => 'Ketua Umum BPL',
             'notulis' => 'Sekretaris BPL',
             'ringkasan' => 'Evaluasi penugasan instruktur semester berjalan.',
+            'poin_penting' => 'Distribusi MoT LK I merata antar instruktur aktif.',
+            'tindak_lanjut' => 'Pembagian jadwal memandu bulan berikutnya.',
         ])->assertRedirect();
         $this->assertNotNull($rahar->fresh()->beritaAcara);
         $this->actingAs($adminBpl)->get('/arsip?tab=rahar')->assertOk()->assertSee('Rapat Harian BPL Bulanan');

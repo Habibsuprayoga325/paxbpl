@@ -38,7 +38,9 @@
 
     <h1>{{ $agenda->jenis === \App\Models\Agenda::JENIS_RAPAT_HARIAN ? 'BERITA ACARA RAPAT HARIAN' : 'BERITA ACARA KEGIATAN' }}</h1>
 
-    @php($not = $agenda->notulensi ?? [])
+    @php
+        $not = $agenda->notulensi ?? [];
+    @endphp
     <table class="tbl">
         <tr><th style="width: 170px;">Jenis &amp; Judul Kegiatan</th><td>{{ $agenda->labelJenis() }} — {{ $agenda->judul }}</td></tr>
         <tr><th>Hari / Tanggal &amp; Waktu</th><td>{{ $agenda->tanggal?->format('d/m/Y') }} ({{ $agenda->jam_mulai }}–{{ $agenda->jam_selesai }} WIB)</td></tr>
@@ -73,19 +75,35 @@
         <p>{!! nl2br(e($not['hadir_lainnya'])) !!}</p>
     @endif
 
-    @if($agenda->penerima->isNotEmpty())
+    @php
+        $rekapHadir = $agenda->ringkasanKehadiran();
+        $pesertaBa = $agenda->penerima
+            ->reject(fn ($p) => $agenda->pemateri_kader_id && (int) $p->kader_id === (int) $agenda->pemateri_kader_id)
+            ->values();
+    @endphp
+    @if($pesertaBa->isNotEmpty())
         <h2>Daftar Kehadiran Peserta</h2>
+        <p style="margin: 4px 0 6px; font-size: 9.8px;">
+            Total Sasaran: <strong>{{ $rekapHadir['sasaran'] }}</strong> &middot;
+            Hadir: <strong>{{ $rekapHadir['hadir'] }}</strong> &middot;
+            Tidak Hadir: <strong>{{ $rekapHadir['tidak_hadir'] }}</strong>
+        </p>
         <table class="tbl">
             <thead>
-                <tr><th style="width: 35px;">No</th><th>Nama</th><th>Konfirmasi</th><th>Status Verifikasi</th><th>Catatan Kualitatif</th></tr>
+                <tr><th style="width: 35px;">No</th><th>Nama</th><th>Konfirmasi</th><th>Status Akhir</th><th>Catatan Kualitatif</th></tr>
             </thead>
             <tbody>
-                @foreach($agenda->penerima as $i => $p)
+                @foreach($pesertaBa as $i => $p)
+                    @php
+                        $statusAkhir = $p->status_verifikasi
+                            ? ucfirst(str_replace('_', ' ', $p->status_verifikasi))
+                            : ($p->konfirmasi === 'hadir' ? 'Hadir' : 'Tidak hadir');
+                    @endphp
                     <tr>
                         <td>{{ $i + 1 }}</td>
                         <td>{{ $p->kader?->nama ?? $p->penerima_key }}</td>
                         <td>{{ $p->konfirmasi ? ucfirst(str_replace('_', ' ', $p->konfirmasi)) : 'Belum konfirmasi' }}</td>
-                        <td>{{ $p->status_verifikasi ? ucfirst(str_replace('_', ' ', $p->status_verifikasi)) : '-' }}</td>
+                        <td>{{ $statusAkhir }}</td>
                         <td>{{ $p->penilaian_kualitatif ?? '-' }}</td>
                     </tr>
                 @endforeach
