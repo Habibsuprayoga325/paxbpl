@@ -11,6 +11,7 @@ use App\Models\WorkspaceDokumen;
 use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\WorkspaceService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -219,7 +220,7 @@ class WorkspaceController extends Controller
         ));
     }
 
-    public function simpanKonten(Request $request, string $jenis): RedirectResponse
+    public function simpanKonten(Request $request, string $jenis): RedirectResponse|JsonResponse
     {
         if (! in_array($jenis, WorkspaceDokumen::SEMUA_JENIS, true)) {
             abort(404);
@@ -253,7 +254,18 @@ class WorkspaceController extends Controller
         // Jika dokumen terhubung ke record nyata yang sudah memiliki berkas PDF, perbarui PDF arsipnya sekalian
         $this->sinkronPdfSumberNyata($jenis, $sumberTipe, $sumberId, $konten, $user);
 
-        $this->audit->catat($request, 'Menyimpan dokumen Workspace', WorkspaceDokumen::labelJenis($jenis)." ({$sumberTipe}#{$sumberId}) — {$judul}");
+        if (! $request->expectsJson()) {
+            $this->audit->catat($request, 'Menyimpan dokumen Workspace', WorkspaceDokumen::labelJenis($jenis)." ({$sumberTipe}#{$sumberId}) — {$judul}");
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'saved_at' => now()->format('H:i:s'),
+                'body_html' => $konten['body_html'] ?? '',
+                'lampiran_html' => $konten['lampiran_html'] ?? '',
+            ]);
+        }
 
         return redirect()->route('workspace.editor', [
             'jenis' => $jenis,
@@ -387,7 +399,7 @@ class WorkspaceController extends Controller
     private function ekstrakKontenDariRequest(Request $request, string $jenis): array
     {
         $val = $request->validate([
-            'konten_json' => ['required', 'string', 'max:65535'],
+            'konten_json' => ['required', 'string', 'max:250000'],
         ]);
 
         $decoded = json_decode($val['konten_json'], true);
@@ -430,7 +442,27 @@ class WorkspaceController extends Controller
             }
         }
 
-        return $hasil;
+        // Pengaturan tata letak halaman Word (ukuran huruf, spasi baris, jenis font)
+        $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
+        $fontSize = max(9, min(14, (int) ($rawLayout['font_size'] ?? 11)));
+        $lineHeight = max(1.2, min(2.0, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
+        $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
+        $fontFamily = in_array($rawFont, ['serif', 'sans'], true) ? $rawFont : 'serif';
+        $hasil['layout'] = [
+            'font_size' => $fontSize,
+            'line_height' => $lineHeight,
+            'font_family' => $fontFamily,
+        ];
+
+        // Konten rich HTML dari editor ala MS Word (disanitasi ketat anti-XSS)
+        if (array_key_exists('body_html', $decoded)) {
+            $hasil['body_html'] = $this->workspace->sanitasiHtml((string) $decoded['body_html']);
+        }
+        if (array_key_exists('lampiran_html', $decoded)) {
+            $hasil['lampiran_html'] = $this->workspace->sanitasiHtml((string) $decoded['lampiran_html']);
+        }
+
+        return $this->workspace->pastikanHtmlTerisi($jenis, $hasil);
     }
 
     /**

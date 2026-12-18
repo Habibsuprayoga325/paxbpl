@@ -290,9 +290,12 @@ class WorkspaceService
         $master = $this->templateUntukJenis($jenis);
 
         if ($saved) {
+            $konten = array_merge($master, $saved->konten ?? []);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten);
+
             return [
                 'judul' => $saved->judul,
-                'konten' => array_merge($master, $saved->konten ?? []),
+                'konten' => $konten,
                 'record' => $saved,
             ];
         }
@@ -300,6 +303,7 @@ class WorkspaceService
         if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_LK1 && $sumberId > 0) {
             $sk = SkLk1::with('pengajuan.komisariat')->findOrFail($sumberId);
             $konten = $this->hidrasiDariSkLk1($master, $sk);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten, true);
 
             return [
                 'judul' => $sk->labelJenis().' — '.($sk->pengajuan?->komisariat?->namaSingkat() ?? $sk->nomor),
@@ -311,6 +315,7 @@ class WorkspaceService
         if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT && $sumberId > 0) {
             $mandat = SuratMandat::with('kader.komisariat')->findOrFail($sumberId);
             $konten = $this->hidrasiDariSuratMandat($master, $mandat);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten, true);
 
             return [
                 'judul' => "Surat Mandat {$mandat->labelJenjang()} — {$mandat->kader?->nama}",
@@ -322,6 +327,7 @@ class WorkspaceService
         if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA && $sumberId > 0) {
             $agenda = Agenda::with(['pembuat', 'pemateriKader', 'penerima.kader'])->findOrFail($sumberId);
             $konten = $this->hidrasiDariAgenda($master, $agenda);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten, true);
 
             return [
                 'judul' => 'Berita Acara: '.$agenda->judul,
@@ -333,6 +339,7 @@ class WorkspaceService
         if ($sumberTipe === WorkspaceDokumen::SUMBER_PENGAJUAN_LK1 && $sumberId > 0) {
             $pengajuan = PengajuanLk1::with(['komisariat', 'penilaian.pendaftar', 'penilaian.kader'])->findOrFail($sumberId);
             $konten = $this->hidrasiDariPengajuanLk1($master, $pengajuan);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten, true);
 
             return [
                 'judul' => 'Berita Acara LK I — '.($pengajuan->komisariat?->namaSingkat() ?? 'Komisariat'),
@@ -340,6 +347,8 @@ class WorkspaceService
                 'record' => null,
             ];
         }
+
+        $master = $this->pastikanHtmlTerisi($jenis, $master);
 
         return [
             'judul' => 'Format Baku '.WorkspaceDokumen::labelJenis($jenis),
@@ -395,6 +404,9 @@ class WorkspaceService
     public function renderPdfBytes(string $jenis, array $konten): string
     {
         $hf = $this->headerFooter();
+        $konten = $this->pastikanHtmlTerisi($jenis, $konten);
+        $konten['body_html'] = $this->sanitasiHtml((string) ($konten['body_html'] ?? ''));
+        $konten['lampiran_html'] = $this->sanitasiHtml((string) ($konten['lampiran_html'] ?? ''));
 
         return Pdf::loadView('pdf.workspace-dokumen', [
             'jenis' => $jenis,
@@ -405,6 +417,8 @@ class WorkspaceService
 
     /**
      * Ekspor data tabel / rekap dokumen Workspace ke CSV UTF-8 (dengan BOM agar rapi di Excel).
+     * Bila pengguna mengedit tabel langsung pada kanvas Word (lampiran_html / body_html),
+     * baris tabel HTML diekstrak secara otomatis sehingga CSV selalu sesuai isi terbaru.
      *
      * @param  array<string, mixed>  $konten
      */
@@ -412,6 +426,38 @@ class WorkspaceService
     {
         $fh = fopen('php://temp', 'r+');
         fwrite($fh, "\xEF\xBB\xBF");
+
+        // Prioritas 1: Ekstrak tabel dari lampiran_html (untuk SK MoT, SK Screener, Berita Acara)
+        $lampHtml = trim((string) ($konten['lampiran_html'] ?? ''));
+        if ($lampHtml !== '' && stripos($lampHtml, '<table') !== false) {
+            $tableRows = $this->ekstrakBarisTabelHtml($lampHtml);
+            if ($tableRows !== []) {
+                foreach ($tableRows as $row) {
+                    fputcsv($fh, $row);
+                }
+                rewind($fh);
+                $csv = (string) stream_get_contents($fh);
+                fclose($fh);
+
+                return $csv;
+            }
+        }
+
+        // Prioritas 2: Untuk Surat Mandat atau dokumen yang tabelnya ada di body_html
+        $bodyHtml = trim((string) ($konten['body_html'] ?? ''));
+        if ($bodyHtml !== '' && stripos($bodyHtml, '<table') !== false && $jenis === WorkspaceDokumen::JENIS_SURAT_MANDAT) {
+            $tableRows = $this->ekstrakBarisTabelHtml($bodyHtml);
+            if ($tableRows !== []) {
+                foreach ($tableRows as $row) {
+                    fputcsv($fh, $row);
+                }
+                rewind($fh);
+                $csv = (string) stream_get_contents($fh);
+                fclose($fh);
+
+                return $csv;
+            }
+        }
 
         if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
             fputcsv($fh, ['No', 'Nama Instruktur', 'Jabatan / Peran', 'Nomor SK', 'Tentang', 'Tanggal Masehi']);
@@ -471,6 +517,376 @@ class WorkspaceService
         fclose($fh);
 
         return $csv;
+    }
+
+    /**
+     * Pastikan konten memiliki body_html & lampiran_html siap edit ala Microsoft Word.
+     *
+     * @param  array<string, mixed>  $konten
+     * @return array<string, mixed>
+     */
+    public function pastikanHtmlTerisi(string $jenis, array $konten, bool $paksaBangunUlang = false): array
+    {
+        if (! $paksaBangunUlang && ! empty($konten['body_html'])) {
+            $konten['lampiran_html'] = (string) ($konten['lampiran_html'] ?? '');
+            $konten['layout'] = array_merge([
+                'font_size' => 11,
+                'line_height' => 1.5,
+                'font_family' => 'serif',
+            ], is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
+
+            return $konten;
+        }
+
+        $built = $this->bangunHtmlDariStruktur($jenis, $konten);
+        $konten['body_html'] = $built['body_html'];
+        $konten['lampiran_html'] = $built['lampiran_html'];
+        $konten['layout'] = array_merge([
+            'font_size' => 11,
+            'line_height' => 1.5,
+            'font_family' => 'serif',
+        ], is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
+
+        return $konten;
+    }
+
+    /**
+     * Bangun HTML awal bergaya Microsoft Word dari data terstruktur (SK MoT, SK Screener, Surat Mandat, Berita Acara).
+     *
+     * @param  array<string, mixed>  $konten
+     * @return array{body_html: string, lampiran_html: string}
+     */
+    public function bangunHtmlDariStruktur(string $jenis, array $konten): array
+    {
+        $esc = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $nl = fn (string $s): string => nl2br($esc($s));
+
+        if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
+            $judul = $esc((string) ($konten['judul_dokumen'] ?? 'SURAT KEPUTUSAN'));
+            $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
+            $nomor = $esc((string) ($konten['nomor'] ?? '-'));
+            $tentang = $esc((string) ($konten['tentang'] ?? ''));
+            $pembuka = $esc((string) ($konten['pembuka'] ?? ''));
+            $menimbang = $nl((string) ($konten['menimbang'] ?? '-'));
+            $mengingat = $nl((string) ($konten['mengingat'] ?? '-'));
+            $memperhatikan = $nl((string) ($konten['memperhatikan'] ?? '-'));
+            $menetapkan = $nl((string) ($konten['menetapkan'] ?? '-'));
+
+            $body = <<<HTML
+<p style="text-align: center; font-weight: bold; letter-spacing: 2px; font-size: 13px; margin: 0 0 2px;">{$judul}</p>
+<p style="text-align: center; font-weight: bold; margin: 0 0 4px;">{$sub}</p>
+<p style="text-align: center; margin: 0 0 8px;">Nomor : {$nomor}</p>
+<p style="text-align: center; margin: 0 0 2px;">Tentang:</p>
+<p style="text-align: center; font-weight: bold; margin: 0 0 12px;">{$tentang}</p>
+<p style="text-align: justify; margin: 6px 0 10px;">{$pembuka}</p>
+<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 4px 0 8px;">
+<tbody>
+<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENIMBANG</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$menimbang}</td></tr>
+<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENGINGAT</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$mengingat}</td></tr>
+<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MEMPERHATIKAN</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$memperhatikan}</td></tr>
+</tbody>
+</table>
+<p style="text-align: center; font-weight: bold; letter-spacing: 2px; margin: 12px 0 6px;">MEMUTUSKAN</p>
+<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 4px 0 8px;">
+<tbody>
+<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENETAPKAN</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$menetapkan}</td></tr>
+</tbody>
+</table>
+HTML;
+
+            $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
+            $lampJudul = $esc((string) ($konten['lampiran_judul'] ?? 'Daftar Lampiran:'));
+            $trHtml = '';
+            foreach ($rows as $i => $r) {
+                $no = $i + 1;
+                $nm = $esc((string) ($r['nama'] ?? '-'));
+                $pr = $esc((string) ($r['peran'] ?? '-'));
+                $trHtml .= "<tr><td style=\"width: 40px;\">{$no}.</td><td>{$nm}</td><td style=\"width: 185px;\">{$pr}</td></tr>";
+            }
+            $lampiran = $rows !== []
+                ? "<p style=\"font-weight: bold; margin: 0 0 4px;\">Lampiran</p><p style=\"margin: 0 0 10px;\">{$lampJudul}</p><table class=\"ws-table\" style=\"width: 100%; border-collapse: collapse;\"><thead><tr><th style=\"width: 40px;\">No</th><th>Nama</th><th style=\"width: 185px;\">Jabatan / Peran</th></tr></thead><tbody>{$trHtml}</tbody></table>"
+                : '';
+
+            return ['body_html' => $body, 'lampiran_html' => $lampiran];
+        }
+
+        if ($jenis === WorkspaceDokumen::JENIS_SURAT_MANDAT) {
+            $judul = $esc((string) ($konten['judul_dokumen'] ?? 'SURAT MANDAT'));
+            $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
+            $nomor = $esc((string) ($konten['nomor'] ?? '-'));
+            $pembuka = $esc((string) ($konten['pembuka'] ?? ''));
+            $nama = $esc((string) ($konten['nama_kader'] ?? '-'));
+            $kom = $esc((string) ($konten['komisariat'] ?? '-'));
+            $kampus = $esc((string) ($konten['kampus'] ?? '-'));
+            $jenjang = $esc((string) ($konten['jenjang'] ?? '-'));
+            $peny = $esc((string) ($konten['penyelenggara'] ?? '-'));
+            $tgl = $esc((string) ($konten['tanggal_kegiatan'] ?? '-'));
+            $isi = $nl((string) ($konten['isi_mandat'] ?? ''));
+            $penutup = $nl((string) ($konten['penutup'] ?? ''));
+
+            $body = <<<HTML
+<p style="text-align: center; font-weight: bold; text-decoration: underline; letter-spacing: 2px; font-size: 13px; margin: 0 0 2px;">{$judul}</p>
+<p style="text-align: center; font-weight: bold; margin: 0 0 4px;">{$sub}</p>
+<p style="text-align: center; margin: 0 0 14px;">Nomor : {$nomor}</p>
+<p style="text-align: justify; margin: 6px 0 10px;">{$pembuka}</p>
+<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 8px 0 12px;">
+<tbody>
+<tr><td style="width: 165px; font-weight: bold;">Nama Lengkap</td><td style="width: 14px;">:</td><td style="font-weight: bold;">{$nama}</td></tr>
+<tr><td style="width: 165px; font-weight: bold;">Komisariat</td><td style="width: 14px;">:</td><td>{$kom}</td></tr>
+<tr><td style="width: 165px; font-weight: bold;">Asal Kampus / NIM</td><td style="width: 14px;">:</td><td>{$kampus}</td></tr>
+<tr><td style="width: 165px; font-weight: bold;">Jenjang Pelatihan</td><td style="width: 14px;">:</td><td>{$jenjang}</td></tr>
+<tr><td style="width: 165px; font-weight: bold;">Penyelenggara</td><td style="width: 14px;">:</td><td>{$peny}</td></tr>
+<tr><td style="width: 165px; font-weight: bold;">Tanggal Pelaksanaan</td><td style="width: 14px;">:</td><td>{$tgl}</td></tr>
+</tbody>
+</table>
+<p style="text-align: justify; margin: 8px 0;">{$isi}</p>
+<p style="text-align: justify; margin: 8px 0;">{$penutup}</p>
+HTML;
+
+            return ['body_html' => $body, 'lampiran_html' => ''];
+        }
+
+        // Berita Acara (Agenda / Rapat Harian / LK I)
+        $judul = $esc((string) ($konten['judul_dokumen'] ?? 'BERITA ACARA KEGIATAN'));
+        $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
+        $nomor = trim((string) ($konten['nomor'] ?? ''));
+        $nomorLine = ($nomor !== '' && $nomor !== '-') ? '<p style="text-align: center; margin: 0 0 10px;">Nomor : '.$esc($nomor).'</p>' : '';
+        $jenisKeg = $esc((string) ($konten['jenis_kegiatan'] ?? '-'));
+        $namaKeg = $esc((string) ($konten['nama_kegiatan'] ?? '-'));
+        $tglWkt = $esc((string) ($konten['tanggal_waktu'] ?? '-'));
+        $tempat = $esc((string) ($konten['tempat'] ?? '-'));
+        $peny = $esc((string) ($konten['penyelenggara'] ?? '-'));
+        $pemateri = trim((string) ($konten['pemateri_pimpinan'] ?? ''));
+        $notulis = trim((string) ($konten['notulis'] ?? ''));
+        $ringkasan = $nl((string) ($konten['ringkasan'] ?? '-'));
+        $poin = trim((string) ($konten['poin_penting'] ?? ''));
+        $tindak = trim((string) ($konten['tindak_lanjut'] ?? ''));
+        $lain = trim((string) ($konten['hadir_lainnya'] ?? ''));
+
+        $extraMeta = '';
+        if ($pemateri !== '' && $pemateri !== '-') {
+            $extraMeta .= '<tr><th style="width: 170px;">Pemateri / Pimpinan</th><td>'.$esc($pemateri).'</td></tr>';
+        }
+        if ($notulis !== '' && $notulis !== '-') {
+            $extraMeta .= '<tr><th style="width: 170px;">Notulis</th><td>'.$esc($notulis).'</td></tr>';
+        }
+
+        $extraSections = '';
+        if ($poin !== '') {
+            $extraSections .= '<h3>Poin Penting</h3><p style="text-align: justify;">'.$nl($poin).'</p>';
+        }
+        if ($tindak !== '') {
+            $extraSections .= '<h3>Tindak Lanjut</h3><p style="text-align: justify;">'.$nl($tindak).'</p>';
+        }
+        if ($lain !== '') {
+            $extraSections .= '<h3>Keterangan &amp; Peserta Lainnya</h3><p style="text-align: justify;">'.$nl($lain).'</p>';
+        }
+
+        $body = <<<HTML
+<p style="text-align: center; font-weight: bold; text-decoration: underline; letter-spacing: 1.5px; font-size: 13px; margin: 0 0 2px;">{$judul}</p>
+<p style="text-align: center; font-weight: bold; margin: 0 0 8px;">{$sub}</p>
+{$nomorLine}
+<table class="ws-table" style="width: 100%; border-collapse: collapse; margin: 8px 0 12px;">
+<tbody>
+<tr><th style="width: 170px;">Jenis Kegiatan</th><td>{$jenisKeg}</td></tr>
+<tr><th style="width: 170px;">Nama Kegiatan</th><td style="font-weight: bold;">{$namaKeg}</td></tr>
+<tr><th style="width: 170px;">Hari / Tanggal &amp; Waktu</th><td>{$tglWkt}</td></tr>
+<tr><th style="width: 170px;">Tempat</th><td>{$tempat}</td></tr>
+<tr><th style="width: 170px;">Penyelenggara</th><td>{$peny}</td></tr>
+{$extraMeta}
+</tbody>
+</table>
+<h3>Ringkasan &amp; Pembahasan</h3>
+<p style="text-align: justify;">{$ringkasan}</p>
+{$extraSections}
+HTML;
+
+        $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
+        $lampJudul = $esc((string) ($konten['lampiran_judul'] ?? 'Daftar Kehadiran & Catatan Peserta:'));
+        $trHtml = '';
+        foreach ($rows as $i => $r) {
+            $no = $i + 1;
+            $nm = $esc((string) ($r['nama'] ?? '-'));
+            $k2 = $esc((string) ($r['kolom2'] ?? '-'));
+            $k3 = $esc((string) ($r['kolom3'] ?? '-'));
+            $ct = $esc((string) ($r['catatan'] ?? '-'));
+            $trHtml .= "<tr><td style=\"width: 34px;\">{$no}.</td><td>{$nm}</td><td>{$k2}</td><td>{$k3}</td><td>{$ct}</td></tr>";
+        }
+        $lampiran = $rows !== []
+            ? "<p style=\"font-weight: bold; margin: 0 0 4px;\">Lampiran</p><p style=\"margin: 0 0 10px;\">{$lampJudul}</p><table class=\"ws-table\" style=\"width: 100%; border-collapse: collapse;\"><thead><tr><th style=\"width: 34px;\">No</th><th>Nama</th><th>Konfirmasi / NIM</th><th>Status / Nilai</th><th>Catatan</th></tr></thead><tbody>{$trHtml}</tbody></table>"
+            : '';
+
+        return ['body_html' => $body, 'lampiran_html' => $lampiran];
+    }
+
+    /**
+     * Sanitasi HTML editor Word secara ketat (whitelist tag + atribut + CSS aman) untuk mencegah XSS.
+     */
+    public function sanitasiHtml(string $html): string
+    {
+        $html = trim($html);
+        if ($html === '') {
+            return '';
+        }
+
+        // Hapus blok berbahaya beserta isinya terlebih dahulu
+        $html = (string) preg_replace('#<(script|style|iframe|object|embed|svg|form|input|button|textarea|select|meta|link)\b[^>]*>.*?</\1>#is', '', $html);
+        $html = (string) preg_replace('#<(script|style|iframe|object|embed|svg|form|input|button|textarea|select|meta|link)\b[^>]*/?>#is', '', $html);
+
+        $allowedTags = [
+            'p', 'br', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
+            'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
+            'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+            'blockquote', 'hr', 'sub', 'sup',
+        ];
+        $allowedCssProps = [
+            'text-align', 'font-weight', 'font-style', 'text-decoration',
+            'width', 'padding', 'margin', 'letter-spacing', 'font-size',
+            'border', 'border-bottom', 'border-collapse', 'text-indent',
+            'vertical-align', 'line-height', 'background', 'background-color', 'color',
+        ];
+
+        $prevErrors = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="ws-root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevErrors);
+
+        $root = $dom->getElementById('ws-root');
+        if (! $root) {
+            return htmlspecialchars(strip_tags($html), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        }
+
+        $cleanNode = function (\DOMNode $node) use (&$cleanNode, $allowedTags, $allowedCssProps): void {
+            $children = [];
+            foreach ($node->childNodes as $child) {
+                $children[] = $child;
+            }
+
+            foreach ($children as $child) {
+                if ($child instanceof \DOMElement) {
+                    $tag = strtolower($child->tagName);
+                    if (! in_array($tag, $allowedTags, true)) {
+                        // Unwrap isi teks/anak dari tag yang tidak diizinkan
+                        $cleanNode($child);
+                        while ($child->firstChild) {
+                            $node->insertBefore($child->firstChild, $child);
+                        }
+                        $node->removeChild($child);
+                        continue;
+                    }
+
+                    // Filter atribut hanya ke whitelist aman
+                    $attrsToRemove = [];
+                    foreach ($child->attributes as $attr) {
+                        $attrName = strtolower($attr->name);
+                        if ($attrName === 'class') {
+                            $safeClasses = array_filter(
+                                preg_split('/\s+/', trim($attr->value)) ?: [],
+                                fn ($c) => in_array($c, ['ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break'], true)
+                            );
+                            if ($safeClasses === []) {
+                                $attrsToRemove[] = $attr->name;
+                            } else {
+                                $child->setAttribute('class', implode(' ', $safeClasses));
+                            }
+                        } elseif (in_array($attrName, ['colspan', 'rowspan'], true)) {
+                            $num = max(1, min(20, (int) $attr->value));
+                            $child->setAttribute($attrName, (string) $num);
+                        } elseif ($attrName === 'align') {
+                            $al = strtolower(trim($attr->value));
+                            if (in_array($al, ['left', 'center', 'right', 'justify'], true)) {
+                                $child->setAttribute('align', $al);
+                            } else {
+                                $attrsToRemove[] = $attr->name;
+                            }
+                        } elseif ($attrName === 'style') {
+                            $rules = array_filter(explode(';', $attr->value));
+                            $safeRules = [];
+                            foreach ($rules as $rule) {
+                                $parts = explode(':', $rule, 2);
+                                if (count($parts) !== 2) {
+                                    continue;
+                                }
+                                $prop = strtolower(trim($parts[0]));
+                                $val = trim($parts[1]);
+                                if (! in_array($prop, $allowedCssProps, true)) {
+                                    continue;
+                                }
+                                if (preg_match('/(expression|javascript|vbscript|url\s*\()/i', $val)) {
+                                    continue;
+                                }
+                                $safeRules[] = $prop.': '.$val;
+                            }
+                            if ($safeRules === []) {
+                                $attrsToRemove[] = $attr->name;
+                            } else {
+                                $child->setAttribute('style', implode('; ', $safeRules).';');
+                            }
+                        } else {
+                            $attrsToRemove[] = $attr->name;
+                        }
+                    }
+
+                    foreach ($attrsToRemove as $rm) {
+                        $child->removeAttribute($rm);
+                    }
+
+                    $cleanNode($child);
+                } elseif ($child instanceof \DOMComment) {
+                    $node->removeChild($child);
+                }
+            }
+        };
+
+        $cleanNode($root);
+
+        $out = '';
+        foreach ($root->childNodes as $c) {
+            $out .= $dom->saveHTML($c);
+        }
+
+        return trim($out);
+    }
+
+    /**
+     * Ekstrak seluruh baris dari tabel HTML pertama untuk ekspor CSV akurat.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private function ekstrakBarisTabelHtml(string $html): array
+    {
+        $prevErrors = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="UTF-8"><div>'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevErrors);
+
+        $tables = $dom->getElementsByTagName('table');
+        if ($tables->length === 0) {
+            return [];
+        }
+
+        $rows = [];
+        $firstTable = $tables->item(0);
+        if (! $firstTable) {
+            return [];
+        }
+
+        foreach ($firstTable->getElementsByTagName('tr') as $tr) {
+            $cells = [];
+            foreach ($tr->childNodes as $cell) {
+                if ($cell instanceof \DOMElement && in_array(strtolower($cell->tagName), ['th', 'td'], true)) {
+                    $txt = preg_replace('/\s+/u', ' ', trim($cell->textContent)) ?? '';
+                    $cells[] = $txt;
+                }
+            }
+            if ($cells !== []) {
+                $rows[] = $cells;
+            }
+        }
+
+        return $rows;
     }
 
     /**

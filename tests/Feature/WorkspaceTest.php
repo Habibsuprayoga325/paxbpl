@@ -98,7 +98,13 @@ class WorkspaceTest extends TestCase
 
         // 4. Super Admin buka & simpan format baku keempat jenis dokumen, lalu ekspor PDF & CSV
         foreach (WorkspaceDokumen::SEMUA_JENIS as $jenis) {
-            $this->actingAs($sa)->get("/workspace/editor/{$jenis}")->assertOk()->assertSee('Header Terkunci');
+            $this->actingAs($sa)->get("/workspace/editor/{$jenis}")
+                ->assertOk()
+                ->assertSee('contenteditable="true"', false)
+                ->assertSee('Auto Save')
+                ->assertSee('Replace Text')
+                ->assertSee('Cari di preview...')
+                ->assertDontSee('IDENTITAS &amp; NOMOR DOKUMEN', false);
 
             $konten = app(WorkspaceService::class)->kontenBawaan($jenis);
             $konten['nomor'] = '009/KPTS/A/VII/1446';
@@ -126,6 +132,39 @@ class WorkspaceTest extends TestCase
             $resCsv->assertOk();
             $this->assertStringStartsWith("\xEF\xBB\xBF", (string) $resCsv->getContent());
         }
+
+        // 5. Uji Auto-Save JSON, sanitasi XSS ketat pada body_html Word, & ekstraksi tabel HTML -> CSV
+        $resJson = $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'judul_workspace' => 'Master SK MoT Word',
+            'konten_json' => json_encode([
+                'body_html' => '<p><strong>SURAT KEPUTUSAN RESMI</strong></p><script>alert(1)</script><p onclick="evil()">Paragraf Aman</p>',
+                'lampiran_html' => '<p>Lampiran</p><table class="ws-table"><thead><tr><th>No</th><th>Nama</th><th>Peran</th></tr></thead><tbody><tr><td>1.</td><td>Iswandi Tahwa</td><td>Koordinator MOT</td></tr><tr><td>2.</td><td>Ahmad Jazuli</td><td>Anggota</td></tr></tbody></table>',
+                'tempat_tetap' => 'Bekasi',
+                'tanggal_hijriah' => '24 Rajab 1446 H',
+                'tanggal_masehi' => '24 Januari 2025 M',
+                'layout' => ['font_size' => 11, 'line_height' => 1.5, 'font_family' => 'serif'],
+            ]),
+        ]);
+        $resJson->assertOk()->assertJson(['ok' => true]);
+        $bodySaved = (string) $resJson->json('body_html');
+        $this->assertStringContainsString('<strong>SURAT KEPUTUSAN RESMI</strong>', $bodySaved);
+        $this->assertStringContainsString('Paragraf Aman', $bodySaved);
+        $this->assertStringNotContainsString('<script', $bodySaved);
+        $this->assertStringNotContainsString('onclick', $bodySaved);
+
+        $csvWord = (string) $this->actingAs($sa)->post('/workspace/editor/sk_mot/csv', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode([
+                'body_html' => $bodySaved,
+                'lampiran_html' => (string) $resJson->json('lampiran_html'),
+            ]),
+        ])->assertOk()->getContent();
+        $this->assertStringContainsString('Iswandi Tahwa', $csvWord);
+        $this->assertStringContainsString('Koordinator MOT', $csvWord);
+        $this->assertStringContainsString('Ahmad Jazuli', $csvWord);
 
         // Non-Super Admin DILARANG membuka format baku (template)
         $this->actingAs($pa)->get('/workspace/editor/sk_mot')->assertForbidden();
