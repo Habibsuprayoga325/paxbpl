@@ -162,6 +162,22 @@
         .ws-editable img.ws-img-selected {
             outline: 2px solid #0F6A36 !important; outline-offset: 2px;
         }
+        /* Kotak & Handle Ubah Ukuran Gambar Bebas ala Microsoft Word */
+        .ws-resize-box {
+            position: absolute; pointer-events: none; z-index: 40;
+            border: 1.5px solid #0F6A36;
+        }
+        .ws-rhandle {
+            position: absolute; width: 10px; height: 10px;
+            background: #FFFFFF; border: 2px solid #0F6A36; border-radius: 2px;
+            pointer-events: auto; z-index: 41;
+        }
+        .ws-rhandle.nw { top: -5px; left: -5px; cursor: nwse-resize; }
+        .ws-rhandle.ne { top: -5px; right: -5px; cursor: nesw-resize; }
+        .ws-rhandle.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+        .ws-rhandle.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+        .ws-rhandle.e  { top: 50%; right: -5px; transform: translateY(-50%); cursor: ew-resize; }
+        .ws-rhandle.s  { bottom: -5px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
         .ws-editable table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
         .ws-editable table.ws-diktum td, .ws-editable table.ws-meta td {
             border: 1px dashed #E4EAE6; padding: 4px 5px; vertical-align: top;
@@ -332,6 +348,7 @@
                                     <select x-model="layout.font_family" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
                                         <option value="serif">Georgia (Serif Resmi)</option>
                                         <option value="times">Times New Roman</option>
+                                        <option value="tahoma">Tahoma</option>
                                         <option value="sans">Plus Jakarta Sans (Modern)</option>
                                         <option value="arial">Arial</option>
                                         <option value="calibri">Calibri</option>
@@ -481,6 +498,7 @@
                         <option value="">Jenis Font</option>
                         <option value="Georgia, serif">Georgia</option>
                         <option value="'Times New Roman', serif">Times New Roman</option>
+                        <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
                         <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
                         <option value="Arial, sans-serif">Arial</option>
                         <option value="Calibri, sans-serif">Calibri</option>
@@ -611,14 +629,21 @@
                     <button type="button" @click="hapusTabelAktif()" class="bahaya">Hapus Tabel</button>
                 </div>
 
-                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR (DRAG BEBAS X/Y + LAYER DEPAN/BELAKANG TEKS) --}}
+                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR (DRAG BEBAS X/Y + UBAH UKURAN BEBAS L×T + LAYER) --}}
                 <div x-show="gambarAktif" x-cloak class="ws-ctx-bar">
-                    <span class="font-bold uppercase tracking-wider">Alat Gambar (Seret bebas dgn mouse):</span>
-                    <label class="flex items-center gap-1 font-semibold">
-                        <span>Lebar:</span>
-                        <input type="range" min="40" max="600" step="5" x-model.number="lebarGambarAktif" @input="ubahLebarGambar()" @change="catatRiwayatSekarang()" style="width: 90px;">
-                        <span class="font-mono" x-text="lebarGambarAktif + 'px'"></span>
+                    <span class="font-bold uppercase tracking-wider">Alat Gambar:</span>
+                    <label class="flex items-center gap-1 font-semibold" title="Lebar gambar (px)">
+                        <span>L:</span>
+                        <input type="number" min="20" max="680" x-model.number="lebarGambarAktif" @input="ubahUkuranGambar('lebar')" @change="catatRiwayatSekarang()" class="ws-ctx-input">
+                        <input type="range" min="20" max="650" step="2" x-model.number="lebarGambarAktif" @input="ubahUkuranGambar('lebar')" @change="catatRiwayatSekarang()" style="width: 78px;">
                     </label>
+                    <label class="flex items-center gap-1 font-semibold" title="Tinggi gambar (px)">
+                        <span>T:</span>
+                        <input type="number" min="20" max="680" x-model.number="tinggiGambarAktif" @input="ubahUkuranGambar('tinggi')" @change="catatRiwayatSekarang()" class="ws-ctx-input">
+                    </label>
+                    <button type="button" :class="{ 'aktif-ctx': kunciRasio }" @mousedown.prevent @click="kunciRasio = !kunciRasio" title="Kunci perbandingan lebar &amp; tinggi saat ubah ukuran">
+                        <span x-text="kunciRasio ? 'Rasio: Terkunci' : 'Rasio: Bebas'"></span>
+                    </button>
                     <label class="flex items-center gap-1 font-semibold" title="Geser horizontal (px)">
                         <span>X:</span>
                         <input type="number" x-model.number="posGambarX" @input="terapkanKoordinatGambar()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
@@ -748,11 +773,25 @@
                 </div>
 
                 <div class="ws-word-sheet"
+                     x-ref="wordSheet"
                      :class="{ 'drag-file-over': sedangSeretFile }"
                      :style="gayaFontDokumen"
                      @dragover.prevent="onSheetDragOver($event)"
                      @dragleave.prevent="onSheetDragLeave($event)"
                      @drop.prevent="onSheetDrop($event)">
+
+                    {{-- KOTAK HANDLE TARIK UBAH UKURAN GAMBAR ALA MICROSOFT WORD (KHUSUS SUPER ADMIN) --}}
+                    @if($bolehEditKanvas)
+                        <div x-show="gambarAktif" x-cloak class="ws-resize-box"
+                             :style="'left:' + kotakResize.left + 'px; top:' + kotakResize.top + 'px; width:' + kotakResize.width + 'px; height:' + kotakResize.height + 'px;'">
+                            <span class="ws-rhandle nw" title="Tarik untuk ubah ukuran" @mousedown.prevent.stop="mulaiResizeGambar($event, 'nw')"></span>
+                            <span class="ws-rhandle ne" title="Tarik untuk ubah ukuran" @mousedown.prevent.stop="mulaiResizeGambar($event, 'ne')"></span>
+                            <span class="ws-rhandle sw" title="Tarik untuk ubah ukuran" @mousedown.prevent.stop="mulaiResizeGambar($event, 'sw')"></span>
+                            <span class="ws-rhandle se" title="Tarik untuk ubah ukuran" @mousedown.prevent.stop="mulaiResizeGambar($event, 'se')"></span>
+                            <span class="ws-rhandle e"  title="Tarik lebar secara bebas" @mousedown.prevent.stop="mulaiResizeGambar($event, 'e')"></span>
+                            <span class="ws-rhandle s"  title="Tarik tinggi secara bebas" @mousedown.prevent.stop="mulaiResizeGambar($event, 's')"></span>
+                        </div>
+                    @endif
 
                     {{-- OVERLAY DROP FILE GAMBAR (KHUSUS SUPER ADMIN) --}}
                     @if($bolehEditKanvas)
@@ -1044,12 +1083,16 @@
                 editorAktif: 'body',
                 pesanInfo: '',
 
-                // Format, Tabel, & Gambar Bebas Geser (Mouse Drag)
+                // Format, Tabel, & Gambar Bebas Geser / Ubah Ukuran (Mouse Drag + Handles)
                 seleksiTersimpan: null,
                 dalamTabel: false,
                 selAktif: null,
                 gambarAktif: null,
                 lebarGambarAktif: 96,
+                tinggiGambarAktif: 96,
+                rasioGambarAktif: 1,
+                kunciRasio: true,
+                kotakResize: { left: 0, top: 0, width: 0, height: 0 },
                 posGambarX: 0,
                 posGambarY: 0,
                 lapisanGambar: 'depan',
@@ -1080,6 +1123,7 @@
                 get fontStackCss() {
                     switch (this.layout.font_family) {
                         case 'times': return "'Times New Roman', Times, Georgia, serif";
+                        case 'tahoma': return "Tahoma, Geneva, Verdana, sans-serif";
                         case 'sans': return "'Plus Jakarta Sans', system-ui, sans-serif";
                         case 'arial': return "Arial, Helvetica, sans-serif";
                         case 'calibri': return "Calibri, 'Segoe UI', Arial, sans-serif";
@@ -1118,6 +1162,7 @@
                     }
                     this.perbaruiStatusStempel();
                     this.catatRiwayatSekarang();
+                    window.addEventListener('resize', () => this.updateKotakResize());
                 },
                 perbaruiStatusStempel() {
                     this.adaStempelDiKanvas = Boolean(this.cariElemenStempel());
@@ -1544,17 +1589,33 @@
                     }
                 },
 
-                // ---- DRAG & DROP BEBAS GAMBAR DENGAN MOUSE (STEMPEL, TTD, GAMBAR LAIN — KHUSUS SUPER ADMIN) ----
+                // ---- DRAG & DROP + UBAH UKURAN BEBAS GAMBAR (HANDLE SUDUT/SISI + L×T — KHUSUS SUPER ADMIN) ----
+                updateKotakResize() {
+                    if (!this.gambarAktif || !this.$refs.wordSheet) return;
+                    const imgRect = this.gambarAktif.getBoundingClientRect();
+                    const sheetRect = this.$refs.wordSheet.getBoundingClientRect();
+                    this.kotakResize = {
+                        left: Math.round(imgRect.left - sheetRect.left),
+                        top: Math.round(imgRect.top - sheetRect.top),
+                        width: Math.round(imgRect.width),
+                        height: Math.round(imgRect.height),
+                    };
+                },
                 pilihGambar(img) {
                     this.hapusSorotanGambar();
                     this.gambarAktif = img;
                     img.classList.add('ws-img-selected');
                     const rect = img.getBoundingClientRect();
-                    this.lebarGambarAktif = Math.max(40, Math.min(600, Math.round(parseFloat(img.style.width) || rect.width || 96)));
+                    const w = Math.max(20, Math.min(680, Math.round(rect.width || parseFloat(img.style.width) || 96)));
+                    const h = Math.max(20, Math.min(680, Math.round(rect.height || parseFloat(img.style.height) || 64)));
+                    this.lebarGambarAktif = w;
+                    this.tinggiGambarAktif = h;
+                    this.rasioGambarAktif = w / Math.max(1, h);
                     this.posGambarX = Math.round(parseFloat(img.style.left) || 0);
                     this.posGambarY = Math.round(parseFloat(img.style.top) || 0);
                     const zVal = parseInt(img.style.zIndex || '2', 10);
                     this.lapisanGambar = zVal <= 1 ? 'belakang' : 'depan';
+                    this.$nextTick(() => this.updateKotakResize());
                 },
                 hapusSorotanGambar() {
                     if (this.gambarAktif) {
@@ -1595,6 +1656,7 @@
                             img.style.top = newY + 'px';
                             this.posGambarX = newX;
                             this.posGambarY = newY;
+                            this.updateKotakResize();
                         }
                     };
                     const onUp = () => {
@@ -1607,10 +1669,88 @@
                     window.addEventListener('mousemove', onMove);
                     window.addEventListener('mouseup', onUp);
                 },
-                ubahLebarGambar() {
+                mulaiResizeGambar(ev, arah) {
+                    if (!this.bolehEditKanvas || !this.gambarAktif) return;
+                    const img = this.gambarAktif;
+                    this.catatRiwayatSekarang();
+
+                    // Lepas seluruh batas max-width / max-height agar ukuran gambar 100% bebas!
+                    img.style.maxWidth = 'none';
+                    img.style.maxHeight = 'none';
+
+                    const rect = img.getBoundingClientRect();
+                    const startX = ev.clientX;
+                    const startY = ev.clientY;
+                    const startW = Math.max(20, Math.round(rect.width));
+                    const startH = Math.max(20, Math.round(rect.height));
+                    const ratio = startW / Math.max(1, startH);
+                    const proporsional = this.kunciRasio && !ev.shiftKey && arah !== 'e' && arah !== 's';
+
+                    const onMove = (moveEv) => {
+                        const dx = moveEv.clientX - startX;
+                        const dy = moveEv.clientY - startY;
+                        let newW = startW;
+                        let newH = startH;
+
+                        if (arah === 'e') {
+                            newW = Math.max(20, Math.min(680, Math.round(startW + dx)));
+                        } else if (arah === 's') {
+                            newH = Math.max(20, Math.min(680, Math.round(startH + dy)));
+                        } else {
+                            const deltaX = (arah === 'nw' || arah === 'sw') ? -dx : dx;
+                            const deltaY = (arah === 'nw' || arah === 'ne') ? -dy : dy;
+                            newW = Math.max(20, Math.min(680, Math.round(startW + deltaX)));
+                            if (proporsional) {
+                                newH = Math.max(20, Math.min(680, Math.round(newW / ratio)));
+                            } else {
+                                newH = Math.max(20, Math.min(680, Math.round(startH + deltaY)));
+                            }
+                        }
+
+                        img.style.width = newW + 'px';
+                        img.style.height = newH + 'px';
+                        this.lebarGambarAktif = newW;
+                        this.tinggiGambarAktif = newH;
+                        this.rasioGambarAktif = newW / Math.max(1, newH);
+                        this.updateKotakResize();
+                    };
+                    const onUp = () => {
+                        window.removeEventListener('mousemove', onMove);
+                        window.removeEventListener('mouseup', onUp);
+                        this.syncDariEditor(true);
+                        this.updateKotakResize();
+                    };
+                    window.addEventListener('mousemove', onMove);
+                    window.addEventListener('mouseup', onUp);
+                },
+                ubahUkuranGambar(sumbu) {
                     if (!this.gambarAktif) return;
-                    this.gambarAktif.style.width = this.lebarGambarAktif + 'px';
-                    this.gambarAktif.style.maxWidth = 'none';
+                    const img = this.gambarAktif;
+                    img.style.maxWidth = 'none';
+                    img.style.maxHeight = 'none';
+
+                    if (sumbu === 'lebar') {
+                        const w = Math.max(20, Math.min(680, Number(this.lebarGambarAktif) || 96));
+                        img.style.width = w + 'px';
+                        if (this.kunciRasio) {
+                            const h = Math.max(20, Math.min(680, Math.round(w / Math.max(0.1, this.rasioGambarAktif))));
+                            img.style.height = h + 'px';
+                            this.tinggiGambarAktif = h;
+                        } else {
+                            img.style.height = Math.max(20, Math.min(680, Number(this.tinggiGambarAktif) || 64)) + 'px';
+                        }
+                    } else {
+                        const h = Math.max(20, Math.min(680, Number(this.tinggiGambarAktif) || 64));
+                        img.style.height = h + 'px';
+                        if (this.kunciRasio) {
+                            const w = Math.max(20, Math.min(680, Math.round(h * Math.max(0.1, this.rasioGambarAktif))));
+                            img.style.width = w + 'px';
+                            this.lebarGambarAktif = w;
+                        } else {
+                            img.style.width = Math.max(20, Math.min(680, Number(this.lebarGambarAktif) || 96)) + 'px';
+                        }
+                    }
+                    this.$nextTick(() => this.updateKotakResize());
                     this.syncDariEditor(false);
                 },
                 terapkanKoordinatGambar() {
@@ -1620,6 +1760,7 @@
                     }
                     this.gambarAktif.style.left = (Number(this.posGambarX) || 0) + 'px';
                     this.gambarAktif.style.top = (Number(this.posGambarY) || 0) + 'px';
+                    this.$nextTick(() => this.updateKotakResize());
                     this.syncDariEditor(false);
                 },
                 aturLapisanGambar(layer) {
@@ -1643,12 +1784,12 @@
                     this.catatRiwayatSekarang();
                     if ((this.gambarAktif.alt || '').toLowerCase().includes('stempel')) {
                         this.gambarAktif.style.position = 'absolute';
-                        this.gambarAktif.style.left = '42px';
-                        this.gambarAktif.style.top = '-18px';
+                        this.gambarAktif.style.left = '-24px';
+                        this.gambarAktif.style.top = '-20px';
                         this.gambarAktif.style.zIndex = '1';
                         this.gambarAktif.style.opacity = '0.85';
-                        this.posGambarX = 42;
-                        this.posGambarY = -18;
+                        this.posGambarX = -24;
+                        this.posGambarY = -20;
                         this.lapisanGambar = 'belakang';
                     } else {
                         this.gambarAktif.style.left = '0px';
@@ -1656,6 +1797,7 @@
                         this.posGambarX = 0;
                         this.posGambarY = 0;
                     }
+                    this.$nextTick(() => this.updateKotakResize());
                     this.syncDariEditor(true);
                 },
                 hapusGambarAktif() {

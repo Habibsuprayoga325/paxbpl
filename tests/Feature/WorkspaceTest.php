@@ -358,12 +358,19 @@ class WorkspaceTest extends TestCase
             'anggota' => ['koordinator_nama' => 'Fajar Ramadhan', 'anggota_nama' => ['Intan Permata']],
         ]);
 
-        // 1. Default body_html sudah memuat Footer bebas diedit langsung di kanvas
+        // 1. Default body_html sudah memuat Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan)
         $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
         $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
-        $this->assertStringContainsString('width: 50%', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('width: 52%; text-align: left', (string) $muatanAwal['konten']['body_html']);
         $this->assertTrue((bool) ($muatanAwal['konten']['footer_di_kanvas'] ?? false));
+
+        // Editor Super Admin memuat font Tahoma & handle ubah ukuran gambar bebas
+        $this->actingAs($sa)->get('/workspace/editor/sk_mot')
+            ->assertOk()
+            ->assertSee('Tahoma')
+            ->assertSee('ws-resize-box')
+            ->assertSee('mulaiResizeGambar');
 
         // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar): KHUSUS Super Admin
         $this->actingAs($pa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
@@ -400,7 +407,7 @@ class WorkspaceTest extends TestCase
                     .'<img src="javascript:alert(1)" alt="XSS">',
                 'lampiran_html' => '',
                 'layout' => [
-                    'font_family' => 'times',
+                    'font_family' => 'tahoma',
                     'font_size' => 12,
                     'line_height' => 1.75,
                     'margin_top' => 25,
@@ -428,7 +435,7 @@ class WorkspaceTest extends TestCase
             'konten_json' => json_encode([
                 'body_html' => $bodySa,
                 'layout' => [
-                    'font_family' => 'times',
+                    'font_family' => 'tahoma',
                     'font_size' => 12,
                     'line_height' => 1.75,
                     'margin_top' => 25,
@@ -464,7 +471,7 @@ class WorkspaceTest extends TestCase
             ->where('sumber_id', $skMot->id)
             ->first();
         $this->assertNotNull($savedBpl);
-        $this->assertSame('times', $savedBpl->konten['layout']['font_family']);
+        $this->assertSame('tahoma', $savedBpl->konten['layout']['font_family']);
         $this->assertSame(12, $savedBpl->konten['layout']['font_size']);
         $this->assertSame(25, $savedBpl->konten['layout']['margin_top']);
         $this->assertSame(26, $savedBpl->konten['layout']['margin_left']);

@@ -504,7 +504,7 @@ class WorkspaceController extends Controller
             $fontSize = max(8, min(16, (int) ($rawLayout['font_size'] ?? 11)));
             $lineHeight = max(1.0, min(2.2, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
             $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
-            $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'mono'], true) ? $rawFont : 'serif';
+            $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
             $hasil['layout'] = [
                 'font_size' => $fontSize,
                 'line_height' => $lineHeight,

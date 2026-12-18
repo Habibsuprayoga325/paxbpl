@@ -585,34 +585,34 @@ class WorkspaceService
         $sekJab = $esc((string) ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM'));
 
         $ttdHeight = (int) ($hf['ttd_height'] ?? 62);
-        $ttdBoxHeight = $ttdHeight + 8;
+        $ttdBoxHeight = $ttdHeight + 12;
+        $ttdWidthDefault = max(90, (int) round($ttdHeight * 2.1));
         $stempelWidth = (int) ($hf['stempel_width'] ?? 96);
 
+        // Format baris instansi agar rapi per baris (PENGURUS / BPL / HMI / CABANG ...) sejajar kiri di kolom kanan
+        $instansiRapi = preg_replace(
+            '/\s+(HIMPUNAN MAHASISWA ISLAM)\s+(CABANG\b)/i',
+            '<br>$1<br>$2',
+            $instansi
+        ) ?: $instansi;
+
         $imgTtdKetua = ! empty($hf['ttd_ketua_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="position: relative; z-index: 2; max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="position: relative; z-index: 2; width: '.$ttdWidthDefault.'px; height: auto; display: block; margin: 0;">'
             : '<br><br><br>';
         $imgTtdSek = ! empty($hf['ttd_sekretaris_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="position: relative; z-index: 2; max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="position: relative; z-index: 2; width: '.$ttdWidthDefault.'px; height: auto; display: block; margin: 0 0 0 8px;">'
             : '<br><br><br>';
         $imgStempel = ! empty($hf['stempel_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="position: absolute; left: 42px; top: -18px; width: '.$stempelWidth.'px; opacity: 0.85; z-index: 1;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.$stempelWidth.'px; height: auto; opacity: 0.85; z-index: 1;">'
             : '';
 
         return <<<HTML
 <p style="font-style: italic; font-weight: bold; margin: 16px 0 10px;">{$salam}</p>
-<table class="ws-meta" style="width: 270px; margin-left: auto; border-collapse: collapse; margin-bottom: 12px;">
-<tbody>
-<tr><td style="width: 96px;">Ditetapkan di</td><td style="width: 12px;">:</td><td>{$tempat}</td></tr>
-<tr><td>Pada Tanggal</td><td>:</td><td style="border-bottom: 1px solid #141A17; padding-bottom: 2px;">{$hijriah}</td></tr>
-<tr><td></td><td></td><td style="padding-top: 2px;">{$masehi}</td></tr>
-</tbody>
-</table>
-<p style="text-align: center; font-weight: bold; margin: 6px 0 10px;">PENGURUS<br>{$instansi}</p>
 <table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 4px;">
 <tbody>
 <tr>
-<td style="width: 50%; text-align: center; vertical-align: bottom;"><div style="position: relative; width: 100%; padding-top: 6px;"><div style="min-height: {$ttdBoxHeight}px;">{$imgTtdKetua}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$ketuaNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: center; margin: 0;">{$ketuaJab}</p></div></td>
-<td style="width: 50%; text-align: center; vertical-align: bottom;"><div style="position: relative; width: 100%; padding-top: 6px;">{$imgStempel}<div style="min-height: {$ttdBoxHeight}px;">{$imgTtdSek}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$sekNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: center; margin: 0;">{$sekJab}</p></div></td>
+<td style="width: 48%; text-align: left; vertical-align: bottom; padding-left: 16px;"><div style="position: relative; width: 100%; padding-top: 6px;"><div style="min-height: {$ttdBoxHeight}px;">{$imgTtdKetua}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">{$ketuaNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">{$ketuaJab}</p></div></td>
+<td style="width: 52%; text-align: left; vertical-align: top;"><table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 0 0 10px;"><tbody><tr><td style="width: 96px; padding: 1px 2px;">Ditetapkan di</td><td style="width: 12px; padding: 1px 2px;">:</td><td style="padding: 1px 2px;">{$tempat}</td></tr><tr><td style="padding: 1px 2px;">Pada Tanggal</td><td style="padding: 1px 2px;">:</td><td style="border-bottom: 1px solid #141A17; padding: 1px 2px 2px;">{$hijriah}</td></tr><tr><td style="padding: 1px 2px;"></td><td style="padding: 1px 2px;"></td><td style="padding: 2px 2px 1px;">{$masehi}</td></tr></tbody></table><p style="text-align: left; font-weight: bold; line-height: 1.35; margin: 4px 0 8px;">PENGURUS<br>{$instansiRapi}</p><div style="position: relative; width: 100%; padding-top: 6px;">{$imgStempel}<div style="min-height: {$ttdBoxHeight}px;">{$imgTtdSek}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">{$sekNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">{$sekJab}</p></div></td>
 </tr>
 </tbody>
 </table>

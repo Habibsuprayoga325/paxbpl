@@ -547,57 +547,57 @@
                                 </template>
                             </div>
 
-                            {{-- LIVE FOOTER --}}
+                            {{-- LIVE FOOTER (SEJAJAR KIRI DI KOLOM KANAN: TANGGAL, PENGURUS, STEMPEL, TTD & NAMA SEKRETARIS) --}}
                             <div style="font-style: italic; font-weight: 700; margin: 18px 0 10px;" x-text="form.salam_penutup || 'Billahittaufiq wal hidayah'"></div>
-
-                            <table style="width: 260px; margin-left: auto; border-collapse: collapse; font-size: 11.5px; margin-bottom: 14px;">
-                                <tr>
-                                    <td style="width: 96px;">Ditetapkan di</td>
-                                    <td style="width: 10px;">:</td>
-                                    <td x-text="form.tempat_default || 'Bekasi'"></td>
-                                </tr>
-                                <tr>
-                                    <td>Pada Tanggal</td>
-                                    <td>:</td>
-                                    <td style="border-bottom: 1px solid #141A17; padding-bottom: 2px;">24 Rajab 1446 H</td>
-                                </tr>
-                                <tr>
-                                    <td></td>
-                                    <td></td>
-                                    <td style="padding-top: 2px;">24 Januari 2025 M</td>
-                                </tr>
-                            </table>
-
-                            <div style="text-align: center; font-weight: 700; font-size: 11.5px; margin-bottom: 8px;">
-                                PENGURUS<br>
-                                <span x-text="form.penandatangan_instansi"></span>
-                            </div>
 
                             <div class="a4-ttd-wrap">
                                 <table style="width: 100%; border-collapse: collapse;">
                                     <tr>
-                                        <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
+                                        <td style="width: 48%; text-align: left; vertical-align: bottom; padding: 0 12px 0 16px;">
                                             <div style="position: relative; width: 100%; padding-top: 6px;">
-                                                <div :style="'position: relative; z-index: 2; height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
+                                                <div :style="'min-height:' + (form.ttd_height + 12) + 'px; display:flex; align-items:flex-end; justify-content:flex-start;'">
                                                     <template x-if="previewImg.ttd_ketua">
-                                                        <img :src="previewImg.ttd_ketua" alt="TTD Ketua" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
+                                                        <img :src="previewImg.ttd_ketua" alt="TTD Ketua" :style="'position: relative; z-index: 2; max-height:' + form.ttd_height + 'px; max-width: 165px;'">
                                                     </template>
                                                 </div>
-                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.ketua_nama"></div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px; margin-top: 4px;" x-text="form.ketua_nama"></div>
                                                 <div style="position: relative; z-index: 2; font-weight: 700; font-size: 11px;" x-text="form.ketua_jabatan"></div>
                                             </div>
                                         </td>
-                                        <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
+                                        <td style="width: 52%; text-align: left; vertical-align: top; padding: 0 6px;">
+                                            <table style="width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 10px;">
+                                                <tr>
+                                                    <td style="width: 96px;">Ditetapkan di</td>
+                                                    <td style="width: 10px;">:</td>
+                                                    <td x-text="form.tempat_default || 'Bekasi'"></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Pada Tanggal</td>
+                                                    <td>:</td>
+                                                    <td style="border-bottom: 1px solid #141A17; padding-bottom: 2px;">24 Rajab 1446 H</td>
+                                                </tr>
+                                                <tr>
+                                                    <td></td>
+                                                    <td></td>
+                                                    <td style="padding-top: 2px;">24 Januari 2025 M</td>
+                                                </tr>
+                                            </table>
+
+                                            <div style="text-align: left; font-weight: 700; font-size: 11.5px; line-height: 1.35; margin-bottom: 8px;">
+                                                PENGURUS<br>
+                                                <span x-text="form.penandatangan_instansi"></span>
+                                            </div>
+
                                             <div style="position: relative; width: 100%; padding-top: 6px;">
                                                 <template x-if="previewImg.stempel">
-                                                    <img :src="previewImg.stempel" alt="Stempel" :style="'position: absolute; left: 42px; top: -18px; width:' + form.stempel_width + 'px; opacity: 0.85; z-index: 1; pointer-events: none;'">
+                                                    <img :src="previewImg.stempel" alt="Stempel" :style="'position: absolute; left: -24px; top: -20px; width:' + form.stempel_width + 'px; opacity: 0.85; z-index: 1; pointer-events: none;'">
                                                 </template>
-                                                <div :style="'position: relative; z-index: 2; height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
+                                                <div :style="'min-height:' + (form.ttd_height + 12) + 'px; display:flex; align-items:flex-end; justify-content:flex-start;'">
                                                     <template x-if="previewImg.ttd_sekretaris">
-                                                        <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
+                                                        <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" :style="'position: relative; z-index: 2; max-height:' + form.ttd_height + 'px; max-width: 165px; margin-left: 8px;'">
                                                     </template>
                                                 </div>
-                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.sekretaris_nama"></div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px; margin-top: 4px;" x-text="form.sekretaris_nama"></div>
                                                 <div style="position: relative; z-index: 2; font-weight: 700; font-size: 11px;" x-text="form.sekretaris_jabatan"></div>
                                             </div>
                                         </td>

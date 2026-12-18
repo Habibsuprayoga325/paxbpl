@@ -7,7 +7,7 @@
     $mBottom = max(8, min(40, (int) ($layout['margin_bottom'] ?? 18)));
     $mLeft = max(8, min(40, (int) ($layout['margin_left'] ?? 20)));
     $fontStack = match ($layout['font_family'] ?? 'serif') {
-        'sans', 'arial', 'calibri' => 'DejaVu Sans, sans-serif',
+        'sans', 'arial', 'calibri', 'tahoma' => 'DejaVu Sans, sans-serif',
         'mono' => 'DejaVu Sans Mono, monospace',
         default => 'DejaVu Serif, Georgia, serif',
     };
