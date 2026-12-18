@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <script src="{{ asset('js/workspace-tools.js') }}"></script>
     <style>
         [x-cloak] { display: none !important; }
         * { box-sizing: border-box; }
@@ -17,23 +18,24 @@
 
         .ws-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
-        /* Top Dark Green Studio Header (Institusional HMI + ala SIMBA) */
+        /* Top Dark Green Studio Header */
         .ws-header {
             background: #0B3B21; color: #FFFFFF; padding: 6px 14px 10px;
             border-bottom: 1px solid #082B18; flex-shrink: 0;
         }
         .ws-menubar {
-            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
             margin-bottom: 8px; flex-wrap: wrap;
         }
         .ws-menu-btn {
             background: transparent; border: 0; color: rgba(255,255,255,0.92);
-            font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 6px;
-            cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+            font-size: 12px; font-weight: 600; padding: 5px 8px; border-radius: 6px;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
             text-decoration: none;
         }
         .ws-menu-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); color: #FFFFFF; }
         .ws-menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .ws-menu-btn.aktif-top { background: rgba(255,255,255,0.2); color: #FFFFFF; }
 
         /* Ribbon Toolbar Putih Membulat ala Microsoft Word */
         .ws-ribbon {
@@ -57,14 +59,22 @@
         .ws-select:focus { border-color: #0F6A36; background: #FFFFFF; }
         .ws-sep { width: 1px; height: 20px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
 
+        /* Numbering & Bullet Library Visual Grid */
+        .ws-num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .ws-num-card {
+            border: 1px solid #D8E0DC; border-radius: 6px; padding: 6px; background: #F9FBFA;
+            text-align: left; font-size: 10.5px; line-height: 1.35; cursor: pointer; color: #141A17;
+        }
+        .ws-num-card:hover { border-color: #0F6A36; background: #EBF4EE; }
+
         /* Sub-Toolbar Kontekstual (Tabel / Gambar) */
         .ws-ctx-bar {
             margin-top: 6px; background: #EBF4EE; border: 1px solid #B7D8C2; border-radius: 8px;
-            padding: 4px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+            padding: 4px 10px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
             font-size: 11px; color: #0B3B21;
         }
         .ws-ctx-bar button {
-            padding: 3px 8px; border-radius: 5px; border: 1px solid #B7D8C2; background: #FFFFFF;
+            padding: 3px 7px; border-radius: 5px; border: 1px solid #B7D8C2; background: #FFFFFF;
             color: #0B3B21; font-size: 11px; font-weight: 600; cursor: pointer;
         }
         .ws-ctx-bar button:hover { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
@@ -72,7 +82,7 @@
         .ws-ctx-bar button.bahaya { color: #B42318; border-color: #F2B8B5; }
         .ws-ctx-bar button.bahaya:hover { background: #B42318; color: #FFFFFF; border-color: #B42318; }
         .ws-ctx-input {
-            width: 54px; padding: 2px 5px; border-radius: 4px; border: 1px solid #B7D8C2;
+            width: 52px; padding: 2px 5px; border-radius: 4px; border: 1px solid #B7D8C2;
             background: #FFFFFF; color: #141A17; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
         }
 
@@ -96,7 +106,7 @@
         .ws-outline-footer {
             border-top: 1px solid #E2E7E4; padding: 8px 10px;
             display: flex; align-items: center; justify-content: space-between; gap: 6px;
-            font-size: 11.5px; font-weight: 600;
+            font-size: 11px; font-weight: 600;
         }
         .ws-tree-item {
             width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px;
@@ -118,7 +128,7 @@
         .ws-word-sheet {
             max-width: 720px; margin: 0 auto; background: #FFFFFF;
             border: 1px solid #D5DDD8; border-radius: 6px;
-            padding: 28px 38px 42px; position: relative;
+            padding: 28px 38px 42px; position: relative; color: #141A17;
         }
         .ws-word-sheet.drag-file-over {
             border: 2px dashed #0F6A36; background: #F6FBF8;
@@ -131,10 +141,10 @@
         }
         .ws-locked-band {
             background: #F8FAF8; border: 1px dashed #B9C8BF; border-radius: 6px;
-            padding: 10px 14px; user-select: none;
+            padding: 10px 14px; user-select: none; color: #141A17;
         }
         .ws-editable {
-            outline: none; min-height: 360px; padding: 14px 4px;
+            outline: none; min-height: 420px; padding: 14px 4px;
             color: #141A17; position: relative;
         }
         .ws-editable:focus { background: #FCFDFC; }
@@ -151,17 +161,31 @@
         }
         .ws-editable ul, .ws-editable ol { margin: 4px 0 8px 22px; padding: 0; }
         .ws-editable li { margin-bottom: 3px; }
+        .ws-editable ol.ws-list-paren, .a4-rich ol.ws-list-paren { list-style-type: none; counter-reset: wsparen; margin-left: 16px; }
+        .ws-editable ol.ws-list-paren > li, .a4-rich ol.ws-list-paren > li { counter-increment: wsparen; }
+        .ws-editable ol.ws-list-paren > li::before, .a4-rich ol.ws-list-paren > li::before { content: counter(wsparen) ") "; margin-right: 4px; }
+        .ws-editable ul.ws-list-dash, .a4-rich ul.ws-list-dash { list-style-type: none; margin-left: 16px; }
+        .ws-editable ul.ws-list-dash > li::before, .a4-rich ul.ws-list-dash > li::before { content: "\2014  "; }
+
+        /* Equations / LaTeX, TOC, & Cover Styles */
+        .ws-eq {
+            font-family: Georgia, 'Times New Roman', serif; font-style: italic;
+            padding: 1px 5px; background: #F4F9F5; border: 1px solid #D8E6DD;
+            border-radius: 4px; display: inline-block;
+        }
+        .ws-eq-frac { display: inline-block; vertical-align: middle; text-align: center; font-style: normal; margin: 0 2px; }
+        .ws-eq-num { display: block; border-bottom: 1px solid #141A17; padding: 0 3px; font-size: 0.88em; line-height: 1.1; }
+        .ws-eq-den { display: block; padding: 1px 3px 0; font-size: 0.88em; line-height: 1.1; }
+        .ws-toc { border: 1px solid #CBD4CF; background: #FAFCFB; padding: 10px 14px; margin: 8px 0 12px; border-radius: 4px; }
+        .ws-cover { text-align: center; padding: 48px 24px 36px; border: 2px double #0B3B21; margin: 8px 0 12px; }
+
         .ws-editable img {
-            max-width: 100%; height: auto; user-select: none;
-            -webkit-user-drag: none;
+            max-width: 100%; height: auto; user-select: none; -webkit-user-drag: none;
         }
         .ws-editable.ws-can-drag-img img { cursor: move; }
-        .ws-editable.ws-can-drag-img img:hover {
-            outline: 1px dashed #0F6A36; outline-offset: 2px;
-        }
-        .ws-editable img.ws-img-selected {
-            outline: 2px solid #0F6A36 !important; outline-offset: 2px;
-        }
+        .ws-editable.ws-can-drag-img img:hover { outline: 1px dashed #0F6A36; outline-offset: 2px; }
+        .ws-editable img.ws-img-selected { outline: 2px solid #0F6A36 !important; outline-offset: 2px; }
+
         /* Kotak & Handle Ubah Ukuran Gambar Bebas ala Microsoft Word */
         .ws-resize-box {
             position: absolute; pointer-events: none; z-index: 40;
@@ -178,6 +202,7 @@
         .ws-rhandle.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
         .ws-rhandle.e  { top: 50%; right: -5px; transform: translateY(-50%); cursor: ew-resize; }
         .ws-rhandle.s  { bottom: -5px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
+
         .ws-editable table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
         .ws-editable table.ws-diktum td, .ws-editable table.ws-meta td {
             border: 1px dashed #E4EAE6; padding: 4px 5px; vertical-align: top;
@@ -191,12 +216,14 @@
         .ws-editable table:not(.ws-diktum):not(.ws-meta) th {
             background: #EBF4EE; color: #0B3B21; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700;
         }
-        .ws-editable hr { border: 0; border-top: 1px solid #9AA8A0; margin: 12px 0; }
-        .ws-editable hr.ws-page-break {
-            border: 0; border-top: 2px dashed #0F6A36; margin: 18px 0;
-        }
+        /* Mode Geser Sel Tabel Manual (Drag & Drop Sel) */
+        .ws-cell-draggable { cursor: grab !important; outline: 1px dashed #0F6A36 !important; background: #F5FBF7 !important; }
+        .ws-cell-drop-hover { background: #D1F0DC !important; outline: 2px solid #0B3B21 !important; }
 
-        /* Right Pane: Live A4 Preview + Search Bar + Zoom */
+        .ws-editable hr { border: 0; border-top: 1px solid #9AA8A0; margin: 12px 0; }
+        .ws-editable hr.ws-page-break { border: 0; border-top: 2px dashed #0F6A36; margin: 18px 0; }
+
+        /* Right Pane: Live Legal/Custom Paper Preview + Search Bar + Zoom */
         .ws-preview-pane {
             flex: 1 1 50%; background: #E3E8E5; display: flex; flex-direction: column;
             min-width: 0; overflow: hidden;
@@ -204,7 +231,7 @@
         .ws-preview-bar {
             background: #FFFFFF; border-bottom: 1px solid #D8E0DC;
             padding: 6px 14px; display: flex; align-items: center; justify-content: space-between;
-            gap: 10px; flex-shrink: 0;
+            gap: 10px; flex-shrink: 0; flex-wrap: wrap;
         }
         .ws-preview-scroll {
             flex: 1; overflow: auto; padding: 18px;
@@ -212,7 +239,7 @@
         }
         .a4-scale-wrap { transform-origin: top center; }
         .a4-page {
-            width: 720px; min-height: 1018px; background: #FFFFFF;
+            width: 720px; min-height: 1186px; background: #FFFFFF;
             border: 1px solid #CBD4CF;
             color: #141A17; position: relative; margin-bottom: 20px;
         }
@@ -232,8 +259,7 @@
             color: #0B3B21; border-bottom: 1px solid #CBD4CF; padding-bottom: 3px; margin: 12px 0 6px;
         }
         .a4-rich blockquote, .a4-rich .ws-callout {
-            border-left: 3px solid #0F6A36; background: #F4F9F5;
-            padding: 8px 12px; margin: 8px 0;
+            border-left: 3px solid #0F6A36; background: #F4F9F5; padding: 8px 12px; margin: 8px 0;
         }
         .a4-rich ul, .a4-rich ol { margin: 4px 0 8px 22px; padding: 0; }
         .a4-rich li { margin-bottom: 3px; }
@@ -255,6 +281,27 @@
         .a4-rich hr.ws-page-break { border: 0; border-top: 1px dashed #9AA8A0; margin: 16px 0; }
         .a4-rich mark.ws-hl { background: #FDE68A; color: #141A17; padding: 0 2px; border-radius: 2px; }
 
+        /* Dark Mode Studio Chrome (Kertas cetak tetap putih agar warna tinta/Stempel/TTD 100% akurat) */
+        .ws-shell.ws-dark { background: #0E1511; color: #E4ECE7; }
+        .ws-shell.ws-dark .ws-header { background: #082415; border-bottom-color: #163324; }
+        .ws-shell.ws-dark .ws-ribbon { background: #16221B; border-color: #273B30; color: #E4ECE7; }
+        .ws-shell.ws-dark .ws-tbtn { color: #DCE6E0; }
+        .ws-shell.ws-dark .ws-tbtn:hover { background: #22352A; border-color: #345242; }
+        .ws-shell.ws-dark .ws-tbtn.aktif { background: #0F6A36; border-color: #19924B; color: #FFFFFF; }
+        .ws-shell.ws-dark .ws-select { background: #1C2C23; border-color: #2E4739; color: #E4ECE7; }
+        .ws-shell.ws-dark .ws-sep { background: #2D4538; }
+        .ws-shell.ws-dark .ws-ctx-bar { background: #142B1E; border-color: #27523A; color: #D7F0E0; }
+        .ws-shell.ws-dark .ws-ctx-bar button { background: #1C3828; border-color: #326347; color: #E8F5ED; }
+        .ws-shell.ws-dark .ws-ctx-bar button.aktif-ctx { background: #19924B; border-color: #19924B; color: #FFFFFF; }
+        .ws-shell.ws-dark .ws-outline { background: #131D17; border-right-color: #24362C; color: #DCE6E0; }
+        .ws-shell.ws-dark .ws-outline-footer { border-top-color: #24362C; }
+        .ws-shell.ws-dark .ws-tree-item { color: #C6D5CC; }
+        .ws-shell.ws-dark .ws-tree-item:hover { background: #1D2D24; color: #FFFFFF; }
+        .ws-shell.ws-dark .ws-tree-item.aktif { background: #193826; color: #FFFFFF; }
+        .ws-shell.ws-dark .ws-word-pane { background: #101914; border-right-color: #24362C; }
+        .ws-shell.ws-dark .ws-preview-pane { background: #0B120E; }
+        .ws-shell.ws-dark .ws-preview-bar { background: #131D17; border-bottom-color: #24362C; color: #DCE6E0; }
+
         /* Switch Auto Save */
         .ws-switch {
             width: 34px; height: 18px; border-radius: 999px; position: relative;
@@ -271,7 +318,7 @@
             .ws-outline { width: 100%; border-right: 0; border-bottom: 1px solid #D8E0DC; }
             .ws-word-pane { border-right: 0; border-bottom: 1px solid #D8E0DC; padding: 14px; }
             .ws-word-sheet { padding: 18px; }
-            .a4-page { width: 100%; min-height: auto; padding: 24px !important; }
+            .a4-page { width: 100% !important; min-height: auto !important; padding: 24px !important; }
         }
     </style>
 </head>
@@ -285,8 +332,11 @@
     @endphp
 
     <div class="ws-shell"
+         :class="{ 'ws-dark': darkMode }"
          x-data="workspaceWordStudio({
             jenis: @js($jenis),
+            peran: @js($peran),
+            namaPengguna: @js($namaPengguna ?? 'Pengurus'),
             bolehEditKanvas: @js($bolehEditKanvas),
             sumberTipe: @js($sumberTipe),
             sumberId: @js($sumberId),
@@ -294,6 +344,9 @@
             konten: @js($konten),
             bawaan: @js($bawaanReset),
             footerPresetHtml: @js($footerPresetHtml),
+            logoUrl: @js(asset('images/logo-bpl-hmi.png')),
+            kopBaris1: @js($hf['baris1'] ?? 'HIMPUNAN MAHASISWA ISLAM (HMI)'),
+            kopBaris2: @js($hf['baris2'] ?? 'CABANG (PERSIAPAN) KABUPATEN BEKASI'),
             urlSimpan: @js(route('workspace.editor.simpan', $jenis)),
             urlUnggahGambar: @js($bolehEditKanvas ? route('workspace.unggah-gambar') : ''),
             csrf: @js(csrf_token()),
@@ -308,7 +361,7 @@
         <header class="ws-header">
             {{-- BARIS 1: MENU UTAMA --}}
             <div class="ws-menubar">
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <div class="flex items-center gap-1 min-w-0 flex-wrap">
                     <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);">
                         &larr; {{ $bolehEditKanvas ? 'Workspace' : 'Kembali' }}
                     </a>
@@ -319,18 +372,21 @@
                     {{-- Menu File --}}
                     <div class="relative">
                         <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('file')">File &#9662;</button>
-                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-56 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
                             <button type="button" @click="simpanManual(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold flex justify-between cursor-pointer">
                                 <span>Simpan Dokumen</span><span class="font-mono text-ink-500">Ctrl+S</span>
                             </button>
                             <button type="button" @click="ekspor('formPdf'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">
-                                Save As &rarr; Unduh PDF (A4)
+                                Save As &rarr; Unduh PDF (<span x-text="labelKertas"></span>)
                             </button>
                             <button type="button" @click="ekspor('formCsv'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">
                                 Save As &rarr; Unduh CSV (Tabel)
                             </button>
                             @if($bolehEditKanvas)
                                 <div class="border-t border-line-200 my-1"></div>
+                                <button type="button" @click="jalankanSmartCleanup(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">
+                                    Smart Cleanup (Rapikan Dokumen)
+                                </button>
                                 <button type="button" @click="konfirmasiReset = true; tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-danger-50 text-danger-700 font-semibold cursor-pointer">
                                     Reset ke Format Bawaan
                                 </button>
@@ -339,10 +395,27 @@
                     </div>
 
                     @if($bolehEditKanvas)
-                        {{-- Menu Layout & Margin Kertas A4 (Khusus Super Admin) --}}
+                        {{-- Menu Custom Page Layout (Default: Legal Portrait) --}}
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('layout')">Layout &#9662;</button>
-                            <div x-show="menuAktif === 'layout'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3.5 z-50 text-xs space-y-3">
+                            <div x-show="menuAktif === 'layout'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3.5 z-50 text-xs space-y-3">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block font-semibold text-ink-800 mb-1">Ukuran Kertas</label>
+                                        <select x-model="layout.paper_size" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs">
+                                            <option value="legal">Legal (216 &times; 356 mm)</option>
+                                            <option value="a4">A4 (210 &times; 297 mm)</option>
+                                            <option value="folio">F4 / Folio (215 &times; 330 mm)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-semibold text-ink-800 mb-1">Orientasi</label>
+                                        <select x-model="layout.orientation" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs">
+                                            <option value="portrait">Portrait (Tegak)</option>
+                                            <option value="landscape">Landscape (Mendatar)</option>
+                                        </select>
+                                    </div>
+                                </div>
                                 <div>
                                     <label class="block font-semibold text-ink-800 mb-1">Font Utama Dokumen</label>
                                     <select x-model="layout.font_family" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
@@ -383,7 +456,7 @@
                                 </div>
                                 <div class="pt-2 border-t border-line-200">
                                     <div class="flex items-center justify-between mb-1.5">
-                                        <span class="font-semibold text-ink-800">Margin Kertas A4 (mm)</span>
+                                        <span class="font-semibold text-ink-800">Margin Kertas (mm)</span>
                                         <div class="flex gap-1">
                                             <button type="button" @click="setPresetMargin(12,14,12,14)" class="px-1.5 py-0.5 rounded bg-canvas border border-line-200 text-[10px] hover:bg-hmi-50 cursor-pointer">Sempit</button>
                                             <button type="button" @click="setPresetMargin(18,20,18,20)" class="px-1.5 py-0.5 rounded bg-canvas border border-line-200 text-[10px] hover:bg-hmi-50 cursor-pointer">Standar</button>
@@ -408,31 +481,49 @@
                             </div>
                         </div>
 
-                        {{-- Menu Sisipkan (Khusus Super Admin) --}}
+                        {{-- Menu Sisipkan (Lengkap: Tabel, Gambar, Grafik, LaTeX, TTD, TOC, Cover, Callout, HR, Page Break) --}}
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="simpanSeleksi(); toggleMenu('sisipkan')">Sisipkan &#9662;</button>
-                            <div x-show="menuAktif === 'sisipkan'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                            <div x-show="menuAktif === 'sisipkan'" x-cloak class="absolute left-0 mt-1 w-64 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
                                 <button type="button" @click="modalTabel = true; tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Tabel Kustom (Baris &times; Kolom)</button>
                                 <button type="button" @click="tutupMenu(); $refs.inputUnggahGambar.click()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Unggah Gambar (PNG / JPG / WEBP)</button>
+                                <button type="button" @click="bukaModalGrafik(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">+ Grafik / Chart (Batang, Garis, Pie)</button>
+                                <button type="button" @click="modalRumus = true; tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Rumus / Equations (LaTeX)</button>
                                 <div class="border-t border-line-200 my-1"></div>
                                 <button type="button" @click="sisipkanBlokTtd('preset'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">+ Blok Footer &amp; TTD Resmi (Preset)</button>
                                 <button type="button" @click="sisipkanBlokTtd('1kolom'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Blok TTD 1 Kolom (Tunggal)</button>
                                 <button type="button" @click="sisipkanBlokTtd('3kolom'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Blok TTD 3 Kolom (Mengetahui)</button>
+                                <div class="border-t border-line-200 my-1"></div>
+                                <button type="button" @click="sisipkanDaftarIsi(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Daftar Isi (Table of Contents)</button>
+                                <button type="button" @click="sisipkanDaftarTabelGambar(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Daftar Tabel &amp; Gambar</button>
+                                <button type="button" @click="modalCover = true; tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Halaman Sampul (Cover Title)</button>
                                 <div class="border-t border-line-200 my-1"></div>
                                 <button type="button" @click="sisipkanCallout(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Kotak Sorotan (Callout)</button>
                                 <button type="button" @click="sisipkanGaris(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Garis Pemisah (HR)</button>
                                 <button type="button" @click="sisipkanPageBreak(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">+ Pemisah Halaman (Page Break)</button>
                             </div>
                         </div>
+
+                        {{-- Reference Manager (Referensi & Sitasi) --}}
+                        <button type="button" class="ws-menu-btn" @click="simpanSeleksi(); modalReferensi = true; tutupMenu()">
+                            Referensi
+                            <span x-show="referensi.length > 0" x-cloak class="px-1.5 rounded font-mono text-[10px]" style="background: rgba(255,255,255,0.2);" x-text="referensi.length"></span>
+                        </button>
                     @endif
 
                     {{-- Replace Text --}}
-                    <button type="button" class="ws-menu-btn" @click="modalReplace = true; tutupMenu()">Replace Text</button>
+                    <button type="button" class="ws-menu-btn" @click="modalReplace = true; tutupMenu()">Replace</button>
 
-                    {{-- Data Dokumen --}}
+                    {{-- Catatan Revisi (Lecturer / Pengurus Revisions — Semua Peran Akses Workspace) --}}
+                    <button type="button" class="ws-menu-btn" @click="modalRevisi = true; tutupMenu()">
+                        Revisi
+                        <span x-show="jumlahRevisiAktif > 0" x-cloak class="px-1.5 rounded font-mono text-[10px] font-bold" style="background: #D97706; color: #FFFFFF;" x-text="jumlahRevisiAktif"></span>
+                    </button>
+
+                    {{-- Data Dokumen (Selecting Documents) --}}
                     @if(count($daftarSumber) > 0)
                         <div class="relative">
-                            <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('data')">Data Dokumen &#9662;</button>
+                            <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('data')">Dokumen &#9662;</button>
                             <div x-show="menuAktif === 'data'" x-cloak class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs" style="max-height: 300px; overflow-y: auto;">
                                 @foreach($daftarSumber as $src)
                                     <a href="{{ $src['url'] }}"
@@ -446,17 +537,17 @@
 
                     {{-- Panduan --}}
                     <button type="button" class="ws-menu-btn" @click="modalPanduan = true; tutupMenu()">Panduan</button>
-
-                    <span class="hidden lg:inline-block px-2 py-0.5 rounded text-[11px] font-semibold" style="background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.88);">
-                        {{ $labelJenis }} &middot; {{ \Illuminate\Support\Str::limit($judulDok, 38) }}
-                    </span>
                 </div>
 
-                {{-- KANAN: AUTO SAVE + TOMBOL EKSPOR --}}
-                <div class="flex items-center gap-2 shrink-0">
+                {{-- KANAN: DARK MODE + AUTO SAVE + SIMPAN + EKSPOR --}}
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);" :title="darkMode ? 'Beralih ke Tema Terang' : 'Beralih ke Tema Gelap'">
+                        <span x-text="darkMode ? 'Terang' : 'Gelap'"></span>
+                    </button>
+
                     <button type="button"
                             @click="autoSave = !autoSave; if (!autoSave) clearTimeout(timerAutoSave)"
-                            class="flex items-center gap-2 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+                            class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
                             style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 0;">
                         <span>Auto Save</span>
                         <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:rgba(255,255,255,0.35)'">
@@ -494,7 +585,7 @@
                         <option value="blockquote">Kutipan</option>
                     </select>
 
-                    <select @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 124px;" title="Jenis Huruf Teks Terpilih">
+                    <select @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 118px;" title="Jenis Huruf Teks Terpilih">
                         <option value="">Jenis Font</option>
                         <option value="Georgia, serif">Georgia</option>
                         <option value="'Times New Roman', serif">Times New Roman</option>
@@ -526,10 +617,10 @@
                     <button type="button" class="ws-tbtn" :class="{ aktif: fmt.sub }" title="Subscript" @mousedown.prevent @click="exec('subscript')">X<sub>2</sub></button>
                     <button type="button" class="ws-tbtn" :class="{ aktif: fmt.sup }" title="Superscript" @mousedown.prevent @click="exec('superscript')">X<sup>2</sup></button>
 
-                    {{-- Ubah Kapitalisasi (Change Case) --}}
+                    {{-- Change Case --}}
                     <div class="relative">
-                        <button type="button" class="ws-tbtn" title="Ubah Huruf Besar/Kecil (Change Case)" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('case')">Aa &#9662;</button>
-                        <div x-show="menuAktif === 'case'" x-cloak @mousedown.prevent class="absolute left-0 mt-1 w-48 bg-white rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                        <button type="button" class="ws-tbtn" title="Ubah Huruf Besar/Kecil" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('case')">Aa &#9662;</button>
+                        <div x-show="menuAktif === 'case'" x-cloak @mousedown.prevent class="absolute left-0 mt-1 w-48 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
                             <button type="button" @click="ubahKasus('upper'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">HURUF BESAR (UPPERCASE)</button>
                             <button type="button" @click="ubahKasus('lower'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">huruf kecil (lowercase)</button>
                             <button type="button" @click="ubahKasus('title'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">Kapital Setiap Kata</button>
@@ -541,7 +632,7 @@
                         <button type="button" class="ws-tbtn" title="Warna Teks" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('warnaTeks')">
                             <span style="border-bottom: 3px solid #0B3B21; line-height: 1;">A</span> &#9662;
                         </button>
-                        <div x-show="menuAktif === 'warnaTeks'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'warnaTeks'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
                             <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Teks</div>
                             <div class="flex flex-wrap gap-1.5 mb-2">
                                 <button type="button" class="ws-swatch" style="background:#141A17" title="Hitam" @mousedown.prevent @click="terapkanWarnaTeks('#141A17')"></button>
@@ -559,12 +650,12 @@
                         </div>
                     </div>
 
-                    {{-- Highlight / Sorotan --}}
+                    {{-- Highlight --}}
                     <div class="relative">
-                        <button type="button" class="ws-tbtn" title="Sorotan / Highlight Teks" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('highlight')">
-                            <span style="background: #FEF08A; padding: 0 3px; border-radius: 2px;">ab</span> &#9662;
+                        <button type="button" class="ws-tbtn" title="Sorotan Teks" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('highlight')">
+                            <span style="background: #FEF08A; color: #141A17; padding: 0 3px; border-radius: 2px;">ab</span> &#9662;
                         </button>
-                        <div x-show="menuAktif === 'highlight'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'highlight'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
                             <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Sorotan</div>
                             <div class="flex flex-wrap gap-1.5">
                                 <button type="button" class="ws-swatch" style="background:#FFFFFF" title="Tanpa Sorotan" @mousedown.prevent @click="terapkanSorotan('transparent')"></button>
@@ -579,17 +670,60 @@
 
                     <span class="ws-sep"></span>
 
-                    {{-- Daftar & Format Penomoran --}}
+                    {{-- NUMBERING LIBRARY (GALERI PENOMORAN ALA MS WORD) --}}
                     <div class="relative">
-                        <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ol }" title="Penomoran (1., a., A., i.)" @mousedown.prevent @click.stop="toggleMenu('penomoran')">1. &#9662;</button>
-                        <div x-show="menuAktif === 'penomoran'" x-cloak @mousedown.prevent class="absolute left-0 mt-1 w-44 bg-white rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
-                            <button type="button" @click="terapkanPenomoran('decimal'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">1. Angka (1, 2, 3)</button>
-                            <button type="button" @click="terapkanPenomoran('lower-alpha'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">a. Huruf kecil (a, b, c)</button>
-                            <button type="button" @click="terapkanPenomoran('upper-alpha'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">A. Huruf besar (A, B, C)</button>
-                            <button type="button" @click="terapkanPenomoran('lower-roman'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">i. Romawi (i, ii, iii)</button>
+                        <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ol }" title="Numbering Library (Galeri Penomoran)" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('penomoran')">1. &#9662;</button>
+                        <div x-show="menuAktif === 'penomoran'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3 z-50 text-xs">
+                            <div class="font-bold text-ink-800 mb-2">Numbering Library</div>
+                            <div class="ws-num-grid mb-2.5">
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanPenomoran('none'); tutupMenu()">
+                                    <div class="font-bold text-ink-600">None</div>
+                                    <div class="text-[9.5px] text-ink-500">Hapus nomor</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('decimal'); tutupMenu()">
+                                    <div>1. &mdash;</div><div>2. &mdash;</div><div>3. &mdash;</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('paren'); tutupMenu()">
+                                    <div>1) &mdash;</div><div>2) &mdash;</div><div>3) &mdash;</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('lower-alpha'); tutupMenu()">
+                                    <div>a. &mdash;</div><div>b. &mdash;</div><div>c. &mdash;</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('upper-alpha'); tutupMenu()">
+                                    <div>A. &mdash;</div><div>B. &mdash;</div><div>C. &mdash;</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('lower-roman'); tutupMenu()">
+                                    <div>i. &mdash;</div><div>ii. &mdash;</div><div>iii. &mdash;</div>
+                                </button>
+                                <button type="button" class="ws-num-card font-mono" @mousedown.prevent @click="terapkanPenomoran('upper-roman'); tutupMenu()">
+                                    <div>I. &mdash;</div><div>II. &mdash;</div><div>III. &mdash;</div>
+                                </button>
+                            </div>
+                            <div class="pt-2 border-t border-line-200 flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-ink-700">Mulai dari angka:</span>
+                                <div class="flex items-center gap-1">
+                                    <input type="number" min="1" max="999" x-model.number="nomorMulai" class="w-16 rounded border border-line-300 px-2 py-0.5 text-xs font-mono">
+                                    <button type="button" @click="terapkanNomorMulai(); tutupMenu()" class="px-2 py-0.5 rounded bg-hmi-700 text-white text-[11px] font-semibold cursor-pointer">Atur</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ul }" title="Daftar Poin" @mousedown.prevent @click="exec('insertUnorderedList')">&#8226; Daftar</button>
+
+                    {{-- BULLET LIBRARY --}}
+                    <div class="relative">
+                        <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ul }" title="Bullet Library (Daftar Poin)" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('bullet')">&#8226; &#9662;</button>
+                        <div x-show="menuAktif === 'bullet'" x-cloak @click.stop class="absolute left-0 mt-1 w-56 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                            <div class="font-bold text-ink-800 mb-2">Bullet Library</div>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('none'); tutupMenu()">None (Hapus)</button>
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('disc'); tutupMenu()">&bull; Bulat Penuh</button>
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('circle'); tutupMenu()">&#9675; Lingkaran</button>
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('square'); tutupMenu()">&#9642; Kotak</button>
+                                <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('dash'); tutupMenu()">&mdash; Garis</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <button type="button" class="ws-tbtn" title="Kurangi Indent" @mousedown.prevent @click="exec('outdent')">&larr;|</button>
                     <button type="button" class="ws-tbtn" title="Tambah Indent" @mousedown.prevent @click="exec('indent')">|&rarr;</button>
 
@@ -603,33 +737,54 @@
 
                     <span class="ws-sep"></span>
 
-                    {{-- Sisipkan Cepat & Pembersih Format --}}
+                    {{-- Sisipkan Cepat, Smart Cleanup, Reset Paragraf, Bersihkan Format --}}
                     <button type="button" class="ws-tbtn" title="Sisipkan Tabel Kustom" @mousedown.prevent @click="simpanSeleksi(); modalTabel = true">+ Tabel</button>
-                    <button type="button" class="ws-tbtn" title="Unggah & Sisipkan Gambar (atau seret gambar langsung ke kertas)" @mousedown.prevent @click="simpanSeleksi(); $refs.inputUnggahGambar.click()">+ Gambar</button>
-                    <button type="button" class="ws-tbtn" title="Sisipkan Blok TTD Resmi (Stempel di belakang TTD Sekretaris)" @mousedown.prevent @click="sisipkanBlokTtd('preset')">+ Blok TTD</button>
-                    <button type="button" class="ws-tbtn" title="Sisipkan Pemisah Halaman (Page Break)" @mousedown.prevent @click="sisipkanPageBreak()">Page Break</button>
-                    <button type="button" class="ws-tbtn" title="Reset ke Paragraf Standar" @mousedown.prevent @click="resetParagraf()">&para; Reset</button>
+                    <button type="button" class="ws-tbtn" title="Unggah Gambar" @mousedown.prevent @click="simpanSeleksi(); $refs.inputUnggahGambar.click()">+ Gambar</button>
+                    <button type="button" class="ws-tbtn" title="Sisipkan Grafik (Chart)" @mousedown.prevent @click="simpanSeleksi(); bukaModalGrafik()">+ Grafik</button>
+                    <button type="button" class="ws-tbtn" title="Sisipkan Rumus / LaTeX" @mousedown.prevent @click="simpanSeleksi(); modalRumus = true">&Sigma; Rumus</button>
+                    <button type="button" class="ws-tbtn" title="Sisipkan Blok TTD Resmi" @mousedown.prevent @click="sisipkanBlokTtd('preset')">+ TTD</button>
+                    <button type="button" class="ws-tbtn" title="Pemisah Halaman (Page Break)" @mousedown.prevent @click="sisipkanPageBreak()">Page Break</button>
+                    <button type="button" class="ws-tbtn" title="Smart Cleanup (rapikan spasi ganda &amp; paragraf kosong)" @mousedown.prevent @click="jalankanSmartCleanup()">Smart Cleanup</button>
+                    <button type="button" class="ws-tbtn" title="Reset Paragraf" @mousedown.prevent @click="resetParagraf()">&para; Reset</button>
                     <button type="button" class="ws-tbtn" title="Bersihkan Format Teks (Tx)" @mousedown.prevent @click="bersihkanFormat()">T<sub>x</sub></button>
                 </div>
 
-                {{-- SUB-TOOLBAR KONTEKSTUAL TABEL (KHUSUS SUPER ADMIN) --}}
-                <div x-show="dalamTabel" x-cloak class="ws-ctx-bar" @mousedown.prevent>
-                    <span class="font-bold uppercase tracking-wider">Alat Tabel:</span>
-                    <button type="button" @click="tambahBarisTabel('bawah')">+ Baris Bawah</button>
-                    <button type="button" @click="tambahBarisTabel('atas')">+ Baris Atas</button>
-                    <button type="button" @click="tambahKolomTabel()">+ Kolom</button>
-                    <button type="button" @click="toggleBorderTabel()">Border ON/OFF</button>
-                    <span class="mx-1 text-ink-500">Warna Sel:</span>
-                    <button type="button" @click="warnaiSelTabel('')">Putih</button>
-                    <button type="button" @click="warnaiSelTabel('#EBF4EE')">Hijau</button>
-                    <button type="button" @click="warnaiSelTabel('#F3F5F4')">Abu</button>
-                    <button type="button" @click="warnaiSelTabel('#FEF9C3')">Kuning</button>
-                    <button type="button" @click="hapusBarisTabel()" class="bahaya">- Baris</button>
-                    <button type="button" @click="hapusKolomTabel()" class="bahaya">- Kolom</button>
-                    <button type="button" @click="hapusTabelAktif()" class="bahaya">Hapus Tabel</button>
+                {{-- SUB-TOOLBAR KONTEKSTUAL TABEL (PINDAH SEL/BARIS/KOLOM MANUAL, LEBAR KOLOM, MERGE/SPLIT, WARNA, BORDER) --}}
+                <div x-show="dalamTabel" x-cloak class="ws-ctx-bar">
+                    <span class="font-bold uppercase tracking-wider">Tabel:</span>
+                    <button type="button" @mousedown.prevent @click="tambahBarisTabel('atas')" title="Sisip baris di atas">+Brs Atas</button>
+                    <button type="button" @mousedown.prevent @click="tambahBarisTabel('bawah')" title="Sisip baris di bawah">+Brs Bawah</button>
+                    <button type="button" @mousedown.prevent @click="pindahBarisTabel(-1)" title="Pindahkan baris ini ke atas">&uarr; Baris</button>
+                    <button type="button" @mousedown.prevent @click="pindahBarisTabel(1)" title="Pindahkan baris ini ke bawah">&darr; Baris</button>
+                    <button type="button" @mousedown.prevent @click="tambahKolomTabel()" title="Tambah kolom baru">+Kolom</button>
+                    <button type="button" @mousedown.prevent @click="pindahKolomTabel(-1)" title="Pindahkan kolom ini ke kiri">&larr; Kolom</button>
+                    <button type="button" @mousedown.prevent @click="pindahKolomTabel(1)" title="Pindahkan kolom ini ke kanan">&rarr; Kolom</button>
+                    <span class="mx-0.5 opacity-60">|</span>
+                    <button type="button" :class="{ 'aktif-ctx': modeGeserSel }" @mousedown.prevent @click="toggleModeGeserSel()" title="Aktifkan drag &amp; drop sel tabel secara manual dengan mouse">
+                        <span x-text="modeGeserSel ? 'Geser Sel: ON' : 'Geser Sel (Drag)'"></span>
+                    </button>
+                    <button type="button" @mousedown.prevent @click="tukarSelArah('kiri')" title="Tukar isi sel ini dengan sel di kirinya">Sel &larr;</button>
+                    <button type="button" @mousedown.prevent @click="tukarSelArah('kanan')" title="Tukar isi sel ini dengan sel di kanannya">Sel &rarr;</button>
+                    <button type="button" @mousedown.prevent @click="tukarSelArah('atas')" title="Tukar isi sel ini dengan sel di atasnya">Sel &uarr;</button>
+                    <button type="button" @mousedown.prevent @click="tukarSelArah('bawah')" title="Tukar isi sel ini dengan sel di bawahnya">Sel &darr;</button>
+                    <span class="mx-0.5 opacity-60">|</span>
+                    <label class="flex items-center gap-1 font-semibold" title="Atur lebar kolom sel aktif (px) — atau seret garis kanan sel">
+                        <span>Lebar:</span>
+                        <input type="number" min="20" max="640" x-model.number="lebarSelAktif" @input="ubahLebarKolomSel()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
+                    </label>
+                    <button type="button" @mousedown.prevent @click="gabungSelKanan()" title="Gabung sel dengan kolom kanan">Gabung &rarr;</button>
+                    <button type="button" @mousedown.prevent @click="gabungSelBawah()" title="Gabung sel dengan baris bawah">Gabung &darr;</button>
+                    <button type="button" @mousedown.prevent @click="pisahSelAktif()" title="Pisahkan sel yang digabung">Pisah</button>
+                    <button type="button" @mousedown.prevent @click="toggleBorderTabel()">Border</button>
+                    <button type="button" @mousedown.prevent @click="warnaiSelTabel('')" title="Warna sel putih">Putih</button>
+                    <button type="button" @mousedown.prevent @click="warnaiSelTabel('#EBF4EE')" title="Warna sel hijau">Hijau</button>
+                    <button type="button" @mousedown.prevent @click="warnaiSelTabel('#FEF9C3')" title="Warna sel kuning">Kuning</button>
+                    <button type="button" @mousedown.prevent @click="hapusBarisTabel()" class="bahaya">-Baris</button>
+                    <button type="button" @mousedown.prevent @click="hapusKolomTabel()" class="bahaya">-Kolom</button>
+                    <button type="button" @mousedown.prevent @click="hapusTabelAktif()" class="bahaya">Hapus Tabel</button>
                 </div>
 
-                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR (DRAG BEBAS X/Y + UBAH UKURAN BEBAS L×T + LAYER) --}}
+                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR --}}
                 <div x-show="gambarAktif" x-cloak class="ws-ctx-bar">
                     <span class="font-bold uppercase tracking-wider">Alat Gambar:</span>
                     <label class="flex items-center gap-1 font-semibold" title="Lebar gambar (px)">
@@ -641,14 +796,14 @@
                         <span>T:</span>
                         <input type="number" min="20" max="680" x-model.number="tinggiGambarAktif" @input="ubahUkuranGambar('tinggi')" @change="catatRiwayatSekarang()" class="ws-ctx-input">
                     </label>
-                    <button type="button" :class="{ 'aktif-ctx': kunciRasio }" @mousedown.prevent @click="kunciRasio = !kunciRasio" title="Kunci perbandingan lebar &amp; tinggi saat ubah ukuran">
+                    <button type="button" :class="{ 'aktif-ctx': kunciRasio }" @mousedown.prevent @click="kunciRasio = !kunciRasio">
                         <span x-text="kunciRasio ? 'Rasio: Terkunci' : 'Rasio: Bebas'"></span>
                     </button>
-                    <label class="flex items-center gap-1 font-semibold" title="Geser horizontal (px)">
+                    <label class="flex items-center gap-1 font-semibold">
                         <span>X:</span>
                         <input type="number" x-model.number="posGambarX" @input="terapkanKoordinatGambar()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
                     </label>
-                    <label class="flex items-center gap-1 font-semibold" title="Geser vertikal (px)">
+                    <label class="flex items-center gap-1 font-semibold">
                         <span>Y:</span>
                         <input type="number" x-model.number="posGambarY" @input="terapkanKoordinatGambar()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
                     </label>
@@ -659,14 +814,14 @@
                     <button type="button" @mousedown.prevent @click="hapusGambarAktif()" class="bahaya">Hapus</button>
                 </div>
             @else
-                {{-- BAR RINGKAS MODE ISI & TINJAU (ADMIN PA / ADMIN BPL — FORMAT KANVAS DIKUNCI OLEH SUPER ADMIN) --}}
+                {{-- BAR RINGKAS MODE ISI & TINJAU (ADMIN PA / ADMIN BPL) --}}
                 <div class="ws-ribbon justify-between">
                     <div class="flex items-center gap-1">
                         <button type="button" class="ws-tbtn" :class="{ aktif: fmt.bold }" title="Tebal (Ctrl+B)" @mousedown.prevent @click="exec('bold')"><strong>B</strong></button>
                         <button type="button" class="ws-tbtn" :class="{ aktif: fmt.italic }" title="Miring (Ctrl+I)" @mousedown.prevent @click="exec('italic')"><em>I</em></button>
                         <button type="button" class="ws-tbtn" :class="{ aktif: fmt.underline }" title="Garis Bawah (Ctrl+U)" @mousedown.prevent @click="exec('underline')"><span style="text-decoration: underline;">U</span></button>
                         <span class="ws-sep"></span>
-                        <span class="text-xs text-ink-600 px-1.5">
+                        <span class="text-xs px-1.5" :class="darkMode ? 'text-white/80' : 'text-ink-600'">
                             <strong>Mode Isi &amp; Tinjau</strong> &mdash; Format tata letak, margin, &amp; desain kanvas dikelola oleh Super Admin.
                         </span>
                     </div>
@@ -705,10 +860,10 @@
 
         {{-- ================= 3-PANE STUDIO BODY ================= --}}
         <div class="ws-body">
-            {{-- PANE 1 (KIRI): OUTLINE STRUKTUR DOKUMEN & STATUS TERSIMPAN --}}
+            {{-- PANE 1 (KIRI): OUTLINE STRUKTUR DOKUMEN + DAFTAR HEADING DINAMIS + STATUS --}}
             <aside class="ws-outline" :class="{ collapsed: sidebarLipat }">
                 <div class="ws-outline-scroll" x-show="! sidebarLipat">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-2 mb-2">Struktur Dokumen</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2 mb-2">Struktur Dokumen</div>
 
                     <button type="button" class="ws-tree-item" @click="scrollKe('word-header')">
                         <span>HEADER &amp; KOP</span>
@@ -720,6 +875,11 @@
                     </button>
                     <div class="ws-tree-sub">
                         <button type="button" class="ws-tree-item" style="font-weight: 500;" @click="fokusEditor('utama')">Isi Dokumen</button>
+                        <template x-for="(hd, hi) in daftarHeading" :key="hi">
+                            <button type="button" class="ws-tree-item truncate" style="font-weight: 500; font-size: 11px;"
+                                    :style="'padding-left:' + (6 + (hd.level - 1) * 8) + 'px;'"
+                                    @click="lompatKeHeading(hd)" x-text="hd.text"></button>
+                        </template>
                         <button type="button" class="ws-tree-item" style="font-weight: 500;" @click="scrollBawahEditor()">Footer, Stempel &amp; TTD</button>
                     </div>
 
@@ -728,11 +888,13 @@
                         <span class="text-[10px] text-hmi-700" x-text="punyaLampiran ? 'Aktif' : '+ Buat'"></span>
                     </button>
 
+                    <div class="mt-3 pt-3 border-t border-line-200 px-2 text-[10.5px] opacity-80 space-y-1">
+                        <div class="flex justify-between"><span>Kertas:</span><strong x-text="labelKertas + ' (' + (layout.orientation === 'landscape' ? 'L' : 'P') + ')'"></strong></div>
+                        <div class="flex justify-between"><span>Jumlah Kata:</span><strong class="font-mono" x-text="jumlahKata"></strong></div>
+                    </div>
+
                     @if($bolehEditKanvas)
-                        <div class="mt-4 pt-3 border-t border-line-200 space-y-2">
-                            <div class="px-2 text-[10.5px] text-ink-500 leading-relaxed">
-                                Hanya <strong>Header</strong> yang dikunci. Isi, <strong>Footer</strong>, gambar, <strong>Stempel &amp; TTD</strong> bebas digeser langsung dengan mouse.
-                            </div>
+                        <div class="mt-3 pt-3 border-t border-line-200 space-y-2">
                             <button type="button" @click="pilihStempelKanvas()" x-show="adaStempelDiKanvas" x-cloak
                                     class="block w-full text-center px-2.5 py-1.5 rounded-md border border-hmi-200 bg-hmi-50 hover:bg-hmi-100 text-[11px] font-semibold text-hmi-900 cursor-pointer">
                                 Pilih &amp; Geser Stempel
@@ -742,26 +904,31 @@
                                 Atur Header &amp; Preset Footer
                             </a>
                         </div>
-                    @else
-                        <div class="mt-4 pt-3 border-t border-line-200 px-2 text-[11px] text-ink-500 leading-relaxed">
-                            Format tata letak kanvas dikelola oleh <strong>Super Admin</strong> agar laporan seluruh bidang tetap seragam.
-                        </div>
                     @endif
                 </div>
 
                 <div class="ws-outline-footer">
                     <span x-show="! sidebarLipat" class="truncate"
-                          :class="statusSimpan === 'tersimpan' ? 'text-hmi-700' : (statusSimpan === 'menyimpan' ? 'text-gold-700' : 'text-ink-600')"
+                          :class="statusSimpan === 'tersimpan' ? 'text-hmi-700' : (statusSimpan === 'menyimpan' ? 'text-gold-700' : 'opacity-75')"
                           x-text="labelStatusSimpan"></span>
                     <button type="button" @click="sidebarLipat = !sidebarLipat"
-                            class="px-1.5 py-0.5 rounded hover:bg-canvas text-ink-600 cursor-pointer"
+                            class="px-1.5 py-0.5 rounded hover:bg-canvas cursor-pointer"
                             :title="sidebarLipat ? 'Buka Outline' : 'Lipat Outline'"
                             x-text="sidebarLipat ? '&rsaquo;' : '&lsaquo;'"></button>
                 </div>
             </aside>
 
-            {{-- PANE 2 (TENGAH): KANVAS MENULIS LANGSUNG ALA MICROSOFT WORD + DRAG GAMBAR BEBAS --}}
-            <main class="ws-word-pane">
+            {{-- PANE 2 (TENGAH): KANVAS MENULIS LANGSUNG ALA MICROSOFT WORD --}}
+            <main class="ws-word-pane" x-show="pageView !== 'preview'" :style="pageView === 'editor' ? 'flex: 1 1 100%; border-right: 0;' : ''">
+                {{-- Bar mini Page View saat pratinjau disembunyikan --}}
+                <div x-show="pageView === 'editor'" x-cloak class="max-w-2xl mx-auto mb-3 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-semibold opacity-80">Mode Fokus Menulis (<span x-text="labelKertas"></span>)</span>
+                    <div class="flex gap-1">
+                        <button type="button" @click="pageView = 'split'" class="px-2.5 py-1 rounded border border-line-300 bg-white text-ink-950 font-semibold cursor-pointer">Split View</button>
+                        <button type="button" @click="pageView = 'preview'" class="px-2.5 py-1 rounded border border-line-300 bg-white text-ink-950 font-semibold cursor-pointer">Pratinjau Penuh</button>
+                    </div>
+                </div>
+
                 @if(session('sukses'))
                     <div class="max-w-2xl mx-auto mb-3 rounded-md bg-hmi-50 border border-hmi-200 text-hmi-900 px-4 py-2 text-xs font-semibold">
                         {{ session('sukses') }}
@@ -780,7 +947,7 @@
                      @dragleave.prevent="onSheetDragLeave($event)"
                      @drop.prevent="onSheetDrop($event)">
 
-                    {{-- KOTAK HANDLE TARIK UBAH UKURAN GAMBAR ALA MICROSOFT WORD (KHUSUS SUPER ADMIN) --}}
+                    {{-- KOTAK HANDLE TARIK UBAH UKURAN GAMBAR ALA MICROSOFT WORD --}}
                     @if($bolehEditKanvas)
                         <div x-show="gambarAktif" x-cloak class="ws-resize-box"
                              :style="'left:' + kotakResize.left + 'px; top:' + kotakResize.top + 'px; width:' + kotakResize.width + 'px; height:' + kotakResize.height + 'px;'">
@@ -793,7 +960,7 @@
                         </div>
                     @endif
 
-                    {{-- OVERLAY DROP FILE GAMBAR (KHUSUS SUPER ADMIN) --}}
+                    {{-- OVERLAY DROP FILE GAMBAR --}}
                     @if($bolehEditKanvas)
                         <div x-show="sedangSeretFile" x-cloak class="ws-drop-overlay">
                             <div class="text-sm font-bold">Lepaskan Gambar di Sini (PNG / JPG / WEBP)</div>
@@ -831,7 +998,7 @@
                         @endif
                     </div>
 
-                    {{-- KANVAS MENULIS LANGSUNG (ISI + FOOTER + STEMPEL DI BELAKANG TTD SEKRETARIS BEBAS DIEDIT & DIGESER!) --}}
+                    {{-- KANVAS MENULIS LANGSUNG --}}
                     <div x-ref="editorBody"
                          contenteditable="true"
                          spellcheck="false"
@@ -841,6 +1008,12 @@
                          @keyup="cekKonteksKursor()"
                          @mouseup="cekKonteksKursor()"
                          @mousedown="onMouseDownKanvas($event)"
+                         @mousemove="onMouseMoveKanvas($event)"
+                         @dragstart="onSelDragStart($event)"
+                         @dragover="onSelDragOver($event)"
+                         @dragleave="onSelDragLeave($event)"
+                         @drop="onSelDrop($event)"
+                         @dragend="onSelDragEnd()"
                          @paste="onPasteKanvas($event)"></div>
 
                     {{-- PEMISAH HALAMAN 2: LAMPIRAN --}}
@@ -864,6 +1037,12 @@
                              @keyup="cekKonteksKursor()"
                              @mouseup="cekKonteksKursor()"
                              @mousedown="onMouseDownKanvas($event)"
+                             @mousemove="onMouseMoveKanvas($event)"
+                             @dragstart="onSelDragStart($event)"
+                             @dragover="onSelDragOver($event)"
+                             @dragleave="onSelDragLeave($event)"
+                             @drop="onSelDrop($event)"
+                             @dragend="onSelDragEnd()"
                              @paste="onPasteKanvas($event)"></div>
                     </div>
 
@@ -878,30 +1057,42 @@
                 </div>
             </main>
 
-            {{-- PANE 3 (KANAN): LIVE A4 PREVIEW DENGAN PENCARIAN & ZOOM (IDENTIK DENGAN PDF A4!) --}}
-            <section class="ws-preview-pane">
+            {{-- PANE 3 (KANAN): LIVE LEGAL / CUSTOM PAPER PREVIEW + PAGE VIEW + SEARCH + ZOOM --}}
+            <section class="ws-preview-pane" x-show="pageView !== 'editor'" :style="pageView === 'preview' ? 'flex: 1 1 100%;' : ''">
                 <div class="ws-preview-bar">
                     <div class="flex items-center gap-2 flex-1 min-w-0">
                         <input type="text" x-model="cariPreview" @input="updateCariPreview()"
                                placeholder="Cari di preview..."
-                               class="w-full rounded-md border border-line-300 px-3 py-1 text-xs outline-none focus:border-hmi-700"
-                               style="max-width: 240px;">
-                        <span x-show="cariPreview.trim() !== ''" x-cloak class="font-mono text-[11px] text-ink-600 shrink-0" x-text="jumlahCocok + ' cocok'"></span>
-                        <button type="button" x-show="cariPreview.trim() !== ''" x-cloak @click="cariPreview = ''; updateCariPreview()" class="px-1.5 py-0.5 text-xs text-ink-500 hover:text-ink-950 cursor-pointer">&times;</button>
+                               class="w-full rounded-md border border-line-300 px-3 py-1 text-xs text-ink-950 bg-white outline-none focus:border-hmi-700"
+                               style="max-width: 190px;">
+                        <span x-show="cariPreview.trim() !== ''" x-cloak class="font-mono text-[11px] shrink-0" x-text="jumlahCocok + ' cocok'"></span>
+                        <button type="button" x-show="cariPreview.trim() !== ''" x-cloak @click="cariPreview = ''; updateCariPreview()" class="px-1 text-xs cursor-pointer">&times;</button>
+
+                        {{-- Page View Switcher --}}
+                        <div class="flex items-center gap-1 ml-1">
+                            <button type="button" @click="pageView = 'split'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                    :class="pageView === 'split' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Split</button>
+                            <button type="button" @click="pageView = 'editor'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                    :class="pageView === 'editor' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Editor</button>
+                            <button type="button" @click="pageView = 'preview'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                    :class="pageView === 'preview' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Pratinjau</button>
+                        </div>
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
-                        <button type="button" @click="ubahZoom(-10)" class="px-2 py-1 rounded border border-line-300 bg-canvas hover:bg-hmi-50 cursor-pointer">&minus;</button>
-                        <span class="w-11 text-center font-semibold text-ink-800" x-text="zoom + '%'"></span>
-                        <button type="button" @click="ubahZoom(10)" class="px-2 py-1 rounded border border-line-300 bg-canvas hover:bg-hmi-50 cursor-pointer">+</button>
+                        <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 text-[10.5px] font-bold" x-text="labelKertas"></span>
+                        <button type="button" @click="ubahZoom(-10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">&minus;</button>
+                        <span class="w-10 text-center font-semibold" x-text="zoom + '%'"></span>
+                        <button type="button" @click="ubahZoom(10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">+</button>
+                        <button type="button" @click="zoom = 100" class="px-1.5 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-semibold text-[10.5px] cursor-pointer">100%</button>
                     </div>
                 </div>
 
-                {{-- Kertas A4 Live Preview (Header Terkunci + Isi & Footer Bebas dari Kanvas Word) --}}
+                {{-- Kertas Legal / Custom Live Preview --}}
                 <div class="ws-preview-scroll">
                     <div class="a4-scale-wrap" :style="'transform: scale(' + (zoom / 100) + ');'">
                         {{-- HALAMAN 1 --}}
-                        <div class="a4-page" :style="gayaHalamanA4">
+                        <div class="a4-page" :style="gayaHalamanKertas">
                             @if($hf['tampilkan_kop'])
                                 <div class="a4-kop">
                                     @if($hf['logo_base64'])
@@ -927,13 +1118,12 @@
                                 </div>
                             @endif
 
-                            {{-- ISI + FOOTER BEBAS LIVE DARI WORD EDITOR --}}
                             <div class="a4-rich" x-html="previewBodyHtml"></div>
                         </div>
 
                         {{-- HALAMAN 2: LAMPIRAN LIVE --}}
                         <template x-if="punyaLampiran && lampiranHtml.trim() !== ''">
-                            <div class="a4-page" style="min-height: 680px;" :style="gayaHalamanA4">
+                            <div class="a4-page" :style="gayaHalamanKertas">
                                 @if($hf['tampilkan_kop'])
                                     <div class="a4-kop">
                                         @if($hf['logo_base64'])
@@ -956,10 +1146,11 @@
             </section>
         </div>
 
-        {{-- ================= MODAL SISIPKAN TABEL KUSTOM (KHUSUS SUPER ADMIN) ================= --}}
+        {{-- ================= MODAL-MODAL FITUR LENGKAP ================= --}}
         @if($bolehEditKanvas)
+            {{-- 1. MODAL TABEL KUSTOM --}}
             <div x-show="modalTabel" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalTabel = false">
-                <div class="bg-white rounded-lg border border-line-200 max-w-sm w-full p-5 space-y-3">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-sm w-full p-5 space-y-3">
                     <h3 class="text-sm font-bold text-ink-950">Sisipkan Tabel Kustom</h3>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
@@ -973,7 +1164,7 @@
                     </div>
                     <label class="flex items-center gap-2 text-xs text-ink-700 cursor-pointer">
                         <input type="checkbox" x-model="tabelDenganGaris" class="rounded border-line-300">
-                        <span>Tampilkan garis tabel &amp; judul kolom (nonaktifkan untuk tata letak bebas/TTD)</span>
+                        <span>Tampilkan garis tabel &amp; judul kolom</span>
                     </label>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="modalTabel = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
@@ -981,12 +1172,237 @@
                     </div>
                 </div>
             </div>
+
+            {{-- 2. MODAL GRAFIK / CHARTS BUILDER --}}
+            <div x-show="modalGrafik" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalGrafik = false">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-2xl w-full p-5 space-y-3" style="max-height: 92vh; overflow-y: auto;">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-ink-950">Pembuat Grafik (Charts)</h3>
+                        <button type="button" @click="modalGrafik = false" class="text-ink-500 font-bold cursor-pointer">&times;</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold mb-1">Judul Grafik</label>
+                            <input type="text" x-model="chartCfg.judul" @input="gambarPratinjauChart()" class="w-full rounded-md border border-line-300 px-3 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Jenis Grafik</label>
+                            <select x-model="chartCfg.tipe" @change="gambarPratinjauChart()" class="w-full rounded-md border border-line-300 px-2.5 py-1.5 text-xs">
+                                <option value="bar">Batang (Bar Chart)</option>
+                                <option value="line">Garis (Line Chart)</option>
+                                <option value="pie">Lingkaran (Pie Chart)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="font-semibold">Data Grafik</span>
+                            <button type="button" @click="chartCfg.rows.push({ label: 'Kategori ' + (chartCfg.rows.length + 1), nilai: 10 }); gambarPratinjauChart()" class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 font-semibold cursor-pointer">+ Tambah Data</button>
+                        </div>
+                        <template x-for="(row, idx) in chartCfg.rows" :key="idx">
+                            <div class="flex items-center gap-2">
+                                <input type="text" x-model="row.label" @input="gambarPratinjauChart()" placeholder="Label" class="flex-1 rounded border border-line-300 px-2.5 py-1 text-xs">
+                                <input type="number" x-model.number="row.nilai" @input="gambarPratinjauChart()" placeholder="Nilai" class="w-24 rounded border border-line-300 px-2.5 py-1 text-xs font-mono">
+                                <button type="button" @click="chartCfg.rows.splice(idx, 1); gambarPratinjauChart()" class="px-2 py-1 rounded border border-danger-200 text-danger-700 cursor-pointer">&times;</button>
+                            </div>
+                        </template>
+                    </div>
+                    <div class="border border-line-200 rounded-md p-2 bg-canvas flex justify-center overflow-x-auto">
+                        <canvas x-ref="chartCanvas"></canvas>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" @click="modalGrafik = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
+                        <button type="button" @click="sisipkanGrafikKeKanvas()" :disabled="sedangUnggahChart" class="px-4 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
+                            <span x-text="sedangUnggahChart ? 'Menyisipkan...' : 'Sisipkan Grafik ke Dokumen'"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 3. MODAL RUMUS / EQUATIONS (LATEX) --}}
+            <div x-show="modalRumus" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalRumus = false">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-lg w-full p-5 space-y-3 text-xs">
+                    <h3 class="text-sm font-bold text-ink-950">Editor Rumus &amp; LaTeX (Equations)</h3>
+                    <div class="flex flex-wrap gap-1">
+                        <template x-for="sym in ['\\frac{a}{b}', '\\sqrt{x}', 'x^2', 'x_i', '\\sum_{i=1}^{n}', '\\int', '\\pm', '\\times', '\\leq', '\\geq', '\\neq', '\\approx', '\\pi', '\\alpha', '\\beta', '\\Delta', '\\rightarrow']" :key="sym">
+                            <button type="button" @click="rumusLatex = (rumusLatex ? rumusLatex + ' ' : '') + sym" class="px-2 py-1 rounded border border-line-200 bg-canvas hover:bg-hmi-50 font-mono text-[11px] cursor-pointer" x-text="sym"></button>
+                        </template>
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">Ekspresi LaTeX / Rumus</label>
+                        <input type="text" x-model="rumusLatex" placeholder="contoh: \bar{x} = \frac{\sum x_i}{n}" class="w-full rounded-md border border-line-300 px-3 py-2 font-mono text-xs">
+                    </div>
+                    <div>
+                        <div class="font-semibold text-ink-600 mb-1">Pratinjau Hasil:</div>
+                        <div class="p-3 rounded-md border border-line-200 bg-canvas text-base text-center min-h-[44px]" x-html="previewRumusHtml || '<span class=\'text-xs text-ink-500\'>Ketik rumus LaTeX di atas...</span>'"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button type="button" @click="modalRumus = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
+                        <button type="button" @click="sisipkanRumusKeKanvas()" class="px-4 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Sisipkan Rumus</button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 4. MODAL REFERENSI & SITASI (REFERENCE MANAGER) --}}
+            <div x-show="modalReferensi" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalReferensi = false">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-2xl w-full p-5 space-y-3 text-xs" style="max-height: 90vh; overflow-y: auto;">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-ink-950">Manajer Referensi &amp; Sitasi (Dasar Hukum / Pustaka)</h3>
+                        <button type="button" @click="modalReferensi = false" class="text-ink-500 font-bold cursor-pointer">&times;</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-canvas p-3 rounded-md border border-line-200">
+                        <div>
+                            <label class="block font-semibold mb-1">Jenis</label>
+                            <select x-model="refBaru.tipe" class="w-full rounded border border-line-300 bg-white px-2 py-1.5 text-xs">
+                                <option value="AD/ART HMI">AD/ART HMI</option>
+                                <option value="Pedoman Perkaderan">Pedoman Perkaderan</option>
+                                <option value="SK / Rapat">SK / Keputusan Rapat</option>
+                                <option value="Buku">Buku</option>
+                                <option value="Jurnal">Jurnal / Artikel</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Penulis / Instansi</label>
+                            <input type="text" x-model="refBaru.penulis" placeholder="PB HMI / Pengurus Cabang" class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Tahun / Pasal</label>
+                            <input type="text" x-model="refBaru.tahun" placeholder="2024 / Pasal 4" class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block font-semibold mb-1">Judul Referensi *</label>
+                            <input type="text" x-model="refBaru.judul" placeholder="Anggaran Dasar &amp; Anggaran Rumah Tangga HMI" class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Penerbit / Keterangan</label>
+                            <input type="text" x-model="refBaru.sumber" placeholder="Kongres HMI XXXII" class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div class="sm:col-span-3 flex justify-end">
+                            <button type="button" @click="tambahReferensi()" class="px-3.5 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white font-semibold cursor-pointer">+ Simpan ke Daftar Referensi</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <template x-if="referensi.length === 0">
+                            <div class="p-4 text-center text-ink-500 border border-dashed border-line-300 rounded-md">Belum ada referensi. Tambahkan dasar hukum atau pustaka di atas.</div>
+                        </template>
+                        <template x-for="(r, idx) in referensi" :key="r.id || idx">
+                            <div class="p-2.5 rounded-md border border-line-200 flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-ink-950"><span x-text="r.penulis"></span> (<span x-text="r.tahun || '-'"></span>). <em x-text="r.judul"></em>.</div>
+                                    <div class="text-[11px] text-ink-500"><span x-text="r.tipe"></span> &middot; <span x-text="r.sumber || '-'"></span></div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" @click="sisipkanSitasi(r); modalReferensi = false" class="px-2.5 py-1 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 font-semibold cursor-pointer">+ Sitasi</button>
+                                    <button type="button" @click="hapusReferensi(idx)" class="px-2 py-1 rounded border border-danger-200 text-danger-700 cursor-pointer">&times;</button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-line-200">
+                        <button type="button" @click="sisipkanDaftarPustaka(); modalReferensi = false" :disabled="referensi.length === 0" class="px-3.5 py-1.5 rounded-md bg-hmi-800 text-white font-semibold cursor-pointer disabled:opacity-40">
+                            Sisipkan Daftar Referensi ke Dokumen
+                        </button>
+                        <button type="button" @click="modalReferensi = false" class="px-3.5 py-1.5 rounded-md border border-line-300 font-semibold cursor-pointer">Tutup</button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 5. MODAL HALAMAN SAMPUL (COVER TITLE) --}}
+            <div x-show="modalCover" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalCover = false">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs">
+                    <h3 class="text-sm font-bold text-ink-950">Sisipkan Halaman Sampul (Cover Title)</h3>
+                    <div>
+                        <label class="block font-semibold mb-1">Judul Utama Sampul</label>
+                        <input type="text" x-model="coverForm.judul" class="w-full rounded-md border border-line-300 px-3 py-1.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">Subjudul / Kegiatan</label>
+                        <input type="text" x-model="coverForm.subjudul" class="w-full rounded-md border border-line-300 px-3 py-1.5 text-xs">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block font-semibold mb-1">Instansi / Pelaksana</label>
+                            <input type="text" x-model="coverForm.instansi" class="w-full rounded-md border border-line-300 px-2.5 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block font-semibold mb-1">Periode / Tahun</label>
+                            <input type="text" x-model="coverForm.tahun" class="w-full rounded-md border border-line-300 px-2.5 py-1.5 text-xs">
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="modalCover = false" class="px-3.5 py-1.5 rounded-md border border-line-300 font-semibold cursor-pointer">Batal</button>
+                        <button type="button" @click="sisipkanCoverTitle(); modalCover = false" class="px-4 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white font-semibold cursor-pointer">Sisipkan Cover + Page Break</button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- 6. MODAL KONFIRMASI RESET FORMAT --}}
+            <div x-show="konfirmasiReset" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="konfirmasiReset = false">
+                <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3">
+                    <h3 class="text-sm font-bold text-ink-950">Reset ke Format Bawaan?</h3>
+                    <p class="text-xs text-ink-600 leading-relaxed">Seluruh teks dan blok Footer akan dikembalikan ke format standar bawaan kertas Legal. Anda tetap bisa menekan Undo bila berubah pikiran.</p>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="konfirmasiReset = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
+                        <button type="button" @click="resetKeBawaan(); konfirmasiReset = false" class="px-4 py-1.5 rounded-md bg-danger-600 text-white text-xs font-semibold cursor-pointer">Ya, Reset</button>
+                    </div>
+                </div>
+            </div>
         @endif
 
-        {{-- ================= MODAL REPLACE TEXT ================= --}}
+        {{-- 7. MODAL CATATAN REVISI (LECTURER / PENGURUS REVISIONS — KOLABORATIF SA / PA / BPL) --}}
+        <div x-show="modalRevisi" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalRevisi = false">
+            <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-lg w-full p-5 space-y-3 text-xs" style="max-height: 88vh; overflow-y: auto;">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-ink-950">Catatan Revisi &amp; Review Pengurus</h3>
+                    <button type="button" @click="modalRevisi = false" class="text-ink-500 font-bold cursor-pointer">&times;</button>
+                </div>
+                <div class="bg-canvas p-3 rounded-md border border-line-200 space-y-2">
+                    <div>
+                        <label class="block font-semibold mb-1">Bagian Dokumen</label>
+                        <input type="text" x-model="revisiBaru.bagian" placeholder="contoh: Diktum Memperhatikan / Tabel Lampiran / TTD" class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">Catatan Revisi *</label>
+                        <textarea rows="2" x-model="revisiBaru.catatan" placeholder="Tuliskan catatan perbaikan atau arahan revisi..." class="w-full rounded border border-line-300 bg-white px-2.5 py-1.5 text-xs"></textarea>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="button" @click="tambahRevisi()" class="px-3.5 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white font-semibold cursor-pointer">+ Tambah Catatan Revisi</button>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <template x-if="revisi.length === 0">
+                        <div class="p-4 text-center text-ink-500 border border-dashed border-line-300 rounded-md">Belum ada catatan revisi pada dokumen ini.</div>
+                    </template>
+                    <template x-for="(rv, idx) in revisi" :key="rv.id || idx">
+                        <div class="p-3 rounded-md border" :class="rv.selesai ? 'border-hmi-200 bg-hmi-50/50' : 'border-gold-200 bg-gold-50/40'">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="font-bold text-ink-950" x-text="rv.bagian || 'Umum'"></span>
+                                    <span class="text-[10.5px] text-ink-500 ml-1">&middot; <span x-text="rv.penulis"></span> (<span x-text="rv.waktu"></span>)</span>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <button type="button" @click="toggleSelesaiRevisi(idx)" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
+                                            :class="rv.selesai ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'"
+                                            x-text="rv.selesai ? 'Selesai' : 'Tandai Selesai'"></button>
+                                    <button type="button" @click="hapusRevisi(idx)" class="px-1.5 py-0.5 rounded border border-danger-200 text-danger-700 cursor-pointer">&times;</button>
+                                </div>
+                            </div>
+                            <p class="mt-1.5 text-ink-800 leading-relaxed" :class="{ 'line-through opacity-65': rv.selesai }" x-text="rv.catatan"></p>
+                        </div>
+                    </template>
+                </div>
+                <div class="flex justify-end pt-1">
+                    <button type="button" @click="modalRevisi = false" class="px-3.5 py-1.5 rounded-md border border-line-300 font-semibold cursor-pointer">Tutup</button>
+                </div>
+            </div>
+        </div>
+
+        {{-- 8. MODAL REPLACE TEXT --}}
         <div x-show="modalReplace" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalReplace = false">
-            <div class="bg-white rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3">
-                <h3 class="text-sm font-bold text-ink-950">Replace Text (Cari &amp; Ganti di Dokumen)</h3>
+            <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3">
+                <h3 class="text-sm font-bold text-ink-950">Find &amp; Replace (Cari &amp; Ganti di Dokumen)</h3>
                 <div>
                     <label class="block text-xs font-semibold text-ink-800 mb-1">Teks yang dicari</label>
                     <input type="text" x-model="replaceCari" placeholder="contoh: Cabang Bekasi" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
@@ -1003,33 +1419,18 @@
             </div>
         </div>
 
-        {{-- ================= MODAL KONFIRMASI RESET FORMAT (KHUSUS SUPER ADMIN) ================= --}}
-        @if($bolehEditKanvas)
-            <div x-show="konfirmasiReset" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="konfirmasiReset = false">
-                <div class="bg-white rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3">
-                    <h3 class="text-sm font-bold text-ink-950">Reset ke Format Bawaan?</h3>
-                    <p class="text-xs text-ink-600 leading-relaxed">Seluruh teks dan blok Footer (termasuk posisi Stempel di belakang TTD Sekretaris) akan dikembalikan ke format standar bawaan dokumen ini. Anda tetap bisa menekan Undo bila berubah pikiran.</p>
-                    <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="konfirmasiReset = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="button" @click="resetKeBawaan(); konfirmasiReset = false" class="px-4 py-1.5 rounded-md bg-danger-600 text-white text-xs font-semibold cursor-pointer">Ya, Reset</button>
-                    </div>
-                </div>
-            </div>
-        @endif
-
-        {{-- ================= MODAL PANDUAN SINGKAT ================= --}}
+        {{-- 9. MODAL PANDUAN SINGKAT --}}
         <div x-show="modalPanduan" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalPanduan = false">
-            <div class="bg-white rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs text-ink-600">
-                <h3 class="text-sm font-bold text-ink-950">Panduan Studio Workspace</h3>
+            <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs text-ink-600">
+                <h3 class="text-sm font-bold text-ink-950">Panduan Studio Workspace (Kertas Legal)</h3>
                 <ul class="space-y-1.5 list-disc pl-4 leading-relaxed">
-                    <li><strong>Header (Kop &amp; Bismillah)</strong> dikunci otomatis agar identitas cabang seragam, sementara <strong>Isi &amp; Footer (Tanggal, Stempel, TTD)</strong> bebas diedit langsung di kanvas.</li>
-                    <li>Tombol <strong>Undo (Ctrl+Z)</strong> &amp; <strong>Redo (Ctrl+Y)</strong> menyimpan hingga 60 langkah penuh (termasuk pembatalan hapus kolom/baris tabel, geser gambar, dan ubah teks).</li>
+                    <li>Standar kertas dokumen adalah <strong>Legal (216 &times; 356 mm)</strong>.</li>
+                    <li><strong>Undo (Ctrl+Z) &amp; Redo (Ctrl+Y)</strong> menyimpan 60 langkah penuh serta tersedia <strong>Page View</strong>, <strong>Dark Mode</strong>, <strong>Find &amp; Replace</strong>, dan <strong>Catatan Revisi</strong>.</li>
                     @if($bolehEditKanvas)
-                        <li><strong>Drag &amp; Drop Gambar:</strong> Klik dan tahan langsung pada gambar <strong>Stempel</strong>, <strong>TTD</strong>, atau gambar lainnya di kertas lalu seret dengan mouse ke posisi mana pun; gunakan <em>Di Belakang Teks</em> / <em>Di Depan Teks</em> pada Alat Gambar.</li>
-                        <li>Seret file gambar (PNG/JPG/WEBP) dari komputer langsung ke kertas tengah untuk mengunggah dan menyisipkannya.</li>
-                        <li>Format tata letak &amp; margin yang disimpan Super Admin otomatis menjadi acuan bagi Admin Bidang PA &amp; Admin BPL.</li>
+                        <li>Gunakan menu <strong>Layout</strong> (Legal/A4/F4, Portrait/Landscape, Margin mm, &amp; Font termasuk <strong>Tahoma</strong>) dan klik sel tabel untuk <strong>Alat Tabel</strong> (pindah baris/kolom, <strong>Geser Sel</strong>, tarik lebar kolom, Gabung/Pisah sel).</li>
+                        <li>Tersedia <strong>Numbering &amp; Bullet Library</strong>, <strong>Grafik (Charts)</strong>, <strong>Rumus/LaTeX</strong>, <strong>Referensi &amp; Sitasi</strong>, <strong>Daftar Isi (TOC)</strong>, <strong>Halaman Sampul</strong>, dan <strong>Smart Cleanup</strong>.</li>
                     @else
-                        <li>Format tata letak, margin, &amp; desain kanvas dikelola oleh <strong>Super Admin</strong>; Anda cukup mengisi teks, meninjau kertas A4 di kanan, lalu klik <strong>Simpan</strong> atau <strong>Unduh PDF/CSV</strong>.</li>
+                        <li>Format tata letak kanvas dikelola oleh <strong>Super Admin</strong>; Anda cukup mengisi teks, meninjau pratinjau kertas Legal di kanan, memberi/menandai <strong>Catatan Revisi</strong>, lalu klik <strong>Simpan</strong> atau <strong>Unduh PDF/CSV</strong>.</li>
                     @endif
                 </ul>
                 <div class="flex justify-end pt-2">
@@ -1043,6 +1444,8 @@
         window.workspaceWordStudio = function (cfg) {
             return {
                 jenis: cfg.jenis,
+                peran: cfg.peran,
+                namaPengguna: cfg.namaPengguna || 'Pengurus',
                 bolehEditKanvas: Boolean(cfg.bolehEditKanvas),
                 sumberTipe: cfg.sumberTipe,
                 sumberId: cfg.sumberId,
@@ -1050,13 +1453,18 @@
                 konten: cfg.konten,
                 bawaan: cfg.bawaan,
                 footerPresetHtml: cfg.footerPresetHtml || '',
+                logoUrl: cfg.logoUrl || '',
                 urlSimpan: cfg.urlSimpan,
                 urlUnggahGambar: cfg.urlUnggahGambar || '',
                 csrf: cfg.csrf,
 
                 bodyHtml: cfg.konten.body_html || '',
                 lampiranHtml: cfg.konten.lampiran_html || '',
+                referensi: Array.isArray(cfg.konten.referensi) ? cfg.konten.referensi : [],
+                revisi: Array.isArray(cfg.konten.revisi) ? cfg.konten.revisi : [],
                 layout: Object.assign({
+                    paper_size: 'legal',
+                    orientation: 'portrait',
                     font_size: 11,
                     line_height: 1.5,
                     font_family: 'serif',
@@ -1067,11 +1475,14 @@
                 }, cfg.konten.layout || {}),
                 punyaLampiran: Boolean((cfg.konten.lampiran_html || '').trim() !== ''),
 
-                // Riwayat Undo / Redo penuh (menangani ketikan, hapus kolom/baris tabel, drag gambar, replace, reset)
+                // Riwayat Undo / Redo Penuh (60 Langkah)
                 riwayat: [],
                 posisiRiwayat: -1,
                 timerRiwayat: null,
 
+                // Tampilan Studio: Page View, Dark Mode, Zoom, Outline Dinamis
+                pageView: 'split',
+                darkMode: false,
                 zoom: 82,
                 autoSave: true,
                 statusSimpan: 'tersimpan',
@@ -1082,11 +1493,17 @@
                 bagianAktif: 'utama',
                 editorAktif: 'body',
                 pesanInfo: '',
+                daftarHeading: [],
+                jumlahKata: 0,
 
-                // Format, Tabel, & Gambar Bebas Geser / Ubah Ukuran (Mouse Drag + Handles)
+                // Format, daftar, tabel, & gambar
                 seleksiTersimpan: null,
+                nomorMulai: 1,
                 dalamTabel: false,
                 selAktif: null,
+                lebarSelAktif: 120,
+                modeGeserSel: false,
+                selDiseret: null,
                 gambarAktif: null,
                 lebarGambarAktif: 96,
                 tinggiGambarAktif: 96,
@@ -1100,13 +1517,38 @@
                 sedangSeretFile: false,
                 fmt: { bold: false, italic: false, underline: false, strike: false, sub: false, sup: false, ol: false, ul: false, left: false, center: false, right: false, justify: false },
 
-                // Modal & Pencarian
+                // Modal-Modal
                 cariPreview: '',
                 jumlahCocok: 0,
                 modalTabel: false,
                 tabelBaris: 3,
                 tabelKolom: 3,
                 tabelDenganGaris: true,
+                modalGrafik: false,
+                sedangUnggahChart: false,
+                chartCfg: {
+                    judul: 'Statistik Perkaderan HMI Cabang (P) Kab. Bekasi',
+                    tipe: 'bar',
+                    rows: [
+                        { label: 'LK I', nilai: 42 },
+                        { label: 'LK II', nilai: 18 },
+                        { label: 'SC', nilai: 12 },
+                        { label: 'LK III', nilai: 6 },
+                    ],
+                },
+                modalRumus: false,
+                rumusLatex: '\\bar{x} = \\frac{\\sum x_i}{n}',
+                modalReferensi: false,
+                refBaru: { tipe: 'AD/ART HMI', penulis: 'PB HMI', tahun: '2024', judul: '', sumber: '' },
+                modalCover: false,
+                coverForm: {
+                    judul: cfg.judul || 'DOKUMEN RESMI ORGANISASI',
+                    subjudul: 'BADAN PENGELOLA LATIHAN × BIDANG PEMBINAAN ANGGOTA',
+                    instansi: (cfg.kopBaris1 || '') + ' — ' + (cfg.kopBaris2 || ''),
+                    tahun: String(new Date().getFullYear()),
+                },
+                modalRevisi: false,
+                revisiBaru: { bagian: '', catatan: '' },
                 modalReplace: false,
                 replaceCari: '',
                 replaceGanti: '',
@@ -1114,11 +1556,16 @@
                 konfirmasiReset: false,
                 modalPanduan: false,
 
-                get bisaUndo() {
-                    return this.posisiRiwayat > 0;
+                get bisaUndo() { return this.posisiRiwayat > 0; },
+                get bisaRedo() { return this.posisiRiwayat >= 0 && this.posisiRiwayat < (this.riwayat.length - 1); },
+                get jumlahRevisiAktif() { return this.revisi.filter((r) => !r.selesai).length; },
+                get labelKertas() {
+                    if (this.layout.paper_size === 'a4') return 'A4';
+                    if (this.layout.paper_size === 'folio') return 'F4';
+                    return 'Legal';
                 },
-                get bisaRedo() {
-                    return this.posisiRiwayat >= 0 && this.posisiRiwayat < (this.riwayat.length - 1);
+                get previewRumusHtml() {
+                    return window.WorkspaceTools ? window.WorkspaceTools.parseLatexToHtml(this.rumusLatex) : '';
                 },
                 get fontStackCss() {
                     switch (this.layout.font_family) {
@@ -1134,35 +1581,53 @@
                 get gayaFontDokumen() {
                     return `font-family: ${this.fontStackCss}; font-size: ${Number(this.layout.font_size) + 1.2}px; line-height: ${this.layout.line_height};`;
                 },
-                get gayaHalamanA4() {
+                get gayaHalamanKertas() {
+                    let w = 720;
+                    let h = 1186; // Legal Portrait default (8.5 x 14 in)
+                    if (this.layout.paper_size === 'a4') h = 1018;
+                    else if (this.layout.paper_size === 'folio') h = 1105;
+                    if (this.layout.orientation === 'landscape') {
+                        const tmp = w; w = Math.min(1040, h); h = tmp;
+                    }
                     const mt = Math.round(Math.max(8, Math.min(40, Number(this.layout.margin_top || 18))) * 2.5);
                     const mr = Math.round(Math.max(8, Math.min(40, Number(this.layout.margin_right || 20))) * 2.5);
                     const mb = Math.round(Math.max(8, Math.min(40, Number(this.layout.margin_bottom || 18))) * 2.5);
                     const ml = Math.round(Math.max(8, Math.min(40, Number(this.layout.margin_left || 20))) * 2.5);
-                    return `${this.gayaFontDokumen} padding: ${mt}px ${mr}px ${mb}px ${ml}px;`;
+                    return `width: ${w}px; min-height: ${h}px; ${this.gayaFontDokumen} padding: ${mt}px ${mr}px ${mb}px ${ml}px;`;
                 },
                 get labelStatusSimpan() {
                     if (this.statusSimpan === 'menyimpan') return 'Menyimpan...';
                     if (this.statusSimpan === 'belum') return 'Belum disimpan';
                     return this.waktuSimpan ? ('Tersimpan ' + this.waktuSimpan) : 'Sudah tersimpan';
                 },
-                get previewBodyHtml() {
-                    return this.highlightHtml(this.bodyHtml);
-                },
-                get previewLampiranHtml() {
-                    return this.highlightHtml(this.lampiranHtml);
-                },
+                get previewBodyHtml() { return this.highlightHtml(this.bodyHtml); },
+                get previewLampiranHtml() { return this.highlightHtml(this.lampiranHtml); },
 
                 initStudio() {
-                    if (this.$refs.editorBody) {
-                        this.$refs.editorBody.innerHTML = this.bodyHtml;
-                    }
-                    if (this.$refs.editorLampiran) {
-                        this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
-                    }
+                    try { this.darkMode = localStorage.getItem('ws_dark_mode') === '1'; } catch (_) {}
+                    if (this.$refs.editorBody) this.$refs.editorBody.innerHTML = this.bodyHtml;
+                    if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
                     this.perbaruiStatusStempel();
+                    this.perbaruiOutlineDanStatistik();
                     this.catatRiwayatSekarang();
                     window.addEventListener('resize', () => this.updateKotakResize());
+                },
+                toggleDarkMode() {
+                    this.darkMode = !this.darkMode;
+                    try { localStorage.setItem('ws_dark_mode', this.darkMode ? '1' : '0'); } catch (_) {}
+                },
+                perbaruiOutlineDanStatistik() {
+                    if (window.WorkspaceTools) {
+                        this.daftarHeading = window.WorkspaceTools.pindaiHeading([this.$refs.editorBody, this.punyaLampiran ? this.$refs.editorLampiran : null]);
+                    }
+                    const teks = ((this.$refs.editorBody?.textContent || '') + ' ' + (this.punyaLampiran ? (this.$refs.editorLampiran?.textContent || '') : '')).trim();
+                    this.jumlahKata = teks ? teks.split(/\s+/).length : 0;
+                },
+                lompatKeHeading(hd) {
+                    const root = hd.rootIdx === 1 ? this.$refs.editorLampiran : this.$refs.editorBody;
+                    if (!root) return;
+                    const all = root.querySelectorAll('h1, h2, h3, h4');
+                    if (all[hd.idx]) all[hd.idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
                 },
                 perbaruiStatusStempel() {
                     this.adaStempelDiKanvas = Boolean(this.cariElemenStempel());
@@ -1182,34 +1647,30 @@
                     this.pilihGambar(img);
                 },
 
-                // ---- Sistem Riwayat Undo / Redo Penuh (60 Langkah) ----
+                // ---- Riwayat Undo / Redo Penuh ----
                 ambilHtmlBersih(el) {
                     if (!el) return '';
                     const clone = el.cloneNode(true);
-                    clone.querySelectorAll('.ws-img-selected').forEach((n) => n.classList.remove('ws-img-selected'));
+                    clone.querySelectorAll('.ws-img-selected, .ws-cell-draggable, .ws-cell-drop-hover').forEach((n) => {
+                        n.classList.remove('ws-img-selected', 'ws-cell-draggable', 'ws-cell-drop-hover');
+                    });
+                    clone.querySelectorAll('[draggable]').forEach((n) => n.removeAttribute('draggable'));
                     return clone.innerHTML;
                 },
                 catatRiwayatSekarang() {
                     clearTimeout(this.timerRiwayat);
-                    const snap = {
-                        body: this.bodyHtml,
-                        lampiran: this.lampiranHtml,
-                        punyaLampiran: this.punyaLampiran,
-                    };
+                    const snap = { body: this.bodyHtml, lampiran: this.lampiranHtml, punyaLampiran: this.punyaLampiran };
                     const cur = this.riwayat[this.posisiRiwayat];
-                    if (cur && cur.body === snap.body && cur.lampiran === snap.lampiran && cur.punyaLampiran === snap.punyaLampiran) {
-                        return;
-                    }
+                    if (cur && cur.body === snap.body && cur.lampiran === snap.lampiran && cur.punyaLampiran === snap.punyaLampiran) return;
                     this.riwayat = this.riwayat.slice(0, this.posisiRiwayat + 1);
                     this.riwayat.push(snap);
-                    if (this.riwayat.length > 60) {
-                        this.riwayat.shift();
-                    }
+                    if (this.riwayat.length > 60) this.riwayat.shift();
                     this.posisiRiwayat = this.riwayat.length - 1;
                 },
                 terapkanSnapshot(snap) {
                     if (!snap) return;
                     this.hapusSorotanGambar();
+                    this.matikanModeGeserSel();
                     this.dalamTabel = false;
                     this.selAktif = null;
                     this.bodyHtml = snap.body;
@@ -1219,12 +1680,12 @@
                     this.$nextTick(() => {
                         if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
                         this.perbaruiStatusStempel();
+                        this.perbaruiOutlineDanStatistik();
                         this.tandaiBerubah();
                     });
                 },
                 undoAksi() {
                     clearTimeout(this.timerRiwayat);
-                    // Pastikan perubahan ketikan terakhir yang belum masuk riwayat terekam sebelum mundur 1 langkah
                     const curBody = this.ambilHtmlBersih(this.$refs.editorBody);
                     const curLamp = this.punyaLampiran ? this.ambilHtmlBersih(this.$refs.editorLampiran) : '';
                     const curSnap = this.riwayat[this.posisiRiwayat];
@@ -1244,54 +1705,28 @@
                     this.terapkanSnapshot(this.riwayat[this.posisiRiwayat]);
                 },
                 onShortcutKeyboard(ev) {
-                    // Jangan bajak Ctrl+Z/Y saat mengetik di kolom input modal / pencarian
-                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) {
-                        return;
-                    }
+                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
                     const mod = ev.ctrlKey || ev.metaKey;
                     if (!mod) return;
                     const key = (ev.key || '').toLowerCase();
-                    if (key === 'z' && !ev.shiftKey) {
-                        ev.preventDefault();
-                        this.undoAksi();
-                    } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
-                        ev.preventDefault();
-                        this.redoAksi();
-                    }
+                    if (key === 'z' && !ev.shiftKey) { ev.preventDefault(); this.undoAksi(); }
+                    else if (key === 'y' || (key === 'z' && ev.shiftKey)) { ev.preventDefault(); this.redoAksi(); }
                 },
 
-                toggleMenu(nama) {
-                    this.menuAktif = this.menuAktif === nama ? '' : nama;
-                },
-                tutupMenu() {
-                    this.menuAktif = '';
-                },
-                ubahZoom(delta) {
-                    this.zoom = Math.max(60, Math.min(120, this.zoom + delta));
-                },
+                toggleMenu(nama) { this.menuAktif = this.menuAktif === nama ? '' : nama; },
+                tutupMenu() { this.menuAktif = ''; },
+                ubahZoom(delta) { this.zoom = Math.max(50, Math.min(130, this.zoom + delta)); },
                 setPresetMargin(t, r, b, l) {
-                    this.layout.margin_top = t;
-                    this.layout.margin_right = r;
-                    this.layout.margin_bottom = b;
-                    this.layout.margin_left = l;
+                    this.layout.margin_top = t; this.layout.margin_right = r;
+                    this.layout.margin_bottom = b; this.layout.margin_left = l;
                     this.tandaiBerubah();
                 },
-                scrollKe(id) {
-                    const el = document.getElementById(id);
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                },
-                scrollBawahEditor() {
-                    if (this.$refs.editorBody) {
-                        this.$refs.editorBody.scrollIntoView({ behavior: 'smooth', block: 'end' });
-                    }
-                },
+                scrollKe(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+                scrollBawahEditor() { if (this.$refs.editorBody) this.$refs.editorBody.scrollIntoView({ behavior: 'smooth', block: 'end' }); },
                 fokusEditor(bagian) {
                     this.bagianAktif = bagian;
                     const ref = bagian === 'lampiran' ? this.$refs.editorLampiran : this.$refs.editorBody;
-                    if (ref) {
-                        ref.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        ref.focus();
-                    }
+                    if (ref) { ref.scrollIntoView({ behavior: 'smooth', block: 'start' }); ref.focus(); }
                 },
                 bukaLampiran() {
                     if (!this.punyaLampiran) {
@@ -1310,6 +1745,7 @@
                                 this.$refs.editorLampiran.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                 this.$refs.editorLampiran.focus();
                             }
+                            this.perbaruiOutlineDanStatistik();
                             this.catatRiwayatSekarang();
                             this.tandaiBerubah();
                         });
@@ -1323,6 +1759,7 @@
                     this.lampiranHtml = '';
                     this.punyaLampiran = false;
                     if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = '';
+                    this.perbaruiOutlineDanStatistik();
                     this.catatRiwayatSekarang();
                     this.tandaiBerubah();
                 },
@@ -1333,17 +1770,12 @@
                     this.timerRiwayat = setTimeout(() => this.catatRiwayatSekarang(), 350);
                 },
                 syncDariEditor(catatLangsung = true) {
-                    if (this.$refs.editorBody) {
-                        this.bodyHtml = this.ambilHtmlBersih(this.$refs.editorBody);
-                    }
-                    if (this.$refs.editorLampiran && this.punyaLampiran) {
-                        this.lampiranHtml = this.ambilHtmlBersih(this.$refs.editorLampiran);
-                    }
+                    if (this.$refs.editorBody) this.bodyHtml = this.ambilHtmlBersih(this.$refs.editorBody);
+                    if (this.$refs.editorLampiran && this.punyaLampiran) this.lampiranHtml = this.ambilHtmlBersih(this.$refs.editorLampiran);
                     this.perbaruiStatusStempel();
+                    this.perbaruiOutlineDanStatistik();
                     this.cekKonteksKursor();
-                    if (catatLangsung) {
-                        this.catatRiwayatSekarang();
-                    }
+                    if (catatLangsung) this.catatRiwayatSekarang();
                     this.tandaiBerubah();
                 },
                 tandaiBerubah() {
@@ -1355,34 +1787,52 @@
                     }
                 },
 
-                // ---- Simpan & Pulihkan Seleksi ----
+                // ---- Seleksi & Perintah Format Word ----
                 simpanSeleksi() {
                     const sel = window.getSelection();
-                    if (sel && sel.rangeCount > 0) {
-                        this.seleksiTersimpan = sel.getRangeAt(0).cloneRange();
-                    }
+                    if (sel && sel.rangeCount > 0) this.seleksiTersimpan = sel.getRangeAt(0).cloneRange();
                 },
                 pulihkanSeleksi() {
-                    const target = this.editorAktif === 'lampiran' && this.punyaLampiran
-                        ? this.$refs.editorLampiran
-                        : this.$refs.editorBody;
+                    const target = this.editorAktif === 'lampiran' && this.punyaLampiran ? this.$refs.editorLampiran : this.$refs.editorBody;
                     if (target) target.focus();
-                    if (this.seleksiTersimpan) {
+                    if (this.seleksiTersimpan && target && target.contains(this.seleksiTersimpan.commonAncestorContainer)) {
                         const sel = window.getSelection();
                         sel.removeAllRanges();
                         sel.addRange(this.seleksiTersimpan);
                     }
                 },
+                sisipkanHtmlAman(html) {
+                    const target = this.editorAktif === 'lampiran' && this.punyaLampiran ? this.$refs.editorLampiran : this.$refs.editorBody;
+                    if (!target) return;
+                    target.focus();
+                    const sel = window.getSelection();
+                    let inserted = false;
 
-                // ---- Perintah Format Microsoft Word ----
+                    if (this.seleksiTersimpan && target.contains(this.seleksiTersimpan.commonAncestorContainer)) {
+                        try {
+                            sel.removeAllRanges();
+                            sel.addRange(this.seleksiTersimpan);
+                            inserted = document.execCommand('insertHTML', false, html);
+                        } catch (_) {}
+                    }
+                    if (!inserted) {
+                        try {
+                            const range = document.createRange();
+                            range.selectNodeContents(target);
+                            range.collapse(false);
+                            sel.removeAllRanges();
+                            sel.addRange(range);
+                            inserted = document.execCommand('insertHTML', false, html);
+                        } catch (_) {}
+                    }
+                    if (!inserted) {
+                        target.insertAdjacentHTML('beforeend', html);
+                    }
+                },
                 exec(cmd, val = null) {
                     this.catatRiwayatSekarang();
-                    const target = this.editorAktif === 'lampiran' && this.punyaLampiran
-                        ? this.$refs.editorLampiran
-                        : this.$refs.editorBody;
-                    if (target && !target.contains(document.activeElement)) {
-                        target.focus();
-                    }
+                    const target = this.editorAktif === 'lampiran' && this.punyaLampiran ? this.$refs.editorLampiran : this.$refs.editorBody;
+                    if (target && !target.contains(document.activeElement)) target.focus();
                     document.execCommand(cmd, false, val);
                     this.syncDariEditor(true);
                 },
@@ -1407,8 +1857,7 @@
                     const sel = window.getSelection();
                     if (!sel || sel.isCollapsed) return;
                     const px = Math.round(Number(pt) * 1.33);
-                    const teks = sel.toString();
-                    const esc = teks.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const esc = window.WorkspaceTools.escHtml(sel.toString());
                     document.execCommand('insertHTML', false, `<span style="font-size: ${px}px;">${esc}</span>`);
                     this.syncDariEditor(true);
                 },
@@ -1441,18 +1890,220 @@
                     document.execCommand('insertText', false, t);
                     this.syncDariEditor(true);
                 },
-                terapkanPenomoran(listType) {
+
+                // ---- Galeri Penomoran & Poin ----
+                terapkanPenomoran(tipe) {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
-                    this.exec('insertOrderedList');
+                    this.pulihkanSeleksi();
+                    const sel = window.getSelection();
+                    let node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
+                    let ol = node ? node.closest('ol') : null;
+                    if (tipe === 'none') {
+                        if (ol) document.execCommand('insertOrderedList', false, null);
+                        this.syncDariEditor(true);
+                        return;
+                    }
+                    if (!ol) {
+                        document.execCommand('insertOrderedList', false, null);
+                        const s2 = window.getSelection();
+                        node = s2 && s2.anchorNode ? (s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentElement) : null;
+                        ol = node ? node.closest('ol') : null;
+                    }
+                    if (ol) {
+                        ol.classList.remove('ws-list-paren');
+                        if (tipe === 'paren') {
+                            ol.style.listStyleType = '';
+                            ol.classList.add('ws-list-paren');
+                        } else {
+                            ol.style.listStyleType = tipe;
+                        }
+                    }
+                    this.syncDariEditor(true);
+                },
+                terapkanNomorMulai() {
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
+                    this.pulihkanSeleksi();
                     const sel = window.getSelection();
                     const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
-                    const ol = node ? node.closest('ol') : null;
+                    let ol = node ? node.closest('ol') : null;
+                    if (!ol) {
+                        document.execCommand('insertOrderedList', false, null);
+                        const s2 = window.getSelection();
+                        const n2 = s2 && s2.anchorNode ? (s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentElement) : null;
+                        ol = n2 ? n2.closest('ol') : null;
+                    }
                     if (ol) {
-                        ol.style.listStyleType = listType;
+                        const start = Math.max(1, Math.min(999, Number(this.nomorMulai) || 1));
+                        ol.setAttribute('start', String(start));
+                    }
+                    this.syncDariEditor(true);
+                },
+                terapkanBullet(tipe) {
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
+                    this.pulihkanSeleksi();
+                    const sel = window.getSelection();
+                    let node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
+                    let ul = node ? node.closest('ul') : null;
+                    if (tipe === 'none') {
+                        if (ul) document.execCommand('insertUnorderedList', false, null);
                         this.syncDariEditor(true);
+                        return;
+                    }
+                    if (!ul) {
+                        document.execCommand('insertUnorderedList', false, null);
+                        const s2 = window.getSelection();
+                        node = s2 && s2.anchorNode ? (s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentElement) : null;
+                        ul = node ? node.closest('ul') : null;
+                    }
+                    if (ul) {
+                        ul.classList.remove('ws-list-dash');
+                        if (tipe === 'dash') {
+                            ul.style.listStyleType = '';
+                            ul.classList.add('ws-list-dash');
+                        } else {
+                            ul.style.listStyleType = tipe;
+                        }
+                    }
+                    this.syncDariEditor(true);
+                },
+
+                // ---- CHARTS, EQUATIONS/LATEX, REFERENSI, TOC, COVER, SMART CLEANUP, REVISI ----
+                bukaModalGrafik() {
+                    this.modalGrafik = true;
+                    this.$nextTick(() => this.gambarPratinjauChart());
+                },
+                gambarPratinjauChart() {
+                    if (window.WorkspaceTools && this.$refs.chartCanvas) {
+                        window.WorkspaceTools.renderChartToCanvas(this.$refs.chartCanvas, this.chartCfg);
                     }
                 },
+                async sisipkanGrafikKeKanvas() {
+                    if (!this.bolehEditKanvas || !window.WorkspaceTools || !this.$refs.chartCanvas) return;
+                    this.sedangUnggahChart = true;
+                    try {
+                        this.gambarPratinjauChart();
+                        const file = await window.WorkspaceTools.canvasToPngFile(this.$refs.chartCanvas, 'grafik-workspace.png');
+                        if (file) {
+                            await this.unggahFileGambar([file], this.chartCfg.judul || 'Grafik Data', 460);
+                            this.modalGrafik = false;
+                        }
+                    } finally {
+                        this.sedangUnggahChart = false;
+                    }
+                },
+                sisipkanRumusKeKanvas() {
+                    if (!this.bolehEditKanvas || !window.WorkspaceTools) return;
+                    const html = window.WorkspaceTools.parseLatexToHtml(this.rumusLatex);
+                    if (!html) return;
+                    this.catatRiwayatSekarang();
+                    this.modalRumus = false;
+                    this.$nextTick(() => {
+                        this.sisipkanHtmlAman(html + '&nbsp;');
+                        this.syncDariEditor(true);
+                    });
+                },
+                tambahReferensi() {
+                    if (!this.refBaru.judul.trim()) return;
+                    this.referensi.push({
+                        id: 'ref_' + Date.now(),
+                        tipe: this.refBaru.tipe || 'Dokumen',
+                        penulis: this.refBaru.penulis.trim() || 'Pengurus',
+                        tahun: this.refBaru.tahun.trim() || '-',
+                        judul: this.refBaru.judul.trim(),
+                        sumber: this.refBaru.sumber.trim(),
+                    });
+                    this.refBaru.judul = '';
+                    this.refBaru.sumber = '';
+                    this.tandaiBerubah();
+                },
+                hapusReferensi(idx) {
+                    this.referensi.splice(idx, 1);
+                    this.tandaiBerubah();
+                },
+                sisipkanSitasi(r) {
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
+                    const esc = window.WorkspaceTools.escHtml;
+                    this.$nextTick(() => {
+                        this.sisipkanHtmlAman(`<span>(${esc(r.penulis)}, ${esc(r.tahun || '-')})</span>&nbsp;`);
+                        this.syncDariEditor(true);
+                    });
+                },
+                sisipkanDaftarPustaka() {
+                    if (!this.bolehEditKanvas || this.referensi.length === 0) return;
+                    this.catatRiwayatSekarang();
+                    const esc = window.WorkspaceTools.escHtml;
+                    let html = '<h3>Daftar Referensi &amp; Dasar Hukum</h3><ol>';
+                    this.referensi.forEach((r) => {
+                        html += `<li>${esc(r.penulis)} (${esc(r.tahun || '-')}). <em>${esc(r.judul)}</em>.${r.sumber ? ' ' + esc(r.sumber) + '.' : ''}</li>`;
+                    });
+                    html += '</ol><p><br></p>';
+                    this.$nextTick(() => {
+                        this.sisipkanHtmlAman(html);
+                        this.syncDariEditor(true);
+                    });
+                },
+                sisipkanDaftarIsi() {
+                    if (!this.bolehEditKanvas || !window.WorkspaceTools) return;
+                    this.catatRiwayatSekarang();
+                    const html = window.WorkspaceTools.bangunHtmlDaftarIsi([this.$refs.editorBody, this.punyaLampiran ? this.$refs.editorLampiran : null]);
+                    this.sisipkanHtmlAman(html);
+                    this.syncDariEditor(true);
+                },
+                sisipkanDaftarTabelGambar() {
+                    if (!this.bolehEditKanvas || !window.WorkspaceTools) return;
+                    this.catatRiwayatSekarang();
+                    const html = window.WorkspaceTools.bangunHtmlDaftarTabelGambar([this.$refs.editorBody, this.punyaLampiran ? this.$refs.editorLampiran : null]);
+                    this.sisipkanHtmlAman(html);
+                    this.syncDariEditor(true);
+                },
+                sisipkanCoverTitle() {
+                    if (!this.bolehEditKanvas || !this.$refs.editorBody) return;
+                    this.catatRiwayatSekarang();
+                    const esc = window.WorkspaceTools.escHtml;
+                    const coverHtml = `<div class="ws-cover"><p style="font-weight: bold; letter-spacing: 2px; font-size: 16px; margin: 12px 0 8px;">${esc(this.coverForm.judul)}</p><p style="font-weight: bold; font-size: 12px; color: #0B3B21; margin: 0 0 28px;">${esc(this.coverForm.subjudul)}</p><p style="font-weight: bold; margin: 28px 0 4px;">${esc(this.coverForm.instansi)}</p><p style="font-weight: bold; margin: 0;">${esc(this.coverForm.tahun)}</p></div><hr class="ws-page-break">`;
+                    this.$refs.editorBody.insertAdjacentHTML('afterbegin', coverHtml);
+                    this.$refs.editorBody.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    this.syncDariEditor(true);
+                },
+                jalankanSmartCleanup() {
+                    if (!this.bolehEditKanvas || !window.WorkspaceTools) return;
+                    this.catatRiwayatSekarang();
+                    const stat = window.WorkspaceTools.smartCleanup([this.$refs.editorBody, this.punyaLampiran ? this.$refs.editorLampiran : null]);
+                    this.syncDariEditor(true);
+                    this.pesanInfo = `Smart Cleanup selesai: ${stat.spasiGanda} spasi ganda, ${stat.paragrafKosong} paragraf kosong, & ${stat.tagKosong} tag kosong dirapikan (bisa dibatalkan via Undo).`;
+                },
+                tambahRevisi() {
+                    if (!this.revisiBaru.catatan.trim()) return;
+                    const now = new Date();
+                    const waktu = now.toLocaleDateString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB';
+                    this.revisi.unshift({
+                        id: 'rev_' + Date.now(),
+                        bagian: this.revisiBaru.bagian.trim() || 'Umum',
+                        catatan: this.revisiBaru.catatan.trim(),
+                        penulis: this.namaPengguna,
+                        peran: this.peran,
+                        waktu,
+                        selesai: false,
+                    });
+                    this.revisiBaru.bagian = '';
+                    this.revisiBaru.catatan = '';
+                    this.tandaiBerubah();
+                },
+                toggleSelesaiRevisi(idx) {
+                    if (!this.revisi[idx]) return;
+                    this.revisi[idx].selesai = !this.revisi[idx].selesai;
+                    this.tandaiBerubah();
+                },
+                hapusRevisi(idx) {
+                    this.revisi.splice(idx, 1);
+                    this.tandaiBerubah();
+                },
+
+                // ---- Sisipkan Tabel, TTD, Callout, Garis, Page Break, Reset ----
                 sisipkanTabelKustom() {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
@@ -1473,44 +2124,37 @@
                         html += '</tr>';
                     }
                     html += '</tbody></table><p><br></p>';
-                    this.pulihkanSeleksi();
-                    document.execCommand('insertHTML', false, html);
-                    this.syncDariEditor(true);
+                    this.$nextTick(() => {
+                        this.sisipkanHtmlAman(html);
+                        this.syncDariEditor(true);
+                    });
                 },
                 sisipkanBlokTtd(tipe) {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
                     let html = '';
-                    if (tipe === 'preset' && this.footerPresetHtml) {
-                        html = this.footerPresetHtml + '<p><br></p>';
-                    } else if (tipe === '1kolom') {
-                        html = '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 12px;"><tbody><tr><td style="width: 55%;"></td><td style="width: 45%; text-align: center;"><p style="margin: 0;">Bekasi, ' + new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) + '</p><p style="font-weight: bold; margin: 2px 0 46px;">KETUA UMUM,</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA PEJABAT</p></td></tr></tbody></table><p><br></p>';
-                    } else {
-                        html = '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 12px;"><tbody><tr><td style="width: 33%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">KETUA UMUM</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA KETUA</p></td><td style="width: 34%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">MENGETAHUI</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA PENANGGUNG JAWAB</p></td><td style="width: 33%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">SEKRETARIS UMUM</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA SEKRETARIS</p></td></tr></tbody></table><p><br></p>';
-                    }
-                    this.pulihkanSeleksi();
-                    document.execCommand('insertHTML', false, html);
+                    if (tipe === 'preset' && this.footerPresetHtml) html = this.footerPresetHtml + '<p><br></p>';
+                    else if (tipe === '1kolom') html = '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 12px;"><tbody><tr><td style="width: 55%;"></td><td style="width: 45%; text-align: left;"><p style="margin: 0;">Bekasi, ' + new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }) + '</p><p style="font-weight: bold; margin: 2px 0 46px;">KETUA UMUM,</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA PEJABAT</p></td></tr></tbody></table><p><br></p>';
+                    else html = '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 12px;"><tbody><tr><td style="width: 33%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">KETUA UMUM</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA KETUA</p></td><td style="width: 34%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">MENGETAHUI</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA PENANGGUNG JAWAB</p></td><td style="width: 33%; text-align: center;"><p style="font-weight: bold; margin: 0 0 46px;">SEKRETARIS UMUM</p><p style="font-weight: bold; text-decoration: underline; margin: 0;">NAMA SEKRETARIS</p></td></tr></tbody></table><p><br></p>';
+                    this.sisipkanHtmlAman(html);
                     this.syncDariEditor(true);
                 },
                 sisipkanCallout() {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
-                    this.pulihkanSeleksi();
-                    document.execCommand('insertHTML', false, '<blockquote class="ws-callout"><p><strong>Catatan Penting:</strong> Tuliskan informasi sorotan di sini.</p></blockquote><p><br></p>');
+                    this.sisipkanHtmlAman('<blockquote class="ws-callout"><p><strong>Catatan Penting:</strong> Tuliskan informasi sorotan di sini.</p></blockquote><p><br></p>');
                     this.syncDariEditor(true);
                 },
                 sisipkanGaris() {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
-                    this.pulihkanSeleksi();
-                    document.execCommand('insertHTML', false, '<hr><p><br></p>');
+                    this.sisipkanHtmlAman('<hr><p><br></p>');
                     this.syncDariEditor(true);
                 },
                 sisipkanPageBreak() {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
-                    this.pulihkanSeleksi();
-                    document.execCommand('insertHTML', false, '<hr class="ws-page-break"><p><br></p>');
+                    this.sisipkanHtmlAman('<hr class="ws-page-break"><p><br></p>');
                     this.syncDariEditor(true);
                 },
                 resetParagraf() {
@@ -1526,17 +2170,13 @@
                     this.exec('removeFormat');
                 },
 
-                // ---- Unggah & Drag-Drop File Gambar dari Komputer (Khusus Super Admin) ----
+                // ---- Unggah & Drag-Drop File Gambar / Grafik ----
                 onSheetDragOver(ev) {
                     if (!this.bolehEditKanvas) return;
-                    if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) {
-                        this.sedangSeretFile = true;
-                    }
+                    if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) this.sedangSeretFile = true;
                 },
                 onSheetDragLeave(ev) {
-                    if (!ev.currentTarget.contains(ev.relatedTarget)) {
-                        this.sedangSeretFile = false;
-                    }
+                    if (!ev.currentTarget.contains(ev.relatedTarget)) this.sedangSeretFile = false;
                 },
                 onSheetDrop(ev) {
                     const isFiles = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length > 0;
@@ -1553,7 +2193,7 @@
                         this.unggahFileGambar(imgFiles);
                     }
                 },
-                async unggahFileGambar(fileList) {
+                async unggahFileGambar(fileList, customAlt = '', defaultWidth = 220) {
                     if (!this.bolehEditKanvas || !this.urlUnggahGambar || !fileList || fileList.length === 0) return;
                     for (const file of Array.from(fileList)) {
                         if (!file.type || !file.type.startsWith('image/')) {
@@ -1576,12 +2216,11 @@
                             const data = await res.json();
                             if (data.ok && data.url) {
                                 this.catatRiwayatSekarang();
-                                const altSafe = String(data.nama || 'Gambar').replace(/"/g, '');
-                                const html = `<p style="text-align: center;"><img src="${data.url}" alt="${altSafe}" style="position: relative; left: 0px; top: 0px; width: 220px; display: block; margin: 6px auto; z-index: 2;"></p><p><br></p>`;
-                                this.pulihkanSeleksi();
-                                document.execCommand('insertHTML', false, html);
+                                const altSafe = String(customAlt || data.nama || 'Gambar').replace(/"/g, '');
+                                const html = `<p style="text-align: center;"><img src="${data.url}" alt="${altSafe}" style="position: relative; left: 0px; top: 0px; width: ${defaultWidth}px; height: auto; display: block; margin: 6px auto; z-index: 2;"></p><p><br></p>`;
+                                this.sisipkanHtmlAman(html);
                                 this.syncDariEditor(true);
-                                this.pesanInfo = 'Gambar berhasil disisipkan. Klik dan seret gambar langsung dengan mouse untuk memindahkannya.';
+                                this.pesanInfo = 'Gambar/grafik berhasil disisipkan. Klik untuk mengubah ukuran atau seret langsung dengan mouse.';
                             }
                         } catch (_) {
                             this.pesanInfo = 'Gangguan jaringan saat mengunggah gambar.';
@@ -1589,7 +2228,7 @@
                     }
                 },
 
-                // ---- DRAG & DROP + UBAH UKURAN BEBAS GAMBAR (HANDLE SUDUT/SISI + L×T — KHUSUS SUPER ADMIN) ----
+                // ---- DRAG & RESIZE BEBAS GAMBAR + DRAG TEPI KOLOM TABEL ----
                 updateKotakResize() {
                     if (!this.gambarAktif || !this.$refs.wordSheet) return;
                     const imgRect = this.gambarAktif.getBoundingClientRect();
@@ -1623,8 +2262,52 @@
                         this.gambarAktif = null;
                     }
                 },
+                onMouseMoveKanvas(ev) {
+                    if (!this.bolehEditKanvas || this.modeGeserSel) return;
+                    const cell = ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (cell) {
+                        const rect = cell.getBoundingClientRect();
+                        cell.style.cursor = (rect.right - ev.clientX <= 7 && rect.right - ev.clientX >= 0) ? 'col-resize' : '';
+                    }
+                },
                 onMouseDownKanvas(ev) {
                     if (!this.bolehEditKanvas) return;
+
+                    // 1. Cek apakah user menarik tepi kanan sel tabel (resize lebar kolom manual ala MS Word!)
+                    const cellEdge = !this.modeGeserSel && ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (cellEdge && ev.target.tagName !== 'IMG') {
+                        const rect = cellEdge.getBoundingClientRect();
+                        if (rect.right - ev.clientX <= 7 && rect.right - ev.clientX >= 0) {
+                            ev.preventDefault();
+                            this.catatRiwayatSekarang();
+                            const startX = ev.clientX;
+                            const startW = Math.max(24, Math.round(rect.width));
+                            const tr = cellEdge.closest('tr');
+                            const table = cellEdge.closest('table');
+                            const colIdx = tr ? Array.from(tr.children).indexOf(cellEdge) : -1;
+                            const onColMove = (mEv) => {
+                                const newW = Math.max(24, Math.min(620, Math.round(startW + (mEv.clientX - startX))));
+                                if (table && colIdx >= 0) {
+                                    table.querySelectorAll('tr').forEach((row) => {
+                                        if (row.children[colIdx]) row.children[colIdx].style.width = newW + 'px';
+                                    });
+                                } else {
+                                    cellEdge.style.width = newW + 'px';
+                                }
+                                this.lebarSelAktif = newW;
+                            };
+                            const onColUp = () => {
+                                window.removeEventListener('mousemove', onColMove);
+                                window.removeEventListener('mouseup', onColUp);
+                                this.syncDariEditor(true);
+                            };
+                            window.addEventListener('mousemove', onColMove);
+                            window.addEventListener('mouseup', onColUp);
+                            return;
+                        }
+                    }
+
+                    // 2. Drag bebas gambar dengan mouse
                     if (!ev.target || ev.target.tagName !== 'IMG') {
                         this.hapusSorotanGambar();
                         return;
@@ -1644,9 +2327,7 @@
                         const dy = Math.round(moveEv.clientY - startY);
                         if (!sudahGeser && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
                             this.catatRiwayatSekarang();
-                            if (img.style.position !== 'absolute' && img.style.position !== 'relative') {
-                                img.style.position = 'relative';
-                            }
+                            if (img.style.position !== 'absolute' && img.style.position !== 'relative') img.style.position = 'relative';
                             sudahGeser = true;
                         }
                         if (sudahGeser) {
@@ -1662,9 +2343,7 @@
                     const onUp = () => {
                         window.removeEventListener('mousemove', onMove);
                         window.removeEventListener('mouseup', onUp);
-                        if (sudahGeser) {
-                            this.syncDariEditor(true);
-                        }
+                        if (sudahGeser) this.syncDariEditor(true);
                     };
                     window.addEventListener('mousemove', onMove);
                     window.addEventListener('mouseup', onUp);
@@ -1673,8 +2352,6 @@
                     if (!this.bolehEditKanvas || !this.gambarAktif) return;
                     const img = this.gambarAktif;
                     this.catatRiwayatSekarang();
-
-                    // Lepas seluruh batas max-width / max-height agar ukuran gambar 100% bebas!
                     img.style.maxWidth = 'none';
                     img.style.maxHeight = 'none';
 
@@ -1692,19 +2369,15 @@
                         let newW = startW;
                         let newH = startH;
 
-                        if (arah === 'e') {
-                            newW = Math.max(20, Math.min(680, Math.round(startW + dx)));
-                        } else if (arah === 's') {
-                            newH = Math.max(20, Math.min(680, Math.round(startH + dy)));
-                        } else {
+                        if (arah === 'e') newW = Math.max(20, Math.min(680, Math.round(startW + dx)));
+                        else if (arah === 's') newH = Math.max(20, Math.min(680, Math.round(startH + dy)));
+                        else {
                             const deltaX = (arah === 'nw' || arah === 'sw') ? -dx : dx;
                             const deltaY = (arah === 'nw' || arah === 'ne') ? -dy : dy;
                             newW = Math.max(20, Math.min(680, Math.round(startW + deltaX)));
-                            if (proporsional) {
-                                newH = Math.max(20, Math.min(680, Math.round(newW / ratio)));
-                            } else {
-                                newH = Math.max(20, Math.min(680, Math.round(startH + deltaY)));
-                            }
+                            newH = proporsional
+                                ? Math.max(20, Math.min(680, Math.round(newW / ratio)))
+                                : Math.max(20, Math.min(680, Math.round(startH + deltaY)));
                         }
 
                         img.style.width = newW + 'px';
@@ -1728,7 +2401,6 @@
                     const img = this.gambarAktif;
                     img.style.maxWidth = 'none';
                     img.style.maxHeight = 'none';
-
                     if (sumbu === 'lebar') {
                         const w = Math.max(20, Math.min(680, Number(this.lebarGambarAktif) || 96));
                         img.style.width = w + 'px';
@@ -1755,9 +2427,7 @@
                 },
                 terapkanKoordinatGambar() {
                     if (!this.gambarAktif) return;
-                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') {
-                        this.gambarAktif.style.position = 'relative';
-                    }
+                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') this.gambarAktif.style.position = 'relative';
                     this.gambarAktif.style.left = (Number(this.posGambarX) || 0) + 'px';
                     this.gambarAktif.style.top = (Number(this.posGambarY) || 0) + 'px';
                     this.$nextTick(() => this.updateKotakResize());
@@ -1766,16 +2436,9 @@
                 aturLapisanGambar(layer) {
                     if (!this.gambarAktif) return;
                     this.catatRiwayatSekarang();
-                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') {
-                        this.gambarAktif.style.position = 'relative';
-                    }
-                    if (layer === 'belakang') {
-                        this.gambarAktif.style.zIndex = '1';
-                        this.gambarAktif.style.opacity = '0.85';
-                    } else {
-                        this.gambarAktif.style.zIndex = '10';
-                        this.gambarAktif.style.opacity = '1';
-                    }
+                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') this.gambarAktif.style.position = 'relative';
+                    if (layer === 'belakang') { this.gambarAktif.style.zIndex = '1'; this.gambarAktif.style.opacity = '0.85'; }
+                    else { this.gambarAktif.style.zIndex = '10'; this.gambarAktif.style.opacity = '1'; }
                     this.lapisanGambar = layer;
                     this.syncDariEditor(true);
                 },
@@ -1808,7 +2471,7 @@
                     this.syncDariEditor(true);
                 },
 
-                // ---- Deteksi Konteks Kursor & Alat Tabel Kontekstual (SEMUA TERCATAT DI UNDO/REDO!) ----
+                // ---- ALAT TABEL LENGKAP: PINDAH SEL/BARIS/KOLOM MANUAL, DRAG SEL, MERGE/SPLIT, LEBAR KOLOM ----
                 cekKonteksKursor() {
                     try {
                         this.fmt.bold = document.queryCommandState('bold');
@@ -1829,8 +2492,192 @@
                     const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
                     const cell = node ? node.closest('td, th') : null;
                     const dalamEd = cell && ((this.$refs.editorBody && this.$refs.editorBody.contains(cell)) || (this.$refs.editorLampiran && this.$refs.editorLampiran.contains(cell)));
+                    if (!dalamEd && this.modeGeserSel) this.matikanModeGeserSel();
                     this.dalamTabel = Boolean(dalamEd && this.bolehEditKanvas);
                     this.selAktif = (dalamEd && this.bolehEditKanvas) ? cell : null;
+                    if (this.selAktif) {
+                        this.lebarSelAktif = Math.max(20, Math.round(this.selAktif.getBoundingClientRect().width || 120));
+                    }
+                },
+                toggleModeGeserSel() {
+                    if (!this.selAktif) return;
+                    const table = this.selAktif.closest('table');
+                    if (!table) return;
+                    this.modeGeserSel = !this.modeGeserSel;
+                    table.querySelectorAll('td, th').forEach((c) => {
+                        if (this.modeGeserSel) {
+                            c.setAttribute('draggable', 'true');
+                            c.classList.add('ws-cell-draggable');
+                        } else {
+                            c.removeAttribute('draggable');
+                            c.classList.remove('ws-cell-draggable', 'ws-cell-drop-hover');
+                        }
+                    });
+                    if (this.modeGeserSel) {
+                        this.pesanInfo = 'Mode Geser Sel aktif: seret sel tabel mana pun dan lepaskan ke sel tujuan untuk memindahkan/menukar isinya.';
+                    }
+                },
+                matikanModeGeserSel() {
+                    this.modeGeserSel = false;
+                    [this.$refs.editorBody, this.$refs.editorLampiran].forEach((ed) => {
+                        if (!ed) return;
+                        ed.querySelectorAll('.ws-cell-draggable, .ws-cell-drop-hover').forEach((c) => {
+                            c.removeAttribute('draggable');
+                            c.classList.remove('ws-cell-draggable', 'ws-cell-drop-hover');
+                        });
+                    });
+                },
+                onSelDragStart(ev) {
+                    if (!this.modeGeserSel) return;
+                    const cell = ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (!cell || !cell.classList.contains('ws-cell-draggable')) return;
+                    this.selDiseret = cell;
+                    if (ev.dataTransfer) {
+                        ev.dataTransfer.effectAllowed = 'move';
+                        ev.dataTransfer.setData('text/plain', 'ws-cell');
+                    }
+                },
+                onSelDragOver(ev) {
+                    if (!this.modeGeserSel || !this.selDiseret) return;
+                    const cell = ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (!cell || cell === this.selDiseret || cell.closest('table') !== this.selDiseret.closest('table')) return;
+                    ev.preventDefault();
+                    cell.classList.add('ws-cell-drop-hover');
+                },
+                onSelDragLeave(ev) {
+                    if (!this.modeGeserSel) return;
+                    const cell = ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (cell) cell.classList.remove('ws-cell-drop-hover');
+                },
+                onSelDrop(ev) {
+                    if (!this.modeGeserSel || !this.selDiseret) return;
+                    const target = ev.target && ev.target.closest ? ev.target.closest('td, th') : null;
+                    if (!target || target === this.selDiseret || target.closest('table') !== this.selDiseret.closest('table')) return;
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    target.classList.remove('ws-cell-drop-hover');
+                    this.catatRiwayatSekarang();
+                    const tmp = this.selDiseret.innerHTML;
+                    this.selDiseret.innerHTML = target.innerHTML;
+                    target.innerHTML = tmp;
+                    this.selAktif = target;
+                    this.selDiseret = null;
+                    this.syncDariEditor(true);
+                },
+                onSelDragEnd() {
+                    this.selDiseret = null;
+                    [this.$refs.editorBody, this.$refs.editorLampiran].forEach((ed) => {
+                        if (!ed) return;
+                        ed.querySelectorAll('.ws-cell-drop-hover').forEach((c) => c.classList.remove('ws-cell-drop-hover'));
+                    });
+                },
+                tukarSelArah(arah) {
+                    if (!this.selAktif) return;
+                    const tr = this.selAktif.closest('tr');
+                    const table = this.selAktif.closest('table');
+                    if (!tr || !table) return;
+                    const rows = Array.from(table.querySelectorAll('tr'));
+                    const rIdx = rows.indexOf(tr);
+                    const cIdx = Array.from(tr.children).indexOf(this.selAktif);
+                    let target = null;
+                    if (arah === 'kiri' && cIdx > 0) target = tr.children[cIdx - 1];
+                    else if (arah === 'kanan' && cIdx < tr.children.length - 1) target = tr.children[cIdx + 1];
+                    else if (arah === 'atas' && rIdx > 0 && rows[rIdx - 1].children[cIdx]) target = rows[rIdx - 1].children[cIdx];
+                    else if (arah === 'bawah' && rIdx < rows.length - 1 && rows[rIdx + 1].children[cIdx]) target = rows[rIdx + 1].children[cIdx];
+                    if (!target) return;
+                    this.catatRiwayatSekarang();
+                    const tmp = this.selAktif.innerHTML;
+                    this.selAktif.innerHTML = target.innerHTML;
+                    target.innerHTML = tmp;
+                    this.selAktif = target;
+                    this.syncDariEditor(true);
+                },
+                pindahBarisTabel(delta) {
+                    if (!this.selAktif) return;
+                    const tr = this.selAktif.closest('tr');
+                    if (!tr || !tr.parentElement) return;
+                    const sibling = delta < 0 ? tr.previousElementSibling : tr.nextElementSibling;
+                    if (!sibling) return;
+                    this.catatRiwayatSekarang();
+                    if (delta < 0) tr.parentElement.insertBefore(tr, sibling);
+                    else tr.parentElement.insertBefore(sibling, tr);
+                    this.syncDariEditor(true);
+                },
+                pindahKolomTabel(delta) {
+                    if (!this.selAktif) return;
+                    const tr = this.selAktif.closest('tr');
+                    const table = this.selAktif.closest('table');
+                    if (!tr || !table) return;
+                    const idx = Array.from(tr.children).indexOf(this.selAktif);
+                    const targetIdx = idx + delta;
+                    if (targetIdx < 0 || targetIdx >= tr.children.length) return;
+                    this.catatRiwayatSekarang();
+                    table.querySelectorAll('tr').forEach((row) => {
+                        const a = row.children[idx];
+                        const b = row.children[targetIdx];
+                        if (!a || !b) return;
+                        if (delta < 0) row.insertBefore(a, b);
+                        else row.insertBefore(b, a);
+                    });
+                    this.syncDariEditor(true);
+                },
+                ubahLebarKolomSel() {
+                    if (!this.selAktif) return;
+                    const w = Math.max(20, Math.min(640, Number(this.lebarSelAktif) || 100));
+                    const tr = this.selAktif.closest('tr');
+                    const table = this.selAktif.closest('table');
+                    const idx = tr ? Array.from(tr.children).indexOf(this.selAktif) : -1;
+                    if (table && idx >= 0) {
+                        table.querySelectorAll('tr').forEach((row) => {
+                            if (row.children[idx]) row.children[idx].style.width = w + 'px';
+                        });
+                    } else {
+                        this.selAktif.style.width = w + 'px';
+                    }
+                    this.syncDariEditor(false);
+                },
+                gabungSelKanan() {
+                    if (!this.selAktif || !this.selAktif.nextElementSibling) return;
+                    this.catatRiwayatSekarang();
+                    const next = this.selAktif.nextElementSibling;
+                    const cs1 = parseInt(this.selAktif.getAttribute('colspan') || '1', 10);
+                    const cs2 = parseInt(next.getAttribute('colspan') || '1', 10);
+                    const isi2 = next.innerHTML.trim();
+                    if (isi2) this.selAktif.innerHTML = this.selAktif.innerHTML + ' ' + isi2;
+                    this.selAktif.setAttribute('colspan', String(cs1 + cs2));
+                    next.remove();
+                    this.syncDariEditor(true);
+                },
+                gabungSelBawah() {
+                    if (!this.selAktif) return;
+                    const tr = this.selAktif.closest('tr');
+                    const nextTr = tr ? tr.nextElementSibling : null;
+                    if (!nextTr) return;
+                    const idx = Array.from(tr.children).indexOf(this.selAktif);
+                    const bawah = nextTr.children[idx];
+                    if (!bawah) return;
+                    this.catatRiwayatSekarang();
+                    const rs1 = parseInt(this.selAktif.getAttribute('rowspan') || '1', 10);
+                    const rs2 = parseInt(bawah.getAttribute('rowspan') || '1', 10);
+                    const isi2 = bawah.innerHTML.trim();
+                    if (isi2) this.selAktif.innerHTML = this.selAktif.innerHTML + '<br>' + isi2;
+                    this.selAktif.setAttribute('rowspan', String(rs1 + rs2));
+                    bawah.remove();
+                    this.syncDariEditor(true);
+                },
+                pisahSelAktif() {
+                    if (!this.selAktif) return;
+                    const cs = parseInt(this.selAktif.getAttribute('colspan') || '1', 10);
+                    const rs = parseInt(this.selAktif.getAttribute('rowspan') || '1', 10);
+                    if (cs <= 1 && rs <= 1) return;
+                    this.catatRiwayatSekarang();
+                    this.selAktif.removeAttribute('colspan');
+                    this.selAktif.removeAttribute('rowspan');
+                    for (let i = 1; i < cs; i++) {
+                        const td = document.createElement(this.selAktif.tagName.toLowerCase());
+                        this.selAktif.parentElement.insertBefore(td, this.selAktif.nextSibling);
+                    }
+                    this.syncDariEditor(true);
                 },
                 tambahBarisTabel(posisi) {
                     if (!this.selAktif) return;
@@ -1838,9 +2685,8 @@
                     const tr = this.selAktif.closest('tr');
                     const table = this.selAktif.closest('table');
                     if (!tr || !table) return;
-                    const jmlKol = tr.children.length;
                     const newTr = document.createElement('tr');
-                    for (let i = 0; i < jmlKol; i++) {
+                    for (let i = 0; i < tr.children.length; i++) {
                         const td = document.createElement('td');
                         td.textContent = i === 0 && table.classList.contains('ws-table') ? (table.querySelectorAll('tbody tr').length + 1) + '.' : '';
                         newTr.appendChild(td);
@@ -1901,13 +2747,8 @@
                     const table = this.selAktif.closest('table');
                     if (!tr || !table) return;
                     const idx = Array.from(tr.children).indexOf(this.selAktif);
-                    if (tr.children.length <= 1) {
-                        table.remove();
-                    } else {
-                        table.querySelectorAll('tr').forEach((row) => {
-                            if (row.children[idx]) row.children[idx].remove();
-                        });
-                    }
+                    if (tr.children.length <= 1) table.remove();
+                    else table.querySelectorAll('tr').forEach((row) => { if (row.children[idx]) row.children[idx].remove(); });
                     this.dalamTabel = false;
                     this.selAktif = null;
                     this.syncDariEditor(true);
@@ -1922,7 +2763,7 @@
                     this.syncDariEditor(true);
                 },
 
-                // ---- Replace Text & Cari di Preview ----
+                // ---- Find & Replace & Highlight Preview ----
                 jalankanReplace() {
                     const cari = this.replaceCari;
                     if (!cari) return;
@@ -1956,10 +2797,7 @@
                 },
                 updateCariPreview() {
                     const q = this.cariPreview.trim();
-                    if (!q) {
-                        this.jumlahCocok = 0;
-                        return;
-                    }
+                    if (!q) { this.jumlahCocok = 0; return; }
                     const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                     const re = new RegExp(esc, 'gi');
                     const plain = (this.bodyHtml + ' ' + (this.punyaLampiran ? this.lampiranHtml : '')).replace(/<[^>]+>/g, ' ');
@@ -1972,9 +2810,12 @@
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
                     this.hapusSorotanGambar();
+                    this.matikanModeGeserSel();
                     this.bodyHtml = this.bawaan.body_html || '';
                     this.lampiranHtml = this.bawaan.lampiran_html || '';
                     this.layout = Object.assign({
+                        paper_size: 'legal',
+                        orientation: 'portrait',
                         font_size: 11,
                         line_height: 1.5,
                         font_family: 'serif',
@@ -1988,6 +2829,7 @@
                     this.$nextTick(() => {
                         if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
                         this.perbaruiStatusStempel();
+                        this.perbaruiOutlineDanStatistik();
                         this.catatRiwayatSekarang();
                     });
                     this.tandaiBerubah();
@@ -1998,6 +2840,8 @@
                         lampiran_html: this.punyaLampiran ? this.lampiranHtml : '',
                         footer_di_kanvas: true,
                         layout: this.layout,
+                        referensi: this.referensi,
+                        revisi: this.revisi,
                     });
                 },
                 async simpanAjax() {

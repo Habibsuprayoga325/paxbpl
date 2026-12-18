@@ -135,13 +135,20 @@ class WorkspaceTest extends TestCase
                 ->assertOk()
                 ->assertSee('contenteditable="true"', false)
                 ->assertSee('Auto Save')
-                ->assertSee('Replace Text')
+                ->assertSee('Find &amp; Replace', false)
                 ->assertSee('Cari di preview...')
                 ->assertSee('undoAksi()')
                 ->assertSee('redoAksi()')
-                ->assertSee('Margin Kertas A4 (mm)')
-                ->assertSee('+ Gambar')
-                ->assertSee('+ Blok TTD')
+                ->assertSee('Ukuran Kertas')
+                ->assertSee('Legal (216')
+                ->assertSee('Numbering Library')
+                ->assertSee('Geser Sel (Drag)')
+                ->assertSee('+ Grafik')
+                ->assertSee('Rumus')
+                ->assertSee('Referensi')
+                ->assertSee('Revisi')
+                ->assertSee('Smart Cleanup')
+                ->assertSee('toggleDarkMode()')
                 ->assertDontSee('Susun Blok')
                 ->assertDontSee('Footer, Stempel, &amp; TTD Pengurus (Terkunci)', false)
                 ->assertDontSee('IDENTITAS &amp; NOMOR DOKUMEN', false);
@@ -324,13 +331,17 @@ class WorkspaceTest extends TestCase
             ->assertOk()
             ->assertSee('Rakor Persiapan LK I')
             ->assertSee('Mode Isi &amp; Tinjau', false)
-            ->assertDontSee('Susun Blok (Drag &amp; Drop)', false)
-            ->assertDontSee('Margin Kertas A4 (mm)');
+            ->assertSee('Revisi')
+            ->assertSee('toggleDarkMode()')
+            ->assertDontSee('Ukuran Kertas')
+            ->assertDontSee('Numbering Library')
+            ->assertDontSee('Geser Sel (Drag)');
         $this->actingAs($bpl)->get("/workspace/editor/berita_acara?sumber=pengajuan_lk1&id={$pengajuan->id}")
             ->assertOk()
             ->assertSee('KOMISARIAT PELITA BANGSA')
             ->assertSee('Mode Isi &amp; Tinjau', false)
-            ->assertDontSee('Susun Blok (Drag &amp; Drop)', false);
+            ->assertSee('Revisi')
+            ->assertDontSee('Ukuran Kertas');
         $this->actingAs($uKader)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")->assertForbidden();
     }
 
@@ -358,8 +369,10 @@ class WorkspaceTest extends TestCase
             'anggota' => ['koordinator_nama' => 'Fajar Ramadhan', 'anggota_nama' => ['Intan Permata']],
         ]);
 
-        // 1. Default body_html sudah memuat Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan)
+        // 1. Default kertas Legal + Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan)
         $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
+        $this->assertSame('legal', $muatanAwal['konten']['layout']['paper_size']);
+        $this->assertSame('portrait', $muatanAwal['konten']['layout']['orientation']);
         $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('width: 52%; text-align: left', (string) $muatanAwal['konten']['body_html']);
@@ -394,19 +407,24 @@ class WorkspaceTest extends TestCase
         $this->actingAs($bpl)->get($asetUrl)->assertOk();
         $this->actingAs($kaderUser)->get($asetUrl)->assertForbidden();
 
-        // 3. Super Admin simpan layout kustom (margin + font) + posisi stempel absolut aman + uji blokir <img src> & position: fixed
+        // 3. Super Admin simpan layout kustom (Legal + Tahoma + margin), Referensi, Revisi, Rumus LaTeX, Numbering Library & posisi stempel aman
         $resSaveSa = $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
             'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
             'sumber_id' => 0,
-            'judul_workspace' => 'Master Kustom Margin',
+            'judul_workspace' => 'Master Kustom Legal',
             'konten_json' => json_encode([
-                'body_html' => '<p style="font-family: Arial;">Footer Bebas Kustom</p>'
+                'body_html' => '<div class="ws-cover"><p>COVER SK</p></div>'
+                    .'<div class="ws-toc"><p>DAFTAR ISI</p></div>'
+                    .'<ol start="5" class="ws-list-paren"><li>Item Lima</li></ol>'
+                    .'<p>Rumus: <span class="ws-eq"><span class="ws-eq-frac"><span class="ws-eq-num">a</span><span class="ws-eq-den">b</span></span></span></p>'
                     .'<div style="position: relative;"><img src="'.$asetUrl.'" alt="Stempel" style="position: absolute; left: 42px; top: -18px; width: 96px; z-index: 1; opacity: 0.85;"></div>'
                     .'<div style="position: fixed; top: 0px;">Overlay Terlarang</div>'
                     .'<img src="https://evil.example/pixel.png" alt="Jahat">'
                     .'<img src="javascript:alert(1)" alt="XSS">',
                 'lampiran_html' => '',
                 'layout' => [
+                    'paper_size' => 'legal',
+                    'orientation' => 'portrait',
                     'font_family' => 'tahoma',
                     'font_size' => 12,
                     'line_height' => 1.75,
@@ -415,11 +433,22 @@ class WorkspaceTest extends TestCase
                     'margin_bottom' => 24,
                     'margin_left' => 26,
                 ],
+                'referensi' => [
+                    ['id' => 'ref_1', 'tipe' => 'AD/ART HMI', 'penulis' => 'PB HMI', 'tahun' => '2024', 'judul' => 'Anggaran Dasar HMI', 'sumber' => 'Kongres XXXII'],
+                ],
+                'revisi' => [
+                    ['id' => 'rev_1', 'bagian' => 'Diktum', 'catatan' => 'Sesuaikan nomor surat', 'penulis' => 'Super Admin', 'peran' => 'super_admin', 'waktu' => '19/12/2026 03:20 WIB', 'selesai' => false],
+                ],
             ]),
         ])->assertOk();
 
         $bodySa = (string) $resSaveSa->json('body_html');
         $this->assertStringContainsString($asetUrl, $bodySa);
+        $this->assertStringContainsString('ws-cover', $bodySa);
+        $this->assertStringContainsString('ws-toc', $bodySa);
+        $this->assertStringContainsString('start="5"', $bodySa);
+        $this->assertStringContainsString('ws-list-paren', $bodySa);
+        $this->assertStringContainsString('ws-eq-frac', $bodySa);
         $this->assertStringContainsString('position: absolute', $bodySa);
         $this->assertStringContainsString('left: 42px', $bodySa);
         $this->assertStringContainsString('top: -18px', $bodySa);
@@ -427,6 +456,11 @@ class WorkspaceTest extends TestCase
         $this->assertStringNotContainsString('position: fixed', $bodySa);
         $this->assertStringNotContainsString('evil.example', $bodySa);
         $this->assertStringNotContainsString('javascript:', $bodySa);
+
+        $savedMaster = WorkspaceDokumen::where('jenis', 'sk_mot')->where('sumber_tipe', WorkspaceDokumen::SUMBER_TEMPLATE)->first();
+        $this->assertSame('legal', $savedMaster->konten['layout']['paper_size']);
+        $this->assertCount(1, $savedMaster->konten['referensi']);
+        $this->assertCount(1, $savedMaster->konten['revisi']);
 
         // Ekspor PDF A4 berhasil merender gambar /workspace/aset/{id} sebagai base64 luring & margin kustom
         $pdfBytes = $this->actingAs($sa)->post('/workspace/editor/sk_mot/pdf', [

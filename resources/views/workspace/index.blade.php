@@ -9,7 +9,7 @@
             <div class="text-[11px] font-bold uppercase tracking-wider" style="color: rgba(255,255,255,0.75);">Super Admin &middot; Studio Dokumen Resmi</div>
             <h1 class="text-2xl font-bold tracking-tight mt-1">Workspace Dokumen</h1>
             <p class="text-xs sm:text-sm mt-1" style="color: rgba(255,255,255,0.85);">
-                Atur format baku kanvas ala Microsoft Word (font, margin, tabel, gambar, blok TTD, &amp; drag-drop), kunci Header Kop Surat, pratinjau kertas A4, dan ekspor PDF/CSV untuk SK MoT, SK Screener, Surat Mandat, dan Berita Acara.
+                Atur format baku kanvas ala Microsoft Word (kertas Legal, font Tahoma, margin, tabel, gambar, grafik, rumus, referensi, &amp; revisi), kunci Header Kop Surat, pratinjau kertas Legal, dan ekspor PDF/CSV untuk SK MoT, SK Screener, Surat Mandat, dan Berita Acara.
             </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">

@@ -60,6 +60,24 @@
         }
         .ws-rich ul, .ws-rich ol { margin: 4px 0 8px 20px; padding: 0; }
         .ws-rich li { margin-bottom: 3px; }
+        .ws-rich ol.ws-list-paren { list-style-type: none; counter-reset: wsparen; margin-left: 16px; }
+        .ws-rich ol.ws-list-paren > li { counter-increment: wsparen; }
+        .ws-rich ol.ws-list-paren > li::before { content: counter(wsparen) ") "; font-weight: normal; margin-right: 4px; }
+        .ws-rich ul.ws-list-dash { list-style-type: none; margin-left: 16px; }
+        .ws-rich ul.ws-list-dash > li::before { content: "\2014  "; }
+        .ws-rich .ws-eq {
+            font-family: DejaVu Serif, Georgia, serif; font-style: italic;
+            padding: 1px 4px; background: #F7FAF8; border-radius: 3px; display: inline-block;
+        }
+        .ws-rich .ws-eq-frac { display: inline-block; vertical-align: middle; text-align: center; font-style: normal; margin: 0 2px; }
+        .ws-rich .ws-eq-num { display: block; border-bottom: 1px solid #141A17; padding: 0 3px; font-size: 0.88em; line-height: 1.1; }
+        .ws-rich .ws-eq-den { display: block; padding: 1px 3px 0; font-size: 0.88em; line-height: 1.1; }
+        .ws-rich .ws-toc {
+            border: 1px solid #CBD4CF; background: #FAFCFB; padding: 10px 14px; margin: 8px 0 12px;
+        }
+        .ws-rich .ws-cover {
+            text-align: center; padding: 48px 24px 36px; border: 2px double #0B3B21; margin: 8px 0 12px;
+        }
         .ws-rich img { max-width: 100%; height: auto; }
         .ws-rich table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
         .ws-rich table.ws-diktum td, .ws-rich table.ws-meta td {

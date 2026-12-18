@@ -258,11 +258,13 @@ class WorkspaceController extends Controller
         $urlKembali = $this->urlKembali($peran, $sumberTipe);
         $bolehEditKanvas = $peran === User::ROLE_SUPER_ADMIN;
         $footerPresetHtml = $this->workspace->buatFooterEditableHtml($konten);
+        $namaPengguna = (string) ($user->nama ?: $user->username);
 
         return view('workspace.editor', compact(
             'jenis',
             'peran',
             'bolehEditKanvas',
+            'namaPengguna',
             'sumberTipe',
             'sumberId',
             'hf',
@@ -454,7 +456,7 @@ class WorkspaceController extends Controller
     private function ekstrakKontenDariRequest(Request $request, string $jenis, string $peran = User::ROLE_SUPER_ADMIN): array
     {
         $val = $request->validate([
-            'konten_json' => ['required', 'string', 'max:250000'],
+            'konten_json' => ['required', 'string', 'max:400000'],
         ]);
 
         $decoded = json_decode($val['konten_json'], true);
@@ -497,7 +499,7 @@ class WorkspaceController extends Controller
             }
         }
 
-        // Pengaturan tata letak kanvas & margin kertas A4 (HANYA Super Admin yang boleh mengubah layout/margin;
+        // Pengaturan tata letak kanvas & margin kertas (Default: Legal; HANYA Super Admin yang boleh mengubah layout/margin;
         // peran lain otomatis mengikuti layout master milik Super Admin!)
         if ($peran === User::ROLE_SUPER_ADMIN) {
             $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
@@ -505,7 +507,12 @@ class WorkspaceController extends Controller
             $lineHeight = max(1.0, min(2.2, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
             $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
             $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
+            $rawPaper = (string) ($rawLayout['paper_size'] ?? 'legal');
+            $paperSize = in_array($rawPaper, ['legal', 'a4', 'folio'], true) ? $rawPaper : 'legal';
+            $orientation = ($rawLayout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
             $hasil['layout'] = [
+                'paper_size' => $paperSize,
+                'orientation' => $orientation,
                 'font_size' => $fontSize,
                 'line_height' => $lineHeight,
                 'font_family' => $fontFamily,
@@ -518,6 +525,51 @@ class WorkspaceController extends Controller
             $master = $this->workspace->pastikanHtmlTerisi($jenis, $this->workspace->templateUntukJenis($jenis));
             $hasil['layout'] = $master['layout'];
         }
+
+        // Referensi & Sitasi (Reference Manager — disimpan terstruktur & bersih)
+        $rawRef = is_array($decoded['referensi'] ?? null) ? $decoded['referensi'] : [];
+        $refBersih = [];
+        foreach (array_slice($rawRef, 0, 100) as $r) {
+            if (! is_array($r)) {
+                continue;
+            }
+            $judulRef = trim((string) ($r['judul'] ?? ''));
+            if ($judulRef === '') {
+                continue;
+            }
+            $refBersih[] = [
+                'id' => mb_substr(trim((string) ($r['id'] ?? uniqid('ref_'))), 0, 40),
+                'tipe' => mb_substr(trim((string) ($r['tipe'] ?? 'Dokumen')), 0, 40),
+                'penulis' => mb_substr(trim((string) ($r['penulis'] ?? '-')), 0, 140),
+                'tahun' => mb_substr(trim((string) ($r['tahun'] ?? '')), 0, 20),
+                'judul' => mb_substr($judulRef, 0, 260),
+                'sumber' => mb_substr(trim((string) ($r['sumber'] ?? '')), 0, 200),
+            ];
+        }
+        $hasil['referensi'] = $refBersih;
+
+        // Catatan Revisi / Review Pengurus (Lecturer Revisions — kolaboratif antar Super Admin, PA, & BPL)
+        $rawRev = is_array($decoded['revisi'] ?? null) ? $decoded['revisi'] : [];
+        $revBersih = [];
+        foreach (array_slice($rawRev, 0, 100) as $rv) {
+            if (! is_array($rv)) {
+                continue;
+            }
+            $catatanRev = trim((string) ($rv['catatan'] ?? ''));
+            if ($catatanRev === '') {
+                continue;
+            }
+            $revBersih[] = [
+                'id' => mb_substr(trim((string) ($rv['id'] ?? uniqid('rev_'))), 0, 40),
+                'bagian' => mb_substr(trim((string) ($rv['bagian'] ?? 'Umum')), 0, 100),
+                'catatan' => mb_substr($catatanRev, 0, 800),
+                'penulis' => mb_substr(trim((string) ($rv['penulis'] ?? 'Pengurus')), 0, 120),
+                'peran' => mb_substr(trim((string) ($rv['peran'] ?? $peran)), 0, 40),
+                'waktu' => mb_substr(trim((string) ($rv['waktu'] ?? now()->format('d/m/Y H:i').' WIB')), 0, 40),
+                'selesai' => (bool) ($rv['selesai'] ?? false),
+            ];
+        }
+        $hasil['revisi'] = $revBersih;
 
         // Konten rich HTML dari editor ala MS Word (disanitasi ketat anti-XSS)
         if (array_key_exists('body_html', $decoded)) {

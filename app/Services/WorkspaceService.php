@@ -403,7 +403,7 @@ class WorkspaceService
     }
 
     /**
-     * Render PDF A4 identik dengan pratinjau live Workspace (Header terkunci, isi & Footer bebas dari kanvas Word).
+     * Render PDF Legal (atau A4/F4 sesuai Custom Page Layout) identik dengan pratinjau live Workspace.
      *
      * @param  array<string, mixed>  $konten
      */
@@ -414,11 +414,20 @@ class WorkspaceService
         $konten['body_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['body_html'] ?? '')));
         $konten['lampiran_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['lampiran_html'] ?? '')));
 
+        $layout = is_array($konten['layout'] ?? null) ? $konten['layout'] : [];
+        $paperKey = (string) ($layout['paper_size'] ?? 'legal');
+        $orientation = ($layout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
+        $paperSpec = match ($paperKey) {
+            'a4' => 'a4',
+            'folio' => [0, 0, 609.45, 935.43], // F4 / Folio (215 x 330 mm)
+            default => 'legal',                // Legal (215.9 x 355.6 mm)
+        };
+
         return Pdf::loadView('pdf.workspace-dokumen', [
             'jenis' => $jenis,
             'hf' => $hf,
             'konten' => $konten,
-        ])->setPaper('a4', 'portrait')->output();
+        ])->setPaper($paperSpec, $orientation)->output();
     }
 
     /**
@@ -534,6 +543,8 @@ class WorkspaceService
     public function pastikanHtmlTerisi(string $jenis, array $konten, bool $paksaBangunUlang = false): array
     {
         $layoutDefault = [
+            'paper_size' => 'legal',
+            'orientation' => 'portrait',
             'font_size' => 11,
             'line_height' => 1.5,
             'font_family' => 'serif',
@@ -542,6 +553,9 @@ class WorkspaceService
             'margin_bottom' => 18,
             'margin_left' => 20,
         ];
+
+        $konten['referensi'] = is_array($konten['referensi'] ?? null) ? array_values($konten['referensi']) : [];
+        $konten['revisi'] = is_array($konten['revisi'] ?? null) ? array_values($konten['revisi']) : [];
 
         if (! $paksaBangunUlang && ! empty($konten['body_html'])) {
             // Migrasi halus untuk dokumen lama (tersimpan sebelum Footer dibuka dari kunci)
@@ -879,13 +893,20 @@ HTML;
                         if ($attrName === 'class') {
                             $safeClasses = array_filter(
                                 preg_split('/\s+/', trim($attr->value)) ?: [],
-                                fn ($c) => in_array($c, ['ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break', 'ws-callout'], true)
+                                fn ($c) => in_array($c, [
+                                    'ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break', 'ws-callout',
+                                    'ws-list-paren', 'ws-list-dash', 'ws-eq', 'ws-eq-frac', 'ws-eq-num', 'ws-eq-den',
+                                    'ws-toc', 'ws-cover',
+                                ], true)
                             );
                             if ($safeClasses === []) {
                                 $attrsToRemove[] = $attr->name;
                             } else {
                                 $child->setAttribute('class', implode(' ', $safeClasses));
                             }
+                        } elseif ($tag === 'ol' && $attrName === 'start') {
+                            $num = max(1, min(999, (int) $attr->value));
+                            $child->setAttribute('start', (string) $num);
                         } elseif (in_array($attrName, ['colspan', 'rowspan'], true)) {
                             $num = max(1, min(20, (int) $attr->value));
                             $child->setAttribute($attrName, (string) $num);

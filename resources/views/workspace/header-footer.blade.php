@@ -121,7 +121,7 @@
         }
         .a4-scale-wrap { transform-origin: top center; }
         .a4-page {
-            width: 720px; min-height: 1018px; background: #FFFFFF;
+            width: 720px; min-height: 1186px; background: #FFFFFF;
             border: 1px solid #CBD4CF; padding: 44px 50px;
             font-family: Georgia, 'Times New Roman', serif;
             font-size: 12.2px; line-height: 1.5; color: #141A17;
@@ -617,8 +617,8 @@
                 <ul class="space-y-1.5 list-disc pl-4 leading-relaxed">
                     <li>Klik langsung teks pada Kop Surat, Salam Penutup, Tempat, Nama Instansi, Ketua Umum, atau Sekretaris Umum di lembar kertas tengah untuk mengubahnya.</li>
                     <li>Klik langsung kotak <strong>Bismillah</strong>, <strong>Stempel</strong>, atau <strong>TTD</strong> (atau tombol di toolbar atas) untuk mengunggah gambar PNG transparan.</li>
-                    <li>Gunakan menu <strong>Ukuran Aset</strong> di bar atas untuk menyesuaikan lebar Bismillah, lebar Stempel, dan tinggi TTD secara live di pratinjau A4 kanan.</li>
-                    <li>Seluruh perubahan otomatis tersinkron ke <strong>Kop Surat</strong>, seluruh 4 editor <strong>Workspace</strong>, dan <strong>PDF A4</strong> yang diterbitkan sistem.</li>
+                    <li>Gunakan menu <strong>Ukuran Aset</strong> di bar atas untuk menyesuaikan lebar Bismillah, lebar Stempel, dan tinggi TTD secara live di pratinjau Legal kanan.</li>
+                    <li>Seluruh perubahan otomatis tersinkron ke <strong>Kop Surat</strong>, seluruh 4 editor <strong>Workspace</strong>, dan <strong>PDF Legal</strong> yang diterbitkan sistem.</li>
                 </ul>
                 <div class="flex justify-end pt-2">
                     <button type="button" @click="modalPanduan = false" class="px-4 py-1.5 rounded-md bg-hmi-700 text-white text-xs font-semibold cursor-pointer">Mengerti</button>
