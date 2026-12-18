@@ -10,6 +10,7 @@ use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\BerkasController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\InstrukturController;
+use App\Http\Controllers\InternshipCourseController;
 use App\Http\Controllers\KaderController;
 use App\Http\Controllers\KopSuratController;
 use App\Http\Controllers\LogController;
@@ -189,6 +190,12 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/template-sk', [TemplateSkController::class, 'index'])->name('template-sk.index');
         Route::post('/template-sk', [TemplateSkController::class, 'simpan'])->name('template-sk.simpan');
+
+        Route::get('/bpl/internship-course', [InternshipCourseController::class, 'indexBpl'])->name('ic.bpl.index');
+        Route::post('/bpl/internship-course/pengaturan', [InternshipCourseController::class, 'simpanPengaturan'])->name('ic.bpl.pengaturan');
+        Route::post('/bpl/internship-course/indikator', [InternshipCourseController::class, 'storeIndikator'])->name('ic.bpl.indikator.store');
+        Route::put('/bpl/internship-course/indikator/{indikator}', [InternshipCourseController::class, 'updateIndikator'])->whereNumber('indikator')->name('ic.bpl.indikator.update');
+        Route::delete('/bpl/internship-course/indikator/{indikator}', [InternshipCourseController::class, 'destroyIndikator'])->whereNumber('indikator')->name('ic.bpl.indikator.destroy');
     });
 
     // ---------------- KOMISARIAT ----------------
@@ -254,6 +261,18 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'index'])->name('riwayat-pengelolaan.index');
         Route::post('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'storeInstruktur'])->name('riwayat-pengelolaan.store');
+
+        Route::get('/instruktur/internship-course', [InternshipCourseController::class, 'indexInstruktur'])->name('ic.instruktur.index');
+        Route::post('/instruktur/internship-course/{pendaftaran}/{bidang}', [InternshipCourseController::class, 'simpanPenilaian'])
+            ->whereNumber('pendaftaran')
+            ->whereIn('bidang', ['btq', 'pedoman', 'sindikat'])
+            ->name('ic.instruktur.simpan');
+    });
+
+    // ---------------- INTERNSHIP COURSE (KHUSUS DASHBOARD KADER LULUS LK II / LK III) ----------------
+    Route::middleware('peran:kader')->group(function () {
+        Route::get('/internship-course', [InternshipCourseController::class, 'indexKader'])->name('ic.kader.index');
+        Route::post('/internship-course/daftar', [InternshipCourseController::class, 'daftarKader'])->name('ic.kader.daftar');
     });
 
     // ---------------- SURAT MANDAT (KADER, INSTRUKTUR, ADMIN PA, ADMIN BPL) ----------------

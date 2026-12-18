@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\Notifikasi;
 use App\Models\User;
+use App\Services\InternshipCourseService;
 use App\Services\MenuService;
 use App\Services\TugasService;
 use Illuminate\Support\Facades\View;
@@ -27,18 +28,24 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $user->loadMissing(['kader', 'komisariat']);
+            $user->loadMissing(['kader.sertifikat', 'komisariat']);
             $peranAktif = (string) ($request->attributes->get('peran_aktif')
                 ?? $request->session()->get('peran_aktif', $user->role));
 
             /** @var TugasService $tugasService */
             $tugasService = app(TugasService::class);
+            /** @var InternshipCourseService $icService */
+            $icService = app(InternshipCourseService::class);
+
             $punyaAksesMot = $peranAktif === User::ROLE_INSTRUKTUR && $tugasService->punyaAksesMot($user);
+            $punyaAksesIcKader = $peranAktif === User::ROLE_KADER && $icService->menuAktifUntukKader($user);
+            $punyaAksesIcInstruktur = $peranAktif === User::ROLE_INSTRUKTUR && $icService->menuAktifUntukInstruktur($user);
+
             $tugasMenunggu = in_array($peranAktif, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)
                 ? $tugasService->ringkasan($peranAktif)['total']
                 : 0;
 
-            $menuSidebar = MenuService::untukPeran($peranAktif, $punyaAksesMot);
+            $menuSidebar = MenuService::untukPeran($peranAktif, $punyaAksesMot, $punyaAksesIcKader, $punyaAksesIcInstruktur);
             $notifBelumDibaca = Notifikasi::where('user_id', $user->id)
                 ->whereNull('dibaca_at')
                 ->count();
