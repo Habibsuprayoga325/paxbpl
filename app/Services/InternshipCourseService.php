@@ -116,12 +116,93 @@ class InternshipCourseService
             ->orderBy('ic_indikator.id');
 
         if ($bidang === IcIndikator::BIDANG_SINDIKAT && $materiId) {
-            $query->where(function ($sub) use ($materiId) {
-                $sub->whereNull('ic_indikator.materi_id')->orWhere('ic_indikator.materi_id', $materiId);
-            });
+            // Jika materi pilihan sudah memiliki indikator khusus (diatur BPL per materi), gunakan khusus materi tersebut;
+            // jika belum ada Bab khusus untuk materi itu, pakai fallback indikator umum (materi_id = null).
+            $adaKhusus = IcIndikator::where('bidang', IcIndikator::BIDANG_SINDIKAT)
+                ->where('aktif', true)
+                ->where('materi_id', $materiId)
+                ->exists();
+
+            if ($adaKhusus) {
+                $query->where('ic_indikator.materi_id', $materiId);
+            } else {
+                $query->whereNull('ic_indikator.materi_id');
+            }
         }
 
         return $query->get();
+    }
+
+    /**
+     * Daftar materi Sindikat Pilihan / 5 Materi Wajib aktif sesuai konfigurasi BPL.
+     *
+     * @return Collection<int, Materi>
+     */
+    public function materiSindikatAktif(): Collection
+    {
+        $pengaturan = $this->pengaturan();
+        $ids = $pengaturan['materi_sindikat_ids'] !== []
+            ? $pengaturan['materi_sindikat_ids']
+            : $this->materiWajibBawaanIds();
+
+        return Materi::with(['instruktur' => fn ($q) => $q->with('komisariat')->where('is_instruktur', true)->where('instruktur_aktif', true)->orderBy('nama')])
+            ->where('aktif', true)
+            ->when($ids !== [], fn ($q) => $q->whereIn('id', $ids))
+            ->orderBy('kategori')
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Atur ulang urutan Bab (1..N tanpa duplikat) dalam satu ruang lingkup (bidang, materi_id).
+     * Bila $targetBabId dan $posisiBaru diberikan, item tersebut ditempatkan tepat di posisi $posisiBaru
+     * dan item lain otomatis bergeser rapi tanpa duplikasi nomor.
+     */
+    public function aturUlangUrutanBab(string $bidang, ?int $materiId = null, ?int $targetBabId = null, ?int $posisiBaru = null): void
+    {
+        $ids = IcBab::query()
+            ->where('bidang', $bidang)
+            ->when($materiId !== null, fn ($q) => $q->where('materi_id', $materiId), fn ($q) => $q->whereNull('materi_id'))
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($targetBabId !== null && $posisiBaru !== null) {
+            $ids = array_values(array_filter($ids, fn ($id) => $id !== $targetBabId));
+            $indeks = max(0, min($posisiBaru - 1, count($ids)));
+            array_splice($ids, $indeks, 0, [$targetBabId]);
+        }
+
+        foreach ($ids as $idx => $id) {
+            IcBab::where('id', $id)->update(['urutan' => $idx + 1]);
+        }
+    }
+
+    /**
+     * Atur ulang urutan Pokok Bahasan / Indikator (1..N tanpa duplikat) di dalam satu Bab.
+     */
+    public function aturUlangUrutanIndikator(int $babId, ?int $targetIndId = null, ?int $posisiBaru = null): void
+    {
+        $ids = IcIndikator::query()
+            ->where('bab_id', $babId)
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($targetIndId !== null && $posisiBaru !== null) {
+            $ids = array_values(array_filter($ids, fn ($id) => $id !== $targetIndId));
+            $indeks = max(0, min($posisiBaru - 1, count($ids)));
+            array_splice($ids, $indeks, 0, [$targetIndId]);
+        }
+
+        foreach ($ids as $idx => $id) {
+            IcIndikator::where('id', $id)->update(['urutan' => $idx + 1]);
+        }
     }
 
     /**

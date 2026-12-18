@@ -41,6 +41,39 @@ class InternshipCourseController extends Controller
     // 1. DASHBOARD ADMIN BPL (KONFIGURASI, INDIKATOR, MONITORING PESERTA)
     // =========================================================================
 
+    /**
+     * Susun parameter query navigasi bertingkat Tab Indikator BPL (selalu sertakan materi_id untuk Sindikat).
+     *
+     * @return array<string, mixed>
+     */
+    private function paramsIndikator(
+        string $bidang,
+        ?int $materiId = null,
+        ?int $babId = null,
+        ?int $indikatorId = null,
+        ?string $tahap = null,
+    ): array {
+        $params = [
+            'tab' => 'indikator',
+            'bidang' => $bidang,
+        ];
+
+        if ($bidang === IcIndikator::BIDANG_SINDIKAT && $materiId) {
+            $params['materi_id'] = $materiId;
+        }
+        if ($babId) {
+            $params['bab_id'] = $babId;
+        }
+        if ($indikatorId) {
+            $params['indikator_id'] = $indikatorId;
+        }
+        if ($tahap) {
+            $params['tahap'] = $tahap;
+        }
+
+        return $params;
+    }
+
     public function indexBpl(Request $request): View|RedirectResponse
     {
         $this->icService->pastikanIndikatorBawaan();
@@ -65,18 +98,61 @@ class InternshipCourseController extends Controller
             ->orderBy('urutan')
             ->get();
 
-        // Hitung jumlah Bab per bidang untuk label tab bidang
+        // Daftar materi untuk Tab Sindikat Pilihan / 5 Materi Wajib (tahap 1 khusus Sindikat)
+        $materiSindikatList = $this->icService->materiSindikatAktif();
+
+        $babSindikatPerMateri = IcBab::with('indikator')
+            ->where('bidang', IcIndikator::BIDANG_SINDIKAT)
+            ->whereNotNull('materi_id')
+            ->orderBy('urutan')
+            ->orderBy('id')
+            ->get()
+            ->groupBy('materi_id');
+
+        $ringkasanMateriSindikat = [];
+        foreach ($materiSindikatList as $m) {
+            $babs = $babSindikatPerMateri->get($m->id, collect());
+            $semuaInd = $babs->flatMap(fn (IcBab $b) => $b->indikator);
+            $ringkasanMateriSindikat[$m->id] = [
+                'bab' => $babs->count(),
+                'pokok' => $semuaInd->count(),
+                'lengkap' => $semuaInd->filter(fn (IcIndikator $i) => $i->sudahLengkap())->count(),
+            ];
+        }
+
+        // Hitung jumlah Bab per bidang (BTQ & Pedoman) serta jumlah Materi (Sindikat)
         $jumlahBabPerBidang = IcBab::query()
+            ->whereNull('materi_id')
             ->selectRaw('bidang, COUNT(*) as total')
             ->groupBy('bidang')
             ->pluck('total', 'bidang')
             ->all();
+        $jumlahMateriSindikat = $materiSindikatList->count();
 
-        $babList = IcBab::with(['indikator.materi'])
-            ->where('bidang', $bidangAktif)
-            ->orderBy('urutan')
-            ->orderBy('id')
-            ->get();
+        $materiAktif = null;
+        if ($bidangAktif === IcIndikator::BIDANG_SINDIKAT) {
+            $materiIdReq = (int) $request->query('materi_id', 0);
+            if ($materiIdReq > 0) {
+                $materiAktif = $materiSindikatList->firstWhere('id', $materiIdReq)
+                    ?? Materi::with(['instruktur' => fn ($q) => $q->where('is_instruktur', true)->where('instruktur_aktif', true)->orderBy('nama')])->find($materiIdReq);
+            }
+
+            $babList = $materiAktif
+                ? IcBab::with(['indikator.materi'])
+                    ->where('bidang', IcIndikator::BIDANG_SINDIKAT)
+                    ->where('materi_id', $materiAktif->id)
+                    ->orderBy('urutan')
+                    ->orderBy('id')
+                    ->get()
+                : collect();
+        } else {
+            $babList = IcBab::with(['indikator.materi'])
+                ->where('bidang', $bidangAktif)
+                ->whereNull('materi_id')
+                ->orderBy('urutan')
+                ->orderBy('id')
+                ->get();
+        }
 
         $babIdReq = (int) $request->query('bab_id', 0);
         $babAktif = $babIdReq > 0 ? $babList->firstWhere('id', $babIdReq) : null;
@@ -86,21 +162,26 @@ class InternshipCourseController extends Controller
             ? $babAktif->indikator->firstWhere('id', $indikatorIdReq)
             : null;
 
-        // Tentukan tahap bertingkat: bab (1) -> pokok (2) -> rincian (3) -> metode (4)
-        $tahapAktif = 'bab';
-        if ($babAktif && ! $indikatorAktif) {
+        // Tentukan tahap bertingkat:
+        // - BTQ & Pedoman: bab -> pokok -> rincian -> metode (4 tahap)
+        // - Sindikat Pilihan: materi -> bab -> pokok -> rincian -> metode (5 tahap)
+        if ($bidangAktif === IcIndikator::BIDANG_SINDIKAT && ! $materiAktif) {
+            $tahapAktif = 'materi';
+        } elseif (! $babAktif) {
+            $tahapAktif = 'bab';
+        } elseif (! $indikatorAktif) {
             $tahapAktif = 'pokok';
-        } elseif ($babAktif && $indikatorAktif) {
+        } else {
             $reqTahap = (string) $request->query('tahap', 'rincian');
             if ($reqTahap === 'metode') {
                 if (trim((string) $indikatorAktif->rincian) === '') {
-                    return redirect()->route('ic.bpl.index', [
-                        'tab' => 'indikator',
-                        'bidang' => $bidangAktif,
-                        'bab_id' => $babAktif->id,
-                        'indikator_id' => $indikatorAktif->id,
-                        'tahap' => 'rincian',
-                    ])->with('galat', 'Lengkapi Rincian & Indikator Capaian terlebih dahulu sebelum mengisi Metode Uji.');
+                    return redirect()->route('ic.bpl.index', $this->paramsIndikator(
+                        $bidangAktif,
+                        $materiAktif?->id,
+                        $babAktif->id,
+                        $indikatorAktif->id,
+                        'rincian'
+                    ))->with('galat', 'Lengkapi Rincian & Indikator Capaian terlebih dahulu sebelum mengisi Metode Uji.');
                 }
                 $tahapAktif = 'metode';
             } else {
@@ -136,7 +217,11 @@ class InternshipCourseController extends Controller
             'pengaturan',
             'instrukturAktif',
             'semuaMateri',
+            'materiSindikatList',
+            'ringkasanMateriSindikat',
             'jumlahBabPerBidang',
+            'jumlahMateriSindikat',
+            'materiAktif',
             'babList',
             'babAktif',
             'indikatorAktif',
@@ -192,40 +277,55 @@ class InternshipCourseController extends Controller
             ->with('sukses', 'Konfigurasi Internship Course berhasil disimpan (Status: '.($aktif ? 'Aktif' : 'Nonaktif').').');
     }
 
-    // --- TAHAP 1: KELOLA BAB ---
+    // --- KELOLA BAB (AUTO-SHIFT URUTAN) ---
 
     public function storeBab(Request $request): RedirectResponse
     {
         $val = $request->validate([
             'bidang' => ['required', Rule::in(IcIndikator::SEMUA_BIDANG)],
+            'materi_id' => [
+                Rule::requiredIf(fn () => $request->input('bidang') === IcIndikator::BIDANG_SINDIKAT),
+                'nullable',
+                'integer',
+                'exists:materi,id',
+            ],
             'nama' => ['required', 'string', 'max:180'],
             'urutan' => ['nullable', 'integer', 'min:1', 'max:999'],
             'aksi' => ['nullable', Rule::in(['simpan', 'lanjut'])],
         ], [
             'nama.required' => 'Nama Bab wajib diisi.',
+            'materi_id.required' => 'Pilih materi Sindikat Pilihan terlebih dahulu sebelum membuat Bab.',
         ]);
 
-        $urutan = (int) ($val['urutan'] ?? (IcBab::where('bidang', $val['bidang'])->max('urutan') + 1));
+        $materiId = $val['bidang'] === IcIndikator::BIDANG_SINDIKAT ? (int) $val['materi_id'] : null;
+        $jumlahSekarang = IcBab::where('bidang', $val['bidang'])
+            ->when($materiId !== null, fn ($q) => $q->where('materi_id', $materiId), fn ($q) => $q->whereNull('materi_id'))
+            ->count();
+        $posisiTarget = (int) ($val['urutan'] ?? ($jumlahSekarang + 1));
 
-        $bab = IcBab::create([
-            'bidang' => $val['bidang'],
-            'nama' => trim($val['nama']),
-            'urutan' => $urutan,
-            'aktif' => true,
-        ]);
+        $bab = DB::transaction(function () use ($val, $materiId, $posisiTarget) {
+            $bab = IcBab::create([
+                'bidang' => $val['bidang'],
+                'materi_id' => $materiId,
+                'nama' => trim($val['nama']),
+                'urutan' => $posisiTarget,
+                'aktif' => true,
+            ]);
+
+            $this->icService->aturUlangUrutanBab($bab->bidang, $bab->materi_id, $bab->id, $posisiTarget);
+
+            return $bab->fresh();
+        });
 
         $this->audit->catat($request, 'Menambah Bab Internship Course', IcIndikator::labelBidang($bab->bidang)." — {$bab->nama}");
 
         if (($val['aksi'] ?? 'simpan') === 'lanjut') {
-            return redirect()->route('ic.bpl.index', [
-                'tab' => 'indikator',
-                'bidang' => $bab->bidang,
-                'bab_id' => $bab->id,
-            ])->with('sukses', "Bab \"{$bab->nama}\" berhasil dibuat. Silakan isi Judul / Pokok Bahasan di dalam Bab ini.");
+            return redirect()->route('ic.bpl.index', $this->paramsIndikator($bab->bidang, $bab->materi_id, $bab->id))
+                ->with('sukses', "Bab \"{$bab->nama}\" berhasil dibuat pada urutan #{$bab->urutan}. Silakan isi Judul / Pokok Bahasan.");
         }
 
-        return redirect()->route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => $bab->bidang])
-            ->with('sukses', "Bab \"{$bab->nama}\" berhasil ditambahkan. Klik Detail pada Bab untuk mulai mengisi Judul / Pokok Bahasan.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($bab->bidang, $bab->materi_id))
+            ->with('sukses', "Bab \"{$bab->nama}\" berhasil ditambahkan pada urutan #{$bab->urutan}. Klik Detail pada Bab untuk mengisi Judul / Pokok Bahasan.");
     }
 
     public function updateBab(Request $request, IcBab $bab): RedirectResponse
@@ -238,79 +338,86 @@ class InternshipCourseController extends Controller
         ]);
 
         $namaBaru = trim($val['nama']);
+        $posisiBaru = (int) $val['urutan'];
 
-        DB::transaction(function () use ($bab, $namaBaru, $val) {
+        DB::transaction(function () use ($bab, $namaBaru, $posisiBaru) {
             $bab->update([
                 'nama' => $namaBaru,
-                'urutan' => (int) $val['urutan'],
             ]);
+
+            // Geser otomatis urutan Bab lain agar seluruh urutan 1..N tetap unik dan rapi
+            $this->icService->aturUlangUrutanBab($bab->bidang, $bab->materi_id, $bab->id, $posisiBaru);
 
             // Sinkronkan kolom kategori pada seluruh indikator di dalam Bab agar tampilan Kader & Instruktur selalu selaras
             IcIndikator::where('bab_id', $bab->id)->update(['kategori' => $namaBaru]);
         });
 
-        $this->audit->catat($request, 'Mengubah Bab Internship Course', $bab->nama);
+        $bab->refresh();
+        $this->audit->catat($request, 'Mengubah Bab Internship Course', "{$bab->nama} (Urutan #{$bab->urutan})");
 
-        return redirect()->route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => $bab->bidang])
-            ->with('sukses', "Bab \"{$bab->nama}\" berhasil diperbarui.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($bab->bidang, $bab->materi_id))
+            ->with('sukses', "Bab \"{$bab->nama}\" berhasil dipindahkan ke urutan #{$bab->urutan} dan urutan Bab lain otomatis disesuaikan.");
     }
 
     public function destroyBab(Request $request, IcBab $bab): RedirectResponse
     {
         $bidang = $bab->bidang;
+        $materiId = $bab->materi_id;
         $nama = $bab->nama;
-        $bab->delete();
+
+        DB::transaction(function () use ($bab, $bidang, $materiId) {
+            $bab->delete();
+            $this->icService->aturUlangUrutanBab($bidang, $materiId);
+        });
 
         $this->audit->catat($request, 'Menghapus Bab Internship Course', $nama);
 
-        return redirect()->route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => $bidang])
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($bidang, $materiId))
             ->with('sukses', "Bab \"{$nama}\" beserta seluruh pokok bahasannya berhasil dihapus.");
     }
 
-    // --- TAHAP 2: KELOLA JUDUL / POKOK BAHASAN ---
+    // --- KELOLA JUDUL / POKOK BAHASAN (AUTO-SHIFT URUTAN) ---
 
     public function storePokok(Request $request, IcBab $bab): RedirectResponse
     {
         $val = $request->validate([
             'judul' => ['required', 'string', 'max:220'],
             'urutan' => ['nullable', 'integer', 'min:1', 'max:999'],
-            'materi_id' => ['nullable', 'integer', 'exists:materi,id'],
             'aksi' => ['nullable', Rule::in(['lanjut', 'tetap'])],
         ], [
             'judul.required' => 'Judul / Pokok Bahasan wajib diisi.',
         ]);
 
-        $urutan = (int) ($val['urutan'] ?? (IcIndikator::where('bab_id', $bab->id)->max('urutan') + 1));
+        $jumlahSekarang = IcIndikator::where('bab_id', $bab->id)->count();
+        $posisiTarget = (int) ($val['urutan'] ?? ($jumlahSekarang + 1));
 
-        $ind = IcIndikator::create([
-            'bidang' => $bab->bidang,
-            'bab_id' => $bab->id,
-            'materi_id' => $bab->bidang === IcIndikator::BIDANG_SINDIKAT ? ($val['materi_id'] ?: null) : null,
-            'kategori' => $bab->nama,
-            'judul' => trim($val['judul']),
-            'rincian' => null,
-            'metode_uji' => null,
-            'urutan' => $urutan,
-            'aktif' => true,
-        ]);
+        $ind = DB::transaction(function () use ($bab, $val, $posisiTarget) {
+            $ind = IcIndikator::create([
+                'bidang' => $bab->bidang,
+                'bab_id' => $bab->id,
+                'materi_id' => $bab->bidang === IcIndikator::BIDANG_SINDIKAT ? $bab->materi_id : null,
+                'kategori' => $bab->nama,
+                'judul' => trim($val['judul']),
+                'rincian' => null,
+                'metode_uji' => null,
+                'urutan' => $posisiTarget,
+                'aktif' => true,
+            ]);
+
+            $this->icService->aturUlangUrutanIndikator($bab->id, $ind->id, $posisiTarget);
+
+            return $ind->fresh();
+        });
 
         $this->audit->catat($request, 'Menambah Pokok Bahasan Internship Course', "{$bab->nama} — {$ind->judul}");
 
         if (($val['aksi'] ?? 'lanjut') === 'tetap') {
-            return redirect()->route('ic.bpl.index', [
-                'tab' => 'indikator',
-                'bidang' => $bab->bidang,
-                'bab_id' => $bab->id,
-            ])->with('sukses', "Judul / Pokok Bahasan \"{$ind->judul}\" tersimpan. Klik Detail untuk mengisi Rincian & Indikator Capaian.");
+            return redirect()->route('ic.bpl.index', $this->paramsIndikator($bab->bidang, $bab->materi_id, $bab->id))
+                ->with('sukses', "Judul / Pokok Bahasan \"{$ind->judul}\" tersimpan pada urutan #{$ind->urutan}. Klik Detail untuk mengisi Rincian & Indikator Capaian.");
         }
 
-        return redirect()->route('ic.bpl.index', [
-            'tab' => 'indikator',
-            'bidang' => $bab->bidang,
-            'bab_id' => $bab->id,
-            'indikator_id' => $ind->id,
-            'tahap' => 'rincian',
-        ])->with('sukses', "Judul / Pokok Bahasan \"{$ind->judul}\" tersimpan. Lanjutkan tahap berikutnya: mengisi Rincian & Indikator Capaian.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($bab->bidang, $bab->materi_id, $bab->id, $ind->id, 'rincian'))
+            ->with('sukses', "Judul / Pokok Bahasan \"{$ind->judul}\" tersimpan. Lanjutkan tahap berikutnya: mengisi Rincian & Indikator Capaian.");
     }
 
     public function updatePokok(Request $request, IcIndikator $indikator): RedirectResponse
@@ -318,27 +425,33 @@ class InternshipCourseController extends Controller
         $val = $request->validate([
             'judul' => ['required', 'string', 'max:220'],
             'urutan' => ['required', 'integer', 'min:1', 'max:999'],
-            'materi_id' => ['nullable', 'integer', 'exists:materi,id'],
         ], [
             'judul.required' => 'Judul / Pokok Bahasan wajib diisi.',
         ]);
 
-        $indikator->update([
-            'judul' => trim($val['judul']),
-            'urutan' => (int) $val['urutan'],
-            'materi_id' => $indikator->bidang === IcIndikator::BIDANG_SINDIKAT ? ($val['materi_id'] ?: null) : null,
-        ]);
+        $posisiBaru = (int) $val['urutan'];
 
-        $this->audit->catat($request, 'Mengubah Pokok Bahasan Internship Course', $indikator->judul);
+        DB::transaction(function () use ($indikator, $val, $posisiBaru) {
+            $indikator->update([
+                'judul' => trim($val['judul']),
+            ]);
 
-        return redirect()->route('ic.bpl.index', [
-            'tab' => 'indikator',
-            'bidang' => $indikator->bidang,
-            'bab_id' => $indikator->bab_id,
-        ])->with('sukses', "Judul / Pokok Bahasan \"{$indikator->judul}\" berhasil diperbarui.");
+            if ($indikator->bab_id) {
+                $this->icService->aturUlangUrutanIndikator((int) $indikator->bab_id, $indikator->id, $posisiBaru);
+            } else {
+                $indikator->update(['urutan' => $posisiBaru]);
+            }
+        });
+
+        $indikator->refresh();
+        $materiId = $indikator->bab?->materi_id ?? $indikator->materi_id;
+        $this->audit->catat($request, 'Mengubah Pokok Bahasan Internship Course', "{$indikator->judul} (Urutan #{$indikator->urutan})");
+
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($indikator->bidang, $materiId, $indikator->bab_id))
+            ->with('sukses', "Judul / Pokok Bahasan \"{$indikator->judul}\" berhasil diperbarui (urutan #{$indikator->urutan}).");
     }
 
-    // --- TAHAP 3: MENGISI RINCIAN & INDIKATOR CAPAIAN ---
+    // --- MENGISI RINCIAN & INDIKATOR CAPAIAN ---
 
     public function simpanRincian(Request $request, IcIndikator $indikator): RedirectResponse
     {
@@ -352,29 +465,22 @@ class InternshipCourseController extends Controller
             'rincian' => trim($val['rincian']),
         ]);
 
+        $materiId = $indikator->bab?->materi_id ?? $indikator->materi_id;
         $this->audit->catat($request, 'Mengisi Rincian Indikator Internship Course', $indikator->judul);
 
-        return redirect()->route('ic.bpl.index', [
-            'tab' => 'indikator',
-            'bidang' => $indikator->bidang,
-            'bab_id' => $indikator->bab_id,
-            'indikator_id' => $indikator->id,
-            'tahap' => 'metode',
-        ])->with('sukses', "Rincian & Indikator Capaian untuk \"{$indikator->judul}\" tersimpan. Lanjutkan tahap akhir: mengisi Metode Uji.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($indikator->bidang, $materiId, $indikator->bab_id, $indikator->id, 'metode'))
+            ->with('sukses', "Rincian & Indikator Capaian untuk \"{$indikator->judul}\" tersimpan. Lanjutkan tahap akhir: mengisi Metode Uji.");
     }
 
-    // --- TAHAP 4: MENGISI METODE UJI ---
+    // --- MENGISI METODE UJI ---
 
     public function simpanMetode(Request $request, IcIndikator $indikator): RedirectResponse
     {
+        $materiId = $indikator->bab?->materi_id ?? $indikator->materi_id;
+
         if (trim((string) $indikator->rincian) === '') {
-            return redirect()->route('ic.bpl.index', [
-                'tab' => 'indikator',
-                'bidang' => $indikator->bidang,
-                'bab_id' => $indikator->bab_id,
-                'indikator_id' => $indikator->id,
-                'tahap' => 'rincian',
-            ])->with('galat', 'Lengkapi Rincian & Indikator Capaian terlebih dahulu sebelum mengisi Metode Uji.');
+            return redirect()->route('ic.bpl.index', $this->paramsIndikator($indikator->bidang, $materiId, $indikator->bab_id, $indikator->id, 'rincian'))
+                ->with('galat', 'Lengkapi Rincian & Indikator Capaian terlebih dahulu sebelum mengisi Metode Uji.');
         }
 
         $val = $request->validate([
@@ -389,27 +495,28 @@ class InternshipCourseController extends Controller
 
         $this->audit->catat($request, 'Mengisi Metode Uji Internship Course', "{$indikator->judul} — {$indikator->metode_uji}");
 
-        return redirect()->route('ic.bpl.index', [
-            'tab' => 'indikator',
-            'bidang' => $indikator->bidang,
-            'bab_id' => $indikator->bab_id,
-        ])->with('sukses', "Metode Uji untuk \"{$indikator->judul}\" berhasil disimpan. Seluruh 4 tahap indikator kini lengkap.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($indikator->bidang, $materiId, $indikator->bab_id))
+            ->with('sukses', "Metode Uji untuk \"{$indikator->judul}\" berhasil disimpan. Seluruh tahapan indikator kini lengkap.");
     }
 
     public function destroyIndikator(Request $request, IcIndikator $indikator): RedirectResponse
     {
         $bidang = $indikator->bidang;
         $babId = $indikator->bab_id;
+        $materiId = $indikator->bab?->materi_id ?? $indikator->materi_id;
         $judul = $indikator->judul;
-        $indikator->delete();
+
+        DB::transaction(function () use ($indikator, $babId) {
+            $indikator->delete();
+            if ($babId) {
+                $this->icService->aturUlangUrutanIndikator((int) $babId);
+            }
+        });
 
         $this->audit->catat($request, 'Menghapus Pokok Bahasan Internship Course', $judul);
 
-        return redirect()->route('ic.bpl.index', array_filter([
-            'tab' => 'indikator',
-            'bidang' => $bidang,
-            'bab_id' => $babId,
-        ]))->with('sukses', "Pokok Bahasan \"{$judul}\" berhasil dihapus.");
+        return redirect()->route('ic.bpl.index', $this->paramsIndikator($bidang, $materiId, $babId))
+            ->with('sukses', "Pokok Bahasan \"{$judul}\" berhasil dihapus.");
     }
 
     // =========================================================================
