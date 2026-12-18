@@ -65,8 +65,54 @@ class WorkspaceTest extends TestCase
         $this->actingAs($bpl)->get('/workspace')->assertForbidden();
         $this->actingAs($kaderUser)->get('/workspace')->assertForbidden();
 
-        // 3. Super Admin simpan Header & Footer Terkunci + unggah Stempel/TTD/Bismillah -> sinkron dengan KOP_SURAT
+        // 3. Super Admin buka Studio Header & Footer Terkunci (tampilan split-pane ala Word + SIMBA, bukan form box!)
+        $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
+            ->assertOk()
+            ->assertSee('workspaceHeaderFooterStudio')
+            ->assertSee('Ukuran Aset')
+            ->assertSee('Auto Save')
+            ->assertSee('Pratinjau pada:')
+            ->assertDontSee('1. Header Terkunci (Kop Surat &amp; Bismillah)', false);
+
+        // Super Admin simpan Header & Footer Terkunci + unggah Stempel/TTD/Bismillah -> sinkron dengan KOP_SURAT
         $this->actingAs($sa)->post('/workspace/header-footer', [
+            'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+            'baris2' => 'CABANG BEKASI',
+            'baris3' => 'BADAN PENGELOLA LATIHAN',
+            'alamat' => 'Jl. Sekretariat Bekasi No. 1',
+            'kontak' => 'bpl@hmi-bekasi.or.id',
+            'tampilkan_kop' => 1,
+            'tampilkan_bismillah' => 1,
+            'bismillah_width' => 220,
+            'salam_penutup' => 'Billahittaufiq wal hidayah',
+            'tempat_default' => 'Bekasi',
+            'penandatangan_instansi' => 'BADAN PENGELOLA LATIHAN HMI CABANG BEKASI',
+            'ketua_nama' => 'DEVA FAHREZA',
+            'ketua_jabatan' => 'KETUA UMUM',
+            'sekretaris_nama' => 'M. SIDIQ HIDAYAT',
+            'sekretaris_jabatan' => 'SEKRETARIS UMUM',
+            'stempel_width' => 110,
+            'ttd_height' => 70,
+            'bismillah' => $this->pngMinimal('bismillah.png'),
+            'stempel' => $this->pngMinimal('stempel.png'),
+            'ttd_ketua' => $this->pngMinimal('ttd_ketua.png'),
+            'ttd_sekretaris' => $this->pngMinimal('ttd_sekretaris.png'),
+        ])->assertRedirect('/workspace?tampilan=header_footer');
+
+        $kopSynced = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai;
+        $this->assertEquals('CABANG BEKASI', $kopSynced['baris2']);
+
+        $hf = app(WorkspaceService::class)->headerFooter();
+        $this->assertEquals('DEVA FAHREZA', $hf['ketua_nama']);
+        $this->assertEquals(220, $hf['bismillah_width']);
+        $this->assertEquals(110, $hf['stempel_width']);
+        $this->assertEquals(70, $hf['ttd_height']);
+        $this->assertNotNull($hf['stempel_base64']);
+        $this->assertNotNull($hf['ttd_ketua_base64']);
+        $this->assertNotNull($hf['ttd_sekretaris_base64']);
+
+        // Auto-save JSON endpoint untuk Studio Header & Footer
+        $this->actingAs($sa)->postJson('/workspace/header-footer', [
             'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
             'baris2' => 'CABANG BEKASI',
             'baris3' => 'BADAN PENGELOLA LATIHAN',
@@ -81,20 +127,7 @@ class WorkspaceTest extends TestCase
             'ketua_jabatan' => 'KETUA UMUM',
             'sekretaris_nama' => 'M. SIDIQ HIDAYAT',
             'sekretaris_jabatan' => 'SEKRETARIS UMUM',
-            'bismillah' => $this->pngMinimal('bismillah.png'),
-            'stempel' => $this->pngMinimal('stempel.png'),
-            'ttd_ketua' => $this->pngMinimal('ttd_ketua.png'),
-            'ttd_sekretaris' => $this->pngMinimal('ttd_sekretaris.png'),
-        ])->assertRedirect('/workspace?tampilan=header_footer');
-
-        $kopSynced = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai;
-        $this->assertEquals('CABANG BEKASI', $kopSynced['baris2']);
-
-        $hf = app(WorkspaceService::class)->headerFooter();
-        $this->assertEquals('DEVA FAHREZA', $hf['ketua_nama']);
-        $this->assertNotNull($hf['stempel_base64']);
-        $this->assertNotNull($hf['ttd_ketua_base64']);
-        $this->assertNotNull($hf['ttd_sekretaris_base64']);
+        ])->assertOk()->assertJson(['ok' => true]);
 
         // 4. Super Admin buka & simpan format baku keempat jenis dokumen, lalu ekspor PDF & CSV
         foreach (WorkspaceDokumen::SEMUA_JENIS as $jenis) {

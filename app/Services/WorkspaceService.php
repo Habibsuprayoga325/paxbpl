@@ -59,6 +59,7 @@ class WorkspaceService
             'logo_base64' => $logoBase64,
             'bismillah_berkas_id' => $bismillahId,
             'bismillah_base64' => $this->gambarKeDataUri($bismillahId),
+            'bismillah_width' => max(80, min(320, (int) ($wsSaved['bismillah_width'] ?? 200))),
 
             // Footer terkunci (Pengesahan, Stempel, & TTD)
             'salam_penutup' => $wsSaved['salam_penutup'] ?? 'Billahittaufiq wal hidayah',
@@ -70,10 +71,12 @@ class WorkspaceService
             'sekretaris_jabatan' => $wsSaved['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM',
             'stempel_berkas_id' => $stempelId,
             'stempel_base64' => $this->gambarKeDataUri($stempelId),
+            'stempel_width' => max(60, min(160, (int) ($wsSaved['stempel_width'] ?? 96))),
             'ttd_ketua_berkas_id' => $ttdKetuaId,
             'ttd_ketua_base64' => $this->gambarKeDataUri($ttdKetuaId),
             'ttd_sekretaris_berkas_id' => $ttdSekretarisId,
             'ttd_sekretaris_base64' => $this->gambarKeDataUri($ttdSekretarisId),
+            'ttd_height' => max(40, min(100, (int) ($wsSaved['ttd_height'] ?? 62))),
         ];
     }
 
@@ -150,6 +153,7 @@ class WorkspaceService
                     'tampilkan_kop' => (bool) ($data['tampilkan_kop'] ?? true),
                     'tampilkan_bismillah' => (bool) ($data['tampilkan_bismillah'] ?? true),
                     'bismillah_berkas_id' => $bismillahId,
+                    'bismillah_width' => max(80, min(320, (int) ($data['bismillah_width'] ?? ($lamaWs['bismillah_width'] ?? 200)))),
                     'salam_penutup' => trim((string) ($data['salam_penutup'] ?? 'Billahittaufiq wal hidayah')),
                     'tempat_default' => trim((string) ($data['tempat_default'] ?? 'Kabupaten Bekasi')),
                     'penandatangan_instansi' => trim((string) ($data['penandatangan_instansi'] ?? 'BADAN PENGELOLA LATIHAN HIMPUNAN MAHASISWA ISLAM CABANG (P) KABUPATEN BEKASI')),
@@ -158,8 +162,10 @@ class WorkspaceService
                     'sekretaris_nama' => trim((string) ($data['sekretaris_nama'] ?? 'SEKRETARIS UMUM')),
                     'sekretaris_jabatan' => trim((string) ($data['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM')),
                     'stempel_berkas_id' => $stempelId,
+                    'stempel_width' => max(60, min(160, (int) ($data['stempel_width'] ?? ($lamaWs['stempel_width'] ?? 96)))),
                     'ttd_ketua_berkas_id' => $ttdKetuaId,
                     'ttd_sekretaris_berkas_id' => $ttdSekretarisId,
+                    'ttd_height' => max(40, min(100, (int) ($data['ttd_height'] ?? ($lamaWs['ttd_height'] ?? 62)))),
                     'diperbarui_at' => now()->toIso8601String(),
                 ],
                 'updated_by' => $aktor->id,

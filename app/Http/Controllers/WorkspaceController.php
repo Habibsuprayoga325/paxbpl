@@ -45,6 +45,10 @@ class WorkspaceController extends Controller
 
         $hf = $this->workspace->headerFooter();
 
+        if ($tampilan === 'header_footer') {
+            return view('workspace.header-footer', compact('hf'));
+        }
+
         $templateSaved = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_TEMPLATE)
             ->where('sumber_id', 0)
             ->get()
@@ -134,7 +138,7 @@ class WorkspaceController extends Controller
         return view('workspace.index', compact('tampilan', 'hf', 'kartuDokumen', 'indeksDokumen'));
     }
 
-    public function simpanHeaderFooter(Request $request): RedirectResponse
+    public function simpanHeaderFooter(Request $request): RedirectResponse|JsonResponse
     {
         $maxKb = (int) config('pabpl.foto_max_kb', 5120);
         $val = $request->validate([
@@ -160,6 +164,9 @@ class WorkspaceController extends Controller
             'hapus_stempel' => ['nullable', 'boolean'],
             'hapus_ttd_ketua' => ['nullable', 'boolean'],
             'hapus_ttd_sekretaris' => ['nullable', 'boolean'],
+            'bismillah_width' => ['nullable', 'integer', 'min:80', 'max:320'],
+            'stempel_width' => ['nullable', 'integer', 'min:60', 'max:160'],
+            'ttd_height' => ['nullable', 'integer', 'min:40', 'max:100'],
         ]);
 
         $val['tampilkan_kop'] = $request->boolean('tampilkan_kop');
@@ -172,7 +179,16 @@ class WorkspaceController extends Controller
             'ttd_sekretaris' => $request->file('ttd_sekretaris'),
         ], $request->user());
 
-        $this->audit->catat($request, 'Memperbarui Header & Footer Terkunci Workspace', $val['baris1'].' | '.$val['ketua_nama']);
+        if (! $request->expectsJson()) {
+            $this->audit->catat($request, 'Memperbarui Header & Footer Terkunci Workspace', $val['baris1'].' | '.$val['ketua_nama']);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'saved_at' => now()->format('H:i:s'),
+            ]);
+        }
 
         return redirect()->route('workspace.index', ['tampilan' => 'header_footer'])
             ->with('sukses', 'Header & Footer Terkunci Workspace berhasil disimpan dan otomatis tersinkron dengan Kop Surat.');

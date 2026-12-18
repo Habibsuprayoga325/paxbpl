@@ -32,7 +32,7 @@
         .kop-addr { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
 
         .bismillah { text-align: center; margin: 4px 0 10px; }
-        .bismillah img { max-height: 44px; max-width: 240px; }
+        .bismillah img { max-height: 54px; max-width: {{ $hf['bismillah_width'] ?? 200 }}px; }
         .bismillah-teks { font-size: 12px; font-style: italic; font-weight: bold; color: #141A17; }
 
         .ws-rich p { margin: 4px 0 7px; }
@@ -77,11 +77,11 @@
 
         .pengurus-ttd { text-align: center; font-weight: bold; font-size: 10.5px; margin-bottom: 6px; }
         .ttd-wrap { position: relative; width: 100%; margin-top: 6px; }
-        .stempel-tengah { position: absolute; left: 50%; top: 2px; margin-left: -46px; width: 92px; opacity: 0.85; }
+        .stempel-tengah { position: absolute; left: 50%; top: 2px; margin-left: -{{ (int) round(($hf['stempel_width'] ?? 96) / 2) }}px; width: {{ $hf['stempel_width'] ?? 96 }}px; opacity: 0.85; }
         table.ttd-grid { width: 100%; border-collapse: collapse; }
         table.ttd-grid td { width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px; }
-        .ttd-img-box { height: 64px; text-align: center; }
-        .ttd-img-box img { max-height: 60px; max-width: 150px; }
+        .ttd-img-box { height: {{ ($hf['ttd_height'] ?? 62) + 4 }}px; text-align: center; }
+        .ttd-img-box img { max-height: {{ $hf['ttd_height'] ?? 62 }}px; max-width: 165px; }
         .ttd-nama { font-weight: bold; text-decoration: underline; font-size: 10.5px; }
         .ttd-jabatan { font-size: 10px; font-weight: bold; }
 

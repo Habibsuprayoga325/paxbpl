@@ -660,7 +660,7 @@
                             @if($hf['tampilkan_bismillah'] && ($isSk || $isMandat))
                                 <div style="text-align: center; margin: 6px 0 10px;">
                                     @if($hf['bismillah_base64'])
-                                        <img src="{{ $hf['bismillah_base64'] }}" alt="Bismillah" style="max-height: 44px; max-width: 240px; margin: 0 auto;">
+                                        <img src="{{ $hf['bismillah_base64'] }}" alt="Bismillah" style="max-height: 54px; max-width: {{ $hf['bismillah_width'] ?? 200 }}px; margin: 0 auto; object-fit: contain;">
                                     @else
                                         <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
                                     @endif
@@ -698,23 +698,23 @@
 
                             <div class="a4-ttd-wrap">
                                 @if($hf['stempel_base64'])
-                                    <img src="{{ $hf['stempel_base64'] }}" alt="Stempel" class="a4-stempel">
+                                    <img src="{{ $hf['stempel_base64'] }}" alt="Stempel" class="a4-stempel" style="width: {{ $hf['stempel_width'] ?? 96 }}px;">
                                 @endif
                                 <table style="width: 100%; border-collapse: collapse;">
                                     <tr>
                                         <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
-                                            <div style="height: 68px; display: flex; align-items: center; justify-content: center;">
+                                            <div style="height: {{ ($hf['ttd_height'] ?? 62) + 6 }}px; display: flex; align-items: center; justify-content: center;">
                                                 @if($hf['ttd_ketua_base64'])
-                                                    <img src="{{ $hf['ttd_ketua_base64'] }}" alt="TTD Ketua" style="max-height: 64px; max-width: 160px;">
+                                                    <img src="{{ $hf['ttd_ketua_base64'] }}" alt="TTD Ketua" style="max-height: {{ $hf['ttd_height'] ?? 62 }}px; max-width: 165px;">
                                                 @endif
                                             </div>
                                             <div style="font-weight: 700; text-decoration: underline; font-size: 0.94em;">{{ $hf['ketua_nama'] }}</div>
                                             <div style="font-weight: 700; font-size: 0.9em;">{{ $hf['ketua_jabatan'] }}</div>
                                         </td>
                                         <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
-                                            <div style="height: 68px; display: flex; align-items: center; justify-content: center;">
+                                            <div style="height: {{ ($hf['ttd_height'] ?? 62) + 6 }}px; display: flex; align-items: center; justify-content: center;">
                                                 @if($hf['ttd_sekretaris_base64'])
-                                                    <img src="{{ $hf['ttd_sekretaris_base64'] }}" alt="TTD Sekretaris" style="max-height: 64px; max-width: 160px;">
+                                                    <img src="{{ $hf['ttd_sekretaris_base64'] }}" alt="TTD Sekretaris" style="max-height: {{ $hf['ttd_height'] ?? 62 }}px; max-width: 165px;">
                                                 @endif
                                             </div>
                                             <div style="font-weight: 700; text-decoration: underline; font-size: 0.94em;">{{ $hf['sekretaris_nama'] }}</div>
