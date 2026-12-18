@@ -193,6 +193,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/bpl/internship-course', [InternshipCourseController::class, 'indexBpl'])->name('ic.bpl.index');
         Route::post('/bpl/internship-course/pengaturan', [InternshipCourseController::class, 'simpanPengaturan'])->name('ic.bpl.pengaturan');
+        Route::post('/bpl/internship-course/toggle', [InternshipCourseController::class, 'toggleAktif'])->name('ic.bpl.toggle');
 
         // Struktur bertingkat Indikator Internship Course (Bab -> Pokok Bahasan -> Rincian -> Metode Uji)
         Route::post('/bpl/internship-course/bab', [InternshipCourseController::class, 'storeBab'])->name('ic.bpl.bab.store');

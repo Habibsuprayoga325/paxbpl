@@ -83,9 +83,9 @@
                         <label class="block text-xs font-semibold text-ink-800 mb-1">Pilih Materi Sindikat / Spesialisasi *</label>
                         <select name="sindikat_materi_id" x-model="materiId" @change="pilihMateri()" required
                                 class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm">
-                            <option value="">-- Pilih Materi (NDP, SPI &amp; SPHMI, Konstitusi HMI, Mission HMI, KMO, dll) --</option>
+                            <option value="">-- Pilih Materi --</option>
                             <template x-for="m in materiList" :key="m.id">
-                                <option :value="m.id" x-text="m.nama + ' (' + m.kategori + ')'"></option>
+                                <option :value="m.id" x-text="m.nama"></option>
                             </template>
                         </select>
                     </div>
@@ -132,6 +132,11 @@
         </div>
     @else
         {{-- ================= DASHBOARD PROGRES ALA CISCO (SUDAH TERDAFTAR) ================= --}}
+        @if(! $pengaturan['aktif'])
+            <div class="mb-4 rounded-md border border-gold-200 bg-gold-50 px-4 py-3 text-xs text-gold-700">
+                Pendaftaran baru Internship Course saat ini sedang dinonaktifkan oleh Admin BPL, namun Anda tetap dapat memantau seluruh progres karena sudah terdaftar.
+            </div>
+        @endif
         <div class="bg-white border border-line-200 rounded-lg p-5 mb-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>

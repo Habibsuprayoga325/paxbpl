@@ -277,6 +277,38 @@ class InternshipCourseController extends Controller
             ->with('sukses', 'Konfigurasi Internship Course berhasil disimpan (Status: '.($aktif ? 'Aktif' : 'Nonaktif').').');
     }
 
+    public function toggleAktif(Request $request): RedirectResponse
+    {
+        $cfg = $this->icService->pengaturan();
+        $aktifBaru = ! $cfg['aktif'];
+
+        Pengaturan::updateOrCreate(
+            ['kunci' => InternshipCourseService::KUNCI_PENGATURAN],
+            [
+                'nilai' => [
+                    'aktif' => $aktifBaru,
+                    'instruktur_btq_ids' => $cfg['instruktur_btq_ids'],
+                    'instruktur_pedoman_ids' => $cfg['instruktur_pedoman_ids'],
+                    'materi_sindikat_ids' => $cfg['materi_sindikat_ids'],
+                    'catatan' => $cfg['catatan'],
+                ],
+                'updated_by' => $request->user()->id,
+            ]
+        );
+
+        $this->audit->catat(
+            $request,
+            $aktifBaru ? 'Mengaktifkan fitur Internship Course' : 'Menonaktifkan fitur Internship Course',
+            'Status: '.($aktifBaru ? 'Aktif' : 'Nonaktif')
+        );
+
+        $pesan = $aktifBaru
+            ? 'Fitur Internship Course berhasil DIAKTIFKAN untuk kader lulus LK II & LK III.'
+            : 'Fitur Internship Course berhasil DINONAKTIFKAN. Menu disembunyikan bagi kader yang belum mendaftar (peserta yang sudah terdaftar tetap dapat memantau progresnya).';
+
+        return back()->with('sukses', $pesan);
+    }
+
     // --- KELOLA BAB (AUTO-SHIFT URUTAN) ---
 
     public function storeBab(Request $request): RedirectResponse
@@ -531,11 +563,13 @@ class InternshipCourseController extends Controller
         $user = $request->user()->loadMissing('kader.sertifikat');
         $kader = $user->kader;
 
-        if (! $this->icService->aktif()) {
+        $sudahDaftar = $this->icService->kaderSudahMendaftar($kader);
+
+        if (! $sudahDaftar && ! $this->icService->aktif()) {
             abort(403, 'Fitur Internship Course saat ini sedang dinonaktifkan oleh Admin BPL.');
         }
 
-        if (! $this->icService->kaderMemenuhiSyarat($kader)) {
+        if (! $sudahDaftar && ! $this->icService->kaderMemenuhiSyarat($kader)) {
             abort(403, 'Internship Course khusus bagi kader yang telah lulus LK II atau LK III.');
         }
 

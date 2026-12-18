@@ -68,11 +68,26 @@ class InternshipCourseService
         return in_array('LK II', $dimiliki, true) || in_array('LK III', $dimiliki, true);
     }
 
-    public function menuAktifUntukKader(User $user): bool
+    public function kaderSudahMendaftar(?Kader $kader): bool
     {
-        if (! Schema::hasTable('ic_pendaftaran')) {
+        if (! $kader || ! Schema::hasTable('ic_pendaftaran')) {
             return false;
         }
+
+        return IcPendaftaran::where('kader_id', $kader->id)->exists();
+    }
+
+    public function menuAktifUntukKader(User $user): bool
+    {
+        if (! Schema::hasTable('ic_pendaftaran') || ! $user->kader) {
+            return false;
+        }
+
+        // Kader yang sudah pernah mendaftar tetap bisa mengakses progresnya meski fitur dinonaktifkan BPL
+        if ($this->kaderSudahMendaftar($user->kader)) {
+            return true;
+        }
+
         if (! $this->aktif()) {
             return false;
         }

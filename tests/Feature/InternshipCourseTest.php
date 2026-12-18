@@ -254,14 +254,17 @@ class InternshipCourseTest extends TestCase
         $this->actingAs($uLk1)->get('/beranda')->assertOk()->assertDontSee('Internship Course');
         $this->actingAs($uLk1)->get('/internship-course')->assertForbidden();
 
-        // Kader lulus LK II melihat menu & halaman pendaftaran
+        // Kader lulus LK II melihat menu & halaman pendaftaran (teks dropdown bersih: "-- Pilih Materi --" tanpa "(5 Materi Wajib)")
         $this->flushSession();
         $this->actingAs($uLk2)->get('/beranda')->assertOk()->assertSee('Internship Course');
         $this->actingAs($uLk2)->get('/internship-course')
             ->assertOk()
             ->assertSee('Fajar Ramadhan')
             ->assertSee('Yoga Prasetyo')
-            ->assertSee('Intan Permata');
+            ->assertSee('Intan Permata')
+            ->assertSee('-- Pilih Materi --')
+            ->assertDontSee('NDP, SPI &amp; SPHMI, Konstitusi HMI')
+            ->assertDontSee("m.nama + ' (' + m.kategori + ')'");
 
         // Validasi penolakan jika memilih instruktur BTQ yang tidak diizinkan BPL atau instruktur sindikat bukan pemegang spesialisasi
         $this->actingAs($uLk2)->post('/internship-course/daftar', [
@@ -343,6 +346,40 @@ class InternshipCourseTest extends TestCase
             ->assertSee('100%')
             ->assertSee('Status Akhir: Lulus')
             ->assertSee('Bacaan makhraj, sifat, tajwid, nahwu, dan shorof sangat baik.');
+
+        // 8. Uji Nonaktifkan fitur 1-klik: kader LK II yang BELUM daftar kehilangan menu & diblokir 403,
+        //    sedangkan kader yang SUDAH pernah mendaftar ($uLk2) TETAP melihat menu & bisa mengakses progresnya!
+        $kLk2Belum = $this->buatKader($kom, ['nama' => 'Dimas Belum Daftar']);
+        Sertifikat::create(['kader_id' => $kLk2Belum->id, 'jenjang' => 'LK I', 'pelaksana' => 'Kom. Satu', 'tahun' => 2023, 'status' => 'sertifikat']);
+        Sertifikat::create(['kader_id' => $kLk2Belum->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2025, 'status' => 'sertifikat']);
+        $uLk2Belum = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kLk2Belum->id, 'nama' => 'Dimas Belum Daftar']);
+
+        $this->flushSession();
+        $this->actingAs($bpl)->post('/bpl/internship-course/toggle')->assertRedirect();
+
+        // Kader LK II yang BELUM mendaftar: tersembunyi di sidebar & 403
+        $this->flushSession();
+        $this->actingAs($uLk2Belum)->get('/beranda')->assertOk()->assertDontSee('Internship Course');
+        $this->actingAs($uLk2Belum)->get('/internship-course')->assertForbidden();
+        $this->actingAs($uLk2Belum)->post('/internship-course/daftar', [
+            'btq_instruktur_id' => $insFajar->id,
+            'pedoman_instruktur_id' => $insYoga->id,
+            'sindikat_materi_id' => $mTps->id,
+        ])->assertForbidden();
+
+        // Kader yang SUDAH pernah mendaftar: TETAP lihat menu di sidebar & tetap bisa buka /internship-course!
+        $this->flushSession();
+        $this->actingAs($uLk2)->get('/beranda')->assertOk()->assertSee('Internship Course');
+        $this->actingAs($uLk2)->get('/internship-course')
+            ->assertOk()
+            ->assertSee('100%')
+            ->assertSee('Status Akhir: Lulus');
+
+        // Aktifkan kembali via toggle 1-klik
+        $this->flushSession();
+        $this->actingAs($bpl)->post('/bpl/internship-course/toggle')->assertRedirect();
+        $this->flushSession();
+        $this->actingAs($uLk2Belum)->get('/beranda')->assertOk()->assertSee('Internship Course');
 
         $this->actingAs($bpl)->get('/bpl/internship-course?tab=peserta')
             ->assertOk()

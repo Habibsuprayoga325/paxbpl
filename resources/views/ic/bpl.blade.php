@@ -16,9 +16,21 @@
                 <h1 class="text-xl font-bold text-ink-950 tracking-tight">Internship Course (Persiapan Senior Course)</h1>
                 <p class="text-sm text-ink-600 mt-0.5">Kelola status fitur, daftar instruktur BTQ &amp; Pedoman Perkaderan, opsi materi Sindikat Pilihan, kurikulum indikator bertingkat, dan progres peserta.</p>
             </div>
-            <span class="px-3 py-1.5 rounded-md border text-xs font-semibold w-fit {{ $pengaturan['aktif'] ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : 'bg-danger-50 border-danger-200 text-danger-700' }}">
-                Status Fitur: {{ $pengaturan['aktif'] ? 'Aktif di Dashboard Kader' : 'Nonaktif' }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <span class="px-3 py-1.5 rounded-md border text-xs font-semibold {{ $pengaturan['aktif'] ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : 'bg-danger-50 border-danger-200 text-danger-700' }}">
+                    Status Fitur: {{ $pengaturan['aktif'] ? 'Aktif di Dashboard Kader' : 'Nonaktif' }}
+                </span>
+                <form method="POST" action="{{ route('ic.bpl.toggle') }}"
+                      data-konfirmasi="{{ $pengaturan['aktif'] ? 'Nonaktifkan fitur Internship Course sekarang? Menu akan disembunyikan bagi kader yang belum mendaftar, sementara kader yang sudah terdaftar tetap bisa memantau progresnya.' : 'Aktifkan kembali fitur Internship Course di dashboard kader (khusus lulus LK II & LK III)?' }}"
+                      data-konfirmasi-judul="{{ $pengaturan['aktif'] ? 'Nonaktifkan Internship Course' : 'Aktifkan Internship Course' }}"
+                      data-konfirmasi-tombol="{{ $pengaturan['aktif'] ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan' }}"
+                      data-konfirmasi-jenis="{{ $pengaturan['aktif'] ? 'bahaya' : 'utama' }}">
+                    @csrf
+                    <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer {{ $pengaturan['aktif'] ? 'border border-danger-200 bg-white text-danger-700 hover:bg-danger-50' : 'bg-hmi-700 hover:bg-hmi-800 text-white' }}">
+                        {{ $pengaturan['aktif'] ? 'Nonaktifkan Fitur' : 'Aktifkan Fitur' }}
+                    </button>
+                </form>
+            </div>
         </div>
 
         {{-- Ringkasan KPI --}}
