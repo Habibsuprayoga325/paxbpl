@@ -1,10 +1,16 @@
 @php
     $layout = is_array($konten['layout'] ?? null) ? $konten['layout'] : [];
-    $fontSize = (int) ($layout['font_size'] ?? 11);
-    $lineHeight = (float) ($layout['line_height'] ?? 1.5);
-    $fontStack = ($layout['font_family'] ?? 'serif') === 'sans'
-        ? 'DejaVu Sans, sans-serif'
-        : 'DejaVu Serif, Georgia, serif';
+    $fontSize = max(8, min(16, (int) ($layout['font_size'] ?? 11)));
+    $lineHeight = max(1.0, min(2.2, (float) ($layout['line_height'] ?? 1.5)));
+    $mTop = max(8, min(40, (int) ($layout['margin_top'] ?? 18)));
+    $mRight = max(8, min(40, (int) ($layout['margin_right'] ?? 20)));
+    $mBottom = max(8, min(40, (int) ($layout['margin_bottom'] ?? 18)));
+    $mLeft = max(8, min(40, (int) ($layout['margin_left'] ?? 20)));
+    $fontStack = match ($layout['font_family'] ?? 'serif') {
+        'sans', 'arial', 'calibri' => 'DejaVu Sans, sans-serif',
+        'mono' => 'DejaVu Sans Mono, monospace',
+        default => 'DejaVu Serif, Georgia, serif',
+    };
     $bodyHtml = (string) ($konten['body_html'] ?? '');
     $lampiranHtml = trim((string) ($konten['lampiran_html'] ?? ''));
 @endphp
@@ -13,7 +19,7 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 18mm 20mm 18mm 20mm; }
+        @page { margin: {{ $mTop }}mm {{ $mRight }}mm {{ $mBottom }}mm {{ $mLeft }}mm; }
         body {
             font-family: {{ $fontStack }};
             font-size: {{ $fontSize }}px;
@@ -46,8 +52,15 @@
             padding-bottom: 3px;
             margin: 12px 0 6px;
         }
+        .ws-rich blockquote, .ws-rich .ws-callout {
+            border-left: 3px solid #0F6A36;
+            background: #F4F9F5;
+            padding: 8px 12px;
+            margin: 8px 0;
+        }
         .ws-rich ul, .ws-rich ol { margin: 4px 0 8px 20px; padding: 0; }
         .ws-rich li { margin-bottom: 3px; }
+        .ws-rich img { max-width: 100%; height: auto; }
         .ws-rich table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
         .ws-rich table.ws-diktum td, .ws-rich table.ws-meta td {
             border: none;
@@ -70,26 +83,11 @@
             font-weight: bold;
         }
 
-        .salam { font-style: italic; font-weight: bold; margin: 14px 0 10px; }
-        table.tgl-box { width: 255px; margin-left: auto; border-collapse: collapse; font-size: {{ max(10, $fontSize - 0.5) }}px; margin-bottom: 12px; }
-        table.tgl-box td { padding: 1px 3px; vertical-align: top; }
-        .tgl-garis { border-bottom: 1px solid #141A17; padding-bottom: 2px; }
-
-        .pengurus-ttd { text-align: center; font-weight: bold; font-size: 10.5px; margin-bottom: 6px; }
-        .ttd-wrap { position: relative; width: 100%; margin-top: 6px; }
-        .stempel-tengah { position: absolute; left: 50%; top: 2px; margin-left: -{{ (int) round(($hf['stempel_width'] ?? 96) / 2) }}px; width: {{ $hf['stempel_width'] ?? 96 }}px; opacity: 0.85; }
-        table.ttd-grid { width: 100%; border-collapse: collapse; }
-        table.ttd-grid td { width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px; }
-        .ttd-img-box { height: {{ ($hf['ttd_height'] ?? 62) + 4 }}px; text-align: center; }
-        .ttd-img-box img { max-height: {{ $hf['ttd_height'] ?? 62 }}px; max-width: 165px; }
-        .ttd-nama { font-weight: bold; text-decoration: underline; font-size: 10.5px; }
-        .ttd-jabatan { font-size: 10px; font-weight: bold; }
-
         .page-break, .ws-rich hr.ws-page-break { page-break-before: always; border: 0; height: 0; margin: 0; }
     </style>
 </head>
 <body>
-    {{-- HEADER TERKUNCI --}}
+    {{-- HEADER TERKUNCI (KOP SURAT & BISMILLAH) --}}
     @if(! empty($hf['tampilkan_kop']))
         <div class="kop">
             <table>
@@ -121,64 +119,10 @@
         </div>
     @endif
 
-    {{-- ISI DOKUMEN DARI EDITOR ALA WORD (SUDAH DISANITASI) --}}
+    {{-- ISI & FOOTER BEBAS DARI KANVAS WORD (TERMASUK TANGGAL, STEMPEL, & TTD) --}}
     <div class="ws-rich">{!! $bodyHtml !!}</div>
 
-    {{-- FOOTER TERKUNCI (PENGESAHAN, STEMPEL, & TANDA TANGAN) --}}
-    <div class="salam">{{ $hf['salam_penutup'] ?? 'Billahittaufiq wal hidayah' }}</div>
-
-    <table class="tgl-box">
-        <tr>
-            <td style="width: 92px;">Ditetapkan di</td>
-            <td style="width: 10px;">:</td>
-            <td>{{ $konten['tempat_tetap'] ?? $hf['tempat_default'] ?? 'Bekasi' }}</td>
-        </tr>
-        <tr>
-            <td>Pada Tanggal</td>
-            <td>:</td>
-            <td class="tgl-garis">{{ $konten['tanggal_hijriah'] ?? '1448 H' }}</td>
-        </tr>
-        <tr>
-            <td></td>
-            <td></td>
-            <td>{{ $konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M' }}</td>
-        </tr>
-    </table>
-
-    <div class="pengurus-ttd">
-        PENGURUS<br>
-        {{ $hf['penandatangan_instansi'] ?? 'BADAN PENGELOLA LATIHAN HMI CABANG (P) KABUPATEN BEKASI' }}
-    </div>
-
-    <div class="ttd-wrap">
-        @if(! empty($hf['stempel_base64']))
-            <img src="{{ $hf['stempel_base64'] }}" class="stempel-tengah" alt="Stempel">
-        @endif
-        <table class="ttd-grid">
-            <tr>
-                <td>
-                    <div class="ttd-img-box">
-                        @if(! empty($hf['ttd_ketua_base64']))
-                            <img src="{{ $hf['ttd_ketua_base64'] }}" alt="TTD Ketua Umum">
-                        @endif
-                    </div>
-                    <div class="ttd-nama">{{ $hf['ketua_nama'] ?? 'KETUA UMUM' }}</div>
-                    <div class="ttd-jabatan">{{ $hf['ketua_jabatan'] ?? 'KETUA UMUM' }}</div>
-                </td>
-                <td>
-                    <div class="ttd-img-box">
-                        @if(! empty($hf['ttd_sekretaris_base64']))
-                            <img src="{{ $hf['ttd_sekretaris_base64'] }}" alt="TTD Sekretaris Umum">
-                        @endif
-                    </div>
-                    <div class="ttd-nama">{{ $hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM' }}</div>
-                    <div class="ttd-jabatan">{{ $hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM' }}</div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- HALAMAN 2: LAMPIRAN DARI EDITOR WORD (BILA ADA) --}}
+    {{-- HALAMAN 2: LAMPIRAN DARI KANVAS WORD (BILA ADA) --}}
     @if($lampiranHtml !== '')
         <div class="page-break"></div>
 

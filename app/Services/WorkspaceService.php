@@ -403,7 +403,7 @@ class WorkspaceService
     }
 
     /**
-     * Render PDF A4 identik dengan pratinjau live Workspace (dengan Header & Footer terkunci).
+     * Render PDF A4 identik dengan pratinjau live Workspace (Header terkunci, isi & Footer bebas dari kanvas Word).
      *
      * @param  array<string, mixed>  $konten
      */
@@ -411,8 +411,8 @@ class WorkspaceService
     {
         $hf = $this->headerFooter();
         $konten = $this->pastikanHtmlTerisi($jenis, $konten);
-        $konten['body_html'] = $this->sanitasiHtml((string) ($konten['body_html'] ?? ''));
-        $konten['lampiran_html'] = $this->sanitasiHtml((string) ($konten['lampiran_html'] ?? ''));
+        $konten['body_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['body_html'] ?? '')));
+        $konten['lampiran_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['lampiran_html'] ?? '')));
 
         return Pdf::loadView('pdf.workspace-dokumen', [
             'jenis' => $jenis,
@@ -533,13 +533,24 @@ class WorkspaceService
      */
     public function pastikanHtmlTerisi(string $jenis, array $konten, bool $paksaBangunUlang = false): array
     {
+        $layoutDefault = [
+            'font_size' => 11,
+            'line_height' => 1.5,
+            'font_family' => 'serif',
+            'margin_top' => 18,
+            'margin_right' => 20,
+            'margin_bottom' => 18,
+            'margin_left' => 20,
+        ];
+
         if (! $paksaBangunUlang && ! empty($konten['body_html'])) {
+            // Migrasi halus untuk dokumen lama (tersimpan sebelum Footer dibuka dari kunci)
+            if (empty($konten['footer_di_kanvas']) && stripos((string) $konten['body_html'], 'Ditetapkan di') === false) {
+                $konten['body_html'] = rtrim((string) $konten['body_html'])."\n".$this->buatFooterEditableHtml($konten);
+            }
+            $konten['footer_di_kanvas'] = true;
             $konten['lampiran_html'] = (string) ($konten['lampiran_html'] ?? '');
-            $konten['layout'] = array_merge([
-                'font_size' => 11,
-                'line_height' => 1.5,
-                'font_family' => 'serif',
-            ], is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
+            $konten['layout'] = array_merge($layoutDefault, is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
 
             return $konten;
         }
@@ -547,13 +558,65 @@ class WorkspaceService
         $built = $this->bangunHtmlDariStruktur($jenis, $konten);
         $konten['body_html'] = $built['body_html'];
         $konten['lampiran_html'] = $built['lampiran_html'];
-        $konten['layout'] = array_merge([
-            'font_size' => 11,
-            'line_height' => 1.5,
-            'font_family' => 'serif',
-        ], is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
+        $konten['footer_di_kanvas'] = true;
+        $konten['layout'] = array_merge($layoutDefault, is_array($konten['layout'] ?? null) ? $konten['layout'] : []);
 
         return $konten;
+    }
+
+    /**
+     * Bangun blok Footer & Tanda Tangan yang bebas diedit langsung di kanvas Word (tidak lagi dikunci).
+     *
+     * @param  array<string, mixed>  $konten
+     */
+    public function buatFooterEditableHtml(array $konten = []): string
+    {
+        $hf = $this->headerFooter();
+        $esc = fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $salam = $esc((string) ($hf['salam_penutup'] ?? 'Billahittaufiq wal hidayah'));
+        $tempat = $esc((string) ($konten['tempat_tetap'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
+        $hijriah = $esc((string) ($konten['tanggal_hijriah'] ?? '1448 H'));
+        $masehi = $esc((string) ($konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M'));
+        $instansi = $esc((string) ($hf['penandatangan_instansi'] ?? 'BADAN PENGELOLA LATIHAN HIMPUNAN MAHASISWA ISLAM CABANG (P) KABUPATEN BEKASI'));
+        $ketuaNama = $esc((string) ($hf['ketua_nama'] ?? 'KETUA UMUM'));
+        $ketuaJab = $esc((string) ($hf['ketua_jabatan'] ?? 'KETUA UMUM'));
+        $sekNama = $esc((string) ($hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM'));
+        $sekJab = $esc((string) ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM'));
+
+        $ttdHeight = (int) ($hf['ttd_height'] ?? 62);
+        $stempelWidth = (int) ($hf['stempel_width'] ?? 96);
+
+        $imgTtdKetua = ! empty($hf['ttd_ketua_berkas_id'])
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            : '<br><br><br>';
+        $imgTtdSek = ! empty($hf['ttd_sekretaris_berkas_id'])
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            : '<br><br><br>';
+        $imgStempel = ! empty($hf['stempel_berkas_id'])
+            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="width: '.$stempelWidth.'px; opacity: 0.85; display: block; margin: 0 auto;">'
+            : '';
+
+        return <<<HTML
+<p style="font-style: italic; font-weight: bold; margin: 16px 0 10px;">{$salam}</p>
+<table class="ws-meta" style="width: 270px; margin-left: auto; border-collapse: collapse; margin-bottom: 12px;">
+<tbody>
+<tr><td style="width: 96px;">Ditetapkan di</td><td style="width: 12px;">:</td><td>{$tempat}</td></tr>
+<tr><td>Pada Tanggal</td><td>:</td><td style="border-bottom: 1px solid #141A17; padding-bottom: 2px;">{$hijriah}</td></tr>
+<tr><td></td><td></td><td style="padding-top: 2px;">{$masehi}</td></tr>
+</tbody>
+</table>
+<p style="text-align: center; font-weight: bold; margin: 6px 0 8px;">PENGURUS<br>{$instansi}</p>
+<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 4px;">
+<tbody>
+<tr>
+<td style="width: 40%; text-align: center; vertical-align: bottom;">{$imgTtdKetua}<p style="font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$ketuaNama}</p><p style="font-weight: bold; text-align: center; margin: 0;">{$ketuaJab}</p></td>
+<td style="width: 20%; text-align: center; vertical-align: middle;">{$imgStempel}</td>
+<td style="width: 40%; text-align: center; vertical-align: bottom;">{$imgTtdSek}<p style="font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$sekNama}</p><p style="font-weight: bold; text-align: center; margin: 0;">{$sekJab}</p></td>
+</tr>
+</tbody>
+</table>
+HTML;
     }
 
     /**
@@ -599,6 +662,8 @@ class WorkspaceService
 </tbody>
 </table>
 HTML;
+
+            $body .= "\n".$this->buatFooterEditableHtml($konten);
 
             $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
             $lampJudul = $esc((string) ($konten['lampiran_judul'] ?? 'Daftar Lampiran:'));
@@ -648,6 +713,8 @@ HTML;
 <p style="text-align: justify; margin: 8px 0;">{$isi}</p>
 <p style="text-align: justify; margin: 8px 0;">{$penutup}</p>
 HTML;
+
+            $body .= "\n".$this->buatFooterEditableHtml($konten);
 
             return ['body_html' => $body, 'lampiran_html' => ''];
         }
@@ -707,6 +774,8 @@ HTML;
 {$extraSections}
 HTML;
 
+        $body .= "\n".$this->buatFooterEditableHtml($konten);
+
         $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
         $lampJudul = $esc((string) ($konten['lampiran_judul'] ?? 'Daftar Kehadiran & Catatan Peserta:'));
         $trHtml = '';
@@ -743,13 +812,15 @@ HTML;
             'p', 'br', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
             'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
             'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
-            'blockquote', 'hr', 'sub', 'sup',
+            'blockquote', 'hr', 'sub', 'sup', 'img', 'font',
         ];
         $allowedCssProps = [
-            'text-align', 'font-weight', 'font-style', 'text-decoration',
-            'width', 'padding', 'margin', 'letter-spacing', 'font-size',
-            'border', 'border-bottom', 'border-collapse', 'text-indent',
-            'vertical-align', 'line-height', 'background', 'background-color', 'color',
+            'text-align', 'font-weight', 'font-style', 'text-decoration', 'font-family',
+            'width', 'max-width', 'height', 'max-height', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+            'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
+            'letter-spacing', 'font-size', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
+            'border-collapse', 'border-radius', 'text-indent', 'vertical-align', 'line-height',
+            'background', 'background-color', 'color', 'display', 'opacity', 'list-style-type',
         ];
 
         $prevErrors = libxml_use_internal_errors(true);
@@ -782,14 +853,31 @@ HTML;
                         continue;
                     }
 
+                    // Untuk tag <img>, hanya izinkan aset internal /workspace/aset/{id} atau data:image aman
+                    if ($tag === 'img') {
+                        $src = trim((string) $child->getAttribute('src'));
+                        $srcAman = preg_match('#^/workspace/aset/\d+$#', $src) === 1
+                            || preg_match('#^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$#', $src) === 1;
+                        if (! $srcAman) {
+                            $node->removeChild($child);
+                            continue;
+                        }
+                    }
+
                     // Filter atribut hanya ke whitelist aman
                     $attrsToRemove = [];
                     foreach ($child->attributes as $attr) {
                         $attrName = strtolower($attr->name);
+                        if ($tag === 'img' && in_array($attrName, ['src', 'alt'], true)) {
+                            continue;
+                        }
+                        if ($tag === 'font' && in_array($attrName, ['face', 'color', 'size'], true)) {
+                            continue;
+                        }
                         if ($attrName === 'class') {
                             $safeClasses = array_filter(
                                 preg_split('/\s+/', trim($attr->value)) ?: [],
-                                fn ($c) => in_array($c, ['ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break'], true)
+                                fn ($c) => in_array($c, ['ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break', 'ws-callout'], true)
                             );
                             if ($safeClasses === []) {
                                 $attrsToRemove[] = $attr->name;
@@ -853,6 +941,26 @@ HTML;
         }
 
         return trim($out);
+    }
+
+    /**
+     * Ubah src="/workspace/aset/{id}" menjadi data URI base64 agar DomPDF merender gambar secara luring dan cepat.
+     */
+    public function konversiAsetKeBase64UntukPdf(string $html): string
+    {
+        if ($html === '' || ! str_contains($html, '/workspace/aset/')) {
+            return $html;
+        }
+
+        return (string) preg_replace_callback(
+            '#src=["\']/workspace/aset/(\d+)["\']#i',
+            function (array $m): string {
+                $dataUri = $this->gambarKeDataUri((int) $m[1]);
+
+                return $dataUri ? 'src="'.$dataUri.'"' : 'src=""';
+            },
+            $html
+        );
     }
 
     /**

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Workspace — Header &amp; Footer Terkunci</title>
+    <title>Workspace — Header Terkunci &amp; Preset Footer</title>
     <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -212,7 +212,7 @@
                     <button type="button" class="ws-menu-btn" @click="modalPanduan = true; menuAktif = ''">Panduan</button>
 
                     <span class="hidden lg:inline-block px-2 py-0.5 rounded text-[11px] font-semibold" style="background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.88);">
-                        Pengaturan Header &amp; Footer Terkunci &middot; Sinkron Kop Surat
+                        Header Terkunci &amp; Preset Footer &middot; Sinkron Kop Surat
                     </span>
                 </div>
 
@@ -230,7 +230,7 @@
                     <button type="button" @click="simpanManual()"
                             class="px-3.5 py-1.5 rounded-md text-xs font-bold cursor-pointer"
                             style="background: #FFFFFF; color: #0B3B21;">
-                        Simpan &amp; Kunci
+                        Simpan Pengaturan
                     </button>
                 </div>
             </div>
@@ -277,7 +277,7 @@
             {{-- PANE 1 (KIRI): OUTLINE HEADER & FOOTER TERKUNCI --}}
             <aside class="ws-outline" :class="{ collapsed: sidebarLipat }">
                 <div class="ws-outline-scroll" x-show="! sidebarLipat">
-                    <div class="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-2 mb-2">Bagian Terkunci</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-ink-500 px-2 mb-2">Header &amp; Preset Footer</div>
 
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'kop' }" @click="bagianAktif = 'kop'; scrollKe('hf-kop')">
                         <span>1. KOP SURAT</span>
@@ -378,13 +378,13 @@
                     {{-- AREA ISI DOKUMEN (VISUAL PLACEHOLDER) --}}
                     <div class="ws-mid-placeholder">
                         <div class="font-bold text-ink-800">Area Isi Dokumen (SK MoT / SK Screener / Surat Mandat / Berita Acara)</div>
-                        <div class="text-[11px] mt-0.5">Bagian tengah ini diisi langsung pada editor masing-masing dokumen, sementara Header di atas dan Footer di bawah tetap terkunci.</div>
+                        <div class="text-[11px] mt-0.5">Hanya <strong>Header (Kop &amp; Bismillah)</strong> di atas yang dikunci. Isi dokumen dan <strong>Footer (Stempel &amp; TTD)</strong> di bawah bersifat preset bawaan yang bebas diedit ulang pada kanvas Word.</div>
                     </div>
 
                     {{-- BAGIAN 3: SALAM PENUTUP, TEMPAT DEFAULT, & INSTANSI PENANDATANGAN --}}
                     <div id="hf-salam" @click="bagianAktif = 'salam'">
                         <div class="text-[10px] font-bold uppercase tracking-wider text-hmi-800 mb-2" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                            Footer &mdash; Pengesahan, Stempel, &amp; TTD Pengurus (Klik Langsung untuk Mengubah)
+                            Preset Footer &mdash; Pengesahan, Stempel, &amp; TTD (Bebas Diedit Ulang di Kanvas Editor)
                         </div>
 
                         <div class="mb-2">

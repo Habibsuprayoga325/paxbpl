@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agenda;
+use App\Models\Berkas;
 use App\Models\PengajuanLk1;
 use App\Models\SkLk1;
 use App\Models\SuratMandat;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Fitur Workspace Dokumen Resmi (terinspirasi SIMBA):
@@ -194,6 +196,39 @@ class WorkspaceController extends Controller
             ->with('sukses', 'Header & Footer Terkunci Workspace berhasil disimpan dan otomatis tersinkron dengan Kop Surat.');
     }
 
+    /**
+     * Unggah gambar (TTD, stempel, logo, foto) langsung ke kanvas Word (KHUSUS Super Admin).
+     */
+    public function unggahGambar(Request $request): JsonResponse
+    {
+        $maxKb = (int) config('pabpl.foto_max_kb', 5120);
+        $request->validate([
+            'gambar' => ['required', 'file', "max:{$maxKb}"],
+        ]);
+
+        $berkas = $this->berkasService->simpanGambar($request->file('gambar'), $request->user(), 'gambar');
+        $this->audit->catat($request, 'Mengunggah aset gambar kanvas Workspace', $berkas->nama_asli);
+
+        return response()->json([
+            'ok' => true,
+            'id' => $berkas->id,
+            'url' => '/workspace/aset/'.$berkas->id,
+            'nama' => $berkas->nama_asli,
+        ]);
+    }
+
+    /**
+     * Sajikan gambar aset Workspace untuk pratinjau terautentikasi (Super Admin, Admin PA, Admin BPL).
+     */
+    public function aset(Berkas $berkas): StreamedResponse
+    {
+        if (! str_starts_with((string) $berkas->mime, 'image/')) {
+            abort(404);
+        }
+
+        return $this->berkasService->responStream($berkas, false);
+    }
+
     // =========================================================================
     // 2. EDITOR SPLIT-PANE WORKSPACE (SUPER ADMIN + ADMIN PA / BPL SESUAI WEWENANG)
     // =========================================================================
@@ -221,10 +256,13 @@ class WorkspaceController extends Controller
 
         $daftarSumber = $this->daftarSumberUntukJenis($peran, $jenis);
         $urlKembali = $this->urlKembali($peran, $sumberTipe);
+        $bolehEditKanvas = $peran === User::ROLE_SUPER_ADMIN;
+        $footerPresetHtml = $this->workspace->buatFooterEditableHtml($konten);
 
         return view('workspace.editor', compact(
             'jenis',
             'peran',
+            'bolehEditKanvas',
             'sumberTipe',
             'sumberId',
             'hf',
@@ -232,7 +270,8 @@ class WorkspaceController extends Controller
             'judulDok',
             'record',
             'daftarSumber',
-            'urlKembali'
+            'urlKembali',
+            'footerPresetHtml'
         ));
     }
 
@@ -251,7 +290,7 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
         $judul = trim((string) $request->input('judul_workspace', WorkspaceDokumen::labelJenis($jenis)));
 
         WorkspaceDokumen::updateOrCreate(
@@ -305,7 +344,7 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
         $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.pdf';
@@ -333,7 +372,7 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
         $csv = $this->workspace->buatCsv($jenis, $konten);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.csv';
@@ -412,7 +451,7 @@ class WorkspaceController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function ekstrakKontenDariRequest(Request $request, string $jenis): array
+    private function ekstrakKontenDariRequest(Request $request, string $jenis, string $peran = User::ROLE_SUPER_ADMIN): array
     {
         $val = $request->validate([
             'konten_json' => ['required', 'string', 'max:250000'],
@@ -436,9 +475,9 @@ class WorkspaceController extends Controller
                     }
                     if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
                         $nama = trim((string) ($row['nama'] ?? ''));
-                        $peran = trim((string) ($row['peran'] ?? ''));
-                        if ($nama !== '' || $peran !== '') {
-                            $bersih[] = ['nama' => mb_substr($nama, 0, 180), 'peran' => mb_substr($peran, 0, 120)];
+                        $peranRow = trim((string) ($row['peran'] ?? ''));
+                        if ($nama !== '' || $peranRow !== '') {
+                            $bersih[] = ['nama' => mb_substr($nama, 0, 180), 'peran' => mb_substr($peranRow, 0, 120)];
                         }
                     } else {
                         $nama = trim((string) ($row['nama'] ?? ''));
@@ -458,21 +497,32 @@ class WorkspaceController extends Controller
             }
         }
 
-        // Pengaturan tata letak halaman Word (ukuran huruf, spasi baris, jenis font)
-        $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
-        $fontSize = max(9, min(14, (int) ($rawLayout['font_size'] ?? 11)));
-        $lineHeight = max(1.2, min(2.0, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
-        $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
-        $fontFamily = in_array($rawFont, ['serif', 'sans'], true) ? $rawFont : 'serif';
-        $hasil['layout'] = [
-            'font_size' => $fontSize,
-            'line_height' => $lineHeight,
-            'font_family' => $fontFamily,
-        ];
+        // Pengaturan tata letak kanvas & margin kertas A4 (HANYA Super Admin yang boleh mengubah layout/margin;
+        // peran lain otomatis mengikuti layout master milik Super Admin!)
+        if ($peran === User::ROLE_SUPER_ADMIN) {
+            $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
+            $fontSize = max(8, min(16, (int) ($rawLayout['font_size'] ?? 11)));
+            $lineHeight = max(1.0, min(2.2, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
+            $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
+            $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'mono'], true) ? $rawFont : 'serif';
+            $hasil['layout'] = [
+                'font_size' => $fontSize,
+                'line_height' => $lineHeight,
+                'font_family' => $fontFamily,
+                'margin_top' => max(8, min(40, (int) ($rawLayout['margin_top'] ?? 18))),
+                'margin_right' => max(8, min(40, (int) ($rawLayout['margin_right'] ?? 20))),
+                'margin_bottom' => max(8, min(40, (int) ($rawLayout['margin_bottom'] ?? 18))),
+                'margin_left' => max(8, min(40, (int) ($rawLayout['margin_left'] ?? 20))),
+            ];
+        } else {
+            $master = $this->workspace->pastikanHtmlTerisi($jenis, $this->workspace->templateUntukJenis($jenis));
+            $hasil['layout'] = $master['layout'];
+        }
 
         // Konten rich HTML dari editor ala MS Word (disanitasi ketat anti-XSS)
         if (array_key_exists('body_html', $decoded)) {
             $hasil['body_html'] = $this->workspace->sanitasiHtml((string) $decoded['body_html']);
+            $hasil['footer_di_kanvas'] = true;
         }
         if (array_key_exists('lampiran_html', $decoded)) {
             $hasil['lampiran_html'] = $this->workspace->sanitasiHtml((string) $decoded['lampiran_html']);

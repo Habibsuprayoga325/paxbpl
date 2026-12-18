@@ -133,10 +133,15 @@ class WorkspaceTest extends TestCase
         foreach (WorkspaceDokumen::SEMUA_JENIS as $jenis) {
             $this->actingAs($sa)->get("/workspace/editor/{$jenis}")
                 ->assertOk()
-                ->assertSee('contenteditable="true"', false)
+                ->assertSee(':contenteditable="!modeSusun"', false)
                 ->assertSee('Auto Save')
                 ->assertSee('Replace Text')
                 ->assertSee('Cari di preview...')
+                ->assertSee('Susun Blok (Drag &amp; Drop)', false)
+                ->assertSee('Margin Kertas A4 (mm)')
+                ->assertSee('+ Gambar')
+                ->assertSee('+ Blok TTD')
+                ->assertDontSee('Footer, Stempel, &amp; TTD Pengurus (Terkunci)', false)
                 ->assertDontSee('IDENTITAS &amp; NOMOR DOKUMEN', false);
 
             $konten = app(WorkspaceService::class)->kontenBawaan($jenis);
@@ -315,10 +320,144 @@ class WorkspaceTest extends TestCase
         // 3. Berita Acara Agenda & LK I: PA dan BPL boleh buka & ekspor PDF/CSV; Kader 403!
         $this->actingAs($pa)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")
             ->assertOk()
-            ->assertSee('Rakor Persiapan LK I');
+            ->assertSee('Rakor Persiapan LK I')
+            ->assertSee('Mode Isi &amp; Tinjau', false)
+            ->assertDontSee('Susun Blok (Drag &amp; Drop)', false)
+            ->assertDontSee('Margin Kertas A4 (mm)');
         $this->actingAs($bpl)->get("/workspace/editor/berita_acara?sumber=pengajuan_lk1&id={$pengajuan->id}")
             ->assertOk()
-            ->assertSee('KOMISARIAT PELITA BANGSA');
+            ->assertSee('KOMISARIAT PELITA BANGSA')
+            ->assertSee('Mode Isi &amp; Tinjau', false)
+            ->assertDontSee('Susun Blok (Drag &amp; Drop)', false);
         $this->actingAs($uKader)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")->assertForbidden();
+    }
+
+    public function test_footer_bebas_upload_gambar_drag_drop_margin_dan_rbac_edit_kanvas(): void
+    {
+        Storage::fake('private_docs');
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $kaderUser = $this->buatUser(User::ROLE_KADER);
+
+        $kom = Komisariat::create(['nomor' => 2, 'nama' => 'KOMISARIAT AT-TAQWA', 'kampus' => 'STAI', 'aktif' => true]);
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_BERJALAN,
+            'tanggal_mulai' => now()->addDays(5),
+            'tanggal_selesai' => now()->addDays(7),
+            'tempat' => 'Bekasi',
+        ]);
+        $skMot = SkLk1::create([
+            'pengajuan_id' => $pengajuan->id,
+            'jenis' => 'mot',
+            'nomor' => '012/KPTS/A/I/1448',
+            'anggota' => ['koordinator_nama' => 'Fajar Ramadhan', 'anggota_nama' => ['Intan Permata']],
+        ]);
+
+        // 1. Default body_html sudah memuat Footer bebas diedit langsung di kanvas
+        $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
+        $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
+        $this->assertTrue((bool) ($muatanAwal['konten']['footer_di_kanvas'] ?? false));
+
+        // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar): KHUSUS Super Admin
+        $this->actingAs($pa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
+        $this->actingAs($bpl)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
+        $this->actingAs($kaderUser)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
+
+        // File palsu (teks menyamar sebagai PNG) harus ditolak Magic Bytes / validasi image
+        $palsu = UploadedFile::fake()->createWithContent('palsu.png', 'Bukan gambar PNG sungguhan');
+        $this->actingAs($sa)->postJson('/workspace/unggah-gambar', ['gambar' => $palsu])->assertUnprocessable();
+
+        // Super Admin unggah PNG valid -> 200 OK & dapat dilihat SA/PA/BPL lewat /workspace/aset/{id}
+        $up = $this->actingAs($sa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('bagan.png')])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+        $asetId = (int) $up->json('id');
+        $asetUrl = (string) $up->json('url');
+        $this->assertSame('/workspace/aset/'.$asetId, $asetUrl);
+
+        $this->actingAs($sa)->get($asetUrl)->assertOk();
+        $this->actingAs($pa)->get($asetUrl)->assertOk();
+        $this->actingAs($bpl)->get($asetUrl)->assertOk();
+        $this->actingAs($kaderUser)->get($asetUrl)->assertForbidden();
+
+        // 3. Super Admin simpan layout kustom (margin + font) + gambar aman + uji blokir <img src> eksternal
+        $resSaveSa = $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'judul_workspace' => 'Master Kustom Margin',
+            'konten_json' => json_encode([
+                'body_html' => '<p style="font-family: Arial;">Footer Bebas Kustom</p>'
+                    .'<img src="'.$asetUrl.'" alt="Bagan" style="width: 240px;">'
+                    .'<img src="https://evil.example/pixel.png" alt="Jahat">'
+                    .'<img src="javascript:alert(1)" alt="XSS">',
+                'lampiran_html' => '',
+                'layout' => [
+                    'font_family' => 'times',
+                    'font_size' => 12,
+                    'line_height' => 1.75,
+                    'margin_top' => 25,
+                    'margin_right' => 22,
+                    'margin_bottom' => 24,
+                    'margin_left' => 26,
+                ],
+            ]),
+        ])->assertOk();
+
+        $bodySa = (string) $resSaveSa->json('body_html');
+        $this->assertStringContainsString($asetUrl, $bodySa);
+        $this->assertStringNotContainsString('evil.example', $bodySa);
+        $this->assertStringNotContainsString('javascript:', $bodySa);
+
+        // Ekspor PDF A4 berhasil merender gambar /workspace/aset/{id} sebagai base64 luring & margin kustom
+        $pdfBytes = $this->actingAs($sa)->post('/workspace/editor/sk_mot/pdf', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode([
+                'body_html' => $bodySa,
+                'layout' => [
+                    'font_family' => 'times',
+                    'font_size' => 12,
+                    'line_height' => 1.75,
+                    'margin_top' => 25,
+                    'margin_right' => 22,
+                    'margin_bottom' => 24,
+                    'margin_left' => 26,
+                ],
+            ]),
+        ])->assertOk()->getContent();
+        $this->assertStringStartsWith('%PDF-', (string) $pdfBytes);
+
+        // 4. Anti-tampering layout RBAC: Admin BPL mencoba ubah margin/font -> backend memaksa pakai layout master Super Admin!
+        $this->actingAs($bpl)->postJson('/workspace/editor/sk_mot/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_LK1,
+            'sumber_id' => $skMot->id,
+            'judul_workspace' => 'SK MoT BPL',
+            'konten_json' => json_encode([
+                'body_html' => '<p>Isi SK MoT BPL</p>',
+                'layout' => [
+                    'font_family' => 'mono',
+                    'font_size' => 16,
+                    'line_height' => 2.0,
+                    'margin_top' => 8,
+                    'margin_right' => 8,
+                    'margin_bottom' => 8,
+                    'margin_left' => 8,
+                ],
+            ]),
+        ])->assertOk();
+
+        $savedBpl = WorkspaceDokumen::where('jenis', 'sk_mot')
+            ->where('sumber_tipe', WorkspaceDokumen::SUMBER_SK_LK1)
+            ->where('sumber_id', $skMot->id)
+            ->first();
+        $this->assertNotNull($savedBpl);
+        $this->assertSame('times', $savedBpl->konten['layout']['font_family']);
+        $this->assertSame(12, $savedBpl->konten['layout']['font_size']);
+        $this->assertSame(25, $savedBpl->konten['layout']['margin_top']);
+        $this->assertSame(26, $savedBpl->konten['layout']['margin_left']);
     }
 }

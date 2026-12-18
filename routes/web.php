@@ -109,6 +109,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
         Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
+        Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])->name('workspace.unggah-gambar');
 
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');
@@ -137,6 +138,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
 
+        Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
+            ->whereNumber('berkas')
+            ->name('workspace.aset');
         Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
             ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
             ->name('workspace.editor');
