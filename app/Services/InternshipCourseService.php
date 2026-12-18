@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\IcBab;
 use App\Models\IcIndikator;
 use App\Models\IcPendaftaran;
 use App\Models\Kader;
@@ -104,14 +105,19 @@ class InternshipCourseService
      */
     public function indikatorUntukBidang(string $bidang, ?int $materiId = null): Collection
     {
-        $query = IcIndikator::where('bidang', $bidang)
-            ->where('aktif', true)
-            ->orderBy('urutan')
-            ->orderBy('id');
+        $query = IcIndikator::query()
+            ->leftJoin('ic_bab', 'ic_bab.id', '=', 'ic_indikator.bab_id')
+            ->select('ic_indikator.*')
+            ->where('ic_indikator.bidang', $bidang)
+            ->where('ic_indikator.aktif', true)
+            ->orderByRaw('COALESCE(ic_bab.urutan, 999999) ASC')
+            ->orderBy('ic_indikator.bab_id')
+            ->orderBy('ic_indikator.urutan')
+            ->orderBy('ic_indikator.id');
 
         if ($bidang === IcIndikator::BIDANG_SINDIKAT && $materiId) {
             $query->where(function ($sub) use ($materiId) {
-                $sub->whereNull('materi_id')->orWhere('materi_id', $materiId);
+                $sub->whereNull('ic_indikator.materi_id')->orWhere('ic_indikator.materi_id', $materiId);
             });
         }
 
@@ -250,21 +256,47 @@ class InternshipCourseService
      */
     public function pastikanIndikatorBawaan(): void
     {
-        if (! Schema::hasTable('ic_indikator') || IcIndikator::exists()) {
+        if (! Schema::hasTable('ic_bab') || ! Schema::hasTable('ic_indikator')) {
+            return;
+        }
+        if (IcBab::exists() || IcIndikator::exists()) {
             return;
         }
 
         $rows = [];
-        $urutan = 1;
-        $tambah = function (string $bidang, string $kategori, string $judul, string $rincian, string $metode) use (&$rows, &$urutan) {
+        $babCache = [];
+        $urutanBabPerBidang = [];
+        $urutanIndPerBab = [];
+
+        $ambilBabId = function (string $bidang, string $namaBab) use (&$babCache, &$urutanBabPerBidang): int {
+            $kunci = $bidang.'||'.$namaBab;
+            if (! isset($babCache[$kunci])) {
+                $urutanBabPerBidang[$bidang] = ($urutanBabPerBidang[$bidang] ?? 0) + 1;
+                $bab = IcBab::create([
+                    'bidang' => $bidang,
+                    'nama' => $namaBab,
+                    'urutan' => $urutanBabPerBidang[$bidang],
+                    'aktif' => true,
+                ]);
+                $babCache[$kunci] = $bab->id;
+            }
+
+            return $babCache[$kunci];
+        };
+
+        $tambah = function (string $bidang, string $kategori, string $judul, string $rincian, string $metode) use (&$rows, &$urutanIndPerBab, $ambilBabId) {
+            $babId = $ambilBabId($bidang, $kategori);
+            $urutanIndPerBab[$babId] = ($urutanIndPerBab[$babId] ?? 0) + 1;
+
             $rows[] = [
                 'bidang' => $bidang,
+                'bab_id' => $babId,
                 'materi_id' => null,
                 'kategori' => $kategori,
                 'judul' => $judul,
                 'rincian' => $rincian,
                 'metode_uji' => $metode,
-                'urutan' => $urutan++,
+                'urutan' => $urutanIndPerBab[$babId],
                 'aktif' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -332,7 +364,6 @@ class InternshipCourseService
         $tambah('btq', $k6, '6. Bab 6: Fa\'ila – Yaf\'ilu (فَعِلَ - يَفْعِلُ)', 'Mampu menyebutkan wazan kasratani, contoh (حَسِبَ - يَحْسِبُ), serta menerapkan tashrif isthilahi dasar dengan tepat.', 'Setoran tashrif & uji lisan');
 
         // ================= PEDOMAN PERKADERAN =================
-        $urutan = 1;
         $p1 = 'Bagian I: Landasan & Filosofi Perkaderan HMI';
         $tambah('pedoman', $p1, '1. Hakikat & Landasan Perkaderan HMI', 'Mampu menjelaskan hakikat perkaderan, landasan teologis, ideologis, konstitusional, dan historis dalam Pedoman Perkaderan HMI.', 'Tanya jawab lisan & bedah dokumen');
         $tambah('pedoman', $p1, '2. Pola & Jenjang Perkaderan (Formal, Non-Formal, Informal)', 'Mampu menjelaskan keterkaitan LK I, LK II, LK III, LKK, SC, LPP, serta Follow Up & Upgrading dalam sistem perkaderan HMI.', 'Diskusi terarah & pemetaan alur');
@@ -344,7 +375,6 @@ class InternshipCourseService
         $tambah('pedoman', $p2, '6. Sistem Evaluasi & Penilaian Peserta Training', 'Mampu menerapkan instrumen penilaian afektif, kognitif, dan psikomotorik secara objektif sesuai Pedoman Perkaderan.', 'Simulasi penilaian & wawancara');
 
         // ================= SINDIKAT PILIHAN / 5 MATERI WAJIB =================
-        $urutan = 1;
         $s1 = 'Bagian I: Penguasaan Substansi Sindikat Pilihan';
         $tambah('sindikat', $s1, '1. Penguasaan Kerangka Teori & Referensi Utama', 'Mampu menjelaskan latar belakang, kerangka berpikir, dan rujukan pokok dari materi sindikat pilihan secara runtut dan ilmiah.', 'Bedah referensi & tanya jawab');
         $tambah('sindikat', $s1, '2. Sistematika Silabus & Peta Konsep Materi', 'Mampu menyusun peta konsep dan alur penyampaian materi dari pendahuluan hingga kesimpulan sesuai kurikulum HMI.', 'Review draft sindikat');

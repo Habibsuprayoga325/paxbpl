@@ -193,8 +193,16 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::get('/bpl/internship-course', [InternshipCourseController::class, 'indexBpl'])->name('ic.bpl.index');
         Route::post('/bpl/internship-course/pengaturan', [InternshipCourseController::class, 'simpanPengaturan'])->name('ic.bpl.pengaturan');
-        Route::post('/bpl/internship-course/indikator', [InternshipCourseController::class, 'storeIndikator'])->name('ic.bpl.indikator.store');
-        Route::put('/bpl/internship-course/indikator/{indikator}', [InternshipCourseController::class, 'updateIndikator'])->whereNumber('indikator')->name('ic.bpl.indikator.update');
+
+        // Struktur bertingkat Indikator Internship Course (Bab -> Pokok Bahasan -> Rincian -> Metode Uji)
+        Route::post('/bpl/internship-course/bab', [InternshipCourseController::class, 'storeBab'])->name('ic.bpl.bab.store');
+        Route::put('/bpl/internship-course/bab/{bab}', [InternshipCourseController::class, 'updateBab'])->whereNumber('bab')->name('ic.bpl.bab.update');
+        Route::delete('/bpl/internship-course/bab/{bab}', [InternshipCourseController::class, 'destroyBab'])->whereNumber('bab')->name('ic.bpl.bab.destroy');
+
+        Route::post('/bpl/internship-course/bab/{bab}/pokok', [InternshipCourseController::class, 'storePokok'])->whereNumber('bab')->name('ic.bpl.pokok.store');
+        Route::put('/bpl/internship-course/indikator/{indikator}/pokok', [InternshipCourseController::class, 'updatePokok'])->whereNumber('indikator')->name('ic.bpl.pokok.update');
+        Route::put('/bpl/internship-course/indikator/{indikator}/rincian', [InternshipCourseController::class, 'simpanRincian'])->whereNumber('indikator')->name('ic.bpl.indikator.rincian');
+        Route::put('/bpl/internship-course/indikator/{indikator}/metode', [InternshipCourseController::class, 'simpanMetode'])->whereNumber('indikator')->name('ic.bpl.indikator.metode');
         Route::delete('/bpl/internship-course/indikator/{indikator}', [InternshipCourseController::class, 'destroyIndikator'])->whereNumber('indikator')->name('ic.bpl.indikator.destroy');
     });
 

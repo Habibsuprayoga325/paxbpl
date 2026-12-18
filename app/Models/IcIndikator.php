@@ -21,6 +21,7 @@ class IcIndikator extends Model
 
     protected $fillable = [
         'bidang',
+        'bab_id',
         'materi_id',
         'kategori',
         'judul',
@@ -38,9 +39,32 @@ class IcIndikator extends Model
         ];
     }
 
+    public function bab(): BelongsTo
+    {
+        return $this->belongsTo(IcBab::class, 'bab_id');
+    }
+
     public function materi(): BelongsTo
     {
         return $this->belongsTo(Materi::class, 'materi_id');
+    }
+
+    public function tahapTerisi(): int
+    {
+        // Tahap 1 (Bab) + Tahap 2 (Judul / Pokok Bahasan) selalu ada saat record dibuat
+        if (trim((string) $this->rincian) === '') {
+            return 2;
+        }
+        if (trim((string) $this->metode_uji) === '') {
+            return 3;
+        }
+
+        return 4;
+    }
+
+    public function sudahLengkap(): bool
+    {
+        return $this->tahapTerisi() === 4;
     }
 
     public static function labelBidang(string $bidang): string

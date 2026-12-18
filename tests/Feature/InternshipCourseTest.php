@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\IcBab;
 use App\Models\IcIndikator;
 use App\Models\IcPendaftaran;
 use App\Models\Kader;
@@ -77,11 +78,15 @@ class InternshipCourseTest extends TestCase
         Sertifikat::create(['kader_id' => $kLk2->id, 'jenjang' => 'LK II', 'pelaksana' => 'Cab. Bekasi', 'tahun' => 2025, 'status' => 'sertifikat']);
         $uLk2 = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kLk2->id, 'nama' => 'Rizky Pratama']);
 
-        // 1. Admin BPL buka halaman konfigurasi -> otomatis seed 51 indikator bawaan (40 BTQ + 6 Pedoman + 5 Sindikat)
+        // 1. Admin BPL buka halaman konfigurasi -> otomatis seed 11 Bab & 51 indikator bawaan (40 BTQ + 6 Pedoman + 5 Sindikat)
         $this->actingAs($bpl)->get('/bpl/internship-course')->assertOk();
+        $this->assertEquals(7, IcBab::where('bidang', 'btq')->count());
+        $this->assertEquals(2, IcBab::where('bidang', 'pedoman')->count());
+        $this->assertEquals(2, IcBab::where('bidang', 'sindikat')->count());
         $this->assertEquals(40, IcIndikator::where('bidang', 'btq')->count());
         $this->assertEquals(6, IcIndikator::where('bidang', 'pedoman')->count());
         $this->assertEquals(5, IcIndikator::where('bidang', 'sindikat')->count());
+        $this->assertEquals(0, IcIndikator::whereNull('bab_id')->count());
 
         // Non-BPL dilarang membuka halaman konfigurasi BPL
         $this->actingAs($pa)->get('/bpl/internship-course')->assertForbidden();
@@ -109,27 +114,94 @@ class InternshipCourseTest extends TestCase
             'catatan' => 'Persiapan Senior Course Angkatan 2026',
         ])->assertRedirect();
 
-        // Admin BPL tambah, ubah, dan hapus indikator
-        $this->actingAs($bpl)->post('/bpl/internship-course/indikator', [
+        // Admin BPL kelola indikator bertingkat 4 tahap:
+        // Tahap 1: Buat Bab baru terlebih dahulu
+        $this->actingAs($bpl)->post('/bpl/internship-course/bab', [
             'bidang' => 'sindikat',
-            'materi_id' => $mTps->id,
-            'kategori' => 'Bagian Khusus TPS',
-            'judul' => 'Teknik Penyampaian Sindikat',
-            'rincian' => 'Mampu merancang modul sindikat TPS secara utuh.',
-            'metode_uji' => 'Simulasi forum',
-            'urutan' => 10,
-        ])->assertRedirect();
-        $indBaru = IcIndikator::where('judul', 'Teknik Penyampaian Sindikat')->firstOrFail();
+            'nama' => 'Bagian Khusus TPS',
+            'urutan' => 3,
+            'aksi' => 'simpan',
+        ])->assertRedirect(route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']));
+        $babBaru = IcBab::where('nama', 'Bagian Khusus TPS')->firstOrFail();
 
-        $this->actingAs($bpl)->put("/bpl/internship-course/indikator/{$indBaru->id}", [
-            'kategori' => 'Bagian Khusus TPS',
+        // Tahap 2: Klik detail Bab -> tambah Judul / Pokok Bahasan -> otomatis lanjut ke Tahap 3 (Rincian)
+        $this->actingAs($bpl)->get(route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat', 'bab_id' => $babBaru->id]))
+            ->assertOk()
+            ->assertSee('Tahap 2: Judul / Pokok Bahasan');
+
+        $resPokok = $this->actingAs($bpl)->post("/bpl/internship-course/bab/{$babBaru->id}/pokok", [
+            'materi_id' => $mTps->id,
+            'judul' => 'Teknik Penyampaian Sindikat',
+            'urutan' => 1,
+            'aksi' => 'lanjut',
+        ]);
+        $indBaru = IcIndikator::where('judul', 'Teknik Penyampaian Sindikat')->firstOrFail();
+        $resPokok->assertRedirect(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+            'indikator_id' => $indBaru->id,
+            'tahap' => 'rincian',
+        ]));
+
+        // Ubah Judul / Pokok Bahasan + ubah nama Bab (sinkron kolom kategori indikator)
+        $this->actingAs($bpl)->put("/bpl/internship-course/indikator/{$indBaru->id}/pokok", [
             'judul' => 'Teknik Penyampaian Sindikat (Revisi)',
-            'rincian' => 'Mampu merancang dan mempresentasikan modul TPS.',
-            'metode_uji' => 'Micro-teaching',
-            'urutan' => 10,
+            'urutan' => 1,
             'materi_id' => $mTps->id,
         ])->assertRedirect();
         $this->assertEquals('Teknik Penyampaian Sindikat (Revisi)', $indBaru->fresh()->judul);
+
+        $this->actingAs($bpl)->put("/bpl/internship-course/bab/{$babBaru->id}", [
+            'nama' => 'Bagian III: Khusus TPS',
+            'urutan' => 3,
+        ])->assertRedirect();
+        $this->assertEquals('Bagian III: Khusus TPS', $indBaru->fresh()->kategori);
+
+        // Guard tahap bertingkat: tidak boleh loncat ke Tahap 4 (Metode Uji) sebelum Tahap 3 (Rincian) diisi
+        $this->actingAs($bpl)->get(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+            'indikator_id' => $indBaru->id,
+            'tahap' => 'metode',
+        ]))->assertRedirect(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+            'indikator_id' => $indBaru->id,
+            'tahap' => 'rincian',
+        ]));
+
+        // Tahap 3: Isi Rincian & Indikator Capaian -> otomatis lanjut ke Tahap 4 (Metode Uji)
+        $this->actingAs($bpl)->put("/bpl/internship-course/indikator/{$indBaru->id}/rincian", [
+            'rincian' => 'Mampu merancang dan mempresentasikan modul TPS.',
+        ])->assertRedirect(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+            'indikator_id' => $indBaru->id,
+            'tahap' => 'metode',
+        ]));
+        $this->assertEquals(3, $indBaru->fresh()->tahapTerisi());
+
+        // Tahap 4: Buka & isi Metode Uji -> kembali ke daftar Pokok Bahasan Bab dengan status lengkap (4/4)
+        $this->actingAs($bpl)->get(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+            'indikator_id' => $indBaru->id,
+            'tahap' => 'metode',
+        ]))->assertOk()->assertSee('Isi Metode Uji');
+
+        $this->actingAs($bpl)->put("/bpl/internship-course/indikator/{$indBaru->id}/metode", [
+            'metode_uji' => 'Micro-teaching',
+        ])->assertRedirect(route('ic.bpl.index', [
+            'tab' => 'indikator',
+            'bidang' => 'sindikat',
+            'bab_id' => $babBaru->id,
+        ]));
+        $this->assertTrue($indBaru->fresh()->sudahLengkap());
 
         // 4. Kader baru LK I tetap TIDAK bisa melihat menu / mengakses Internship Course (khusus LK II & LK III)
         $this->flushSession();
@@ -231,8 +303,11 @@ class InternshipCourseTest extends TestCase
             ->assertSee('Rizky Pratama')
             ->assertSee('100%');
 
-        // Admin BPL hapus indikator tambahan
+        // Admin BPL hapus pokok bahasan & hapus Bab tambahan
         $this->actingAs($bpl)->delete("/bpl/internship-course/indikator/{$indBaru->id}")->assertRedirect();
         $this->assertDatabaseMissing('ic_indikator', ['id' => $indBaru->id]);
+
+        $this->actingAs($bpl)->delete("/bpl/internship-course/bab/{$babBaru->id}")->assertRedirect();
+        $this->assertDatabaseMissing('ic_bab', ['id' => $babBaru->id]);
     }
 }
