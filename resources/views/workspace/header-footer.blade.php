@@ -574,28 +574,32 @@
                             </div>
 
                             <div class="a4-ttd-wrap">
-                                <template x-if="previewImg.stempel">
-                                    <img :src="previewImg.stempel" alt="Stempel" class="a4-stempel" :style="'width:' + form.stempel_width + 'px;'">
-                                </template>
                                 <table style="width: 100%; border-collapse: collapse;">
                                     <tr>
                                         <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
-                                            <div :style="'height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
-                                                <template x-if="previewImg.ttd_ketua">
-                                                    <img :src="previewImg.ttd_ketua" alt="TTD Ketua" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
-                                                </template>
+                                            <div style="position: relative; width: 100%; padding-top: 6px;">
+                                                <div :style="'position: relative; z-index: 2; height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
+                                                    <template x-if="previewImg.ttd_ketua">
+                                                        <img :src="previewImg.ttd_ketua" alt="TTD Ketua" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
+                                                    </template>
+                                                </div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.ketua_nama"></div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; font-size: 11px;" x-text="form.ketua_jabatan"></div>
                                             </div>
-                                            <div style="font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.ketua_nama"></div>
-                                            <div style="font-weight: 700; font-size: 11px;" x-text="form.ketua_jabatan"></div>
                                         </td>
                                         <td style="width: 50%; text-align: center; vertical-align: bottom; padding: 0 12px;">
-                                            <div :style="'height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
-                                                <template x-if="previewImg.ttd_sekretaris">
-                                                    <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
+                                            <div style="position: relative; width: 100%; padding-top: 6px;">
+                                                <template x-if="previewImg.stempel">
+                                                    <img :src="previewImg.stempel" alt="Stempel" :style="'position: absolute; left: 42px; top: -18px; width:' + form.stempel_width + 'px; opacity: 0.85; z-index: 1; pointer-events: none;'">
                                                 </template>
+                                                <div :style="'position: relative; z-index: 2; height:' + (form.ttd_height + 6) + 'px; display:flex; align-items:center; justify-content:center;'">
+                                                    <template x-if="previewImg.ttd_sekretaris">
+                                                        <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" :style="'max-height:' + form.ttd_height + 'px; max-width: 165px;'">
+                                                    </template>
+                                                </div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.sekretaris_nama"></div>
+                                                <div style="position: relative; z-index: 2; font-weight: 700; font-size: 11px;" x-text="form.sekretaris_jabatan"></div>
                                             </div>
-                                            <div style="font-weight: 700; text-decoration: underline; font-size: 11.5px;" x-text="form.sekretaris_nama"></div>
-                                            <div style="font-weight: 700; font-size: 11px;" x-text="form.sekretaris_jabatan"></div>
                                         </td>
                                     </tr>
                                 </table>

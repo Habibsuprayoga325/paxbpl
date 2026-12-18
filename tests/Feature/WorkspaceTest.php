@@ -133,14 +133,16 @@ class WorkspaceTest extends TestCase
         foreach (WorkspaceDokumen::SEMUA_JENIS as $jenis) {
             $this->actingAs($sa)->get("/workspace/editor/{$jenis}")
                 ->assertOk()
-                ->assertSee(':contenteditable="!modeSusun"', false)
+                ->assertSee('contenteditable="true"', false)
                 ->assertSee('Auto Save')
                 ->assertSee('Replace Text')
                 ->assertSee('Cari di preview...')
-                ->assertSee('Susun Blok (Drag &amp; Drop)', false)
+                ->assertSee('undoAksi()')
+                ->assertSee('redoAksi()')
                 ->assertSee('Margin Kertas A4 (mm)')
                 ->assertSee('+ Gambar')
                 ->assertSee('+ Blok TTD')
+                ->assertDontSee('Susun Blok')
                 ->assertDontSee('Footer, Stempel, &amp; TTD Pengurus (Terkunci)', false)
                 ->assertDontSee('IDENTITAS &amp; NOMOR DOKUMEN', false);
 
@@ -360,6 +362,7 @@ class WorkspaceTest extends TestCase
         $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
         $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('width: 50%', (string) $muatanAwal['konten']['body_html']);
         $this->assertTrue((bool) ($muatanAwal['konten']['footer_di_kanvas'] ?? false));
 
         // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar): KHUSUS Super Admin
@@ -384,14 +387,15 @@ class WorkspaceTest extends TestCase
         $this->actingAs($bpl)->get($asetUrl)->assertOk();
         $this->actingAs($kaderUser)->get($asetUrl)->assertForbidden();
 
-        // 3. Super Admin simpan layout kustom (margin + font) + gambar aman + uji blokir <img src> eksternal
+        // 3. Super Admin simpan layout kustom (margin + font) + posisi stempel absolut aman + uji blokir <img src> & position: fixed
         $resSaveSa = $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
             'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
             'sumber_id' => 0,
             'judul_workspace' => 'Master Kustom Margin',
             'konten_json' => json_encode([
                 'body_html' => '<p style="font-family: Arial;">Footer Bebas Kustom</p>'
-                    .'<img src="'.$asetUrl.'" alt="Bagan" style="width: 240px;">'
+                    .'<div style="position: relative;"><img src="'.$asetUrl.'" alt="Stempel" style="position: absolute; left: 42px; top: -18px; width: 96px; z-index: 1; opacity: 0.85;"></div>'
+                    .'<div style="position: fixed; top: 0px;">Overlay Terlarang</div>'
                     .'<img src="https://evil.example/pixel.png" alt="Jahat">'
                     .'<img src="javascript:alert(1)" alt="XSS">',
                 'lampiran_html' => '',
@@ -409,6 +413,11 @@ class WorkspaceTest extends TestCase
 
         $bodySa = (string) $resSaveSa->json('body_html');
         $this->assertStringContainsString($asetUrl, $bodySa);
+        $this->assertStringContainsString('position: absolute', $bodySa);
+        $this->assertStringContainsString('left: 42px', $bodySa);
+        $this->assertStringContainsString('top: -18px', $bodySa);
+        $this->assertStringContainsString('z-index: 1', $bodySa);
+        $this->assertStringNotContainsString('position: fixed', $bodySa);
         $this->assertStringNotContainsString('evil.example', $bodySa);
         $this->assertStringNotContainsString('javascript:', $bodySa);
 

@@ -585,16 +585,17 @@ class WorkspaceService
         $sekJab = $esc((string) ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM'));
 
         $ttdHeight = (int) ($hf['ttd_height'] ?? 62);
+        $ttdBoxHeight = $ttdHeight + 8;
         $stempelWidth = (int) ($hf['stempel_width'] ?? 96);
 
         $imgTtdKetua = ! empty($hf['ttd_ketua_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="position: relative; z-index: 2; max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
             : '<br><br><br>';
         $imgTtdSek = ! empty($hf['ttd_sekretaris_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="position: relative; z-index: 2; max-height: '.$ttdHeight.'px; max-width: 165px; display: block; margin: 0 auto;">'
             : '<br><br><br>';
         $imgStempel = ! empty($hf['stempel_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="width: '.$stempelWidth.'px; opacity: 0.85; display: block; margin: 0 auto;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="position: absolute; left: 42px; top: -18px; width: '.$stempelWidth.'px; opacity: 0.85; z-index: 1;">'
             : '';
 
         return <<<HTML
@@ -606,13 +607,12 @@ class WorkspaceService
 <tr><td></td><td></td><td style="padding-top: 2px;">{$masehi}</td></tr>
 </tbody>
 </table>
-<p style="text-align: center; font-weight: bold; margin: 6px 0 8px;">PENGURUS<br>{$instansi}</p>
+<p style="text-align: center; font-weight: bold; margin: 6px 0 10px;">PENGURUS<br>{$instansi}</p>
 <table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 4px;">
 <tbody>
 <tr>
-<td style="width: 40%; text-align: center; vertical-align: bottom;">{$imgTtdKetua}<p style="font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$ketuaNama}</p><p style="font-weight: bold; text-align: center; margin: 0;">{$ketuaJab}</p></td>
-<td style="width: 20%; text-align: center; vertical-align: middle;">{$imgStempel}</td>
-<td style="width: 40%; text-align: center; vertical-align: bottom;">{$imgTtdSek}<p style="font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$sekNama}</p><p style="font-weight: bold; text-align: center; margin: 0;">{$sekJab}</p></td>
+<td style="width: 50%; text-align: center; vertical-align: bottom;"><div style="position: relative; width: 100%; padding-top: 6px;"><div style="min-height: {$ttdBoxHeight}px;">{$imgTtdKetua}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$ketuaNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: center; margin: 0;">{$ketuaJab}</p></div></td>
+<td style="width: 50%; text-align: center; vertical-align: bottom;"><div style="position: relative; width: 100%; padding-top: 6px;">{$imgStempel}<div style="min-height: {$ttdBoxHeight}px;">{$imgTtdSek}</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: center; margin: 4px 0 0;">{$sekNama}</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: center; margin: 0;">{$sekJab}</p></div></td>
 </tr>
 </tbody>
 </table>
@@ -816,11 +816,13 @@ HTML;
         ];
         $allowedCssProps = [
             'text-align', 'font-weight', 'font-style', 'text-decoration', 'font-family',
-            'width', 'max-width', 'height', 'max-height', 'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
+            'width', 'max-width', 'height', 'max-height', 'min-height',
+            'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
             'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
             'letter-spacing', 'font-size', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
             'border-collapse', 'border-radius', 'text-indent', 'vertical-align', 'line-height',
             'background', 'background-color', 'color', 'display', 'opacity', 'list-style-type',
+            'position', 'top', 'left', 'right', 'bottom', 'z-index',
         ];
 
         $prevErrors = libxml_use_internal_errors(true);
@@ -909,6 +911,19 @@ HTML;
                                 }
                                 if (preg_match('/(expression|javascript|vbscript|url\s*\()/i', $val)) {
                                     continue;
+                                }
+                                if ($prop === 'position' && ! in_array(strtolower($val), ['static', 'relative', 'absolute'], true)) {
+                                    continue;
+                                }
+                                if (in_array($prop, ['top', 'left', 'right', 'bottom'], true)
+                                    && preg_match('/^(auto|0|-?\d+(\.\d+)?(px|%))$/i', $val) !== 1) {
+                                    continue;
+                                }
+                                if ($prop === 'z-index') {
+                                    if (! preg_match('/^-?\d+$/', $val)) {
+                                        continue;
+                                    }
+                                    $val = (string) max(-5, min(50, (int) $val));
                                 }
                                 $safeRules[] = $prop.': '.$val;
                             }

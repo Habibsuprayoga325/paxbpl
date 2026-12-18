@@ -32,8 +32,8 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
             text-decoration: none;
         }
-        .ws-menu-btn:hover { background: rgba(255,255,255,0.14); color: #FFFFFF; }
-        .ws-menu-btn.mode-aktif { background: #19924B; color: #FFFFFF; }
+        .ws-menu-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); color: #FFFFFF; }
+        .ws-menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
         /* Ribbon Toolbar Putih Membulat ala Microsoft Word */
         .ws-ribbon {
@@ -68,8 +68,13 @@
             color: #0B3B21; font-size: 11px; font-weight: 600; cursor: pointer;
         }
         .ws-ctx-bar button:hover { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
+        .ws-ctx-bar button.aktif-ctx { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
         .ws-ctx-bar button.bahaya { color: #B42318; border-color: #F2B8B5; }
         .ws-ctx-bar button.bahaya:hover { background: #B42318; color: #FFFFFF; border-color: #B42318; }
+        .ws-ctx-input {
+            width: 54px; padding: 2px 5px; border-radius: 4px; border: 1px solid #B7D8C2;
+            background: #FFFFFF; color: #141A17; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+        }
 
         /* Color Swatches */
         .ws-swatch {
@@ -113,7 +118,7 @@
         .ws-word-sheet {
             max-width: 720px; margin: 0 auto; background: #FFFFFF;
             border: 1px solid #D5DDD8; border-radius: 6px;
-            padding: 28px 38px 36px; position: relative;
+            padding: 28px 38px 42px; position: relative;
         }
         .ws-word-sheet.drag-file-over {
             border: 2px dashed #0F6A36; background: #F6FBF8;
@@ -130,7 +135,7 @@
         }
         .ws-editable {
             outline: none; min-height: 360px; padding: 14px 4px;
-            color: #141A17;
+            color: #141A17; position: relative;
         }
         .ws-editable:focus { background: #FCFDFC; }
         .ws-editable p { margin: 4px 0 8px; }
@@ -147,11 +152,15 @@
         .ws-editable ul, .ws-editable ol { margin: 4px 0 8px 22px; padding: 0; }
         .ws-editable li { margin-bottom: 3px; }
         .ws-editable img {
-            max-width: 100%; height: auto; cursor: pointer;
-            transition: outline 0.1s ease;
+            max-width: 100%; height: auto; user-select: none;
+            -webkit-user-drag: none;
+        }
+        .ws-editable.ws-can-drag-img img { cursor: move; }
+        .ws-editable.ws-can-drag-img img:hover {
+            outline: 1px dashed #0F6A36; outline-offset: 2px;
         }
         .ws-editable img.ws-img-selected {
-            outline: 2px solid #0F6A36; outline-offset: 2px;
+            outline: 2px solid #0F6A36 !important; outline-offset: 2px;
         }
         .ws-editable table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
         .ws-editable table.ws-diktum td, .ws-editable table.ws-meta td {
@@ -169,31 +178,6 @@
         .ws-editable hr { border: 0; border-top: 1px solid #9AA8A0; margin: 12px 0; }
         .ws-editable hr.ws-page-break {
             border: 0; border-top: 2px dashed #0F6A36; margin: 18px 0;
-        }
-
-        /* Mode Susun Blok (Drag & Drop Blok Kanvas — Khusus Super Admin) */
-        .ws-editable.ws-sort-mode > * {
-            border: 1px dashed #B9C8BF !important;
-            border-radius: 5px;
-            padding: 6px 8px !important;
-            margin: 6px 0 !important;
-            cursor: grab !important;
-            background: #FBFCFB;
-            transition: border-color 0.12s, background 0.12s;
-        }
-        .ws-editable.ws-sort-mode > *:hover {
-            border-color: #0F6A36 !important;
-            background: #F1F8F3;
-        }
-        .ws-editable.ws-sort-mode > *.ws-dragging {
-            opacity: 0.45;
-            background: #E4F2E9;
-        }
-        .ws-editable.ws-sort-mode > *.ws-drop-before {
-            border-top: 3px solid #0F6A36 !important;
-        }
-        .ws-editable.ws-sort-mode > *.ws-drop-after {
-            border-bottom: 3px solid #0F6A36 !important;
         }
 
         /* Right Pane: Live A4 Preview + Search Bar + Zoom */
@@ -301,6 +285,7 @@
          x-init="initStudio()"
          @keydown.ctrl.s.prevent="simpanManual()"
          @keydown.meta.s.prevent="simpanManual()"
+         @keydown="onShortcutKeyboard($event)"
          @click.away="tutupMenu()">
 
         {{-- ================= HEADER + RIBBON ALA MICROSOFT WORD ================= --}}
@@ -312,8 +297,8 @@
                         &larr; {{ $bolehEditKanvas ? 'Workspace' : 'Kembali' }}
                     </a>
 
-                    <button type="button" class="ws-menu-btn" title="Undo (Ctrl+Z)" @mousedown.prevent @click="exec('undo')">&#8630;</button>
-                    <button type="button" class="ws-menu-btn" title="Redo (Ctrl+Y)" @mousedown.prevent @click="exec('redo')">&#8631;</button>
+                    <button type="button" class="ws-menu-btn" :disabled="!bisaUndo" title="Undo (Ctrl+Z)" @mousedown.prevent @click="undoAksi()">&#8630; Undo</button>
+                    <button type="button" class="ws-menu-btn" :disabled="!bisaRedo" title="Redo (Ctrl+Y)" @mousedown.prevent @click="redoAksi()">&#8631; Redo</button>
 
                     {{-- Menu File --}}
                     <div class="relative">
@@ -427,15 +412,6 @@
                     {{-- Replace Text --}}
                     <button type="button" class="ws-menu-btn" @click="modalReplace = true; tutupMenu()">Replace Text</button>
 
-                    @if($bolehEditKanvas)
-                        {{-- Toggle Drag & Drop Susun Blok (Khusus Super Admin) --}}
-                        <button type="button" class="ws-menu-btn" :class="{ 'mode-aktif': modeSusun }"
-                                @click="toggleModeSusun()"
-                                title="Aktifkan Drag & Drop untuk menyeret dan memindahkan urutan paragraf, tabel, gambar, atau blok TTD">
-                            <span x-text="modeSusun ? 'Susun Blok: ON (Selesai)' : 'Susun Blok (Drag & Drop)'"></span>
-                        </button>
-                    @endif
-
                     {{-- Data Dokumen --}}
                     @if(count($daftarSumber) > 0)
                         <div class="relative">
@@ -455,7 +431,7 @@
                     <button type="button" class="ws-menu-btn" @click="modalPanduan = true; tutupMenu()">Panduan</button>
 
                     <span class="hidden lg:inline-block px-2 py-0.5 rounded text-[11px] font-semibold" style="background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.88);">
-                        {{ $labelJenis }} &middot; {{ \Illuminate\Support\Str::limit($judulDok, 36) }}
+                        {{ $labelJenis }} &middot; {{ \Illuminate\Support\Str::limit($judulDok, 38) }}
                     </span>
                 </div>
 
@@ -612,14 +588,14 @@
                     {{-- Sisipkan Cepat & Pembersih Format --}}
                     <button type="button" class="ws-tbtn" title="Sisipkan Tabel Kustom" @mousedown.prevent @click="simpanSeleksi(); modalTabel = true">+ Tabel</button>
                     <button type="button" class="ws-tbtn" title="Unggah & Sisipkan Gambar (atau seret gambar langsung ke kertas)" @mousedown.prevent @click="simpanSeleksi(); $refs.inputUnggahGambar.click()">+ Gambar</button>
-                    <button type="button" class="ws-tbtn" title="Sisipkan Blok TTD Resmi" @mousedown.prevent @click="sisipkanBlokTtd('preset')">+ Blok TTD</button>
+                    <button type="button" class="ws-tbtn" title="Sisipkan Blok TTD Resmi (Stempel di belakang TTD Sekretaris)" @mousedown.prevent @click="sisipkanBlokTtd('preset')">+ Blok TTD</button>
                     <button type="button" class="ws-tbtn" title="Sisipkan Pemisah Halaman (Page Break)" @mousedown.prevent @click="sisipkanPageBreak()">Page Break</button>
                     <button type="button" class="ws-tbtn" title="Reset ke Paragraf Standar" @mousedown.prevent @click="resetParagraf()">&para; Reset</button>
                     <button type="button" class="ws-tbtn" title="Bersihkan Format Teks (Tx)" @mousedown.prevent @click="bersihkanFormat()">T<sub>x</sub></button>
                 </div>
 
                 {{-- SUB-TOOLBAR KONTEKSTUAL TABEL (KHUSUS SUPER ADMIN) --}}
-                <div x-show="dalamTabel && !modeSusun" x-cloak class="ws-ctx-bar" @mousedown.prevent>
+                <div x-show="dalamTabel" x-cloak class="ws-ctx-bar" @mousedown.prevent>
                     <span class="font-bold uppercase tracking-wider">Alat Tabel:</span>
                     <button type="button" @click="tambahBarisTabel('bawah')">+ Baris Bawah</button>
                     <button type="button" @click="tambahBarisTabel('atas')">+ Baris Atas</button>
@@ -635,22 +611,27 @@
                     <button type="button" @click="hapusTabelAktif()" class="bahaya">Hapus Tabel</button>
                 </div>
 
-                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR (MUNCUL SAAT KLIK GAMBAR DI KANVAS) --}}
-                <div x-show="gambarAktif && !modeSusun" x-cloak class="ws-ctx-bar" @mousedown.prevent>
-                    <span class="font-bold uppercase tracking-wider">Alat Gambar:</span>
-                    <label class="flex items-center gap-1.5 font-semibold">
+                {{-- SUB-TOOLBAR KONTEKSTUAL GAMBAR (DRAG BEBAS X/Y + LAYER DEPAN/BELAKANG TEKS) --}}
+                <div x-show="gambarAktif" x-cloak class="ws-ctx-bar">
+                    <span class="font-bold uppercase tracking-wider">Alat Gambar (Seret bebas dgn mouse):</span>
+                    <label class="flex items-center gap-1 font-semibold">
                         <span>Lebar:</span>
-                        <input type="range" min="40" max="600" step="10" x-model.number="lebarGambarAktif" @input="ubahLebarGambar()" style="width: 110px;">
+                        <input type="range" min="40" max="600" step="5" x-model.number="lebarGambarAktif" @input="ubahLebarGambar()" @change="catatRiwayatSekarang()" style="width: 90px;">
                         <span class="font-mono" x-text="lebarGambarAktif + 'px'"></span>
                     </label>
-                    <button type="button" @click="setPersenGambar(25)">25%</button>
-                    <button type="button" @click="setPersenGambar(50)">50%</button>
-                    <button type="button" @click="setPersenGambar(75)">75%</button>
-                    <button type="button" @click="setPersenGambar(100)">100%</button>
-                    <button type="button" @click="aturPosisiGambar('left')">Kiri</button>
-                    <button type="button" @click="aturPosisiGambar('center')">Tengah</button>
-                    <button type="button" @click="aturPosisiGambar('right')">Kanan</button>
-                    <button type="button" @click="hapusGambarAktif()" class="bahaya">Hapus Gambar</button>
+                    <label class="flex items-center gap-1 font-semibold" title="Geser horizontal (px)">
+                        <span>X:</span>
+                        <input type="number" x-model.number="posGambarX" @input="terapkanKoordinatGambar()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
+                    </label>
+                    <label class="flex items-center gap-1 font-semibold" title="Geser vertikal (px)">
+                        <span>Y:</span>
+                        <input type="number" x-model.number="posGambarY" @input="terapkanKoordinatGambar()" @change="catatRiwayatSekarang()" class="ws-ctx-input">
+                    </label>
+                    <button type="button" :class="{ 'aktif-ctx': lapisanGambar === 'belakang' }" @mousedown.prevent @click="aturLapisanGambar('belakang')">Di Belakang Teks</button>
+                    <button type="button" :class="{ 'aktif-ctx': lapisanGambar === 'depan' }" @mousedown.prevent @click="aturLapisanGambar('depan')">Di Depan Teks</button>
+                    <button type="button" @mousedown.prevent @click="resetPosisiGambar()">Reset Posisi</button>
+                    <button type="button" x-show="adaStempelDiKanvas" @mousedown.prevent @click="pilihStempelKanvas()">Pilih Stempel</button>
+                    <button type="button" @mousedown.prevent @click="hapusGambarAktif()" class="bahaya">Hapus</button>
                 </div>
             @else
                 {{-- BAR RINGKAS MODE ISI & TINJAU (ADMIN PA / ADMIN BPL — FORMAT KANVAS DIKUNCI OLEH SUPER ADMIN) --}}
@@ -714,7 +695,7 @@
                     </button>
                     <div class="ws-tree-sub">
                         <button type="button" class="ws-tree-item" style="font-weight: 500;" @click="fokusEditor('utama')">Isi Dokumen</button>
-                        <button type="button" class="ws-tree-item" style="font-weight: 500;" @click="scrollBawahEditor()">Footer &amp; TTD (Bebas)</button>
+                        <button type="button" class="ws-tree-item" style="font-weight: 500;" @click="scrollBawahEditor()">Footer, Stempel &amp; TTD</button>
                     </div>
 
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'lampiran' }" @click="bukaLampiran()">
@@ -725,8 +706,12 @@
                     @if($bolehEditKanvas)
                         <div class="mt-4 pt-3 border-t border-line-200 space-y-2">
                             <div class="px-2 text-[10.5px] text-ink-500 leading-relaxed">
-                                Hanya <strong>Header</strong> yang dikunci. Isi, <strong>Footer</strong>, gambar, tabel, margin, dan urutan blok bebas diatur oleh Super Admin.
+                                Hanya <strong>Header</strong> yang dikunci. Isi, <strong>Footer</strong>, gambar, <strong>Stempel &amp; TTD</strong> bebas digeser langsung dengan mouse.
                             </div>
+                            <button type="button" @click="pilihStempelKanvas()" x-show="adaStempelDiKanvas" x-cloak
+                                    class="block w-full text-center px-2.5 py-1.5 rounded-md border border-hmi-200 bg-hmi-50 hover:bg-hmi-100 text-[11px] font-semibold text-hmi-900 cursor-pointer">
+                                Pilih &amp; Geser Stempel
+                            </button>
                             <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
                                class="block w-full text-center px-2.5 py-2 rounded-md border border-line-300 bg-canvas hover:bg-hmi-50 text-[11px] font-semibold text-hmi-900">
                                 Atur Header &amp; Preset Footer
@@ -750,7 +735,7 @@
                 </div>
             </aside>
 
-            {{-- PANE 2 (TENGAH): KANVAS MENULIS LANGSUNG ALA MICROSOFT WORD + DRAG & DROP --}}
+            {{-- PANE 2 (TENGAH): KANVAS MENULIS LANGSUNG ALA MICROSOFT WORD + DRAG GAMBAR BEBAS --}}
             <main class="ws-word-pane">
                 @if(session('sukses'))
                     <div class="max-w-2xl mx-auto mb-3 rounded-md bg-hmi-50 border border-hmi-200 text-hmi-900 px-4 py-2 text-xs font-semibold">
@@ -769,23 +754,11 @@
                      @dragleave.prevent="onSheetDragLeave($event)"
                      @drop.prevent="onSheetDrop($event)">
 
-                    {{-- OVERLAY DROP GAMBAR (KHUSUS SUPER ADMIN) --}}
+                    {{-- OVERLAY DROP FILE GAMBAR (KHUSUS SUPER ADMIN) --}}
                     @if($bolehEditKanvas)
                         <div x-show="sedangSeretFile" x-cloak class="ws-drop-overlay">
                             <div class="text-sm font-bold">Lepaskan Gambar di Sini (PNG / JPG / WEBP)</div>
                             <div class="text-xs mt-1 text-ink-600">Gambar akan diunggah aman dan disisipkan langsung ke kanvas dokumen.</div>
-                        </div>
-                    @endif
-
-                    {{-- BANNER MODE SUSUN BLOK DRAG & DROP --}}
-                    @if($bolehEditKanvas)
-                        <div x-show="modeSusun" x-cloak class="mb-3 rounded-md bg-hmi-50 border border-hmi-200 px-3.5 py-2.5 flex items-center justify-between gap-3" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                            <div class="text-xs text-hmi-900">
-                                <strong>Mode Susun Blok (Drag &amp; Drop) Aktif:</strong> Seret blok paragraf, tabel, gambar, atau blok TTD ke atas/bawah untuk mengubah urutan secara bebas.
-                            </div>
-                            <button type="button" @click="toggleModeSusun()" class="px-3 py-1 rounded bg-hmi-700 text-white text-xs font-semibold shrink-0 cursor-pointer">
-                                Selesai Susun
-                            </button>
                         </div>
                     @endif
 
@@ -819,23 +792,17 @@
                         @endif
                     </div>
 
-                    {{-- KANVAS MENULIS LANGSUNG (ISI + FOOTER + TANGGAL + STEMPEL + TTD BEBAS DIEDIT!) --}}
+                    {{-- KANVAS MENULIS LANGSUNG (ISI + FOOTER + STEMPEL DI BELAKANG TTD SEKRETARIS BEBAS DIEDIT & DIGESER!) --}}
                     <div x-ref="editorBody"
-                         :contenteditable="!modeSusun"
+                         contenteditable="true"
                          spellcheck="false"
-                         class="ws-editable"
-                         :class="{ 'ws-sort-mode': modeSusun }"
+                         class="ws-editable {{ $bolehEditKanvas ? 'ws-can-drag-img' : '' }}"
                          @focus="editorAktif = 'body'; bagianAktif = 'utama'"
-                         @input="syncDariEditor()"
+                         @input="onKetikEditor()"
                          @keyup="cekKonteksKursor()"
                          @mouseup="cekKonteksKursor()"
-                         @click="onKlikKanvas($event)"
-                         @paste="onPasteKanvas($event)"
-                         @dragstart="onBlokDragStart($event, 'body')"
-                         @dragover="onBlokDragOver($event, 'body')"
-                         @dragleave="onBlokDragLeave($event)"
-                         @drop="onBlokDrop($event, 'body')"
-                         @dragend="onBlokDragEnd()"></div>
+                         @mousedown="onMouseDownKanvas($event)"
+                         @paste="onPasteKanvas($event)"></div>
 
                     {{-- PEMISAH HALAMAN 2: LAMPIRAN --}}
                     <div id="word-lampiran" class="mt-8 pt-6" style="border-top: 2px dashed #B9C8BF;" x-show="punyaLampiran" x-cloak>
@@ -849,22 +816,16 @@
                         </div>
 
                         <div x-ref="editorLampiran"
-                             :contenteditable="!modeSusun"
+                             contenteditable="true"
                              spellcheck="false"
-                             class="ws-editable"
-                             :class="{ 'ws-sort-mode': modeSusun }"
+                             class="ws-editable {{ $bolehEditKanvas ? 'ws-can-drag-img' : '' }}"
                              style="min-height: 160px;"
                              @focus="editorAktif = 'lampiran'; bagianAktif = 'lampiran'"
-                             @input="syncDariEditor()"
+                             @input="onKetikEditor()"
                              @keyup="cekKonteksKursor()"
                              @mouseup="cekKonteksKursor()"
-                             @click="onKlikKanvas($event)"
-                             @paste="onPasteKanvas($event)"
-                             @dragstart="onBlokDragStart($event, 'lampiran')"
-                             @dragover="onBlokDragOver($event, 'lampiran')"
-                             @dragleave="onBlokDragLeave($event)"
-                             @drop="onBlokDrop($event, 'lampiran')"
-                             @dragend="onBlokDragEnd()"></div>
+                             @mousedown="onMouseDownKanvas($event)"
+                             @paste="onPasteKanvas($event)"></div>
                     </div>
 
                     @if($bolehEditKanvas)
@@ -1008,7 +969,7 @@
             <div x-show="konfirmasiReset" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="konfirmasiReset = false">
                 <div class="bg-white rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3">
                     <h3 class="text-sm font-bold text-ink-950">Reset ke Format Bawaan?</h3>
-                    <p class="text-xs text-ink-600 leading-relaxed">Seluruh teks dan blok Footer di kanvas akan dikembalikan ke format standar bawaan dokumen ini. Header Kop Surat tetap terkunci.</p>
+                    <p class="text-xs text-ink-600 leading-relaxed">Seluruh teks dan blok Footer (termasuk posisi Stempel di belakang TTD Sekretaris) akan dikembalikan ke format standar bawaan dokumen ini. Anda tetap bisa menekan Undo bila berubah pikiran.</p>
                     <div class="flex justify-end gap-2 pt-2">
                         <button type="button" @click="konfirmasiReset = false" class="px-3.5 py-1.5 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
                         <button type="button" @click="resetKeBawaan(); konfirmasiReset = false" class="px-4 py-1.5 rounded-md bg-danger-600 text-white text-xs font-semibold cursor-pointer">Ya, Reset</button>
@@ -1023,11 +984,11 @@
                 <h3 class="text-sm font-bold text-ink-950">Panduan Studio Workspace</h3>
                 <ul class="space-y-1.5 list-disc pl-4 leading-relaxed">
                     <li><strong>Header (Kop &amp; Bismillah)</strong> dikunci otomatis agar identitas cabang seragam, sementara <strong>Isi &amp; Footer (Tanggal, Stempel, TTD)</strong> bebas diedit langsung di kanvas.</li>
+                    <li>Tombol <strong>Undo (Ctrl+Z)</strong> &amp; <strong>Redo (Ctrl+Y)</strong> menyimpan hingga 60 langkah penuh (termasuk pembatalan hapus kolom/baris tabel, geser gambar, dan ubah teks).</li>
                     @if($bolehEditKanvas)
-                        <li>Gunakan <strong>Ribbon Microsoft Word</strong> (Font, Ukuran, Warna, Sorotan, Sub/Sup, Change Case, Daftar, Tabel, Gambar, Blok TTD) serta menu <strong>Layout</strong> untuk mengatur margin kertas A4.</li>
-                        <li>Klik <strong>Susun Blok (Drag &amp; Drop)</strong> untuk menyeret dan memindahkan urutan paragraf, tabel, gambar, atau blok TTD secara bebas.</li>
-                        <li>Seret file gambar (PNG/JPG/WEBP) langsung dari komputer ke kertas tengah untuk mengunggah dan menyisipkannya, lalu klik gambar untuk mengubah ukuran &amp; perataannya.</li>
-                        <li>Pengaturan format yang disimpan Super Admin otomatis menjadi acuan bagi Admin Bidang PA &amp; Admin BPL.</li>
+                        <li><strong>Drag &amp; Drop Gambar:</strong> Klik dan tahan langsung pada gambar <strong>Stempel</strong>, <strong>TTD</strong>, atau gambar lainnya di kertas lalu seret dengan mouse ke posisi mana pun; gunakan <em>Di Belakang Teks</em> / <em>Di Depan Teks</em> pada Alat Gambar.</li>
+                        <li>Seret file gambar (PNG/JPG/WEBP) dari komputer langsung ke kertas tengah untuk mengunggah dan menyisipkannya.</li>
+                        <li>Format tata letak &amp; margin yang disimpan Super Admin otomatis menjadi acuan bagi Admin Bidang PA &amp; Admin BPL.</li>
                     @else
                         <li>Format tata letak, margin, &amp; desain kanvas dikelola oleh <strong>Super Admin</strong>; Anda cukup mengisi teks, meninjau kertas A4 di kanan, lalu klik <strong>Simpan</strong> atau <strong>Unduh PDF/CSV</strong>.</li>
                     @endif
@@ -1067,6 +1028,11 @@
                 }, cfg.konten.layout || {}),
                 punyaLampiran: Boolean((cfg.konten.lampiran_html || '').trim() !== ''),
 
+                // Riwayat Undo / Redo penuh (menangani ketikan, hapus kolom/baris tabel, drag gambar, replace, reset)
+                riwayat: [],
+                posisiRiwayat: -1,
+                timerRiwayat: null,
+
                 zoom: 82,
                 autoSave: true,
                 statusSimpan: 'tersimpan',
@@ -1078,19 +1044,18 @@
                 editorAktif: 'body',
                 pesanInfo: '',
 
-                // Format & Seleksi
+                // Format, Tabel, & Gambar Bebas Geser (Mouse Drag)
                 seleksiTersimpan: null,
                 dalamTabel: false,
                 selAktif: null,
                 gambarAktif: null,
-                lebarGambarAktif: 220,
-                fmt: { bold: false, italic: false, underline: false, strike: false, sub: false, sup: false, ol: false, ul: false, left: false, center: false, right: false, justify: false },
-
-                // Drag & Drop (Susun Blok + Drop File Gambar)
-                modeSusun: false,
-                blokDiseret: null,
-                targetDrop: null,
+                lebarGambarAktif: 96,
+                posGambarX: 0,
+                posGambarY: 0,
+                lapisanGambar: 'depan',
+                adaStempelDiKanvas: false,
                 sedangSeretFile: false,
+                fmt: { bold: false, italic: false, underline: false, strike: false, sub: false, sup: false, ol: false, ul: false, left: false, center: false, right: false, justify: false },
 
                 // Modal & Pencarian
                 cariPreview: '',
@@ -1106,6 +1071,12 @@
                 konfirmasiReset: false,
                 modalPanduan: false,
 
+                get bisaUndo() {
+                    return this.posisiRiwayat > 0;
+                },
+                get bisaRedo() {
+                    return this.posisiRiwayat >= 0 && this.posisiRiwayat < (this.riwayat.length - 1);
+                },
                 get fontStackCss() {
                     switch (this.layout.font_family) {
                         case 'times': return "'Times New Roman', Times, Georgia, serif";
@@ -1145,7 +1116,105 @@
                     if (this.$refs.editorLampiran) {
                         this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
                     }
+                    this.perbaruiStatusStempel();
+                    this.catatRiwayatSekarang();
                 },
+                perbaruiStatusStempel() {
+                    this.adaStempelDiKanvas = Boolean(this.cariElemenStempel());
+                },
+                cariElemenStempel() {
+                    for (const ed of [this.$refs.editorBody, this.$refs.editorLampiran]) {
+                        if (!ed) continue;
+                        const img = ed.querySelector('img[alt="Stempel"], img[alt*="stempel" i]');
+                        if (img) return img;
+                    }
+                    return null;
+                },
+                pilihStempelKanvas() {
+                    const img = this.cariElemenStempel();
+                    if (!img) return;
+                    img.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    this.pilihGambar(img);
+                },
+
+                // ---- Sistem Riwayat Undo / Redo Penuh (60 Langkah) ----
+                ambilHtmlBersih(el) {
+                    if (!el) return '';
+                    const clone = el.cloneNode(true);
+                    clone.querySelectorAll('.ws-img-selected').forEach((n) => n.classList.remove('ws-img-selected'));
+                    return clone.innerHTML;
+                },
+                catatRiwayatSekarang() {
+                    clearTimeout(this.timerRiwayat);
+                    const snap = {
+                        body: this.bodyHtml,
+                        lampiran: this.lampiranHtml,
+                        punyaLampiran: this.punyaLampiran,
+                    };
+                    const cur = this.riwayat[this.posisiRiwayat];
+                    if (cur && cur.body === snap.body && cur.lampiran === snap.lampiran && cur.punyaLampiran === snap.punyaLampiran) {
+                        return;
+                    }
+                    this.riwayat = this.riwayat.slice(0, this.posisiRiwayat + 1);
+                    this.riwayat.push(snap);
+                    if (this.riwayat.length > 60) {
+                        this.riwayat.shift();
+                    }
+                    this.posisiRiwayat = this.riwayat.length - 1;
+                },
+                terapkanSnapshot(snap) {
+                    if (!snap) return;
+                    this.hapusSorotanGambar();
+                    this.dalamTabel = false;
+                    this.selAktif = null;
+                    this.bodyHtml = snap.body;
+                    this.lampiranHtml = snap.lampiran;
+                    this.punyaLampiran = Boolean(snap.punyaLampiran);
+                    if (this.$refs.editorBody) this.$refs.editorBody.innerHTML = this.bodyHtml;
+                    this.$nextTick(() => {
+                        if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
+                        this.perbaruiStatusStempel();
+                        this.tandaiBerubah();
+                    });
+                },
+                undoAksi() {
+                    clearTimeout(this.timerRiwayat);
+                    // Pastikan perubahan ketikan terakhir yang belum masuk riwayat terekam sebelum mundur 1 langkah
+                    const curBody = this.ambilHtmlBersih(this.$refs.editorBody);
+                    const curLamp = this.punyaLampiran ? this.ambilHtmlBersih(this.$refs.editorLampiran) : '';
+                    const curSnap = this.riwayat[this.posisiRiwayat];
+                    if (curSnap && (curSnap.body !== curBody || curSnap.lampiran !== curLamp)) {
+                        this.bodyHtml = curBody;
+                        this.lampiranHtml = curLamp;
+                        this.catatRiwayatSekarang();
+                    }
+                    if (this.posisiRiwayat <= 0) return;
+                    this.posisiRiwayat--;
+                    this.terapkanSnapshot(this.riwayat[this.posisiRiwayat]);
+                },
+                redoAksi() {
+                    clearTimeout(this.timerRiwayat);
+                    if (this.posisiRiwayat >= this.riwayat.length - 1) return;
+                    this.posisiRiwayat++;
+                    this.terapkanSnapshot(this.riwayat[this.posisiRiwayat]);
+                },
+                onShortcutKeyboard(ev) {
+                    // Jangan bajak Ctrl+Z/Y saat mengetik di kolom input modal / pencarian
+                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) {
+                        return;
+                    }
+                    const mod = ev.ctrlKey || ev.metaKey;
+                    if (!mod) return;
+                    const key = (ev.key || '').toLowerCase();
+                    if (key === 'z' && !ev.shiftKey) {
+                        ev.preventDefault();
+                        this.undoAksi();
+                    } else if (key === 'y' || (key === 'z' && ev.shiftKey)) {
+                        ev.preventDefault();
+                        this.redoAksi();
+                    }
+                },
+
                 toggleMenu(nama) {
                     this.menuAktif = this.menuAktif === nama ? '' : nama;
                 },
@@ -1176,12 +1245,13 @@
                     const ref = bagian === 'lampiran' ? this.$refs.editorLampiran : this.$refs.editorBody;
                     if (ref) {
                         ref.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        if (!this.modeSusun) ref.focus();
+                        ref.focus();
                     }
                 },
                 bukaLampiran() {
                     if (!this.punyaLampiran) {
                         if (!this.bolehEditKanvas) return;
+                        this.catatRiwayatSekarang();
                         this.punyaLampiran = true;
                         if (!this.lampiranHtml.trim()) {
                             const tpl = (this.jenis === 'sk_mot' || this.jenis === 'sk_screener')
@@ -1195,6 +1265,7 @@
                                 this.$refs.editorLampiran.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                 this.$refs.editorLampiran.focus();
                             }
+                            this.catatRiwayatSekarang();
                             this.tandaiBerubah();
                         });
                     } else {
@@ -1203,29 +1274,31 @@
                 },
                 hapusLampiran() {
                     if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.lampiranHtml = '';
                     this.punyaLampiran = false;
                     if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = '';
+                    this.catatRiwayatSekarang();
                     this.tandaiBerubah();
                 },
 
-                syncDariEditor() {
-                    const bersihkanAtributEdit = (el) => {
-                        if (!el) return '';
-                        const clone = el.cloneNode(true);
-                        clone.querySelectorAll('[draggable]').forEach((n) => n.removeAttribute('draggable'));
-                        clone.querySelectorAll('.ws-img-selected, .ws-dragging, .ws-drop-before, .ws-drop-after').forEach((n) => {
-                            n.classList.remove('ws-img-selected', 'ws-dragging', 'ws-drop-before', 'ws-drop-after');
-                        });
-                        return clone.innerHTML;
-                    };
+                onKetikEditor() {
+                    this.syncDariEditor(false);
+                    clearTimeout(this.timerRiwayat);
+                    this.timerRiwayat = setTimeout(() => this.catatRiwayatSekarang(), 350);
+                },
+                syncDariEditor(catatLangsung = true) {
                     if (this.$refs.editorBody) {
-                        this.bodyHtml = bersihkanAtributEdit(this.$refs.editorBody);
+                        this.bodyHtml = this.ambilHtmlBersih(this.$refs.editorBody);
                     }
                     if (this.$refs.editorLampiran && this.punyaLampiran) {
-                        this.lampiranHtml = bersihkanAtributEdit(this.$refs.editorLampiran);
+                        this.lampiranHtml = this.ambilHtmlBersih(this.$refs.editorLampiran);
                     }
+                    this.perbaruiStatusStempel();
                     this.cekKonteksKursor();
+                    if (catatLangsung) {
+                        this.catatRiwayatSekarang();
+                    }
                     this.tandaiBerubah();
                 },
                 tandaiBerubah() {
@@ -1237,7 +1310,7 @@
                     }
                 },
 
-                // ---- Simpan & Pulihkan Seleksi (agar dropdown/color picker tidak menghilangkan sorotan teks) ----
+                // ---- Simpan & Pulihkan Seleksi ----
                 simpanSeleksi() {
                     const sel = window.getSelection();
                     if (sel && sel.rangeCount > 0) {
@@ -1258,7 +1331,7 @@
 
                 // ---- Perintah Format Microsoft Word ----
                 exec(cmd, val = null) {
-                    if (this.modeSusun) return;
+                    this.catatRiwayatSekarang();
                     const target = this.editorAktif === 'lampiran' && this.punyaLampiran
                         ? this.$refs.editorLampiran
                         : this.$refs.editorBody;
@@ -1266,22 +1339,25 @@
                         target.focus();
                     }
                     document.execCommand(cmd, false, val);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanBlok(tag) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('formatBlock', false, '<' + tag + '>');
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanFontTeks(fontName) {
-                    if (!fontName || !this.bolehEditKanvas || this.modeSusun) return;
+                    if (!fontName || !this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('fontName', false, fontName);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanUkuranTeks(pt) {
-                    if (!pt || !this.bolehEditKanvas || this.modeSusun) return;
+                    if (!pt || !this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     const sel = window.getSelection();
                     if (!sel || sel.isCollapsed) return;
@@ -1289,24 +1365,27 @@
                     const teks = sel.toString();
                     const esc = teks.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
                     document.execCommand('insertHTML', false, `<span style="font-size: ${px}px;">${esc}</span>`);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanWarnaTeks(warna) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('foreColor', false, warna);
                     this.tutupMenu();
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanSorotan(warna) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('hiliteColor', false, warna);
                     this.tutupMenu();
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 ubahKasus(mode) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     const sel = window.getSelection();
                     if (!sel || sel.isCollapsed) return;
@@ -1315,21 +1394,23 @@
                     else if (mode === 'lower') t = t.toLowerCase();
                     else if (mode === 'title') t = t.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
                     document.execCommand('insertText', false, t);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 terapkanPenomoran(listType) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.exec('insertOrderedList');
                     const sel = window.getSelection();
                     const node = sel && sel.anchorNode ? (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement) : null;
                     const ol = node ? node.closest('ol') : null;
                     if (ol) {
                         ol.style.listStyleType = listType;
-                        this.syncDariEditor();
+                        this.syncDariEditor(true);
                     }
                 },
                 sisipkanTabelKustom() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     const r = Math.max(1, Math.min(20, Number(this.tabelBaris || 3)));
                     const c = Math.max(1, Math.min(10, Number(this.tabelKolom || 3)));
                     const cls = this.tabelDenganGaris ? 'ws-table' : 'ws-meta';
@@ -1349,10 +1430,11 @@
                     html += '</tbody></table><p><br></p>';
                     this.pulihkanSeleksi();
                     document.execCommand('insertHTML', false, html);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 sisipkanBlokTtd(tipe) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     let html = '';
                     if (tipe === 'preset' && this.footerPresetHtml) {
                         html = this.footerPresetHtml + '<p><br></p>';
@@ -1363,40 +1445,45 @@
                     }
                     this.pulihkanSeleksi();
                     document.execCommand('insertHTML', false, html);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 sisipkanCallout() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('insertHTML', false, '<blockquote class="ws-callout"><p><strong>Catatan Penting:</strong> Tuliskan informasi sorotan di sini.</p></blockquote><p><br></p>');
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 sisipkanGaris() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('insertHTML', false, '<hr><p><br></p>');
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 sisipkanPageBreak() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
                     document.execCommand('insertHTML', false, '<hr class="ws-page-break"><p><br></p>');
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 resetParagraf() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
-                    this.exec('formatBlock', '<p>');
-                    this.exec('removeFormat');
-                    this.exec('justifyFull');
+                    if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
+                    document.execCommand('formatBlock', false, '<p>');
+                    document.execCommand('removeFormat', false, null);
+                    document.execCommand('justifyFull', false, null);
+                    this.syncDariEditor(true);
                 },
                 bersihkanFormat() {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
                     this.exec('removeFormat');
                 },
 
-                // ---- Unggah & Drag-Drop Gambar (Khusus Super Admin) ----
+                // ---- Unggah & Drag-Drop File Gambar dari Komputer (Khusus Super Admin) ----
                 onSheetDragOver(ev) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
                     if (ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes('Files')) {
                         this.sedangSeretFile = true;
                     }
@@ -1409,11 +1496,11 @@
                 onSheetDrop(ev) {
                     const isFiles = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length > 0;
                     this.sedangSeretFile = false;
-                    if (!this.bolehEditKanvas || this.modeSusun || !isFiles) return;
+                    if (!this.bolehEditKanvas || !isFiles) return;
                     this.unggahFileGambar(ev.dataTransfer.files);
                 },
                 onPasteKanvas(ev) {
-                    if (!this.bolehEditKanvas || this.modeSusun) return;
+                    if (!this.bolehEditKanvas) return;
                     const items = ev.clipboardData && ev.clipboardData.items ? Array.from(ev.clipboardData.items) : [];
                     const imgFiles = items.filter((i) => i.type && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
                     if (imgFiles.length > 0) {
@@ -1443,12 +1530,13 @@
                             }
                             const data = await res.json();
                             if (data.ok && data.url) {
+                                this.catatRiwayatSekarang();
                                 const altSafe = String(data.nama || 'Gambar').replace(/"/g, '');
-                                const html = `<p style="text-align: center;"><img src="${data.url}" alt="${altSafe}" style="width: 240px; display: block; margin: 6px auto;"></p><p><br></p>`;
+                                const html = `<p style="text-align: center;"><img src="${data.url}" alt="${altSafe}" style="position: relative; left: 0px; top: 0px; width: 220px; display: block; margin: 6px auto; z-index: 2;"></p><p><br></p>`;
                                 this.pulihkanSeleksi();
                                 document.execCommand('insertHTML', false, html);
-                                this.syncDariEditor();
-                                this.pesanInfo = 'Gambar berhasil diunggah dan disisipkan. Klik gambar untuk mengatur ukuran atau posisi.';
+                                this.syncDariEditor(true);
+                                this.pesanInfo = 'Gambar berhasil disisipkan. Klik dan seret gambar langsung dengan mouse untuk memindahkannya.';
                             }
                         } catch (_) {
                             this.pesanInfo = 'Gangguan jaringan saat mengunggah gambar.';
@@ -1456,15 +1544,17 @@
                     }
                 },
 
-                // ---- Klik Gambar & Alat Gambar Kontekstual ----
-                onKlikKanvas(ev) {
-                    if (this.modeSusun) return;
+                // ---- DRAG & DROP BEBAS GAMBAR DENGAN MOUSE (STEMPEL, TTD, GAMBAR LAIN — KHUSUS SUPER ADMIN) ----
+                pilihGambar(img) {
                     this.hapusSorotanGambar();
-                    if (this.bolehEditKanvas && ev.target && ev.target.tagName === 'IMG') {
-                        this.gambarAktif = ev.target;
-                        this.gambarAktif.classList.add('ws-img-selected');
-                        this.lebarGambarAktif = Math.max(40, Math.min(600, Math.round(ev.target.getBoundingClientRect().width || 220)));
-                    }
+                    this.gambarAktif = img;
+                    img.classList.add('ws-img-selected');
+                    const rect = img.getBoundingClientRect();
+                    this.lebarGambarAktif = Math.max(40, Math.min(600, Math.round(parseFloat(img.style.width) || rect.width || 96)));
+                    this.posGambarX = Math.round(parseFloat(img.style.left) || 0);
+                    this.posGambarY = Math.round(parseFloat(img.style.top) || 0);
+                    const zVal = parseInt(img.style.zIndex || '2', 10);
+                    this.lapisanGambar = zVal <= 1 ? 'belakang' : 'depan';
                 },
                 hapusSorotanGambar() {
                     if (this.gambarAktif) {
@@ -1472,123 +1562,112 @@
                         this.gambarAktif = null;
                     }
                 },
+                onMouseDownKanvas(ev) {
+                    if (!this.bolehEditKanvas) return;
+                    if (!ev.target || ev.target.tagName !== 'IMG') {
+                        this.hapusSorotanGambar();
+                        return;
+                    }
+                    ev.preventDefault();
+                    const img = ev.target;
+                    this.pilihGambar(img);
+
+                    const startX = ev.clientX;
+                    const startY = ev.clientY;
+                    const baseLeft = parseFloat(img.style.left) || 0;
+                    const baseTop = parseFloat(img.style.top) || 0;
+                    let sudahGeser = false;
+
+                    const onMove = (moveEv) => {
+                        const dx = Math.round(moveEv.clientX - startX);
+                        const dy = Math.round(moveEv.clientY - startY);
+                        if (!sudahGeser && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                            this.catatRiwayatSekarang();
+                            if (img.style.position !== 'absolute' && img.style.position !== 'relative') {
+                                img.style.position = 'relative';
+                            }
+                            sudahGeser = true;
+                        }
+                        if (sudahGeser) {
+                            const newX = Math.round(baseLeft + dx);
+                            const newY = Math.round(baseTop + dy);
+                            img.style.left = newX + 'px';
+                            img.style.top = newY + 'px';
+                            this.posGambarX = newX;
+                            this.posGambarY = newY;
+                        }
+                    };
+                    const onUp = () => {
+                        window.removeEventListener('mousemove', onMove);
+                        window.removeEventListener('mouseup', onUp);
+                        if (sudahGeser) {
+                            this.syncDariEditor(true);
+                        }
+                    };
+                    window.addEventListener('mousemove', onMove);
+                    window.addEventListener('mouseup', onUp);
+                },
                 ubahLebarGambar() {
                     if (!this.gambarAktif) return;
                     this.gambarAktif.style.width = this.lebarGambarAktif + 'px';
-                    this.gambarAktif.style.maxWidth = '100%';
-                    this.syncDariEditor();
+                    this.gambarAktif.style.maxWidth = 'none';
+                    this.syncDariEditor(false);
                 },
-                setPersenGambar(persen) {
+                terapkanKoordinatGambar() {
                     if (!this.gambarAktif) return;
-                    this.lebarGambarAktif = Math.round(600 * (persen / 100));
-                    this.gambarAktif.style.width = persen + '%';
-                    this.syncDariEditor();
+                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') {
+                        this.gambarAktif.style.position = 'relative';
+                    }
+                    this.gambarAktif.style.left = (Number(this.posGambarX) || 0) + 'px';
+                    this.gambarAktif.style.top = (Number(this.posGambarY) || 0) + 'px';
+                    this.syncDariEditor(false);
                 },
-                aturPosisiGambar(pos) {
+                aturLapisanGambar(layer) {
                     if (!this.gambarAktif) return;
-                    this.gambarAktif.style.display = 'block';
-                    if (pos === 'left') this.gambarAktif.style.margin = '6px auto 6px 0';
-                    else if (pos === 'right') this.gambarAktif.style.margin = '6px 0 6px auto';
-                    else this.gambarAktif.style.margin = '6px auto';
-                    this.syncDariEditor();
+                    this.catatRiwayatSekarang();
+                    if (this.gambarAktif.style.position !== 'absolute' && this.gambarAktif.style.position !== 'relative') {
+                        this.gambarAktif.style.position = 'relative';
+                    }
+                    if (layer === 'belakang') {
+                        this.gambarAktif.style.zIndex = '1';
+                        this.gambarAktif.style.opacity = '0.85';
+                    } else {
+                        this.gambarAktif.style.zIndex = '10';
+                        this.gambarAktif.style.opacity = '1';
+                    }
+                    this.lapisanGambar = layer;
+                    this.syncDariEditor(true);
+                },
+                resetPosisiGambar() {
+                    if (!this.gambarAktif) return;
+                    this.catatRiwayatSekarang();
+                    if ((this.gambarAktif.alt || '').toLowerCase().includes('stempel')) {
+                        this.gambarAktif.style.position = 'absolute';
+                        this.gambarAktif.style.left = '42px';
+                        this.gambarAktif.style.top = '-18px';
+                        this.gambarAktif.style.zIndex = '1';
+                        this.gambarAktif.style.opacity = '0.85';
+                        this.posGambarX = 42;
+                        this.posGambarY = -18;
+                        this.lapisanGambar = 'belakang';
+                    } else {
+                        this.gambarAktif.style.left = '0px';
+                        this.gambarAktif.style.top = '0px';
+                        this.posGambarX = 0;
+                        this.posGambarY = 0;
+                    }
+                    this.syncDariEditor(true);
                 },
                 hapusGambarAktif() {
                     if (!this.gambarAktif) return;
+                    this.catatRiwayatSekarang();
                     this.gambarAktif.remove();
                     this.gambarAktif = null;
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
 
-                // ---- Drag & Drop Susun Blok (Khusus Super Admin) ----
-                toggleModeSusun() {
-                    if (!this.bolehEditKanvas) return;
-                    this.modeSusun = !this.modeSusun;
-                    this.hapusSorotanGambar();
-                    this.dalamTabel = false;
-                    this.$nextTick(() => this.pasangDraggableBlok());
-                },
-                pasangDraggableBlok() {
-                    [this.$refs.editorBody, this.$refs.editorLampiran].forEach((ed) => {
-                        if (!ed) return;
-                        Array.from(ed.children).forEach((child) => {
-                            if (this.modeSusun) {
-                                child.setAttribute('draggable', 'true');
-                            } else {
-                                child.removeAttribute('draggable');
-                                child.classList.remove('ws-dragging', 'ws-drop-before', 'ws-drop-after');
-                            }
-                        });
-                    });
-                },
-                cariBlokLangsung(target, container) {
-                    let cur = target;
-                    while (cur && cur.parentElement && cur.parentElement !== container) {
-                        cur = cur.parentElement;
-                    }
-                    return (cur && cur.parentElement === container) ? cur : null;
-                },
-                onBlokDragStart(ev, bagian) {
-                    if (!this.modeSusun || !this.bolehEditKanvas) return;
-                    const ed = bagian === 'lampiran' ? this.$refs.editorLampiran : this.$refs.editorBody;
-                    const blok = this.cariBlokLangsung(ev.target, ed);
-                    if (!blok) return;
-                    this.blokDiseret = blok;
-                    blok.classList.add('ws-dragging');
-                    if (ev.dataTransfer) {
-                        ev.dataTransfer.effectAllowed = 'move';
-                        ev.dataTransfer.setData('text/plain', 'ws-block');
-                    }
-                },
-                onBlokDragOver(ev, bagian) {
-                    if (!this.modeSusun || !this.blokDiseret) return;
-                    ev.preventDefault();
-                    const ed = bagian === 'lampiran' ? this.$refs.editorLampiran : this.$refs.editorBody;
-                    const target = this.cariBlokLangsung(ev.target, ed);
-                    if (!target || target === this.blokDiseret || target.parentElement !== this.blokDiseret.parentElement) return;
-                    this.bersihkanIndikatorDrop(ed);
-                    const rect = target.getBoundingClientRect();
-                    const posisiAtas = (ev.clientY - rect.top) < (rect.height / 2);
-                    target.classList.add(posisiAtas ? 'ws-drop-before' : 'ws-drop-after');
-                    this.targetDrop = { el: target, sebelum: posisiAtas };
-                },
-                onBlokDragLeave(ev) {
-                    if (!this.modeSusun) return;
-                    if (ev.target && ev.target.classList) {
-                        ev.target.classList.remove('ws-drop-before', 'ws-drop-after');
-                    }
-                },
-                onBlokDrop(ev, bagian) {
-                    if (!this.modeSusun || !this.blokDiseret) return;
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    const ed = bagian === 'lampiran' ? this.$refs.editorLampiran : this.$refs.editorBody;
-                    if (this.targetDrop && this.targetDrop.el && this.targetDrop.el.parentElement === ed) {
-                        if (this.targetDrop.sebelum) {
-                            ed.insertBefore(this.blokDiseret, this.targetDrop.el);
-                        } else {
-                            ed.insertBefore(this.blokDiseret, this.targetDrop.el.nextSibling);
-                        }
-                        this.syncDariEditor();
-                    }
-                    this.onBlokDragEnd();
-                },
-                onBlokDragEnd() {
-                    if (this.blokDiseret) this.blokDiseret.classList.remove('ws-dragging');
-                    this.bersihkanIndikatorDrop(this.$refs.editorBody);
-                    this.bersihkanIndikatorDrop(this.$refs.editorLampiran);
-                    this.blokDiseret = null;
-                    this.targetDrop = null;
-                },
-                bersihkanIndikatorDrop(ed) {
-                    if (!ed) return;
-                    ed.querySelectorAll('.ws-drop-before, .ws-drop-after').forEach((n) => {
-                        n.classList.remove('ws-drop-before', 'ws-drop-after');
-                    });
-                },
-
-                // ---- Deteksi Konteks Kursor & Alat Tabel Kontekstual ----
+                // ---- Deteksi Konteks Kursor & Alat Tabel Kontekstual (SEMUA TERCATAT DI UNDO/REDO!) ----
                 cekKonteksKursor() {
-                    if (this.modeSusun) return;
                     try {
                         this.fmt.bold = document.queryCommandState('bold');
                         this.fmt.italic = document.queryCommandState('italic');
@@ -1613,6 +1692,7 @@
                 },
                 tambahBarisTabel(posisi) {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const tr = this.selAktif.closest('tr');
                     const table = this.selAktif.closest('table');
                     if (!tr || !table) return;
@@ -1625,10 +1705,11 @@
                     }
                     if (posisi === 'atas') tr.parentNode.insertBefore(newTr, tr);
                     else tr.parentNode.insertBefore(newTr, tr.nextSibling);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 tambahKolomTabel() {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const table = this.selAktif.closest('table');
                     if (!table) return;
                     table.querySelectorAll('tr').forEach((row) => {
@@ -1637,10 +1718,11 @@
                         cell.textContent = isHead ? 'Kolom Baru' : '';
                         row.appendChild(cell);
                     });
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 toggleBorderTabel() {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const table = this.selAktif.closest('table');
                     if (!table) return;
                     if (table.classList.contains('ws-meta') || table.classList.contains('ws-diktum')) {
@@ -1650,15 +1732,17 @@
                         table.classList.remove('ws-table');
                         table.classList.add('ws-meta');
                     }
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 warnaiSelTabel(warna) {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     this.selAktif.style.backgroundColor = warna;
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 hapusBarisTabel() {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const tr = this.selAktif.closest('tr');
                     const table = this.selAktif.closest('table');
                     if (!tr || !table) return;
@@ -1666,10 +1750,11 @@
                     else tr.remove();
                     this.dalamTabel = false;
                     this.selAktif = null;
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 hapusKolomTabel() {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const tr = this.selAktif.closest('tr');
                     const table = this.selAktif.closest('table');
                     if (!tr || !table) return;
@@ -1683,21 +1768,23 @@
                     }
                     this.dalamTabel = false;
                     this.selAktif = null;
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
                 hapusTabelAktif() {
                     if (!this.selAktif) return;
+                    this.catatRiwayatSekarang();
                     const table = this.selAktif.closest('table');
                     if (table) table.remove();
                     this.dalamTabel = false;
                     this.selAktif = null;
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                 },
 
                 // ---- Replace Text & Cari di Preview ----
                 jalankanReplace() {
                     const cari = this.replaceCari;
                     if (!cari) return;
+                    this.catatRiwayatSekarang();
                     const ganti = this.replaceGanti;
                     let total = 0;
                     const prosesEl = (el) => {
@@ -1715,7 +1802,7 @@
                     };
                     prosesEl(this.$refs.editorBody);
                     if (this.punyaLampiran) prosesEl(this.$refs.editorLampiran);
-                    this.syncDariEditor();
+                    this.syncDariEditor(true);
                     this.replacePesan = total > 0 ? (`Berhasil mengganti ${total} kemunculan.`) : 'Teks tidak ditemukan.';
                 },
                 highlightHtml(html) {
@@ -1741,6 +1828,8 @@
                 // ---- Reset, Payload, Auto Save AJAX, & Ekspor PDF/CSV ----
                 resetKeBawaan() {
                     if (!this.bolehEditKanvas) return;
+                    this.catatRiwayatSekarang();
+                    this.hapusSorotanGambar();
                     this.bodyHtml = this.bawaan.body_html || '';
                     this.lampiranHtml = this.bawaan.lampiran_html || '';
                     this.layout = Object.assign({
@@ -1756,7 +1845,8 @@
                     if (this.$refs.editorBody) this.$refs.editorBody.innerHTML = this.bodyHtml;
                     this.$nextTick(() => {
                         if (this.$refs.editorLampiran) this.$refs.editorLampiran.innerHTML = this.lampiranHtml;
-                        if (this.modeSusun) this.pasangDraggableBlok();
+                        this.perbaruiStatusStempel();
+                        this.catatRiwayatSekarang();
                     });
                     this.tandaiBerubah();
                 },
