@@ -53,23 +53,40 @@ class KopSuratController extends Controller
             $this->berkasService->hapus($berkasLama);
         }
 
+        $nilaiKop = [
+            'baris1' => trim($val['baris1']),
+            'baris2' => trim($val['baris2']),
+            'baris3' => trim($val['baris3']),
+            'alamat' => trim($val['alamat']),
+            'kontak' => trim($val['kontak']),
+            'berkas_id' => $berkasId,
+            'diperbarui_at' => now()->toIso8601String(),
+        ];
+
         Pengaturan::updateOrCreate(
             ['kunci' => 'KOP_SURAT'],
+            ['nilai' => $nilaiKop, 'updated_by' => $request->user()->id]
+        );
+
+        // Sinkronkan juga ke Header Terkunci Workspace
+        $lamaWs = Pengaturan::where('kunci', \App\Services\WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
+        Pengaturan::updateOrCreate(
+            ['kunci' => \App\Services\WorkspaceService::KUNCI_HEADER_FOOTER],
             [
-                'nilai' => [
-                    'baris1' => trim($val['baris1']),
-                    'baris2' => trim($val['baris2']),
-                    'baris3' => trim($val['baris3']),
-                    'alamat' => trim($val['alamat']),
-                    'kontak' => trim($val['kontak']),
-                    'berkas_id' => $berkasId,
+                'nilai' => array_merge($lamaWs, [
+                    'baris1' => $nilaiKop['baris1'],
+                    'baris2' => $nilaiKop['baris2'],
+                    'baris3' => $nilaiKop['baris3'],
+                    'alamat' => $nilaiKop['alamat'],
+                    'kontak' => $nilaiKop['kontak'],
                     'diperbarui_at' => now()->toIso8601String(),
-                ],
+                ]),
+                'updated_by' => $request->user()->id,
             ]
         );
 
         $this->audit->catat($request, 'Memperbarui kop surat resmi', $val['baris1']);
 
-        return redirect()->route('kop.index')->with('sukses', 'Pengaturan kop surat berhasil disimpan.');
+        return redirect()->route('kop.index')->with('sukses', 'Pengaturan kop surat berhasil disimpan dan disinkronkan ke Header Terkunci Workspace.');
     }
 }

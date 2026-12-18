@@ -26,8 +26,8 @@ use App\Http\Controllers\RiwayatPengelolaanController;
 use App\Http\Controllers\SertifikatController;
 use App\Http\Controllers\SuratMandatController;
 use App\Http\Controllers\SuratMasukController;
-use App\Http\Controllers\TemplateSkController;
 use App\Http\Controllers\TugasController;
+use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
 // ================= HALAMAN PUBLIK (TANPA LOGIN) =================
@@ -107,6 +107,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/kop-surat', [KopSuratController::class, 'index'])->name('kop.index');
         Route::post('/kop-surat', [KopSuratController::class, 'simpan'])->name('kop.simpan');
 
+        Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
+        Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
+
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');
 
@@ -130,9 +133,22 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->name('profil-bidang.pengurus.destroy');
     });
 
-    // ---------------- ARSIP DOKUMEN (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
+    // ---------------- ARSIP DOKUMEN & EDITOR WORKSPACE (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
+
+        Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
+            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
+            ->name('workspace.editor');
+        Route::post('/workspace/editor/{jenis}/simpan', [WorkspaceController::class, 'simpanKonten'])
+            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
+            ->name('workspace.editor.simpan');
+        Route::post('/workspace/editor/{jenis}/pdf', [WorkspaceController::class, 'eksporPdf'])
+            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
+            ->name('workspace.editor.pdf');
+        Route::post('/workspace/editor/{jenis}/csv', [WorkspaceController::class, 'eksporCsv'])
+            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
+            ->name('workspace.editor.csv');
     });
 
     Route::middleware('peran:super_admin,admin_pa')->group(function () {
@@ -187,9 +203,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/riwayat-pengelolaan/{riwayat}/verifikasi', [RiwayatPengelolaanController::class, 'verifikasi'])
             ->whereNumber('riwayat')
             ->name('riwayat-pengelolaan.verifikasi');
-
-        Route::get('/template-sk', [TemplateSkController::class, 'index'])->name('template-sk.index');
-        Route::post('/template-sk', [TemplateSkController::class, 'simpan'])->name('template-sk.simpan');
 
         Route::get('/bpl/internship-course', [InternshipCourseController::class, 'indexBpl'])->name('ic.bpl.index');
         Route::post('/bpl/internship-course/pengaturan', [InternshipCourseController::class, 'simpanPengaturan'])->name('ic.bpl.pengaturan');

@@ -102,6 +102,7 @@ class ArsipController extends Controller
                     'sub' => 'Rapat Harian · '.$a->pembuat?->nama.' ('.$a->tanggal?->format('d/m/Y').')',
                     'tanggal' => $a->selesai_at ?? $a->updated_at,
                     'berkas' => $a->beritaAcara,
+                    'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id]),
                 ]);
             }
         } elseif ($tab === 'notulensi') {
@@ -133,6 +134,7 @@ class ArsipController extends Controller
                         'sub' => $a->labelJenis().' · '.$a->pembuat?->nama.' ('.$a->tanggal?->format('d/m/Y').')',
                         'tanggal' => $a->selesai_at ?? $a->updated_at,
                         'berkas' => $a->beritaAcara,
+                        'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id]),
                     ]);
                 }
                 if ($a->lampiran) {
@@ -166,6 +168,7 @@ class ArsipController extends Controller
                     'sub' => "{$m->penyelenggara} ({$m->tanggal_mulai?->format('d/m/Y')})",
                     'tanggal' => $m->diputus_at ?? $m->updated_at,
                     'berkas' => $m->berkas,
+                    'workspace_url' => route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id]),
                 ]);
             }
         } elseif ($tab === 'riwayat') {

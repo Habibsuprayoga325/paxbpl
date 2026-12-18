@@ -152,16 +152,17 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         }
         // Akses /sertifikat/tambah tanpa kader_id diarahkan ke Data Kader (hanya via Detail Kader)
         $this->actingAs($pa)->get('/sertifikat/tambah')->assertRedirect('/kader');
-        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/template-sk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        foreach (['/akun', '/master', '/kop-surat', '/workspace', '/log', '/backup', '/instruktur', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($pa)->get($url)->assertForbidden();
         }
 
-        // Admin BPL: boleh halaman BPL (menu /jadwal-pelatihan sudah dihapus), dilarang halaman SA/PA-only/Komisariat/Kader
-        foreach (['/beranda', '/tugas', '/instruktur', '/template-sk', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin BPL: boleh halaman BPL (menu /jadwal-pelatihan & /template-sk sudah dihapus -> digantikan Workspace di Super Admin)
+        foreach (['/beranda', '/tugas', '/instruktur', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($bpl)->get($url)->assertOk();
         }
         $this->actingAs($bpl)->get('/jadwal-pelatihan')->assertNotFound();
-        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        $this->actingAs($bpl)->get('/template-sk')->assertNotFound();
+        foreach (['/akun', '/master', '/kop-surat', '/workspace', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($bpl)->get($url)->assertForbidden();
         }
 
@@ -473,12 +474,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($uKom1)->post("/pengajuan-lk1/{$p->id}/rakor/2/lapor", ['hasil' => 'terlaksana', 'dokumen_hasil' => $this->pdf('r2.pdf')])->assertRedirect('/pengajuan-lk1');
         $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
 
-        // 5. Admin BPL unggah Template SK MoT Word (.docx) sungguhan -> Terbitkan SK -> Cek placeholder terisi!
-        $this->actingAs($bpl)->post('/template-sk', [
-            'jenis' => 'mot',
-            'template' => $this->docxTemplate('template_mot.docx'),
-        ])->assertRedirect('/template-sk');
-
+        // 5. Admin BPL menerbitkan SK MoT & SK Screener (PDF mengikuti format Workspace Super Admin + Word .docx)
         $this->actingAs($bpl)->post("/pengajuan-lk1/{$p->id}/terbitkan-sk", [
             'nomor_sk_mot' => '99/KPTS/BPL/2026',
             'nomor_sk_screener' => '100/KPTS/BPL/2026',
@@ -930,15 +926,19 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
 
     public function test_audit_bug_07_validasi_docx_menolak_file_zip_non_word(): void
     {
-        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
 
-        // Upload file .zip biasa (bukan Word, tidak punya word/document.xml) yang diganti nama jadi .docx
-        $res = $this->actingAs($bpl)->post('/template-sk', [
-            'jenis' => 'mot',
-            'template' => $this->zipNonDocx('bukan_word.docx'),
+        // Upload file .zip biasa (bukan Word, tidak punya word/document.xml) yang diganti nama jadi .docx pada Kop Surat
+        $res = $this->actingAs($sa)->post('/kop-surat', [
+            'baris1' => 'HIMPUNAN MAHASISWA ISLAM',
+            'baris2' => 'CABANG BEKASI',
+            'baris3' => 'BIDANG PA x BPL',
+            'alamat' => 'Bekasi',
+            'kontak' => 'sekretariat@hmi.or.id',
+            'berkas_kop' => $this->zipNonDocx('bukan_word.docx'),
         ]);
 
-        $res->assertSessionHasErrors('template');
+        $res->assertSessionHasErrors('berkas_kop');
     }
 
     public function test_audit_bug_08_pemisahan_berita_acara_rahar_lintas_admin_di_berkas_dokumen(): void

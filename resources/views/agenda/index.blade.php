@@ -193,6 +193,9 @@
                                 @if($a->beritaAcara)
                                     <a href="{{ route('berkas.dokumen', [$a->beritaAcara, 'unduh' => 1]) }}" class="px-2.5 py-1.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh Berita Acara PDF</a>
                                 @endif
+                                @if(in_array($peran, ['admin_pa', 'admin_bpl'], true) && ($a->beritaAcara || $a->status === \App\Models\Agenda::STATUS_SELESAI))
+                                    <a href="{{ route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id]) }}" class="px-2.5 py-1.5 rounded border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">Buka di Workspace</a>
+                                @endif
                                 @if($bolehLihatRekap)
                                     <a href="{{ route('agenda.ekspor', $a) }}" class="px-2.5 py-1.5 rounded border border-line-300 text-xs font-semibold">Unduh Rekap (.xlsx)</a>
                                 @endif

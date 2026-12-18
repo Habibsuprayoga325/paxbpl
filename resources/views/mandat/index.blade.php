@@ -146,11 +146,19 @@
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
-                                    @if($m->berkas)
-                                        <a href="{{ route('berkas.dokumen', [$m->berkas, 'unduh' => 1]) }}" class="inline-block px-3 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh PDF</a>
-                                    @else
-                                        <span class="text-xs text-ink-500">-</span>
-                                    @endif
+                                    <div class="inline-flex items-center gap-1.5">
+                                        @if(in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                            <a href="{{ route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id]) }}"
+                                               class="inline-block px-2.5 py-1 rounded border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">
+                                                Workspace
+                                            </a>
+                                        @endif
+                                        @if($m->berkas)
+                                            <a href="{{ route('berkas.dokumen', [$m->berkas, 'unduh' => 1]) }}" class="inline-block px-3 py-1 rounded border border-hmi-200 bg-hmi-50 text-hmi-900 text-xs font-semibold">Unduh PDF</a>
+                                        @elseif(! in_array($peran, ['admin_pa', 'admin_bpl'], true))
+                                            <span class="text-xs text-ink-500">-</span>
+                                        @endif
+                                    </div>
                                 </td>
                             </tr>
                         @empty

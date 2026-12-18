@@ -57,6 +57,9 @@
                                 Unduh Paket ZIP
                             </a>
                             @if($p->beritaAcaraBerkas)
+                                <a href="{{ route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'pengajuan_lk1', 'id' => $p->id]) }}" class="px-3 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">
+                                    Berita Acara di Workspace
+                                </a>
                                 <a href="{{ route('berkas.dokumen', [$p->beritaAcaraBerkas, 'unduh' => 1]) }}" class="px-3 py-1.5 rounded-md border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold">
                                     Unduh Berita Acara PDF
                                 </a>
@@ -75,6 +78,11 @@
                             @if($sk->pdfBerkas)
                                 <a href="{{ route('berkas.dokumen', [$sk->pdfBerkas, 'unduh' => 1]) }}" class="px-2.5 py-1 rounded border border-hmi-200 bg-hmi-50 text-xs font-semibold text-hmi-900">
                                     {{ $sk->labelJenis() }} (PDF)
+                                </a>
+                            @endif
+                            @if(in_array($peran, ['super_admin', 'admin_bpl'], true))
+                                <a href="{{ route('workspace.editor', ['jenis' => $sk->jenis === 'mot' ? 'sk_mot' : 'sk_screener', 'sumber' => 'sk_lk1', 'id' => $sk->id]) }}" class="px-2.5 py-1 rounded border border-line-300 bg-white hover:bg-canvas text-xs font-semibold text-ink-800">
+                                    {{ $sk->labelJenis() }} (Workspace)
                                 </a>
                             @endif
                             @if($sk->docxBerkas)
@@ -98,7 +106,10 @@
                         <div class="text-xs text-ink-600 mt-0.5">{{ $item['sub'] }} &middot; <span class="font-mono">{{ $berkas?->ukuranTerbaca() }}</span></div>
                     </div>
                     @if($berkas)
-                        <div class="flex gap-2 shrink-0">
+                        <div class="flex flex-wrap gap-2 shrink-0">
+                            @if(! empty($item['workspace_url']))
+                                <a href="{{ $item['workspace_url'] }}" class="px-3 py-1.5 rounded border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">Workspace</a>
+                            @endif
                             @if($berkas->mime === 'application/pdf')
                                 <a href="{{ route('berkas.dokumen', $berkas) }}" target="_blank" class="px-3 py-1.5 rounded border border-line-300 bg-canvas hover:bg-hmi-50 text-xs font-semibold">Lihat</a>
                             @endif

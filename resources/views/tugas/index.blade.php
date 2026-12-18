@@ -196,7 +196,13 @@
                                     <span class="font-mono">{{ $m->tanggal_mulai?->format('d/m/Y') }} – {{ $m->tanggal_selesai?->format('d/m/Y') }}</span>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold w-fit">{{ $m->labelJenjang() }}</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <a href="{{ route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id]) }}"
+                                   class="px-3 py-1 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">
+                                    Buka di Workspace &rarr;
+                                </a>
+                                <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-semibold w-fit">{{ $m->labelJenjang() }}</span>
+                            </div>
                         </div>
                         <form method="POST" action="{{ route('mandat.putuskan', $m) }}" enctype="multipart/form-data" class="grid sm:grid-cols-12 gap-3 items-end pt-3 border-t border-line-200">
                             @csrf
@@ -329,7 +335,13 @@
                                     <span class="font-mono">{{ $m->tanggal_mulai?->format('d/m/Y') }} – {{ $m->tanggal_selesai?->format('d/m/Y') }}</span>
                                 </div>
                             </div>
-                            <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold w-fit">SC</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <a href="{{ route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id]) }}"
+                                   class="px-3 py-1 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">
+                                    Buka di Workspace &rarr;
+                                </a>
+                                <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-semibold w-fit">SC</span>
+                            </div>
                         </div>
                         <form method="POST" action="{{ route('mandat.putuskan', $m) }}" enctype="multipart/form-data" class="grid sm:grid-cols-12 gap-3 items-end pt-3 border-t border-line-200">
                             @csrf

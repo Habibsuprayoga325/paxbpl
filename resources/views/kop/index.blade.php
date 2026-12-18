@@ -3,9 +3,15 @@
 @section('judul', 'Kop Surat Resmi')
 
 @section('konten')
-    <div class="mb-5">
-        <h1 class="text-xl font-bold text-ink-950 tracking-tight">Pengaturan Kop Surat Resmi</h1>
-        <p class="text-sm text-ink-600 mt-0.5">Digunakan otomatis pada setiap Berita Acara Rapat Harian, Berita Acara Kegiatan, Berita Acara LK I, dan SK yang diterbitkan sistem.</p>
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <h1 class="text-xl font-bold text-ink-950 tracking-tight">Pengaturan Kop Surat Resmi</h1>
+            <p class="text-sm text-ink-600 mt-0.5">Otomatis tersinkron sebagai <strong>Header Terkunci</strong> pada menu Workspace serta seluruh SK, Surat Mandat, dan Berita Acara.</p>
+        </div>
+        <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
+           class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold shrink-0 w-fit">
+            Buka Workspace (Header &amp; Footer) &rarr;
+        </a>
     </div>
 
     <div class="grid lg:grid-cols-12 gap-6" x-data="{

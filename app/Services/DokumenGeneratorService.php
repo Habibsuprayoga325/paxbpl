@@ -6,21 +6,22 @@ use App\Models\Agenda;
 use App\Models\Berkas;
 use App\Models\PengajuanLk1;
 use App\Models\Pengaturan;
-use App\Models\SkLk1;
 use App\Models\User;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\WorkspaceDokumen;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpWord\PhpWord;
-use PhpOffice\PhpWord\TemplateProcessor;
 use ZipArchive;
 
 /**
- * Generator dokumen resmi HMI (PDF via DomPDF, Word .docx via PhpWord, dan arsip ZIP)
- * dengan kop surat dari Pengaturan Super Admin & template SK dari Admin BPL.
+ * Generator dokumen resmi HMI (PDF via DomPDF mengikuti format Workspace Super Admin,
+ * Word .docx via PhpWord, dan arsip ZIP) dengan Header & Footer terkunci tersinkron dengan Kop Surat.
  */
 class DokumenGeneratorService
 {
-    public function __construct(private BerkasService $berkasService) {}
+    public function __construct(
+        private BerkasService $berkasService,
+        private WorkspaceService $workspaceService,
+    ) {}
 
     /**
      * @return array{baris1: string, baris2: string, baris3: string, alamat: string, kontak: string, logo_base64: ?string}
@@ -54,17 +55,11 @@ class DokumenGeneratorService
         $kop = $this->kopSurat();
         $judulSk = $jenis === 'mot' ? 'SURAT KEPUTUSAN MASTER OF TRAINING (MoT)' : 'SURAT KEPUTUSAN TIM SCREENER';
         $komisariatNama = $pengajuan->komisariat?->nama ?? '-';
+        $wsJenis = $jenis === 'mot' ? WorkspaceDokumen::JENIS_SK_MOT : WorkspaceDokumen::JENIS_SK_SCREENER;
 
-        // 1. Render PDF via DomPDF
-        $pdfBytes = Pdf::loadView('pdf.sk-lk1', [
-            'kop' => $kop,
-            'judulSk' => $judulSk,
-            'jenis' => $jenis,
-            'nomorSk' => $nomorSk,
-            'pengajuan' => $pengajuan,
-            'anggota' => $anggotaData,
-            'tanggalTerbit' => now()->translatedFormat('d F Y'),
-        ])->setPaper('a4', 'portrait')->output();
+        // 1. Render PDF via format Workspace (Header & Footer terkunci + Menimbang/Mengingat/Menetapkan + Lampiran)
+        $kontenWs = $this->workspaceService->susunKontenSkBaru($pengajuan, $jenis, $nomorSk, $anggotaData);
+        $pdfBytes = $this->workspaceService->renderPdfBytes($wsJenis, $kontenWs);
 
         $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
         $prefix = $jenis === 'mot' ? 'SK_MoT' : 'SK_Screener';
@@ -76,7 +71,7 @@ class DokumenGeneratorService
             $aktor
         );
 
-        // 2. Buat Word (.docx): gunakan template unggahan Admin BPL jika tersedia, atau susun otomatis
+        // 2. Buat Word (.docx) pendamping menggunakan PhpWord sesuai isi Workspace
         $docxBytes = $this->buatDocxSk($jenis, $kop, $judulSk, $nomorSk, $komisariatNama, $pengajuan, $anggotaData);
         $docxBerkas = $this->berkasService->simpanDariKonten(
             $docxBytes,
@@ -92,14 +87,9 @@ class DokumenGeneratorService
     public function buatBeritaAcaraLk1(PengajuanLk1 $pengajuan, User $aktor): Berkas
     {
         $pengajuan->load(['komisariat', 'dokumenTahap.berkas', 'sk', 'penilaian.pendaftar', 'penilaian.kader']);
-        $kop = $this->kopSurat();
-
-        $pdfBytes = Pdf::loadView('pdf.berita-acara-lk1', [
-            'kop' => $kop,
-            'pengajuan' => $pengajuan,
-            'penilaianList' => $pengajuan->penilaian->sortByDesc('total_nilai')->values(),
-            'tanggalTerbit' => now()->translatedFormat('d F Y'),
-        ])->setPaper('a4', 'portrait')->output();
+        $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
+        $konten = $this->workspaceService->hidrasiDariPengajuanLk1($master, $pengajuan);
+        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten);
 
         $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
 
@@ -115,13 +105,9 @@ class DokumenGeneratorService
     public function buatBeritaAcaraAgenda(Agenda $agenda, User $aktor): Berkas
     {
         $agenda->load(['pembuat', 'pemateriKader', 'penerima.kader']);
-        $kop = $this->kopSurat();
-
-        $pdfBytes = Pdf::loadView('pdf.berita-acara-agenda', [
-            'kop' => $kop,
-            'agenda' => $agenda,
-            'tanggalTerbit' => now()->translatedFormat('d F Y'),
-        ])->setPaper('a4', 'portrait')->output();
+        $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
+        $konten = $this->workspaceService->hidrasiDariAgenda($master, $agenda);
+        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten);
 
         $prefix = $agenda->jenis === Agenda::JENIS_RAPAT_HARIAN ? 'Berita_Acara_Rapat_Harian' : 'Berita_Acara_Kegiatan';
         $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));
@@ -199,42 +185,9 @@ class DokumenGeneratorService
      */
     private function buatDocxSk(string $jenis, array $kop, string $judulSk, string $nomorSk, string $komisariatNama, PengajuanLk1 $pengajuan, array $anggota): string
     {
-        $kunciTemplate = $jenis === 'mot' ? 'TEMPLATE_SK_MOT' : 'TEMPLATE_SK_SCREENER';
-        $tplCfg = Pengaturan::where('kunci', $kunciTemplate)->first()?->nilai;
         $tmpOut = tempnam(sys_get_temp_dir(), 'sk_docx_').'.docx';
 
-        // Cek apakah Admin BPL sudah mengunggah template .docx khusus
-        if (! empty($tplCfg['berkas_id'])) {
-            $tplBerkas = Berkas::find($tplCfg['berkas_id']);
-            if ($tplBerkas && Storage::disk($tplBerkas->disk)->exists($tplBerkas->path)) {
-                $tmpTpl = tempnam(sys_get_temp_dir(), 'tpl_in_').'.docx';
-                file_put_contents($tmpTpl, (string) Storage::disk($tplBerkas->disk)->get($tplBerkas->path));
-                try {
-                    $proc = new TemplateProcessor($tmpTpl);
-                    $daftarNama = $jenis === 'mot'
-                        ? trim('Koordinator: '.($anggota['koordinator_nama'] ?? '-')."\nAnggota: ".implode(', ', $anggota['anggota_nama'] ?? []))
-                        : implode(', ', $anggota['screener_nama'] ?? []);
-                    $proc->setValue('NOMOR_SK', $nomorSk);
-                    $proc->setValue('KOMISARIAT', $komisariatNama);
-                    $proc->setValue('TANGGAL_MULAI', $pengajuan->tanggal_mulai?->format('d/m/Y') ?? '-');
-                    $proc->setValue('TANGGAL_SELESAI', $pengajuan->tanggal_selesai?->format('d/m/Y') ?? '-');
-                    $proc->setValue('TEMPAT', $pengajuan->tempat ?? '-');
-                    $proc->setValue('KOORDINATOR', $anggota['koordinator_nama'] ?? '-');
-                    $proc->setValue('DAFTAR_TIM', $daftarNama);
-                    $proc->setValue('TANGGAL_TERBIT', now()->translatedFormat('d F Y'));
-                    $proc->saveAs($tmpOut);
-                    $bytes = (string) file_get_contents($tmpOut);
-                    @unlink($tmpTpl);
-                    @unlink($tmpOut);
-
-                    return $bytes;
-                } catch (\Throwable) {
-                    @unlink($tmpTpl);
-                }
-            }
-        }
-
-        // Fallback: generate dokumen Word resmi dari awal menggunakan PhpWord
+        // Generate dokumen Word resmi menggunakan PhpWord sesuai kop surat & format Workspace
         $phpWord = new PhpWord;
         $phpWord->setDefaultFontName('Calibri');
         $phpWord->setDefaultFontSize(11);
