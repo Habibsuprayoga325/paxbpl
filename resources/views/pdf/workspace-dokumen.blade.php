@@ -1,16 +1,30 @@
 @php
     $layout = is_array($konten['layout'] ?? null) ? $konten['layout'] : [];
     $fontSize = max(8, min(16, (int) ($layout['font_size'] ?? 11)));
-    $lineHeight = max(1.0, min(2.2, (float) ($layout['line_height'] ?? 1.5)));
-    $mTop = max(8, min(40, (int) ($layout['margin_top'] ?? 18)));
-    $mRight = max(8, min(40, (int) ($layout['margin_right'] ?? 20)));
-    $mBottom = max(8, min(40, (int) ($layout['margin_bottom'] ?? 18)));
-    $mLeft = max(8, min(40, (int) ($layout['margin_left'] ?? 20)));
+    $lineHeight = max(1.0, min(2.5, (float) ($layout['line_height'] ?? 1.5)));
+    $gutter = round(max(0.0, min(30.0, (float) ($layout['gutter'] ?? 0))), 1);
+    $gutterPos = ($layout['gutter_pos'] ?? 'left') === 'top' ? 'top' : 'left';
+    $mTop = round(max(2.0, min(60.0, (float) ($layout['margin_top'] ?? 18))) + ($gutterPos === 'top' ? $gutter : 0), 1);
+    $mRight = round(max(2.0, min(60.0, (float) ($layout['margin_right'] ?? 20))), 1);
+    $mBottom = round(max(2.0, min(60.0, (float) ($layout['margin_bottom'] ?? 18))), 1);
+    $mLeft = round(max(2.0, min(60.0, (float) ($layout['margin_left'] ?? 20))) + ($gutterPos === 'left' ? $gutter : 0), 1);
     $fontStack = match ($layout['font_family'] ?? 'serif') {
         'sans', 'arial', 'calibri', 'tahoma' => 'DejaVu Sans, sans-serif',
         'mono' => 'DejaVu Sans Mono, monospace',
         default => 'DejaVu Serif, Georgia, serif',
     };
+    $headerFontStack = match ($hf['header_font_family'] ?? 'sans') {
+        'serif', 'times' => 'DejaVu Serif, Georgia, serif',
+        default => 'DejaVu Sans, sans-serif',
+    };
+    $headerTitleSize = max(10, min(20, (int) ($hf['header_font_size'] ?? 14))) - 1;
+    $headerColor = preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) ($hf['header_color'] ?? ''))
+        ? (string) $hf['header_color']
+        : '#0B3B21';
+    $logoW = max(28, min(180, (int) ($hf['logo_width'] ?? 58)));
+    $logoH = max(28, min(180, (int) ($hf['logo_height'] ?? 58)));
+    $bismillahW = max(60, min(520, (int) ($hf['bismillah_width'] ?? 200)));
+    $bismillahH = max(0, min(260, (int) ($hf['bismillah_height'] ?? 0)));
     $bodyHtml = (string) ($konten['body_html'] ?? '');
     $lampiranHtml = trim((string) ($konten['lampiran_html'] ?? ''));
 @endphp
@@ -33,12 +47,12 @@
             margin-bottom: 12px;
         }
         .kop table { width: 100%; border-collapse: collapse; }
-        .kop-title { font-family: DejaVu Sans, sans-serif; font-size: 13px; font-weight: bold; color: #0B3B21; text-align: center; }
-        .kop-sub { font-family: DejaVu Sans, sans-serif; font-size: 10.5px; font-weight: bold; text-align: center; }
-        .kop-addr { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
+        .kop-title { font-family: {{ $headerFontStack }}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
+        .kop-sub { font-family: {{ $headerFontStack }}; font-size: 10.5px; font-weight: bold; text-align: center; }
+        .kop-addr { font-family: {{ $headerFontStack }}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
 
         .bismillah { text-align: center; margin: 4px 0 10px; }
-        .bismillah img { max-height: 54px; max-width: {{ $hf['bismillah_width'] ?? 200 }}px; }
+        .bismillah img { width: {{ $bismillahW }}px; height: {{ $bismillahH > 0 ? $bismillahH.'px' : 'auto' }}; max-width: 100%; }
         .bismillah-teks { font-size: 12px; font-style: italic; font-weight: bold; color: #141A17; }
 
         .ws-rich p { margin: 4px 0 7px; }
@@ -59,12 +73,12 @@
             margin: 8px 0;
         }
         .ws-rich ul, .ws-rich ol { margin: 4px 0 8px 20px; padding: 0; }
-        .ws-rich li { margin-bottom: 3px; }
+        .ws-rich li { margin-bottom: 3px; font-family: inherit; }
         .ws-rich ol.ws-list-paren { list-style-type: none; counter-reset: wsparen; margin-left: 16px; }
         .ws-rich ol.ws-list-paren > li { counter-increment: wsparen; }
-        .ws-rich ol.ws-list-paren > li::before { content: counter(wsparen) ") "; font-weight: normal; margin-right: 4px; }
+        .ws-rich ol.ws-list-paren > li::before { content: counter(wsparen) ") "; font-weight: normal; font-family: inherit; margin-right: 4px; }
         .ws-rich ul.ws-list-dash { list-style-type: none; margin-left: 16px; }
-        .ws-rich ul.ws-list-dash > li::before { content: "\2014  "; }
+        .ws-rich ul.ws-list-dash > li::before { content: "\2014  "; font-family: inherit; }
         .ws-rich .ws-eq {
             font-family: DejaVu Serif, Georgia, serif; font-style: italic;
             padding: 1px 4px; background: #F7FAF8; border-radius: 3px; display: inline-block;
@@ -110,9 +124,9 @@
         <div class="kop">
             <table>
                 <tr>
-                    <td style="width: 64px;">
+                    <td style="width: {{ $logoW + 8 }}px;">
                         @if(! empty($hf['logo_base64']))
-                            <img src="{{ $hf['logo_base64'] }}" style="width: 56px; height: 56px;">
+                            <img src="{{ $hf['logo_base64'] }}" style="width: {{ $logoW }}px; height: {{ $logoH }}px;">
                         @endif
                     </td>
                     <td>
@@ -121,7 +135,7 @@
                         <div class="kop-sub">{{ $hf['baris3'] }}</div>
                         <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
                     </td>
-                    <td style="width: 64px;"></td>
+                    <td style="width: {{ $logoW + 8 }}px;"></td>
                 </tr>
             </table>
         </div>

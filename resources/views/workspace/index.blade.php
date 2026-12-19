@@ -9,10 +9,15 @@
             <div class="text-[11px] font-bold uppercase tracking-wider" style="color: rgba(255,255,255,0.75);">Super Admin &middot; Studio Dokumen Resmi</div>
             <h1 class="text-2xl font-bold tracking-tight mt-1">Workspace Dokumen</h1>
             <p class="text-xs sm:text-sm mt-1" style="color: rgba(255,255,255,0.85);">
-                Atur format baku kanvas ala Microsoft Word (kertas Legal, font Tahoma, margin, tabel, gambar, grafik, rumus, referensi, &amp; revisi), kunci Header Kop Surat, pratinjau kertas Legal, dan ekspor PDF/CSV untuk SK MoT, SK Screener, Surat Mandat, dan Berita Acara.
+                Pusat seluruh tata tulis dokumen resmi: Kop Surat Bidang PA &amp; BPL, Header Terkunci &amp; Preset Footer, serta Studio Editor kertas Legal ala Microsoft Word untuk SK MoT, SK Screener, Surat Mandat, dan Berita Acara.
             </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
+            <a href="{{ route('workspace.index', ['tampilan' => 'kop_surat']) }}"
+               class="px-4 py-2 rounded-md text-xs font-semibold {{ $tampilan === 'kop_surat' ? 'bg-white text-hmi-900' : 'bg-hmi-800 hover:bg-hmi-700 text-white' }}"
+               style="border: 1px solid rgba(255,255,255,0.28);">
+                Kop Surat (PA &amp; BPL)
+            </a>
             <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
                class="px-4 py-2 rounded-md text-xs font-semibold {{ $tampilan === 'header_footer' ? 'bg-white text-hmi-900' : 'bg-hmi-800 hover:bg-hmi-700 text-white' }}"
                style="border: 1px solid rgba(255,255,255,0.28);">
@@ -21,7 +26,7 @@
         </div>
     </div>
 
-    {{-- Bar Navigasi Mode (Cover | Indeks | Header & Footer) --}}
+    {{-- Bar Navigasi Mode (Cover | Indeks | Kop Surat PA & BPL | Header & Footer) --}}
     <div class="bg-white border border-line-200 rounded-lg px-5 py-3.5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
             <div class="font-bold text-sm text-ink-950">
@@ -29,23 +34,32 @@
                     Dokumen Resmi Organisasi
                 @elseif($tampilan === 'indeks')
                     Indeks Dokumen Nyata Sistem
+                @elseif($tampilan === 'kop_surat')
+                    Kop Surat Resmi &mdash; Bidang PA &amp; BPL
                 @else
                     Pengaturan Header &amp; Footer Terkunci
                 @endif
             </div>
             <div class="text-xs text-ink-500">
                 @if($tampilan === 'cover')
-                    4 jenis dokumen utama (Header terkunci; isi, Footer, &amp; tata letak bebas diatur Super Admin)
+                    4 jenis dokumen utama (Header terkunci; seluruh alat Word tersinkron ke Super Admin, Admin PA, &amp; Admin BPL)
                 @elseif($tampilan === 'indeks')
                     {{ $indeksDokumen->count() }} dokumen terbaru siap ditinjau, dirapikan, dan diekspor ke PDF/CSV
+                @elseif($tampilan === 'kop_surat')
+                    Atur Kop Surat terpisah untuk dokumen <strong>Bidang Pembinaan Anggota (PA)</strong> dan <strong>Badan Pengelola Latihan (BPL)</strong>
                 @else
-                    Tersinkron otomatis dengan menu Kop Surat resmi
+                    Tersinkron otomatis dengan Tab Kop Surat (PA &amp; BPL)
                 @endif
             </div>
         </div>
 
         <div class="flex flex-wrap gap-1.5">
-            @foreach(['cover' => 'Cover (4 Jenis)', 'indeks' => 'Indeks Dokumen ('.$indeksDokumen->count().')', 'header_footer' => 'Header Kunci & Preset Footer'] as $kodeT => $lblT)
+            @foreach([
+                'cover' => 'Cover (4 Jenis)',
+                'indeks' => 'Indeks Dokumen ('.$indeksDokumen->count().')',
+                'kop_surat' => 'Kop Surat (PA & BPL)',
+                'header_footer' => 'Header Kunci & Preset Footer',
+            ] as $kodeT => $lblT)
                 <a href="{{ route('workspace.index', ['tampilan' => $kodeT]) }}"
                    class="px-3.5 py-1.5 rounded-md text-xs font-semibold {{ $tampilan === $kodeT ? 'bg-hmi-700 text-white' : 'bg-canvas border border-line-200 text-ink-800 hover:bg-hmi-50' }}">
                     {{ $lblT }}
@@ -54,16 +68,19 @@
         </div>
     </div>
 
-    {{-- ================= MODE 1: COVER (4 KARTU MINIATUR KERTAS ALA SIMBA) ================= --}}
+    {{-- ================= MODE 1: COVER (4 KARTU MINIATUR KERTAS) ================= --}}
     @if($tampilan === 'cover')
         <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             @foreach($kartuDokumen as $kd)
+                @php
+                    $isPaDefault = $kd['jenis'] === 'surat_mandat';
+                    $kopCard = $isPaDefault ? $kopPa : $kopBpl;
+                @endphp
                 <div class="bg-white border border-line-200 rounded-lg overflow-hidden flex flex-col">
-                    {{-- Pratinjau Miniatur Lembar A4 --}}
                     <div class="p-5 flex-1 flex flex-col items-center text-center bg-white border-b border-line-200" style="min-height: 290px;">
                         <div class="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider mb-3">
                             <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800">{{ $kd['label'] }}</span>
-                            <span class="px-2 py-0.5 rounded bg-canvas border border-line-200 text-ink-600">Header Kunci &middot; Footer Bebas</span>
+                            <span class="px-2 py-0.5 rounded bg-canvas border border-line-200 text-ink-600">{{ $isPaDefault ? 'Kop PA' : 'Kop BPL' }}</span>
                         </div>
 
                         <div class="font-bold text-xs text-ink-950 uppercase leading-snug mt-1" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
@@ -71,17 +88,20 @@
                         </div>
 
                         <div class="my-5">
-                            <img src="{{ asset('images/logo-bpl-hmi.png') }}" alt="Logo HMI BPL" class="object-contain mx-auto" style="width: 64px; height: 64px;">
+                            @if(! empty($kopCard['logo_base64']))
+                                <img src="{{ $kopCard['logo_base64'] }}" alt="Logo" class="object-contain mx-auto" style="width: 64px; height: 64px;">
+                            @else
+                                <img src="{{ asset('images/logo-bpl-hmi.png') }}" alt="Logo HMI BPL" class="object-contain mx-auto" style="width: 64px; height: 64px;">
+                            @endif
                         </div>
 
                         <div class="text-[11px] font-mono text-ink-600">{{ $kd['nomor'] }}</div>
                         <div class="mt-auto pt-4 text-[10px] text-ink-500 uppercase leading-tight">
-                            {{ $hf['baris1'] }}<br>
-                            {{ $hf['baris2'] }}
+                            {{ $kopCard['baris1'] ?? $hf['baris1'] }}<br>
+                            {{ $kopCard['baris2'] ?? $hf['baris2'] }}
                         </div>
                     </div>
 
-                    {{-- Footer Kartu Cover --}}
                     <div class="px-4 py-3 bg-canvas flex items-center justify-between gap-2">
                         <div class="text-[11px] text-ink-600 min-w-0 truncate">
                             @if($kd['updated_at'])
@@ -99,24 +119,175 @@
             @endforeach
         </div>
 
-        {{-- Ringkasan Status Header Terkunci & Preset Footer --}}
-        <div class="mt-6 bg-white border border-line-200 rounded-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {{-- Ringkasan Status Kop Surat PA & BPL + Header Terkunci --}}
+        <div class="mt-6 bg-white border border-line-200 rounded-lg p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="text-xs text-ink-600 space-y-1">
-                <div class="font-bold text-ink-950 text-sm">Status Header Terkunci &amp; Preset Footer Dokumen</div>
+                <div class="font-bold text-ink-950 text-sm">Status Kop Surat (PA &amp; BPL), Header Terkunci, &amp; Preset Footer</div>
+                <div>
+                    Kop PA: <strong class="text-hmi-800">{{ $kopPa['baris3'] ?? 'Bidang PA' }}</strong> &middot;
+                    Kop BPL: <strong class="text-hmi-800">{{ $kopBpl['baris3'] ?? 'BPL' }}</strong>
+                </div>
                 <div>
                     Kop Surat: <strong class="text-hmi-800">{{ $hf['tampilkan_kop'] ? 'Aktif' : 'Nonaktif' }}</strong> &middot;
                     Bismillah: <strong class="text-hmi-800">{{ $hf['bismillah_base64'] ? 'Gambar Kaligrafi Terpasang' : ($hf['tampilkan_bismillah'] ? 'Teks Standar' : 'Nonaktif') }}</strong> &middot;
                     Preset Stempel: <strong class="{{ $hf['stempel_base64'] ? 'text-hmi-800' : 'text-gold-700' }}">{{ $hf['stempel_base64'] ? 'Terpasang' : 'Belum diunggah' }}</strong> &middot;
-                    Preset TTD Ketua &amp; Sekretaris: <strong class="{{ ($hf['ttd_ketua_base64'] && $hf['ttd_sekretaris_base64']) ? 'text-hmi-800' : 'text-gold-700' }}">{{ ($hf['ttd_ketua_base64'] ? '1' : '0') + ($hf['ttd_sekretaris_base64'] ? '1' : '0') }}/2 Terpasang</strong>
+                    Preset TTD: <strong class="{{ ($hf['ttd_ketua_base64'] && $hf['ttd_sekretaris_base64']) ? 'text-hmi-800' : 'text-gold-700' }}">{{ ($hf['ttd_ketua_base64'] ? '1' : '0') + ($hf['ttd_sekretaris_base64'] ? '1' : '0') }}/2 Terpasang</strong>
                 </div>
             </div>
-            <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
-               class="px-4 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold shrink-0 w-fit">
-                Kelola Header &amp; Preset Footer &rarr;
-            </a>
+            <div class="flex flex-wrap gap-2 shrink-0">
+                <a href="{{ route('workspace.index', ['tampilan' => 'kop_surat']) }}"
+                   class="px-4 py-2 rounded-md border border-hmi-200 bg-hmi-50 hover:bg-hmi-100 text-hmi-900 text-xs font-semibold">
+                    Kelola Kop Surat (PA &amp; BPL) &rarr;
+                </a>
+                <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
+                   class="px-4 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold">
+                    Studio Header &amp; Preset Footer &rarr;
+                </a>
+            </div>
         </div>
 
-    {{-- ================= MODE 2: INDEKS DOKUMEN NYATA ================= --}}
+    {{-- ================= MODE 2: KOP SURAT (BIDANG PA & BPL) ================= --}}
+    @elseif($tampilan === 'kop_surat')
+        @php
+            $daftarBidangKop = [
+                'pa' => [
+                    'kode' => 'pa',
+                    'judul' => 'Kop Surat Bidang PA',
+                    'sub' => 'Digunakan otomatis pada Surat Mandat LK II / LK III & Berita Acara agenda Bidang Pembinaan Anggota.',
+                    'data' => $kopPa,
+                    'berkas' => $berkasKopPa,
+                ],
+                'bpl' => [
+                    'kode' => 'bpl',
+                    'judul' => 'Kop Surat BPL',
+                    'sub' => 'Digunakan otomatis pada SK MoT, SK Screener, Surat Mandat SC, Berita Acara LK I, & agenda BPL.',
+                    'data' => $kopBpl,
+                    'berkas' => $berkasKopBpl,
+                ],
+            ];
+        @endphp
+
+        <div class="grid lg:grid-cols-2 gap-6">
+            @foreach($daftarBidangKop as $bk)
+                @php
+                    $k = $bk['data'];
+                    $berkasDocx = $bk['berkas'];
+                @endphp
+                <div class="bg-white border border-line-200 rounded-lg overflow-hidden flex flex-col">
+                    <div class="px-5 py-4 bg-canvas border-b border-line-200 flex items-start justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-bold text-ink-950">{{ $bk['judul'] }}</h2>
+                                <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 text-[10.5px] font-bold uppercase">{{ strtoupper($bk['kode']) }}</span>
+                            </div>
+                            <p class="text-xs text-ink-600 mt-0.5">{{ $bk['sub'] }}</p>
+                        </div>
+                        <a href="{{ route('workspace.index', ['tampilan' => 'header_footer', 'kop' => $bk['kode']]) }}"
+                           class="px-2.5 py-1.5 rounded-md border border-line-300 bg-white hover:bg-hmi-50 text-hmi-900 text-[11px] font-semibold shrink-0">
+                            Buka di Studio Header &rarr;
+                        </a>
+                    </div>
+
+                    <div class="p-5 space-y-4 flex-1">
+                        {{-- Live Preview Miniatur Kop Surat --}}
+                        <div class="rounded-md border border-line-200 bg-white p-4">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-ink-500 mb-2">Pratinjau Kop {{ strtoupper($bk['kode']) }}</div>
+                            <div class="flex items-center gap-3 pb-2.5" style="border-bottom: 3px double #0B3B21;">
+                                @if(! empty($k['logo_base64']))
+                                    <img src="{{ $k['logo_base64'] }}" alt="Logo {{ strtoupper($bk['kode']) }}"
+                                         style="width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; height: {{ min(72, (int) ($k['logo_height'] ?? 58)) }}px; object-fit: contain; flex-shrink: 0;">
+                                @endif
+                                <div class="flex-1 text-center min-w-0">
+                                    <div class="text-xs font-extrabold text-hmi-900 leading-tight">{{ $k['baris1'] ?? '-' }}</div>
+                                    <div class="text-[11px] font-bold text-ink-950 leading-tight mt-0.5">{{ $k['baris2'] ?? '-' }}</div>
+                                    <div class="text-[10.5px] font-bold text-ink-800 leading-tight mt-0.5">{{ $k['baris3'] ?? '-' }}</div>
+                                    <div class="text-[9.5px] text-ink-500 mt-1">{{ $k['alamat'] ?? '-' }} &middot; {{ $k['kontak'] ?? '-' }}</div>
+                                </div>
+                                <div style="width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; flex-shrink: 0;"></div>
+                            </div>
+                        </div>
+
+                        {{-- Form Edit Kop Surat --}}
+                        <form method="POST" action="{{ route('workspace.kop-surat') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
+                            @csrf
+                            <input type="hidden" name="bidang" value="{{ $bk['kode'] }}">
+
+                            <div>
+                                <label class="block font-semibold text-ink-800 mb-1">Baris 1 (Nama Organisasi)</label>
+                                <input type="text" name="baris1" value="{{ $k['baris1'] ?? '' }}" required
+                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-xs text-ink-950 focus:border-hmi-700 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-ink-800 mb-1">Baris 2 (Tingkat Cabang)</label>
+                                <input type="text" name="baris2" value="{{ $k['baris2'] ?? '' }}" required
+                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-xs text-ink-950 focus:border-hmi-700 outline-none">
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-ink-800 mb-1">Baris 3 (Bidang / Lembaga)</label>
+                                <input type="text" name="baris3" value="{{ $k['baris3'] ?? '' }}" required
+                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-xs text-ink-950 focus:border-hmi-700 outline-none">
+                            </div>
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block font-semibold text-ink-800 mb-1">Alamat Sekretariat</label>
+                                    <input type="text" name="alamat" value="{{ $k['alamat'] ?? '' }}" required
+                                           class="w-full rounded-md border border-line-300 px-3 py-2 text-xs text-ink-950 focus:border-hmi-700 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-ink-800 mb-1">Kontak / Email</label>
+                                    <input type="text" name="kontak" value="{{ $k['kontak'] ?? '' }}" required
+                                           class="w-full rounded-md border border-line-300 px-3 py-2 text-xs text-ink-950 focus:border-hmi-700 outline-none">
+                                </div>
+                            </div>
+
+                            <div class="grid sm:grid-cols-3 gap-3 pt-2 border-t border-line-200">
+                                <div class="sm:col-span-1">
+                                    <label class="block font-semibold text-ink-800 mb-1">Logo Kop (PNG/JPG)</label>
+                                    <input type="file" name="logo" accept=".png,.jpg,.jpeg,.webp"
+                                           class="w-full text-[11px] text-ink-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border file:border-line-300 file:bg-canvas file:text-ink-800 file:font-semibold">
+                                    @if(! empty($k['logo_berkas_id']))
+                                        <label class="inline-flex items-center gap-1.5 mt-1.5 text-[11px] text-danger-700 cursor-pointer">
+                                            <input type="checkbox" name="hapus_logo" value="1">
+                                            <span>Kembalikan logo bawaan</span>
+                                        </label>
+                                    @endif
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-ink-800 mb-1">Lebar Logo (px)</label>
+                                    <input type="number" name="logo_width" min="28" max="180" value="{{ (int) ($k['logo_width'] ?? 58) }}"
+                                           class="w-full rounded-md border border-line-300 px-2.5 py-1.5 font-mono text-xs">
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-ink-800 mb-1">Tinggi Logo (px)</label>
+                                    <input type="number" name="logo_height" min="28" max="180" value="{{ (int) ($k['logo_height'] ?? 58) }}"
+                                           class="w-full rounded-md border border-line-300 px-2.5 py-1.5 font-mono text-xs">
+                                </div>
+                            </div>
+
+                            <div class="pt-2 border-t border-line-200">
+                                <label class="block font-semibold text-ink-800 mb-1">File Kop Surat Resmi (.docx, opsional)</label>
+                                <input type="file" name="berkas_kop" accept=".docx"
+                                       class="w-full text-[11px] text-ink-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border file:border-line-300 file:bg-canvas file:text-ink-800 file:font-semibold">
+                                @if($berkasDocx)
+                                    <div class="mt-1.5 flex items-center justify-between text-[11px] text-hmi-800 bg-hmi-50 border border-hmi-200 rounded px-2.5 py-1">
+                                        <span class="truncate">Terpasang: <strong>{{ $berkasDocx->nama_asli }}</strong></span>
+                                        <a href="{{ route('berkas.unduh', $berkasDocx) }}" class="underline font-semibold shrink-0 ml-2">Unduh .docx</a>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="flex justify-end pt-2">
+                                <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">
+                                    Simpan {{ $bk['judul'] }}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+
+    {{-- ================= MODE 3: INDEKS DOKUMEN NYATA ================= --}}
     @else
         <div class="bg-white border border-line-200 rounded-lg overflow-hidden">
             <div class="overflow-x-auto">

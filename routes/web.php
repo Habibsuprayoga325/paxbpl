@@ -108,8 +108,8 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/kop-surat', [KopSuratController::class, 'simpan'])->name('kop.simpan');
 
         Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
+        Route::post('/workspace/kop-surat', [WorkspaceController::class, 'simpanKopSurat'])->name('workspace.kop-surat');
         Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
-        Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])->name('workspace.unggah-gambar');
 
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');
@@ -138,6 +138,8 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
 
+        Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])
+            ->name('workspace.unggah-gambar');
         Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
             ->whereNumber('berkas')
             ->name('workspace.aset');

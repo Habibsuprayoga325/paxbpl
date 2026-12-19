@@ -27,7 +27,6 @@ class MenuService
                 ['label' => 'Master data', 'route' => 'master.index', 'pattern' => 'master.*'],
                 ['label' => 'Workspace', 'route' => 'workspace.index', 'pattern' => 'workspace.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
-                ['label' => 'Kop surat', 'route' => 'kop.index', 'pattern' => 'kop.*'],
                 ['label' => 'Log aktivitas', 'route' => 'log.index', 'pattern' => 'log.*'],
                 ['label' => 'Backup & pemulihan', 'route' => 'backup.index', 'pattern' => 'backup.*'],
             ],

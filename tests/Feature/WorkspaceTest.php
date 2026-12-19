@@ -50,32 +50,79 @@ class WorkspaceTest extends TestCase
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
         $kaderUser = $this->buatUser(User::ROLE_KADER);
 
-        // 1. Menu Workspace hanya tampil di Super Admin; Template SK dihapus dari Admin BPL
-        $this->actingAs($sa)->get('/beranda')->assertOk()->assertSee('Workspace');
+        // 1. Menu Workspace hanya tampil di Super Admin; menu Kop Surat mandiri dipindah ke dalam tab Workspace; Template SK dihapus dari Admin BPL
+        $this->actingAs($sa)->get('/beranda')->assertOk()
+            ->assertSee('Workspace')
+            ->assertDontSee('<span>Kop surat</span>', false);
         $this->actingAs($bpl)->get('/beranda')->assertOk()->assertDontSee('Template SK');
         $this->actingAs($bpl)->get('/template-sk')->assertNotFound();
 
-        // 2. Hub Workspace & Header/Footer Terkunci: hanya Super Admin (PA, BPL, Kader -> 403)
+        // 2. Hub Workspace, Tab Kop Surat (PA & BPL), & Header/Footer Terkunci: hanya Super Admin (PA, BPL, Kader -> 403)
         $this->actingAs($sa)->get('/workspace')->assertOk()
             ->assertSee('SK MoT')
             ->assertSee('SK Screener')
             ->assertSee('Surat Mandat')
-            ->assertSee('Berita Acara');
+            ->assertSee('Berita Acara')
+            ->assertSee('Kop Surat (PA &amp; BPL)', false);
+        $this->actingAs($sa)->get('/workspace?tampilan=kop_surat')->assertOk()
+            ->assertSee('Kop Surat Bidang PA')
+            ->assertSee('Kop Surat BPL');
         $this->actingAs($pa)->get('/workspace')->assertForbidden();
         $this->actingAs($bpl)->get('/workspace')->assertForbidden();
         $this->actingAs($kaderUser)->get('/workspace')->assertForbidden();
+        $this->actingAs($pa)->post('/workspace/kop-surat', ['bidang' => 'pa'])->assertForbidden();
+        $this->actingAs($bpl)->post('/workspace/kop-surat', ['bidang' => 'bpl'])->assertForbidden();
 
-        // 3. Super Admin buka Studio Header & Footer Terkunci (tampilan split-pane ala Word + SIMBA, bukan form box!)
+        // Super Admin simpan Kop Surat Bidang PA dan Kop Surat BPL secara terpisah
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'pa',
+            'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+            'baris2' => 'CABANG (P) KABUPATEN BEKASI',
+            'baris3' => 'BIDANG PEMBINAAN ANGGOTA (PA)',
+            'alamat' => 'Sekretariat PA Kab. Bekasi',
+            'kontak' => 'pa@hmi-bekasi.or.id',
+            'logo_width' => 64,
+            'logo_height' => 64,
+        ])->assertRedirect('/workspace?tampilan=kop_surat&kop=pa');
+
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'bpl',
+            'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+            'baris2' => 'CABANG (P) KABUPATEN BEKASI',
+            'baris3' => 'BADAN PENGELOLA LATIHAN (BPL)',
+            'alamat' => 'Sekretariat BPL Kab. Bekasi',
+            'kontak' => 'bpl@hmi-bekasi.or.id',
+            'logo_width' => 60,
+            'logo_height' => 60,
+        ])->assertRedirect('/workspace?tampilan=kop_surat&kop=bpl');
+
+        $kopPaSaved = app(WorkspaceService::class)->kopSuratBidang('pa');
+        $kopBplSaved = app(WorkspaceService::class)->kopSuratBidang('bpl');
+        $this->assertSame('BIDANG PEMBINAAN ANGGOTA (PA)', $kopPaSaved['baris3']);
+        $this->assertSame('BADAN PENGELOLA LATIHAN (BPL)', $kopBplSaved['baris3']);
+        $this->assertSame(64, $kopPaSaved['logo_width']);
+        $this->assertSame(60, $kopBplSaved['logo_width']);
+
+        // 3. Super Admin buka Studio Header & Footer Terkunci (fitur studio lengkap + 6-handle resize manual + Kop PA/BPL switcher)
         $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
             ->assertOk()
             ->assertSee('workspaceHeaderFooterStudio')
+            ->assertSee('ws-resize-box')
+            ->assertSee('mulaiResizeAset')
+            ->assertSee('Kop BPL')
+            ->assertSee('Kop Bidang PA')
+            ->assertSee('Layout &amp; Margins', false)
+            ->assertSee('Penggaris')
+            ->assertSee('toggleDarkMode()')
             ->assertSee('Ukuran Aset')
             ->assertSee('Auto Save')
-            ->assertSee('Pratinjau pada:')
+            ->assertSee('Pratinjau:')
+            ->assertDontSee('border-bottom: 1px solid #141A17')
             ->assertDontSee('1. Header Terkunci (Kop Surat &amp; Bismillah)', false);
 
-        // Super Admin simpan Header & Footer Terkunci + unggah Stempel/TTD/Bismillah -> sinkron dengan KOP_SURAT
+        // Super Admin simpan Header & Footer Terkunci + ukuran manual & tipografi header -> sinkron dengan KOP_SURAT
         $this->actingAs($sa)->post('/workspace/header-footer', [
+            'kop_aktif' => 'bpl',
             'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
             'baris2' => 'CABANG BEKASI',
             'baris3' => 'BADAN PENGELOLA LATIHAN',
@@ -83,7 +130,13 @@ class WorkspaceTest extends TestCase
             'kontak' => 'bpl@hmi-bekasi.or.id',
             'tampilkan_kop' => 1,
             'tampilkan_bismillah' => 1,
-            'bismillah_width' => 220,
+            'logo_width' => 72,
+            'logo_height' => 72,
+            'bismillah_width' => 260,
+            'bismillah_height' => 68,
+            'header_font_family' => 'tahoma',
+            'header_font_size' => 15,
+            'header_color' => '#0B3B21',
             'salam_penutup' => 'Billahittaufiq wal hidayah',
             'tempat_default' => 'Bekasi',
             'penandatangan_instansi' => 'BADAN PENGELOLA LATIHAN HMI CABANG BEKASI',
@@ -91,22 +144,32 @@ class WorkspaceTest extends TestCase
             'ketua_jabatan' => 'KETUA UMUM',
             'sekretaris_nama' => 'M. SIDIQ HIDAYAT',
             'sekretaris_jabatan' => 'SEKRETARIS UMUM',
-            'stempel_width' => 110,
-            'ttd_height' => 70,
+            'stempel_width' => 130,
+            'stempel_height' => 130,
+            'ttd_ketua_width' => 150,
+            'ttd_sekretaris_width' => 155,
+            'ttd_height' => 78,
             'bismillah' => $this->pngMinimal('bismillah.png'),
             'stempel' => $this->pngMinimal('stempel.png'),
             'ttd_ketua' => $this->pngMinimal('ttd_ketua.png'),
             'ttd_sekretaris' => $this->pngMinimal('ttd_sekretaris.png'),
-        ])->assertRedirect('/workspace?tampilan=header_footer');
+        ])->assertRedirect('/workspace?tampilan=header_footer&kop=bpl');
 
         $kopSynced = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai;
         $this->assertEquals('CABANG BEKASI', $kopSynced['baris2']);
 
-        $hf = app(WorkspaceService::class)->headerFooter();
+        $hf = app(WorkspaceService::class)->headerFooter('bpl');
         $this->assertEquals('DEVA FAHREZA', $hf['ketua_nama']);
-        $this->assertEquals(220, $hf['bismillah_width']);
-        $this->assertEquals(110, $hf['stempel_width']);
-        $this->assertEquals(70, $hf['ttd_height']);
+        $this->assertEquals(72, $hf['logo_width']);
+        $this->assertEquals(260, $hf['bismillah_width']);
+        $this->assertEquals(68, $hf['bismillah_height']);
+        $this->assertEquals('tahoma', $hf['header_font_family']);
+        $this->assertEquals(15, $hf['header_font_size']);
+        $this->assertEquals(130, $hf['stempel_width']);
+        $this->assertEquals(130, $hf['stempel_height']);
+        $this->assertEquals(150, $hf['ttd_ketua_width']);
+        $this->assertEquals(155, $hf['ttd_sekretaris_width']);
+        $this->assertEquals(78, $hf['ttd_height']);
         $this->assertNotNull($hf['stempel_base64']);
         $this->assertNotNull($hf['ttd_ketua_base64']);
         $this->assertNotNull($hf['ttd_sekretaris_base64']);
@@ -326,23 +389,40 @@ class WorkspaceTest extends TestCase
             ->assertSee('Cab. Aceh');
         $this->actingAs($bpl)->get("/workspace/editor/surat_mandat?sumber=surat_mandat&id={$mandatLk2->id}")->assertForbidden();
 
-        // 3. Berita Acara Agenda & LK I: PA dan BPL boleh buka & ekspor PDF/CSV; Kader 403!
+        // 3. Berita Acara Agenda & LK I: PA dan BPL menerima SELURUH fitur Studio Editor tersinkron (sementara Header tetap terkunci!); Kader 403!
         $this->actingAs($pa)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")
             ->assertOk()
             ->assertSee('Rakor Persiapan LK I')
-            ->assertSee('Mode Isi &amp; Tinjau', false)
+            ->assertSee('Ukuran Kertas')
+            ->assertSee('Custom Margins')
+            ->assertSee('Penggaris')
+            ->assertSee('Paragraf')
+            ->assertSee('Numbering Library')
+            ->assertSee('Geser Sel (Drag)')
             ->assertSee('Revisi')
             ->assertSee('toggleDarkMode()')
-            ->assertDontSee('Ukuran Kertas')
-            ->assertDontSee('Numbering Library')
-            ->assertDontSee('Geser Sel (Drag)');
+            ->assertSee('contenteditable="false"', false)
+            ->assertSee('Terkunci')
+            ->assertDontSee('Atur Header &amp; Preset Footer', false);
         $this->actingAs($bpl)->get("/workspace/editor/berita_acara?sumber=pengajuan_lk1&id={$pengajuan->id}")
             ->assertOk()
             ->assertSee('KOMISARIAT PELITA BANGSA')
-            ->assertSee('Mode Isi &amp; Tinjau', false)
+            ->assertSee('Ukuran Kertas')
+            ->assertSee('Custom Margins')
+            ->assertSee('Penggaris')
+            ->assertSee('Numbering Library')
             ->assertSee('Revisi')
-            ->assertDontSee('Ukuran Kertas');
+            ->assertSee('contenteditable="false"', false)
+            ->assertDontSee('Atur Header &amp; Preset Footer', false);
         $this->actingAs($uKader)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")->assertForbidden();
+
+        // 4. Penentuan Kop Surat otomatis: PA untuk Mandat LK II & Agenda PA; BPL untuk SK MoT, Mandat SC, & Pengajuan LK I
+        $ws = app(WorkspaceService::class);
+        $this->assertSame('bpl', $ws->tentukanKopOtomatis('sk_mot', 'sk_lk1', $skMot->id));
+        $this->assertSame('pa', $ws->tentukanKopOtomatis('surat_mandat', 'surat_mandat', $mandatLk2->id));
+        $this->assertSame('bpl', $ws->tentukanKopOtomatis('surat_mandat', 'surat_mandat', $mandatSc->id));
+        $this->assertSame('pa', $ws->tentukanKopOtomatis('berita_acara', 'agenda', $agenda->id));
+        $this->assertSame('bpl', $ws->tentukanKopOtomatis('berita_acara', 'pengajuan_lk1', $pengajuan->id));
     }
 
     public function test_footer_bebas_upload_gambar_drag_drop_margin_dan_rbac_edit_kanvas(): void
@@ -369,25 +449,35 @@ class WorkspaceTest extends TestCase
             'anggota' => ['koordinator_nama' => 'Fajar Ramadhan', 'anggota_nama' => ['Intan Permata']],
         ]);
 
-        // 1. Default kertas Legal + Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan)
+        // 1. Default kertas Legal + Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan & TANPA garis horizontal sel pada tanggal Hijriah)
         $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
         $this->assertSame('legal', $muatanAwal['konten']['layout']['paper_size']);
         $this->assertSame('portrait', $muatanAwal['konten']['layout']['orientation']);
         $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('width: 52%; text-align: left', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringNotContainsString('border-bottom: 1px solid #141A17', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('<u>', (string) $muatanAwal['konten']['body_html']);
         $this->assertTrue((bool) ($muatanAwal['konten']['footer_di_kanvas'] ?? false));
 
-        // Editor Super Admin memuat font Tahoma & handle ubah ukuran gambar bebas
+        // Editor Super Admin memuat font Tahoma, pewarisan font Numbering (::marker), Custom Margins Word, Paragraf Indent/Spacing, Ruler, & handle ubah ukuran gambar bebas
         $this->actingAs($sa)->get('/workspace/editor/sk_mot')
             ->assertOk()
             ->assertSee('Tahoma')
+            ->assertSee('li::marker')
+            ->assertSee('terapkanGayaKeListTerpilih')
+            ->assertSee('Custom Margins')
+            ->assertSee('Gutter pos:')
+            ->assertSee('ws-ruler-wrap')
+            ->assertSee('mulaiSeretRuler')
+            ->assertSee('Before (pt):')
+            ->assertSee('After (pt):')
             ->assertSee('ws-resize-box')
             ->assertSee('mulaiResizeGambar');
 
-        // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar): KHUSUS Super Admin
-        $this->actingAs($pa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
-        $this->actingAs($bpl)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
+        // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar / + Grafik): boleh untuk Super Admin, Admin PA, & Admin BPL; Kader tetap 403!
+        $this->actingAs($pa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('pa.png')])->assertOk()->assertJson(['ok' => true]);
+        $this->actingAs($bpl)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('bpl.png')])->assertOk()->assertJson(['ok' => true]);
         $this->actingAs($kaderUser)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal()])->assertForbidden();
 
         // File palsu (teks menyamar sebagai PNG) harus ditolak Magic Bytes / validasi image
@@ -481,21 +571,25 @@ class WorkspaceTest extends TestCase
         ])->assertOk()->getContent();
         $this->assertStringStartsWith('%PDF-', (string) $pdfBytes);
 
-        // 4. Anti-tampering layout RBAC: Admin BPL mencoba ubah margin/font -> backend memaksa pakai layout master Super Admin!
+        // 4. Sinkronisasi fitur Custom Margins Word (desimal + gutter + satuan) untuk Admin BPL pada dokumen wewenangnya,
+        //    sementara Header/Kop Surat & master template tetap terkunci untuk Super Admin saja!
         $this->actingAs($bpl)->postJson('/workspace/editor/sk_mot/simpan', [
             'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_LK1,
             'sumber_id' => $skMot->id,
-            'judul_workspace' => 'SK MoT BPL',
+            'judul_workspace' => 'SK MoT BPL Custom Margins',
             'konten_json' => json_encode([
-                'body_html' => '<p>Isi SK MoT BPL</p>',
+                'body_html' => '<p style="margin-left: 36px; text-indent: 24px; margin-top: 0.2pt; margin-bottom: 6pt; line-height: 1.5;">Isi SK MoT BPL</p>',
                 'layout' => [
-                    'font_family' => 'mono',
-                    'font_size' => 16,
-                    'line_height' => 2.0,
-                    'margin_top' => 8,
-                    'margin_right' => 8,
-                    'margin_bottom' => 8,
-                    'margin_left' => 8,
+                    'font_family' => 'tahoma',
+                    'font_size' => 11,
+                    'line_height' => 1.5,
+                    'margin_top' => 37.8,
+                    'margin_right' => 23.6,
+                    'margin_bottom' => 4.8,
+                    'margin_left' => 23.6,
+                    'gutter' => 5.5,
+                    'gutter_pos' => 'left',
+                    'margin_unit' => 'in',
                 ],
             ]),
         ])->assertOk();
@@ -506,8 +600,26 @@ class WorkspaceTest extends TestCase
             ->first();
         $this->assertNotNull($savedBpl);
         $this->assertSame('tahoma', $savedBpl->konten['layout']['font_family']);
-        $this->assertSame(12, $savedBpl->konten['layout']['font_size']);
-        $this->assertSame(25, $savedBpl->konten['layout']['margin_top']);
-        $this->assertSame(26, $savedBpl->konten['layout']['margin_left']);
+        $this->assertEquals(37.8, $savedBpl->konten['layout']['margin_top']);
+        $this->assertEquals(4.8, $savedBpl->konten['layout']['margin_bottom']);
+        $this->assertEquals(23.6, $savedBpl->konten['layout']['margin_left']);
+        $this->assertEquals(5.5, $savedBpl->konten['layout']['gutter']);
+        $this->assertSame('in', $savedBpl->konten['layout']['margin_unit']);
+
+        // PDF ekspor dengan Custom Margins desimal + gutter tetap sukses
+        $pdfBpl = $this->actingAs($bpl)->post('/workspace/editor/sk_mot/pdf', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_LK1,
+            'sumber_id' => $skMot->id,
+            'konten_json' => json_encode($savedBpl->konten),
+        ])->assertOk()->getContent();
+        $this->assertStringStartsWith('%PDF-', (string) $pdfBpl);
+
+        // Non-SA tetap DILARANG mengubah Header Terkunci atau master template
+        $this->actingAs($bpl)->post('/workspace/header-footer', ['baris1' => 'Hack'])->assertForbidden();
+        $this->actingAs($bpl)->post('/workspace/editor/sk_mot/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode(['body_html' => '<p>Hack</p>']),
+        ])->assertForbidden();
     }
 }

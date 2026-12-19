@@ -173,14 +173,14 @@ class Tahap345WorkflowTest extends TestCase
         ])->assertRedirect('/profil-struktur');
         $this->get('/')->assertOk()->assertSee('Profil Bidang PA Resmi Terbaru');
 
-        // Tahap 5: Super Admin Kop Surat, Arsip, dan Backup JSON
+        // Tahap 5: Super Admin Kop Surat (sekarang berada di tab Workspace), Arsip, dan Backup JSON
         $this->actingAs($sa)->post('/kop-surat', [
             'baris1' => 'HIMPUNAN MAHASISWA ISLAM',
             'baris2' => 'CABANG (P) KABUPATEN BEKASI',
             'baris3' => 'BIDANG PA × BPL',
             'alamat' => 'Cikarang, Kab. Bekasi',
             'kontak' => 'admin@hmi-bekasi.or.id',
-        ])->assertRedirect('/kop-surat');
+        ])->assertRedirect('/workspace?tampilan=kop_surat');
 
         $this->actingAs($sa)->get('/arsip?tab=mandat')->assertOk()->assertSee('Intan Kader');
         $this->actingAs($userKader)->get('/arsip')->assertForbidden();

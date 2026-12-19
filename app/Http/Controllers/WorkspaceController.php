@@ -41,15 +41,21 @@ class WorkspaceController extends Controller
 
     public function index(Request $request): View
     {
-        $tampilan = in_array($request->query('tampilan'), ['cover', 'indeks', 'header_footer'], true)
+        $tampilan = in_array($request->query('tampilan'), ['cover', 'indeks', 'kop_surat', 'header_footer'], true)
             ? (string) $request->query('tampilan')
             : 'cover';
 
-        $hf = $this->workspace->headerFooter();
+        $kopAktif = $request->query('kop') === 'pa' ? 'pa' : 'bpl';
+        $hf = $this->workspace->headerFooter($kopAktif);
+        $kopPa = $hf['kop_pa'];
+        $kopBpl = $hf['kop_bpl'];
 
         if ($tampilan === 'header_footer') {
-            return view('workspace.header-footer', compact('hf'));
+            return view('workspace.header-footer', compact('hf', 'kopPa', 'kopBpl', 'kopAktif'));
         }
+
+        $berkasKopPa = ! empty($kopPa['berkas_id']) ? Berkas::find((int) $kopPa['berkas_id']) : null;
+        $berkasKopBpl = ! empty($kopBpl['berkas_id']) ? Berkas::find((int) $kopBpl['berkas_id']) : null;
 
         $templateSaved = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_TEMPLATE)
             ->where('sumber_id', 0)
@@ -137,13 +143,51 @@ class WorkspaceController extends Controller
 
         $indeksDokumen = $indeksDokumen->sortByDesc('tanggal')->values();
 
-        return view('workspace.index', compact('tampilan', 'hf', 'kartuDokumen', 'indeksDokumen'));
+        return view('workspace.index', compact('tampilan', 'hf', 'kopPa', 'kopBpl', 'berkasKopPa', 'berkasKopBpl', 'kartuDokumen', 'indeksDokumen'));
+    }
+
+    /**
+     * Simpan pengaturan Kop Surat Bidang PA atau BPL dari tab Kop Surat di Hub Workspace (Super Admin).
+     */
+    public function simpanKopSurat(Request $request): RedirectResponse|JsonResponse
+    {
+        $maxKb = (int) config('pabpl.foto_max_kb', 5120);
+        $val = $request->validate([
+            'bidang' => ['required', 'in:pa,bpl'],
+            'baris1' => ['required', 'string', 'max:150'],
+            'baris2' => ['required', 'string', 'max:150'],
+            'baris3' => ['required', 'string', 'max:180'],
+            'alamat' => ['required', 'string', 'max:250'],
+            'kontak' => ['required', 'string', 'max:180'],
+            'logo' => ['nullable', 'file', "max:{$maxKb}"],
+            'hapus_logo' => ['nullable', 'boolean'],
+            'logo_width' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'logo_height' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'berkas_kop' => ['nullable', 'file', "max:{$maxKb}"],
+        ]);
+
+        $bidang = $val['bidang'] === 'pa' ? 'pa' : 'bpl';
+
+        $this->workspace->simpanKopSuratBidang($bidang, $val, [
+            'logo' => $request->file('logo'),
+            'berkas_kop' => $request->file('berkas_kop'),
+        ], $request->user());
+
+        $this->audit->catat($request, 'Memperbarui Kop Surat '.strtoupper($bidang), $val['baris1']);
+
+        if ($request->expectsJson()) {
+            return response()->json(['ok' => true, 'saved_at' => now()->format('H:i:s')]);
+        }
+
+        return redirect()->route('workspace.index', ['tampilan' => 'kop_surat', 'kop' => $bidang])
+            ->with('sukses', 'Kop Surat '.($bidang === 'pa' ? 'Bidang PA' : 'BPL').' berhasil disimpan dan langsung tersinkron ke seluruh dokumen Workspace.');
     }
 
     public function simpanHeaderFooter(Request $request): RedirectResponse|JsonResponse
     {
         $maxKb = (int) config('pabpl.foto_max_kb', 5120);
         $val = $request->validate([
+            'kop_aktif' => ['nullable', 'in:pa,bpl'],
             'baris1' => ['required', 'string', 'max:150'],
             'baris2' => ['required', 'string', 'max:150'],
             'baris3' => ['required', 'string', 'max:180'],
@@ -158,23 +202,36 @@ class WorkspaceController extends Controller
             'ketua_jabatan' => ['required', 'string', 'max:120'],
             'sekretaris_nama' => ['required', 'string', 'max:120'],
             'sekretaris_jabatan' => ['required', 'string', 'max:120'],
+            'logo' => ['nullable', 'file', "max:{$maxKb}"],
             'bismillah' => ['nullable', 'file', "max:{$maxKb}"],
             'stempel' => ['nullable', 'file', "max:{$maxKb}"],
             'ttd_ketua' => ['nullable', 'file', "max:{$maxKb}"],
             'ttd_sekretaris' => ['nullable', 'file', "max:{$maxKb}"],
+            'hapus_logo' => ['nullable', 'boolean'],
             'hapus_bismillah' => ['nullable', 'boolean'],
             'hapus_stempel' => ['nullable', 'boolean'],
             'hapus_ttd_ketua' => ['nullable', 'boolean'],
             'hapus_ttd_sekretaris' => ['nullable', 'boolean'],
-            'bismillah_width' => ['nullable', 'integer', 'min:80', 'max:320'],
-            'stempel_width' => ['nullable', 'integer', 'min:60', 'max:160'],
-            'ttd_height' => ['nullable', 'integer', 'min:40', 'max:100'],
+            'logo_width' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'logo_height' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'bismillah_width' => ['nullable', 'integer', 'min:60', 'max:520'],
+            'bismillah_height' => ['nullable', 'integer', 'min:0', 'max:260'],
+            'stempel_width' => ['nullable', 'integer', 'min:40', 'max:320'],
+            'stempel_height' => ['nullable', 'integer', 'min:0', 'max:320'],
+            'ttd_ketua_width' => ['nullable', 'integer', 'min:40', 'max:360'],
+            'ttd_sekretaris_width' => ['nullable', 'integer', 'min:40', 'max:360'],
+            'ttd_height' => ['nullable', 'integer', 'min:24', 'max:240'],
+            'header_font_family' => ['nullable', 'in:sans,serif,times,tahoma,arial,calibri'],
+            'header_font_size' => ['nullable', 'integer', 'min:10', 'max:20'],
+            'header_color' => ['nullable', 'string', 'max:20'],
         ]);
 
         $val['tampilkan_kop'] = $request->boolean('tampilkan_kop');
         $val['tampilkan_bismillah'] = $request->boolean('tampilkan_bismillah');
+        $kopAktif = ($val['kop_aktif'] ?? 'bpl') === 'pa' ? 'pa' : 'bpl';
 
         $this->workspace->simpanHeaderFooter($val, [
+            'logo' => $request->file('logo'),
             'bismillah' => $request->file('bismillah'),
             'stempel' => $request->file('stempel'),
             'ttd_ketua' => $request->file('ttd_ketua'),
@@ -182,7 +239,7 @@ class WorkspaceController extends Controller
         ], $request->user());
 
         if (! $request->expectsJson()) {
-            $this->audit->catat($request, 'Memperbarui Header & Footer Terkunci Workspace', $val['baris1'].' | '.$val['ketua_nama']);
+            $this->audit->catat($request, 'Memperbarui Header Terkunci & Preset Footer (Kop '.strtoupper($kopAktif).')', $val['baris1'].' | '.$val['ketua_nama']);
         }
 
         if ($request->expectsJson()) {
@@ -192,8 +249,8 @@ class WorkspaceController extends Controller
             ]);
         }
 
-        return redirect()->route('workspace.index', ['tampilan' => 'header_footer'])
-            ->with('sukses', 'Header & Footer Terkunci Workspace berhasil disimpan dan otomatis tersinkron dengan Kop Surat.');
+        return redirect()->route('workspace.index', ['tampilan' => 'header_footer', 'kop' => $kopAktif])
+            ->with('sukses', 'Header Terkunci & Preset Footer berhasil disimpan.');
     }
 
     /**
@@ -248,15 +305,26 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId);
 
-        $hf = $this->workspace->headerFooter();
         $muatan = $this->workspace->muatKonten($jenis, $sumberTipe, $sumberId);
         $konten = $muatan['konten'];
         $judulDok = $muatan['judul'];
         $record = $muatan['record'];
 
+        // Tentukan Kop Surat (PA atau BPL) secara otomatis berdasarkan dokumen, atau gunakan pilihan layout yang tersimpan
+        $kopOtomatis = $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
+        $kopTipe = in_array($konten['layout']['kop_tipe'] ?? '', ['pa', 'bpl'], true)
+            ? (string) $konten['layout']['kop_tipe']
+            : $kopOtomatis;
+        $konten['layout']['kop_tipe'] = $kopTipe;
+
+        $hf = $this->workspace->headerFooter($kopTipe);
         $daftarSumber = $this->daftarSumberUntukJenis($peran, $jenis);
         $urlKembali = $this->urlKembali($peran, $sumberTipe);
-        $bolehEditKanvas = $peran === User::ROLE_SUPER_ADMIN;
+
+        // Sinkronisasi penuh seluruh fitur studio editor ke seluruh peran yang berwenang (Super Admin, Admin PA, Admin BPL),
+        // sementara Header & Kop Surat tetap TERKUNCI dan hanya bisa diatur Super Admin!
+        $bolehEditKanvas = true;
+        $bolehAturHeader = $peran === User::ROLE_SUPER_ADMIN;
         $footerPresetHtml = $this->workspace->buatFooterEditableHtml($konten);
         $namaPengguna = (string) ($user->nama ?: $user->username);
 
@@ -264,6 +332,7 @@ class WorkspaceController extends Controller
             'jenis',
             'peran',
             'bolehEditKanvas',
+            'bolehAturHeader',
             'namaPengguna',
             'sumberTipe',
             'sumberId',
@@ -499,32 +568,37 @@ class WorkspaceController extends Controller
             }
         }
 
-        // Pengaturan tata letak kanvas & margin kertas (Default: Legal; HANYA Super Admin yang boleh mengubah layout/margin;
-        // peran lain otomatis mengikuti layout master milik Super Admin!)
-        if ($peran === User::ROLE_SUPER_ADMIN) {
-            $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
-            $fontSize = max(8, min(16, (int) ($rawLayout['font_size'] ?? 11)));
-            $lineHeight = max(1.0, min(2.2, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
-            $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
-            $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
-            $rawPaper = (string) ($rawLayout['paper_size'] ?? 'legal');
-            $paperSize = in_array($rawPaper, ['legal', 'a4', 'folio'], true) ? $rawPaper : 'legal';
-            $orientation = ($rawLayout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
-            $hasil['layout'] = [
-                'paper_size' => $paperSize,
-                'orientation' => $orientation,
-                'font_size' => $fontSize,
-                'line_height' => $lineHeight,
-                'font_family' => $fontFamily,
-                'margin_top' => max(8, min(40, (int) ($rawLayout['margin_top'] ?? 18))),
-                'margin_right' => max(8, min(40, (int) ($rawLayout['margin_right'] ?? 20))),
-                'margin_bottom' => max(8, min(40, (int) ($rawLayout['margin_bottom'] ?? 18))),
-                'margin_left' => max(8, min(40, (int) ($rawLayout['margin_left'] ?? 20))),
-            ];
-        } else {
-            $master = $this->workspace->pastikanHtmlTerisi($jenis, $this->workspace->templateUntukJenis($jenis));
-            $hasil['layout'] = $master['layout'];
-        }
+        // Pengaturan tata letak kanvas & margin kertas (Default: Legal; tersedia untuk seluruh peran berwenang
+        // di dokumen masing-masing, sementara Header tetap terkunci dan hanya dapat diatur oleh Super Admin)
+        $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];
+        $fontSize = max(8, min(16, (int) ($rawLayout['font_size'] ?? 11)));
+        $lineHeight = max(1.0, min(3.0, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
+        $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
+        $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
+        $rawPaper = (string) ($rawLayout['paper_size'] ?? 'legal');
+        $paperSize = in_array($rawPaper, ['legal', 'a4', 'folio'], true) ? $rawPaper : 'legal';
+        $orientation = ($rawLayout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
+        $gutterPos = ($rawLayout['gutter_pos'] ?? 'left') === 'top' ? 'top' : 'left';
+        $rawUnit = (string) ($rawLayout['margin_unit'] ?? 'mm');
+        $marginUnit = in_array($rawUnit, ['mm', 'cm', 'in'], true) ? $rawUnit : 'mm';
+        $rawKop = (string) ($rawLayout['kop_tipe'] ?? '');
+        $kopTipe = in_array($rawKop, ['pa', 'bpl'], true) ? $rawKop : $this->workspace->tentukanKopOtomatis($jenis);
+
+        $hasil['layout'] = [
+            'paper_size' => $paperSize,
+            'orientation' => $orientation,
+            'font_size' => $fontSize,
+            'line_height' => $lineHeight,
+            'font_family' => $fontFamily,
+            'margin_top' => max(2.0, min(60.0, round((float) ($rawLayout['margin_top'] ?? 18), 1))),
+            'margin_right' => max(2.0, min(60.0, round((float) ($rawLayout['margin_right'] ?? 20), 1))),
+            'margin_bottom' => max(2.0, min(60.0, round((float) ($rawLayout['margin_bottom'] ?? 18), 1))),
+            'margin_left' => max(2.0, min(60.0, round((float) ($rawLayout['margin_left'] ?? 20), 1))),
+            'gutter' => max(0.0, min(30.0, round((float) ($rawLayout['gutter'] ?? 0), 1))),
+            'gutter_pos' => $gutterPos,
+            'margin_unit' => $marginUnit,
+            'kop_tipe' => $kopTipe,
+        ];
 
         // Referensi & Sitasi (Reference Manager — disimpan terstruktur & bersih)
         $rawRef = is_array($decoded['referensi'] ?? null) ? $decoded['referensi'] : [];

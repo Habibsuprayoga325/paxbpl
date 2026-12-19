@@ -138,10 +138,11 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $uKom = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom->id]);
         $uKader = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kader->id]);
 
-        // Super Admin: boleh halaman SA, dilarang halaman operasional
-        foreach (['/beranda', '/akun', '/master', '/kop-surat', '/log', '/backup', '/arsip', '/notifikasi'] as $url) {
+        // Super Admin: boleh halaman SA, dilarang halaman operasional (/kop-surat sekarang redirect ke tab Workspace Kop Surat)
+        foreach (['/beranda', '/akun', '/master', '/workspace', '/workspace?tampilan=kop_surat', '/log', '/backup', '/arsip', '/notifikasi'] as $url) {
             $this->actingAs($sa)->get($url)->assertOk();
         }
+        $this->actingAs($sa)->get('/kop-surat')->assertRedirect('/workspace?tampilan=kop_surat');
         foreach (['/kader', '/instruktur', '/agenda', '/tugas', '/pengajuan-lk1', '/surat-masuk', '/absensi-nilai', '/profil', '/sertifikat', '/follow-up', '/surat-mandat'] as $url) {
             $this->actingAs($sa)->get($url)->assertForbidden();
         }
