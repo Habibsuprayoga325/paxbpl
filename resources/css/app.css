@@ -12,41 +12,41 @@
  | - Tanpa gradasi sunburst, tanpa glassmorphism, tanpa dot-pill generik
  */
 @theme {
-    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    --color-canvas: #F7F8F7;
+    --color-canvas: #FAF6F4;
     --color-surface: #FFFFFF;
-    --color-line-200: #E2E7E4;
-    --color-line-300: #CBD4CF;
+    --color-line-200: #ECE6E3;
+    --color-line-300: #D7CECA;
 
-    --color-hmi-950: #072A17;
-    --color-hmi-900: #0B3B21;
-    --color-hmi-800: #0D522B;
-    --color-hmi-700: #0F6A36;
-    --color-hmi-600: #157D42;
-    --color-hmi-500: #1D9450;
-    --color-hmi-200: #C5DFD0;
-    --color-hmi-100: #EBF4EE;
-    --color-hmi-50: #F4F8F5;
+    --color-hmi-950: #24344B;
+    --color-hmi-900: #334866;
+    --color-hmi-800: #3A5274;
+    --color-hmi-700: #456086;
+    --color-hmi-600: #56739C;
+    --color-hmi-500: #6B88B1;
+    --color-hmi-200: #CBD5E3;
+    --color-hmi-100: #EAEFF6;
+    --color-hmi-50: #F4F7FA;
 
-    --color-ink-950: #141A17;
-    --color-ink-800: #26312B;
-    --color-ink-600: #526058;
-    --color-ink-500: #6B7871;
-    --color-ink-200: #E2E7E4;
+    --color-ink-950: #000000;
+    --color-ink-800: #292727;
+    --color-ink-600: #6E6A69;
+    --color-ink-500: #8C8887;
+    --color-ink-200: #ECE6E3;
 
-    --color-gold-700: #7D6414;
-    --color-gold-600: #9A7D1E;
-    --color-gold-500: #B39632;
-    --color-gold-200: #E5D7A3;
-    --color-gold-100: #F7F1DA;
-    --color-gold-50: #FCF9EE;
+    --color-gold-700: #844685;
+    --color-gold-600: #99589A;
+    --color-gold-500: #F8BD8D;
+    --color-gold-200: #E5C8E5;
+    --color-gold-100: #F5EAF5;
+    --color-gold-50: #FBF4FB;
 
     --color-danger-700: #991B1B;
-    --color-danger-600: #B42318;
-    --color-danger-200: #F5C2BE;
-    --color-danger-50: #FEF3F2;
+    --color-danger-600: #C45B3B;
+    --color-danger-200: #F5C9BC;
+    --color-danger-50: #FDF3F0;
 }
 
 @layer base {

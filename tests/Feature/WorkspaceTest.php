@@ -223,7 +223,7 @@ class WorkspaceTest extends TestCase
                 ->assertSee('undoAksi()')
                 ->assertSee('redoAksi()')
                 ->assertSee('Ukuran Kertas')
-                ->assertSee('Legal (216')
+                ->assertSee('Legal (21,59')
                 ->assertSee('Numbering Library')
                 ->assertSee('Geser Sel (Drag)')
                 ->assertSee('+ Grafik')

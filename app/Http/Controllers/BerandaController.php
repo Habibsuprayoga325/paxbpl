@@ -43,10 +43,19 @@ class BerandaController extends Controller
             default => $this->dataKader($user),
         };
 
+        $tanggalAgendaBulan = Agenda::whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI])
+            ->whereBetween('tanggal', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+            ->pluck('tanggal')
+            ->map(fn ($t) => (int) $t?->format('j'))
+            ->unique()
+            ->values()
+            ->all();
+
         return view('beranda.index', [
             'peran' => $peran,
             'notifikasi' => $notifikasi,
             'ringkasan' => $ringkasan,
+            'tanggalAgendaBulan' => $tanggalAgendaBulan,
         ]);
     }
 

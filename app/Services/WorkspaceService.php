@@ -705,7 +705,7 @@ class WorkspaceService
     }
 
     /**
-     * Render PDF Legal (atau A4/F4 sesuai Custom Page Layout) identik dengan pratinjau live Workspace.
+     * Render PDF Legal (21,59 x 35,56 cm / 8,5 x 14 in) atau A4/F4 1:1 identik dengan pratinjau live Workspace.
      *
      * @param  array<string, mixed>  $konten
      */
@@ -716,15 +716,33 @@ class WorkspaceService
         $kopDipakai = $kopTipe ?: ((string) ($layout['kop_tipe'] ?? '') ?: $this->tentukanKopOtomatis($jenis));
         $hf = $this->headerFooter($kopDipakai);
 
-        $konten['body_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['body_html'] ?? '')));
-        $konten['lampiran_html'] = $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['lampiran_html'] ?? '')));
+        if (! empty($hf['kop_html'])) {
+            $hf['kop_html'] = $this->normalisasiHtmlUntukPdf((string) $hf['kop_html']);
+        }
+        $hf['logo_fit'] = $this->hitungDimensiContain(
+            $hf['logo_base64'] ?? null,
+            max(28, min(180, (int) ($hf['logo_width'] ?? 58))),
+            max(28, min(180, (int) ($hf['logo_height'] ?? 58)))
+        );
+        $hf['bismillah_fit'] = $this->hitungDimensiContain(
+            $hf['bismillah_base64'] ?? null,
+            max(60, min(520, (int) ($hf['bismillah_width'] ?? 200))),
+            max(0, min(260, (int) ($hf['bismillah_height'] ?? 0)))
+        );
+
+        $konten['body_html'] = $this->normalisasiHtmlUntukPdf(
+            $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['body_html'] ?? '')))
+        );
+        $konten['lampiran_html'] = $this->normalisasiHtmlUntukPdf(
+            $this->konversiAsetKeBase64UntukPdf($this->sanitasiHtml((string) ($konten['lampiran_html'] ?? '')))
+        );
 
         $paperKey = (string) ($layout['paper_size'] ?? 'legal');
         $orientation = ($layout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
         $paperSpec = match ($paperKey) {
-            'a4' => 'a4',
-            'folio' => [0, 0, 609.45, 935.43], // F4 / Folio (215 x 330 mm)
-            default => 'legal',                // Legal (215.9 x 355.6 mm)
+            'a4' => [0, 0, 595.28, 841.89],    // A4 (21,0 x 29,7 cm)
+            'folio' => [0, 0, 609.45, 935.43], // F4 / Folio (21,5 x 33,0 cm)
+            default => [0, 0, 612.0, 1008.0],  // Legal tepat 21,59 x 35,56 cm (8,5 x 14 in)
         };
 
         if (! is_dir(storage_path('fonts'))) {
@@ -736,6 +754,108 @@ class WorkspaceService
             'hf' => $hf,
             'konten' => $konten,
         ])->setPaper($paperSpec, $orientation)->output();
+    }
+
+    /**
+     * Emulasi CSS object-fit: contain untuk DomPDF agar logo/kaligrafi tidak tertarik atau gepeng.
+     *
+     * @return array{w: int, h: int, pad_x: int}
+     */
+    public function hitungDimensiContain(?string $dataUri, int $boxW, int $boxH): array
+    {
+        if (! $dataUri || ! str_contains($dataUri, ',')) {
+            return ['w' => $boxW, 'h' => $boxH, 'pad_x' => 0];
+        }
+
+        $parts = explode(',', $dataUri, 2);
+        $raw = base64_decode($parts[1], true);
+        if ($raw === false) {
+            return ['w' => $boxW, 'h' => $boxH, 'pad_x' => 0];
+        }
+
+        $info = @getimagesizefromstring($raw);
+        if (! is_array($info) || empty($info[0]) || empty($info[1])) {
+            return ['w' => $boxW, 'h' => $boxH, 'pad_x' => 0];
+        }
+
+        $natW = (float) $info[0];
+        $natH = (float) $info[1];
+
+        if ($boxH <= 0) {
+            $h = max(1, (int) round($boxW * ($natH / $natW)));
+
+            return ['w' => $boxW, 'h' => $h, 'pad_x' => 0];
+        }
+
+        $scale = min($boxW / $natW, $boxH / $natH);
+        $w = max(1, (int) round($natW * $scale));
+        $h = max(1, (int) round($natH * $scale));
+        $padX = max(0, (int) round(($boxW - $w) / 2));
+
+        return ['w' => $w, 'h' => $h, 'pad_x' => $padX];
+    }
+
+    /**
+     * Ubah tag warisan <font face="..." color="..."> menjadi <span style="..."> agar DomPDF
+     * menerapkan jenis font (Bookman Old Style, Tahoma, Georgia) secara presisi identik dengan browser.
+     */
+    private function normalisasiHtmlUntukPdf(string $html): string
+    {
+        if ($html === '' || stripos($html, '<font') === false) {
+            return $html;
+        }
+
+        $prev = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="ws-pdf-root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+
+        $root = $dom->getElementById('ws-pdf-root');
+        if (! $root) {
+            return $html;
+        }
+
+        $fonts = [];
+        foreach ($dom->getElementsByTagName('font') as $f) {
+            $fonts[] = $f;
+        }
+
+        foreach (array_reverse($fonts) as $f) {
+            $span = $dom->createElement('span');
+            $styles = [];
+            $existing = trim((string) $f->getAttribute('style'));
+            if ($existing !== '') {
+                $styles[] = rtrim($existing, ';');
+            }
+            $face = trim((string) $f->getAttribute('face'));
+            if ($face !== '') {
+                $faceParts = array_map(static function (string $part): string {
+                    $p = trim($part, " \t\n\r\0\x0B'\"");
+
+                    return str_contains($p, ' ') ? "'{$p}'" : $p;
+                }, explode(',', $face));
+                $styles[] = 'font-family: '.implode(', ', array_filter($faceParts));
+            }
+            $color = trim((string) $f->getAttribute('color'));
+            if ($color !== '') {
+                $styles[] = 'color: '.$color;
+            }
+            if ($styles !== []) {
+                $span->setAttribute('style', implode('; ', $styles).';');
+            }
+            while ($f->firstChild) {
+                $span->appendChild($f->firstChild);
+            }
+            $f->parentNode?->replaceChild($span, $f);
+        }
+
+        $out = '';
+        foreach ($root->childNodes as $c) {
+            $out .= $dom->saveHTML($c);
+        }
+
+        return trim($out);
     }
 
     /**

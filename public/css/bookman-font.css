@@ -26,3 +26,45 @@
     font-style: italic;
     font-display: swap;
 }
+@font-face {
+    font-family: 'Georgia';
+    src: url('/fonts/georgia/georgia.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Georgia';
+    src: url('/fonts/georgia/georgiab.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Georgia';
+    src: url('/fonts/georgia/georgiai.ttf') format('truetype');
+    font-weight: 400;
+    font-style: italic;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Georgia';
+    src: url('/fonts/georgia/georgiaz.ttf') format('truetype');
+    font-weight: 700;
+    font-style: italic;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Tahoma';
+    src: url('/fonts/tahoma/tahoma.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+@font-face {
+    font-family: 'Tahoma';
+    src: url('/fonts/tahoma/tahomabd.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}

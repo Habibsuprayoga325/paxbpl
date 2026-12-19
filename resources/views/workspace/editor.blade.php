@@ -8,139 +8,140 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
     <script src="{{ asset('js/workspace-tools.js') }}"></script>
     <style>
         [x-cloak] { display: none !important; }
         * { box-sizing: border-box; }
-        body { margin: 0; background: #EAEEEC; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #141A17; }
+        body { margin: 0; background: #FAF6F4; font-family: 'Poppins', system-ui, sans-serif; color: #000000; }
 
         .ws-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
-        /* Header & Ribbon Institusional Datar ala Aplikasi Desktop (Anti-AI-Slop) */
+        /* Header & Ribbon Institusional Datar — Palet Figma (#456086 Slate Navy + #FAF6F4 Warm Canvas) */
         .ws-header {
-            background: #FFFFFF; color: #141A17; padding: 0;
-            border-bottom: 1px solid #D8E0DC; flex-shrink: 0;
+            background: #FFFFFF; color: #000000; padding: 0;
+            border-bottom: 1px solid #ECE6E3; flex-shrink: 0;
         }
         .ws-menubar {
-            background: #0B3B21; color: #FFFFFF; padding: 5px 12px;
+            background: #334866; color: #FFFFFF; padding: 5px 12px;
             display: flex; align-items: center; justify-content: space-between; gap: 6px;
-            flex-wrap: wrap; border-bottom: 1px solid #082B18;
+            flex-wrap: wrap; border-bottom: 1px solid #24344B;
         }
         .ws-menu-btn {
             background: transparent; border: 1px solid transparent; color: rgba(255,255,255,0.92);
-            font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px;
+            font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 6px;
             cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
             text-decoration: none;
         }
-        .ws-menu-btn:hover:not(:disabled) { background: #124C2C; color: #FFFFFF; }
+        .ws-menu-btn:hover:not(:disabled) { background: #456086; color: #FFFFFF; }
         .ws-menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .ws-menu-btn.aktif-top { background: #0F6A36; border-color: #19924B; color: #FFFFFF; }
+        .ws-menu-btn.aktif-top { background: #456086; border-color: #6B88B1; color: #FFFFFF; }
 
-        /* Ribbon Toolbar Datar Penuh (Menempel Langsung Tanpa Kapsul Melayang) */
+        /* Ribbon Toolbar Datar Penuh */
         .ws-ribbon {
-            background: #FFFFFF; color: #141A17; border-radius: 0;
+            background: #FFFFFF; color: #000000; border-radius: 0;
             padding: 5px 12px; display: flex; align-items: center; gap: 3px;
             flex-wrap: wrap; border: 0;
         }
         .ws-tbtn {
-            height: 27px; min-width: 27px; padding: 0 7px; border-radius: 4px;
-            border: 1px solid transparent; background: transparent; color: #24302A;
+            height: 27px; min-width: 27px; padding: 0 7px; border-radius: 6px;
+            border: 1px solid transparent; background: transparent; color: #292727;
             font-size: 12px; font-weight: 600; cursor: pointer;
             display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         }
-        .ws-tbtn:hover { background: #F0F4F2; border-color: #D8E0DC; }
-        .ws-tbtn.aktif { background: #E4F2E9; border-color: #9CCBA9; color: #0B3B21; }
+        .ws-tbtn:hover { background: #F4F0EE; border-color: #ECE6E3; }
+        .ws-tbtn.aktif { background: #EAEFF6; border-color: #CBD5E3; color: #334866; }
         .ws-select {
-            height: 27px; border-radius: 4px; border: 1px solid #CFD8D3;
-            background: #FFFFFF; color: #1E2923; font-size: 11.5px; font-weight: 600;
+            height: 27px; border-radius: 6px; border: 1px solid #D7CECA;
+            background: #FFFFFF; color: #292727; font-size: 11.5px; font-weight: 600;
             padding: 0 6px; cursor: pointer; outline: none;
         }
-        .ws-select:focus { border-color: #0F6A36; }
-        .ws-sep { width: 1px; height: 18px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
+        .ws-select:focus { border-color: #456086; }
+        .ws-sep { width: 1px; height: 18px; background: #ECE6E3; margin: 0 3px; flex-shrink: 0; }
 
-        /* Dropdown Panel Bersih (Garis Tepi 1px, Tanpa Bayangan Berat) */
+        /* Dropdown Panel Bersih */
         .ws-dropdown {
-            box-shadow: 0 4px 14px rgba(20, 26, 23, 0.08);
-            border: 1px solid #C8D3CD;
-            border-radius: 6px;
+            box-shadow: 0 4px 16px rgba(69, 96, 134, 0.10);
+            border: 1px solid #ECE6E3;
+            border-radius: 10px;
         }
 
         /* Numbering & Bullet Library Visual Grid */
         .ws-num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .ws-num-card {
-            border: 1px solid #D8E0DC; border-radius: 4px; padding: 6px; background: #F9FBFA;
-            text-align: left; font-size: 10.5px; line-height: 1.35; cursor: pointer; color: #141A17;
+            border: 1px solid #ECE6E3; border-radius: 6px; padding: 6px; background: #FAF6F4;
+            text-align: left; font-size: 10.5px; line-height: 1.35; cursor: pointer; color: #000000;
         }
-        .ws-num-card:hover { border-color: #0F6A36; background: #EBF4EE; }
+        .ws-num-card:hover { border-color: #456086; background: #EAEFF6; }
 
         /* Sub-Toolbar Kontekstual (Tabel / Gambar) */
         .ws-ctx-bar {
-            background: #F2F7F4; border-top: 1px solid #D3E2D9; border-radius: 0;
+            background: #F4F7FA; border-top: 1px solid #CBD5E3; border-radius: 0;
             padding: 4px 12px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
-            font-size: 11px; color: #0B3B21;
+            font-size: 11px; color: #334866;
         }
         .ws-ctx-bar button {
-            padding: 3px 7px; border-radius: 4px; border: 1px solid #B7D8C2; background: #FFFFFF;
-            color: #0B3B21; font-size: 11px; font-weight: 600; cursor: pointer;
+            padding: 3px 7px; border-radius: 6px; border: 1px solid #CBD5E3; background: #FFFFFF;
+            color: #334866; font-size: 11px; font-weight: 600; cursor: pointer;
         }
-        .ws-ctx-bar button:hover { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
-        .ws-ctx-bar button.aktif-ctx { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
-        .ws-ctx-bar button.bahaya { color: #B42318; border-color: #F2B8B5; }
-        .ws-ctx-bar button.bahaya:hover { background: #B42318; color: #FFFFFF; border-color: #B42318; }
+        .ws-ctx-bar button:hover { background: #456086; color: #FFFFFF; border-color: #456086; }
+        .ws-ctx-bar button.aktif-ctx { background: #456086; color: #FFFFFF; border-color: #456086; }
+        .ws-ctx-bar button.bahaya { color: #C45B3B; border-color: #F5C9BC; }
+        .ws-ctx-bar button.bahaya:hover { background: #C45B3B; color: #FFFFFF; border-color: #C45B3B; }
         .ws-ctx-input {
-            width: 52px; padding: 2px 5px; border-radius: 4px; border: 1px solid #B7D8C2;
-            background: #FFFFFF; color: #141A17; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+            width: 52px; padding: 2px 5px; border-radius: 6px; border: 1px solid #CBD5E3;
+            background: #FFFFFF; color: #000000; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
         }
 
         /* Color Swatches */
         .ws-swatch {
-            width: 20px; height: 20px; border-radius: 4px; border: 1px solid #C5CFC9;
+            width: 20px; height: 20px; border-radius: 5px; border: 1px solid #D7CECA;
             cursor: pointer; display: inline-block;
         }
-        .ws-swatch:hover { transform: scale(1.1); border-color: #0B3B21; }
+        .ws-swatch:hover { transform: scale(1.1); border-color: #456086; }
 
         /* 3-Pane Body */
         .ws-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
         /* Left Collapsible Outline */
         .ws-outline {
-            width: 224px; background: #FFFFFF; border-right: 1px solid #D8E0DC;
+            width: 224px; background: #FFFFFF; border-right: 1px solid #ECE6E3;
             display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s ease;
         }
         .ws-outline.collapsed { width: 42px; }
         .ws-outline-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; }
         .ws-outline-footer {
-            border-top: 1px solid #E2E7E4; padding: 8px 10px;
+            border-top: 1px solid #ECE6E3; padding: 8px 10px;
             display: flex; align-items: center; justify-content: space-between; gap: 6px;
             font-size: 11px; font-weight: 600;
         }
         .ws-tree-item {
-            width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px;
-            border: 0; background: transparent; font-size: 11.5px; font-weight: 600;
-            color: #36453E; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+            width: 100%; text-align: left; padding: 6px 10px; border-radius: 8px;
+            border: 0; background: transparent; font-size: 11.5px; font-weight: 500;
+            color: #6E6A69; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
         }
-        .ws-tree-item:hover { background: #F4F7F5; color: #0B3B21; }
-        .ws-tree-item.aktif { background: #EBF4EE; color: #0B3B21; font-weight: 700; }
+        .ws-tree-item:hover { background: #F4F0EE; color: #000000; }
+        .ws-tree-item.aktif { background: #EFEAE8; color: #000000; font-weight: 600; }
         .ws-tree-sub {
-            margin-left: 12px; padding-left: 10px; border-left: 1px solid #DCE3DF;
+            margin-left: 12px; padding-left: 10px; border-left: 1px solid #ECE6E3;
             display: flex; flex-direction: column; gap: 2px; margin-top: 2px; margin-bottom: 6px;
         }
 
         /* Center Pane: Kanvas Menulis Langsung ala Microsoft Word */
         .ws-word-pane {
-            flex: 1 1 50%; background: #F5F7F6; border-right: 1px solid #D8E0DC;
-            overflow-y: auto; padding: 20px 24px 60px; min-width: 0;
+            flex: 1 1 50%; background: #FAF6F4; border-right: 1px solid #ECE6E3;
+            overflow: auto; padding: 20px 24px 60px; min-width: 0;
         }
         .ws-word-sheet {
-            max-width: 720px; margin: 0 auto; background: #FFFFFF;
-            border: 1px solid #D5DDD8; border-radius: 6px;
+            max-width: 816px; margin: 0 auto; background: #FFFFFF;
+            border: 1px solid #E5DFDC; border-radius: 8px;
             padding: 28px 38px 42px; position: relative; color: #141A17;
         }
         .ws-word-sheet.drag-file-over {
-            border: 2px dashed #0F6A36; background: #F6FBF8;
+            border: 2px dashed #456086; background: #F4F7FA;
         }
         .ws-drop-overlay {
             position: absolute; inset: 10px; background: rgba(235, 244, 238, 0.92);
@@ -282,62 +283,77 @@
         .ws-editable hr { border: 0; border-top: 1px solid #9AA8A0; margin: 12px 0; }
         .ws-editable hr.ws-page-break { border: 0; border-top: 2px dashed #0F6A36; margin: 18px 0; }
 
-        /* Right Pane: Live Legal/Custom Paper Preview + Search Bar + Zoom */
+        /* Right Pane: Live Legal/Custom Paper Preview (1:1 96-DPI Identik dengan PDF) */
         .ws-preview-pane {
-            flex: 1 1 50%; background: #E3E8E5; display: flex; flex-direction: column;
+            flex: 1 1 50%; background: #EFEAE8; display: flex; flex-direction: column;
             min-width: 0; overflow: hidden;
         }
         .ws-preview-bar {
-            background: #FFFFFF; border-bottom: 1px solid #D8E0DC;
+            background: #FFFFFF; border-bottom: 1px solid #ECE6E3;
             padding: 6px 14px; display: flex; align-items: center; justify-content: space-between;
             gap: 10px; flex-shrink: 0; flex-wrap: wrap;
         }
         .ws-preview-scroll {
-            flex: 1; overflow: auto; padding: 18px;
+            flex: 1; overflow: auto; padding: 18px 18px 40px;
             display: flex; flex-direction: column; align-items: center;
         }
-        .a4-scale-wrap { transform-origin: top center; }
+        .a4-scale-wrap { transform-origin: top left; position: relative; }
         .a4-page {
-            width: 720px; min-height: 1186px; background: #FFFFFF;
-            border: 1px solid #CBD4CF;
-            color: #141A17; position: relative; margin-bottom: 20px;
+            width: 816px; min-height: 1344px; background: #FFFFFF;
+            border: 1px solid #D7CECA;
+            box-shadow: 0 4px 16px rgba(69, 96, 134, 0.08);
+            color: #141A17; position: relative; margin-bottom: 24px;
+            box-sizing: border-box;
+        }
+        .ws-page-break-guide {
+            position: absolute; left: 0; right: 0; height: 0;
+            border-top: 2px dashed #C45B3B; z-index: 25; pointer-events: none;
+            display: flex; justify-content: flex-end; padding-right: 12px;
+        }
+        .ws-page-break-guide span {
+            transform: translateY(-50%);
+            background: #FDF3F0; color: #991B1B; border: 1px solid #F5C9BC;
+            padding: 1px 10px; border-radius: 9999px;
+            font-family: 'Poppins', sans-serif; font-size: 10px; font-weight: 600;
+            white-space: nowrap;
         }
         .a4-kop {
-            padding-bottom: 6px; margin-bottom: 12px;
+            padding-bottom: 6px; margin-bottom: 10px;
         }
         .a4-kop-row {
             display: flex; align-items: center; gap: 14px;
         }
+        .a4-kop-rich { line-height: 1.35; }
         .a4-kop-rich p { margin: 0 0 2px; }
-        .a4-kop-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 800; color: #0B3B21; text-align: center; }
-        .a4-kop-sub { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; text-align: center; }
-        .a4-kop-addr { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 9.5px; color: #526058; text-align: center; margin-top: 2px; }
+        .a4-kop-title { font-family: 'Tahoma', sans-serif; font-size: 14px; font-weight: 700; color: #0B3B21; text-align: center; }
+        .a4-kop-sub { font-family: 'Tahoma', sans-serif; font-size: 10.5px; font-weight: 700; text-align: center; }
+        .a4-kop-addr { font-family: 'Tahoma', sans-serif; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
 
-        .a4-rich p { margin: 4px 0 8px; }
-        .a4-rich h1 { font-size: 1.38em; font-weight: 700; margin: 10px 0 6px; }
+        .a4-rich p { margin: 4px 0 6px; }
+        .a4-rich h1 { font-size: 1.36em; font-weight: 700; margin: 10px 0 6px; }
         .a4-rich h2 { font-size: 1.18em; font-weight: 700; margin: 10px 0 5px; }
         .a4-rich h3 {
-            font-family: 'Plus Jakarta Sans', sans-serif; font-size: 1em; font-weight: 700;
+            font-family: 'Tahoma', sans-serif; font-size: 1em; font-weight: 700;
             color: #0B3B21; border-bottom: 1px solid #CBD4CF; padding-bottom: 3px; margin: 12px 0 6px;
         }
         .a4-rich blockquote, .a4-rich .ws-callout {
-            border-left: 3px solid #0F6A36; background: #F4F9F5; padding: 8px 12px; margin: 8px 0;
+            border-left: 3px solid #456086; background: #F4F7FA; padding: 8px 12px; margin: 8px 0;
         }
         .a4-rich ul, .a4-rich ol { margin: 4px 0 8px 22px; padding: 0; }
-        .a4-rich li { margin-bottom: 3px; }
+        .a4-rich li { margin-bottom: 3px; font-family: inherit; }
         .a4-rich img { max-width: 100%; height: auto; }
-        .a4-rich table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
+        .a4-rich table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
         .a4-rich table.ws-diktum td, .a4-rich table.ws-meta td {
             border: none; padding: 3px 3px; vertical-align: top;
         }
         .a4-rich table.ws-table th, .a4-rich table.ws-table td,
         .a4-rich table:not(.ws-diktum):not(.ws-meta) th,
         .a4-rich table:not(.ws-diktum):not(.ws-meta) td {
-            border: 1px solid #9AA8A0; padding: 5px 8px; text-align: left; vertical-align: top;
+            border: 1px solid #9AA8A0; padding: 5px 7px; text-align: left; vertical-align: top;
         }
         .a4-rich table.ws-table th,
         .a4-rich table:not(.ws-diktum):not(.ws-meta) th {
-            background: #EBF4EE; color: #0B3B21; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700;
+            background: #EAEFF6; color: #24344B; font-family: 'Tahoma', sans-serif; font-weight: 700;
         }
         .a4-rich hr { border: 0; border-top: 1px solid #9AA8A0; margin: 12px 0; }
         .a4-rich hr.ws-page-break { border: 0; border-top: 1px dashed #9AA8A0; margin: 16px 0; }
@@ -441,7 +457,7 @@
             {{-- BARIS 1: MENU UTAMA --}}
             <div class="ws-menubar">
                 <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                    <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;">
+                    <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: #456086; border-color: #56739C;">
                         &larr; {{ $bolehAturHeader ? 'Workspace' : 'Kembali' }}
                     </a>
 
@@ -501,10 +517,10 @@
                                 <div class="grid grid-cols-2 gap-2">
                                     <div>
                                         <label class="block font-semibold text-ink-800 mb-1">Ukuran Kertas</label>
-                                        <select x-model="layout.paper_size" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs">
-                                            <option value="legal">Legal (216 &times; 356 mm)</option>
-                                            <option value="a4">A4 (210 &times; 297 mm)</option>
-                                            <option value="folio">F4 / Folio (215 &times; 330 mm)</option>
+                                        <select x-model="layout.paper_size" @change="tandaiBerubah(); hitungBatasHalaman()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs">
+                                            <option value="legal">Legal (21,59 &times; 35,56 cm / 8,5 &times; 14 in)</option>
+                                            <option value="a4">A4 (21,0 &times; 29,7 cm)</option>
+                                            <option value="folio">F4 / Folio (21,5 &times; 33,0 cm)</option>
                                         </select>
                                     </div>
                                     <div>
@@ -653,33 +669,33 @@
 
                 {{-- KANAN: DARK MODE + AUTO SAVE + SIMPAN + EKSPOR --}}
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;" :title="darkMode ? 'Beralih ke Tema Terang' : 'Beralih ke Tema Gelap'">
+                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: #456086; border-color: #56739C;" :title="darkMode ? 'Beralih ke Tema Terang' : 'Beralih ke Tema Gelap'">
                         <span x-text="darkMode ? 'Terang' : 'Gelap'"></span>
                     </button>
 
                     <button type="button"
                             @click="autoSave = !autoSave; if (!autoSave) clearTimeout(timerAutoSave)"
                             class="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer"
-                            style="background: #124C2C; color: #FFFFFF; border: 1px solid #1B5E39;">
+                            style="background: #456086; color: #FFFFFF; border: 1px solid #56739C;">
                         <span>Auto Save</span>
-                        <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:#365844'">
+                        <span class="ws-switch" :style="autoSave ? 'background:#F8BD8D' : 'background:#24344B'">
                             <span class="ws-switch-knob" :style="autoSave ? 'left:18px' : 'left:2px'"></span>
                         </span>
                     </button>
 
                     <button type="button" @click="simpanManual()"
                             class="px-3 py-1 rounded text-xs font-bold cursor-pointer"
-                            style="background: #FFFFFF; color: #0B3B21; border: 1px solid #FFFFFF;">
+                            style="background: #FFFFFF; color: #334866; border: 1px solid #FFFFFF;">
                         Simpan
                     </button>
                     <button type="button" @click="ekspor('formPdf')"
                             class="px-3 py-1 rounded bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-semibold cursor-pointer"
-                            style="border: 1px solid #19924B;">
+                            style="border: 1px solid #6B88B1;">
                         Unduh PDF
                     </button>
                     <button type="button" @click="ekspor('formCsv')"
                             class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer"
-                            style="background: #124C2C; color: #FFFFFF; border: 1px solid #1B5E39;">
+                            style="background: #456086; color: #FFFFFF; border: 1px solid #56739C;">
                         CSV
                     </button>
                 </div>
@@ -1290,16 +1306,16 @@
             {{-- PANE 3 (KANAN): LIVE LEGAL / CUSTOM PAPER PREVIEW + PAGE VIEW + SEARCH + ZOOM --}}
             <section class="ws-preview-pane" x-show="pageView !== 'editor'" :style="pageView === 'preview' ? 'flex: 1 1 100%;' : ''">
                 <div class="ws-preview-bar">
-                    <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
                         <input type="text" x-model="cariPreview" @input="updateCariPreview()"
                                placeholder="Cari di preview..."
-                               class="w-full rounded-md border border-line-300 px-3 py-1 text-xs text-ink-950 bg-white outline-none focus:border-hmi-700"
-                               style="max-width: 190px;">
+                               class="rounded-md border border-line-300 px-2.5 py-1 text-xs text-ink-950 bg-white outline-none focus:border-hmi-700"
+                               style="width: 148px;">
                         <span x-show="cariPreview.trim() !== ''" x-cloak class="font-mono text-[11px] shrink-0" x-text="jumlahCocok + ' cocok'"></span>
                         <button type="button" x-show="cariPreview.trim() !== ''" x-cloak @click="cariPreview = ''; updateCariPreview()" class="px-1 text-xs cursor-pointer">&times;</button>
 
                         {{-- Page View Switcher --}}
-                        <div class="flex items-center gap-1 ml-1">
+                        <div class="flex items-center gap-1">
                             <button type="button" @click="pageView = 'split'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
                                     :class="pageView === 'split' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Split</button>
                             <button type="button" @click="pageView = 'editor'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
@@ -1309,70 +1325,79 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
-                        <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 text-[10.5px] font-bold" x-text="labelKertas"></span>
+                    <div class="flex items-center gap-1.5 flex-wrap font-mono text-xs">
+                        <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 text-[10.5px] font-bold" x-text="labelDimensiKertas + ' · ' + jumlahTotalHalaman + ' Hal.'"></span>
                         <button type="button" @click="ubahZoom(-10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">&minus;</button>
                         <span class="w-10 text-center font-semibold" x-text="zoom + '%'"></span>
                         <button type="button" @click="ubahZoom(10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">+</button>
+                        <button type="button" @click="zoom = 64" class="px-1.5 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-semibold text-[10.5px] cursor-pointer">Fit</button>
                         <button type="button" @click="zoom = 100" class="px-1.5 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-semibold text-[10.5px] cursor-pointer">100%</button>
                     </div>
                 </div>
 
-                {{-- Kertas Legal / Custom Live Preview --}}
+                {{-- Kertas Legal (21,59 x 35,56 cm / 8,5 x 14 in) / Custom Live Preview — 1:1 96-DPI dengan PDF --}}
                 <div class="ws-preview-scroll">
-                    <div class="a4-scale-wrap" :style="'transform: scale(' + (zoom / 100) + ');'">
-                        {{-- HALAMAN 1 --}}
-                        <div class="a4-page" :style="gayaHalamanKertas">
-                            <template x-if="hfCfg.tampilkan_kop">
-                                <div class="a4-kop" :style="'font-family:' + fontHeaderCss">
-                                    <div class="a4-kop-row">
-                                        <template x-if="kopAktifData.logo_base64">
-                                            <img :src="kopAktifData.logo_base64" alt="Logo"
-                                                 :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
-                                        </template>
-                                        <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
-                                        <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
-                                    </div>
-                                    <div x-html="garisKopHtml"></div>
-                                </div>
-                            </template>
-
-                            @if($isSk || $isMandat)
-                                <template x-if="hfCfg.tampilkan_bismillah">
-                                    <div style="text-align: center; margin: 6px 0 10px;">
-                                        <template x-if="hfCfg.bismillah_base64">
-                                            <img :src="hfCfg.bismillah_base64" alt="Bismillah"
-                                                 :style="'position: relative; left:' + (hfCfg.bismillah_x || 0) + 'px; top:' + (hfCfg.bismillah_y || 0) + 'px; z-index:' + (hfCfg.bismillah_z || 10) + '; width:' + (hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
-                                        </template>
-                                        <template x-if="!hfCfg.bismillah_base64">
-                                            <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
-                                        </template>
+                    <div :style="'width:' + Math.round(dimensiKertas.w * zoom / 100) + 'px; min-height:' + Math.round(tinggiTotalPratinjau * zoom / 100) + 'px;'">
+                        <div class="a4-scale-wrap" :style="'width:' + dimensiKertas.w + 'px; transform: scale(' + (zoom / 100) + ');'">
+                            {{-- HALAMAN UTAMA (DENGAN PENANDA BATAS HALAMAN EXACT 1:1 PDF) --}}
+                            <div class="a4-page" x-ref="previewPage1" :style="gayaHalamanKertas">
+                                <template x-for="b in batasHalamanList" :key="b.num">
+                                    <div class="ws-page-break-guide" :style="'top:' + b.topPx + 'px;'">
+                                        <span x-text="'Batas Halaman ' + b.num + ' (' + labelDimensiKertas + ') — Konten di bawah masuk Halaman ' + (b.num + 1) + ' PDF'"></span>
                                     </div>
                                 </template>
-                            @endif
 
-                            <div class="a4-rich" x-html="previewBodyHtml"></div>
-                        </div>
-
-                        {{-- HALAMAN 2: LAMPIRAN LIVE --}}
-                        <template x-if="punyaLampiran && lampiranHtml.trim() !== ''">
-                            <div class="a4-page" :style="gayaHalamanKertas">
                                 <template x-if="hfCfg.tampilkan_kop">
                                     <div class="a4-kop" :style="'font-family:' + fontHeaderCss">
                                         <div class="a4-kop-row">
                                             <template x-if="kopAktifData.logo_base64">
                                                 <img :src="kopAktifData.logo_base64" alt="Logo"
-                                                     :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; height:' + Math.min(72, Math.round((kopAktifData.logo_height || 58) * 0.9)) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                                     :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
                                             </template>
                                             <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
-                                            <div :style="'width:' + Math.min(20, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
+                                            <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                         </div>
                                         <div x-html="garisKopHtml"></div>
                                     </div>
                                 </template>
-                                <div class="a4-rich" x-html="previewLampiranHtml"></div>
+
+                                @if($isSk || $isMandat)
+                                    <template x-if="hfCfg.tampilkan_bismillah">
+                                        <div style="text-align: center; margin: 6px 0 10px;">
+                                            <template x-if="hfCfg.bismillah_base64">
+                                                <img :src="hfCfg.bismillah_base64" alt="Bismillah"
+                                                     :style="'position: relative; left:' + (hfCfg.bismillah_x || 0) + 'px; top:' + (hfCfg.bismillah_y || 0) + 'px; z-index:' + (hfCfg.bismillah_z || 10) + '; width:' + (hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
+                                            </template>
+                                            <template x-if="!hfCfg.bismillah_base64">
+                                                <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                @endif
+
+                                <div class="a4-rich" x-html="previewBodyHtml"></div>
                             </div>
-                        </template>
+
+                            {{-- HALAMAN LAMPIRAN LIVE (KOP & LOGO 1:1 DENGAN PDF) --}}
+                            <template x-if="punyaLampiran && lampiranHtml.trim() !== ''">
+                                <div class="a4-page" x-ref="previewPageLampiran" :style="gayaHalamanKertas">
+                                    <template x-if="hfCfg.tampilkan_kop">
+                                        <div class="a4-kop" :style="'font-family:' + fontHeaderCss">
+                                            <div class="a4-kop-row">
+                                                <template x-if="kopAktifData.logo_base64">
+                                                    <img :src="kopAktifData.logo_base64" alt="Logo"
+                                                         :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                                </template>
+                                                <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                                <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
+                                            </div>
+                                            <div x-html="garisKopHtml"></div>
+                                        </div>
+                                    </template>
+                                    <div class="a4-rich" x-html="previewLampiranHtml"></div>
+                                </div>
+                            </template>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1873,10 +1898,13 @@
                 posisiRiwayat: -1,
                 timerRiwayat: null,
 
-                // Tampilan Studio: Page View, Dark Mode, Zoom, Outline Dinamis
+                // Tampilan Studio: Page View, Dark Mode, Zoom, Outline Dinamis, & Paginasi 1:1 PDF
                 pageView: 'split',
                 darkMode: false,
-                zoom: 82,
+                zoom: 64,
+                batasHalamanList: [],
+                jumlahHalamanUtama: 1,
+                tinggiHalamanUtamaPx: 1344,
                 autoSave: true,
                 statusSimpan: 'tersimpan',
                 waktuSimpan: '',
@@ -2020,7 +2048,39 @@
                     }
                 },
                 get gayaFontDokumen() {
-                    return `font-family: ${this.fontStackCss}; font-size: ${Number(this.layout.font_size) + 1.2}px; line-height: ${this.layout.line_height};`;
+                    return `font-family: ${this.fontStackCss}; font-size: ${Number(this.layout.font_size || 11)}pt; line-height: ${this.layout.line_height};`;
+                },
+                get dimensiKertas() {
+                    const PX_PER_MM = 96 / 25.4; // 3.7795275591 px/mm (tepat 96 DPI = DomPDF)
+                    let wMm = 215.9, hMm = 355.6; // Legal: 21,59 x 35,56 cm (8,5 x 14 in)
+                    if (this.layout.paper_size === 'a4') { wMm = 210; hMm = 297; }
+                    else if (this.layout.paper_size === 'folio') { wMm = 215; hMm = 330; }
+                    if (this.layout.orientation === 'landscape') {
+                        const tmp = wMm; wMm = hMm; hMm = tmp;
+                    }
+                    return {
+                        w: Math.round(wMm * PX_PER_MM),
+                        h: Math.round(hMm * PX_PER_MM),
+                        wMm,
+                        hMm,
+                    };
+                },
+                get labelDimensiKertas() {
+                    const d = this.dimensiKertas;
+                    const nama = this.labelKertas;
+                    const wCm = (d.wMm / 10).toFixed(2).replace('.', ',');
+                    const hCm = (d.hMm / 10).toFixed(2).replace('.', ',');
+                    return `${nama} (${wCm}×${hCm} cm)`;
+                },
+                get jumlahTotalHalaman() {
+                    const lamp = (this.punyaLampiran && (this.lampiranHtml || '').trim() !== '') ? 1 : 0;
+                    return Math.max(1, Number(this.jumlahHalamanUtama || 1)) + lamp;
+                },
+                get tinggiTotalPratinjau() {
+                    const d = this.dimensiKertas;
+                    const hUtama = Math.max(d.h, Number(this.tinggiHalamanUtamaPx || d.h));
+                    const hLamp = (this.punyaLampiran && (this.lampiranHtml || '').trim() !== '') ? (d.h + 24) : 0;
+                    return hUtama + hLamp + 24;
                 },
                 get gayaKanvasSheet() {
                     const m = this.rulerMetrics;
@@ -2029,24 +2089,19 @@
                     return `${this.gayaFontDokumen} padding: ${mt}px ${m.rightMarginPx}px ${mb}px ${m.leftMarginPx}px;`;
                 },
                 get gayaHalamanKertas() {
-                    let w = 720;
-                    let h = 1186; // Legal Portrait default (8.5 x 14 in)
-                    if (this.layout.paper_size === 'a4') h = 1018;
-                    else if (this.layout.paper_size === 'folio') h = 1105;
-                    if (this.layout.orientation === 'landscape') {
-                        const tmp = w; w = Math.min(1040, h); h = tmp;
-                    }
+                    const PX_PER_MM = 96 / 25.4;
+                    const d = this.dimensiKertas;
                     const gutterMm = Math.max(0, Math.min(30, Number(this.layout.gutter || 0)));
                     const gPos = this.layout.gutter_pos === 'top' ? 'top' : 'left';
                     const mtMm = Math.max(2, Math.min(60, Number(this.layout.margin_top ?? 18))) + (gPos === 'top' ? gutterMm : 0);
                     const mrMm = Math.max(2, Math.min(60, Number(this.layout.margin_right ?? 20)));
                     const mbMm = Math.max(2, Math.min(60, Number(this.layout.margin_bottom ?? 18)));
                     const mlMm = Math.max(2, Math.min(60, Number(this.layout.margin_left ?? 20))) + (gPos === 'left' ? gutterMm : 0);
-                    const mt = Math.round(mtMm * 2.5);
-                    const mr = Math.round(mrMm * 2.5);
-                    const mb = Math.round(mbMm * 2.5);
-                    const ml = Math.round(mlMm * 2.5);
-                    return `width: ${w}px; min-height: ${h}px; ${this.gayaFontDokumen} padding: ${mt}px ${mr}px ${mb}px ${ml}px;`;
+                    const mt = Math.round(mtMm * PX_PER_MM);
+                    const mr = Math.round(mrMm * PX_PER_MM);
+                    const mb = Math.round(mbMm * PX_PER_MM);
+                    const ml = Math.round(mlMm * PX_PER_MM);
+                    return `width: ${d.w}px; min-height: ${d.h}px; ${this.gayaFontDokumen} padding: ${mt}px ${mr}px ${mb}px ${ml}px;`;
                 },
                 get pageSetupStep() {
                     if (this.pageSetupForm.unit === 'in') return '0.01';
@@ -2137,7 +2192,15 @@
                     this.perbaruiStatusStempel();
                     this.perbaruiOutlineDanStatistik();
                     this.catatRiwayatSekarang();
-                    window.addEventListener('resize', () => this.updateKotakResize());
+                    this.hitungBatasHalaman();
+                    if (typeof ResizeObserver !== 'undefined' && this.$refs.previewPage1) {
+                        const ro = new ResizeObserver(() => this.hitungBatasHalaman());
+                        ro.observe(this.$refs.previewPage1);
+                    }
+                    window.addEventListener('resize', () => {
+                        this.updateKotakResize();
+                        this.hitungBatasHalaman();
+                    });
                     document.addEventListener('selectionchange', () => {
                         const sel = window.getSelection();
                         if (!sel || sel.rangeCount === 0) return;
@@ -2153,6 +2216,29 @@
                         if (blk && blk !== root && root.contains(blk)) {
                             this.blokAktifTerakhir = blk;
                         }
+                    });
+                },
+                hitungBatasHalaman() {
+                    this.$nextTick(() => {
+                        const el = this.$refs.previewPage1;
+                        const d = this.dimensiKertas;
+                        if (!el) return;
+                        const PX_PER_MM = 96 / 25.4;
+                        const gutterMm = Math.max(0, Math.min(30, Number(this.layout.gutter || 0)));
+                        const gPos = this.layout.gutter_pos === 'top' ? 'top' : 'left';
+                        const mt = Math.round((Math.max(2, Math.min(60, Number(this.layout.margin_top ?? 18))) + (gPos === 'top' ? gutterMm : 0)) * PX_PER_MM);
+                        const mb = Math.round(Math.max(2, Math.min(60, Number(this.layout.margin_bottom ?? 18))) * PX_PER_MM);
+                        const usableH = Math.max(200, d.h - mt - mb);
+                        const totalH = Math.max(d.h, el.scrollHeight || d.h);
+                        const contentH = Math.max(0, totalH - mt - mb);
+                        this.tinggiHalamanUtamaPx = totalH;
+                        const count = Math.max(1, Math.ceil((contentH - 6) / usableH));
+                        const lines = [];
+                        for (let i = 1; i < count; i++) {
+                            lines.push({ num: i, topPx: mt + (i * usableH) });
+                        }
+                        this.batasHalamanList = lines;
+                        this.jumlahHalamanUtama = count;
                     });
                 },
                 toggleDarkMode() {
@@ -2258,7 +2344,7 @@
 
                 toggleMenu(nama) { this.menuAktif = this.menuAktif === nama ? '' : nama; },
                 tutupMenu() { this.menuAktif = ''; },
-                ubahZoom(delta) { this.zoom = Math.max(50, Math.min(130, this.zoom + delta)); },
+                ubahZoom(delta) { this.zoom = Math.max(40, Math.min(130, this.zoom + delta)); },
                 setPresetMargin(t, r, b, l) {
                     this.layout.margin_top = t; this.layout.margin_right = r;
                     this.layout.margin_bottom = b; this.layout.margin_left = l;
