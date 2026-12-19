@@ -1,5 +1,9 @@
 /.phpunit.cache
 /node_modules
+/wa-gateway/node_modules
+/wa-gateway/auth_info
+/wa-gateway/*.log
+/storage/fonts/*
 /public/build
 /public/hot
 /public/storage

@@ -9,22 +9,35 @@
     $mBottom = round(max(2.0, min(60.0, (float) ($layout['margin_bottom'] ?? 18))), 1);
     $mLeft = round(max(2.0, min(60.0, (float) ($layout['margin_left'] ?? 20))) + ($gutterPos === 'left' ? $gutter : 0), 1);
     $fontStack = match ($layout['font_family'] ?? 'serif') {
+        'bookman' => "'Bookman Old Style', DejaVu Serif, Georgia, serif",
         'sans', 'arial', 'calibri', 'tahoma' => 'DejaVu Sans, sans-serif',
         'mono' => 'DejaVu Sans Mono, monospace',
         default => 'DejaVu Serif, Georgia, serif',
     };
     $headerFontStack = match ($hf['header_font_family'] ?? 'sans') {
+        'bookman' => "'Bookman Old Style', DejaVu Serif, Georgia, serif",
         'serif', 'times' => 'DejaVu Serif, Georgia, serif',
         default => 'DejaVu Sans, sans-serif',
     };
+    $bookmanReg = public_path('fonts/bookman/BOOKOS.TTF');
+    $bookmanBold = public_path('fonts/bookman/BOOKOSB.TTF');
+    $bookmanItal = public_path('fonts/bookman/BOOKOSI.TTF');
+    $bookmanBoldItal = public_path('fonts/bookman/BOOKOSBI.TTF');
+    $punyaBookman = is_file($bookmanReg);
     $headerTitleSize = max(10, min(20, (int) ($hf['header_font_size'] ?? 14))) - 1;
     $headerColor = preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) ($hf['header_color'] ?? ''))
         ? (string) $hf['header_color']
         : '#0B3B21';
     $logoW = max(28, min(180, (int) ($hf['logo_width'] ?? 58)));
     $logoH = max(28, min(180, (int) ($hf['logo_height'] ?? 58)));
+    $logoX = max(-260, min(540, (int) ($hf['logo_x'] ?? 0)));
+    $logoY = max(-140, min(280, (int) ($hf['logo_y'] ?? 0)));
+    $logoZ = ((int) ($hf['logo_z'] ?? 10)) === 1 ? 1 : 10;
     $bismillahW = max(60, min(520, (int) ($hf['bismillah_width'] ?? 200)));
     $bismillahH = max(0, min(260, (int) ($hf['bismillah_height'] ?? 0)));
+    $bismillahX = max(-300, min(300, (int) ($hf['bismillah_x'] ?? 0)));
+    $bismillahY = max(-160, min(260, (int) ($hf['bismillah_y'] ?? 0)));
+    $bismillahZ = ((int) ($hf['bismillah_z'] ?? 10)) === 1 ? 1 : 10;
     $garisGaya = (string) ($hf['garis_gaya'] ?? 'tebal_tipis');
     $garisAtasPx = max(1, min(8, (int) ($hf['garis_atas_px'] ?? 3)));
     $garisBawahPx = max(0, min(6, (int) ($hf['garis_bawah_px'] ?? 1)));
@@ -43,6 +56,38 @@
 <head>
     <meta charset="utf-8">
     <style>
+        @if($punyaBookman)
+        @font-face {
+            font-family: 'Bookman Old Style';
+            src: url('file:///{{ str_replace('\\', '/', $bookmanReg) }}') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+        }
+        @if(is_file($bookmanBold))
+        @font-face {
+            font-family: 'Bookman Old Style';
+            src: url('file:///{{ str_replace('\\', '/', $bookmanBold) }}') format('truetype');
+            font-weight: bold;
+            font-style: normal;
+        }
+        @endif
+        @if(is_file($bookmanItal))
+        @font-face {
+            font-family: 'Bookman Old Style';
+            src: url('file:///{{ str_replace('\\', '/', $bookmanItal) }}') format('truetype');
+            font-weight: normal;
+            font-style: italic;
+        }
+        @endif
+        @if(is_file($bookmanBoldItal))
+        @font-face {
+            font-family: 'Bookman Old Style';
+            src: url('file:///{{ str_replace('\\', '/', $bookmanBoldItal) }}') format('truetype');
+            font-weight: bold;
+            font-style: italic;
+        }
+        @endif
+        @endif
         @page { margin: {{ $mTop }}mm {{ $mRight }}mm {{ $mBottom }}mm {{ $mLeft }}mm; }
         body {
             font-family: {{ $fontStack }};
@@ -56,7 +101,7 @@
             margin-bottom: 12px;
         }
         .kop table { width: 100%; border-collapse: collapse; }
-        .kop-rich { font-family: {{ $headerFontStack }}; }
+        .kop-rich { font-family: {{ $headerFontStack }}; position: relative; z-index: 5; }
         .kop-rich p { margin: 0 0 2px; }
         .kop-title { font-family: {{ $headerFontStack }}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
         .kop-sub { font-family: {{ $headerFontStack }}; font-size: 10.5px; font-weight: bold; text-align: center; }
@@ -66,7 +111,7 @@
         .kop-divider-bot { border-top: {{ $garisBawahPx }}px solid {{ $garisWarna }}; margin-top: {{ $garisJarakPx }}px; height: 0; }
 
         .bismillah { text-align: center; margin: 4px 0 10px; }
-        .bismillah img { width: {{ $bismillahW }}px; height: {{ $bismillahH > 0 ? $bismillahH.'px' : 'auto' }}; max-width: 100%; }
+        .bismillah img { position: relative; left: {{ $bismillahX }}px; top: {{ $bismillahY }}px; z-index: {{ $bismillahZ }}; width: {{ $bismillahW }}px; height: {{ $bismillahH > 0 ? $bismillahH.'px' : 'auto' }}; max-width: 100%; }
         .bismillah-teks { font-size: 12px; font-style: italic; font-weight: bold; color: #141A17; }
 
         .ws-rich p { margin: 4px 0 7px; }
@@ -140,7 +185,7 @@
                 <tr>
                     <td style="width: {{ $logoW + 8 }}px; vertical-align: middle;">
                         @if(! empty($hf['logo_base64']))
-                            <img src="{{ $hf['logo_base64'] }}" style="width: {{ $logoW }}px; height: {{ $logoH }}px;">
+                            <img src="{{ $hf['logo_base64'] }}" style="position: relative; left: {{ $logoX }}px; top: {{ $logoY }}px; z-index: {{ $logoZ }}; width: {{ $logoW }}px; height: {{ $logoH }}px;">
                         @endif
                     </td>
                     <td style="vertical-align: middle;">
@@ -194,7 +239,7 @@
                     <tr>
                         <td style="width: {{ min(64, $logoW) + 8 }}px; vertical-align: middle;">
                             @if(! empty($hf['logo_base64']))
-                                <img src="{{ $hf['logo_base64'] }}" style="width: {{ min(64, $logoW) }}px; height: {{ min(64, $logoH) }}px;">
+                                <img src="{{ $hf['logo_base64'] }}" style="position: relative; left: {{ $logoX }}px; top: {{ $logoY }}px; z-index: {{ $logoZ }}; width: {{ min(64, $logoW) }}px; height: {{ min(64, $logoH) }}px;">
                             @endif
                         </td>
                         <td style="vertical-align: middle;">

@@ -222,14 +222,26 @@ class WorkspaceController extends Controller
             'hapus_ttd_sekretaris' => ['nullable', 'boolean'],
             'logo_width' => ['nullable', 'integer', 'min:28', 'max:180'],
             'logo_height' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'logo_x' => ['nullable', 'integer', 'min:-260', 'max:540'],
+            'logo_y' => ['nullable', 'integer', 'min:-140', 'max:280'],
+            'logo_z' => ['nullable', 'integer', 'in:1,10'],
             'bismillah_width' => ['nullable', 'integer', 'min:60', 'max:520'],
             'bismillah_height' => ['nullable', 'integer', 'min:0', 'max:260'],
+            'bismillah_x' => ['nullable', 'integer', 'min:-300', 'max:300'],
+            'bismillah_y' => ['nullable', 'integer', 'min:-160', 'max:260'],
+            'bismillah_z' => ['nullable', 'integer', 'in:1,10'],
             'stempel_width' => ['nullable', 'integer', 'min:40', 'max:320'],
             'stempel_height' => ['nullable', 'integer', 'min:0', 'max:320'],
+            'stempel_x' => ['nullable', 'integer', 'min:-260', 'max:260'],
+            'stempel_y' => ['nullable', 'integer', 'min:-160', 'max:160'],
             'ttd_ketua_width' => ['nullable', 'integer', 'min:40', 'max:360'],
+            'ttd_ketua_x' => ['nullable', 'integer', 'min:-220', 'max:220'],
+            'ttd_ketua_y' => ['nullable', 'integer', 'min:-140', 'max:140'],
             'ttd_sekretaris_width' => ['nullable', 'integer', 'min:40', 'max:360'],
+            'ttd_sekretaris_x' => ['nullable', 'integer', 'min:-220', 'max:220'],
+            'ttd_sekretaris_y' => ['nullable', 'integer', 'min:-140', 'max:140'],
             'ttd_height' => ['nullable', 'integer', 'min:24', 'max:240'],
-            'header_font_family' => ['nullable', 'in:sans,serif,times,tahoma,arial,calibri'],
+            'header_font_family' => ['nullable', 'in:sans,serif,times,bookman,tahoma,arial,calibri'],
             'header_font_size' => ['nullable', 'integer', 'min:10', 'max:20'],
             'header_color' => ['nullable', 'string', 'max:20'],
         ]);
@@ -583,7 +595,7 @@ class WorkspaceController extends Controller
         $fontSize = max(8, min(16, (int) ($rawLayout['font_size'] ?? 11)));
         $lineHeight = max(1.0, min(3.0, round((float) ($rawLayout['line_height'] ?? 1.5), 2)));
         $rawFont = (string) ($rawLayout['font_family'] ?? 'serif');
-        $fontFamily = in_array($rawFont, ['serif', 'times', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
+        $fontFamily = in_array($rawFont, ['serif', 'times', 'bookman', 'sans', 'arial', 'calibri', 'tahoma', 'mono'], true) ? $rawFont : 'serif';
         $rawPaper = (string) ($rawLayout['paper_size'] ?? 'legal');
         $paperSize = in_array($rawPaper, ['legal', 'a4', 'folio'], true) ? $rawPaper : 'legal';
         $orientation = ($rawLayout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';

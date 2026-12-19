@@ -89,6 +89,9 @@ class WorkspaceService
             'logo_base64' => $logoBase64,
             'logo_width' => max(28, min(180, (int) ($saved['logo_width'] ?? 58))),
             'logo_height' => max(28, min(180, (int) ($saved['logo_height'] ?? 58))),
+            'logo_x' => max(-260, min(540, (int) ($saved['logo_x'] ?? 0))),
+            'logo_y' => max(-140, min(280, (int) ($saved['logo_y'] ?? 0))),
+            'logo_z' => ((int) ($saved['logo_z'] ?? 10)) === 1 ? 1 : 10,
             'garis_gaya' => $garisGaya,
             'garis_atas_px' => max(1, min(8, (int) ($saved['garis_atas_px'] ?? 3))),
             'garis_bawah_px' => max(0, min(6, (int) ($saved['garis_bawah_px'] ?? 1))),
@@ -191,6 +194,9 @@ class WorkspaceService
             'logo_berkas_id' => $logoId,
             'logo_width' => max(28, min(180, (int) ($data['logo_width'] ?? ($lama['logo_width'] ?? 58)))),
             'logo_height' => max(28, min(180, (int) ($data['logo_height'] ?? ($lama['logo_height'] ?? 58)))),
+            'logo_x' => max(-260, min(540, (int) ($data['logo_x'] ?? ($lama['logo_x'] ?? 0)))),
+            'logo_y' => max(-140, min(280, (int) ($data['logo_y'] ?? ($lama['logo_y'] ?? 0)))),
+            'logo_z' => ((int) ($data['logo_z'] ?? ($lama['logo_z'] ?? 10))) === 1 ? 1 : 10,
             'garis_gaya' => $garisGaya,
             'garis_atas_px' => max(1, min(8, (int) ($data['garis_atas_px'] ?? ($lama['garis_atas_px'] ?? 3)))),
             'garis_bawah_px' => max(0, min(6, (int) ($data['garis_bawah_px'] ?? ($lama['garis_bawah_px'] ?? 1)))),
@@ -293,6 +299,9 @@ class WorkspaceService
             'logo_base64' => $kopAktif['logo_base64'],
             'logo_width' => $kopAktif['logo_width'],
             'logo_height' => $kopAktif['logo_height'],
+            'logo_x' => $kopAktif['logo_x'],
+            'logo_y' => $kopAktif['logo_y'],
+            'logo_z' => $kopAktif['logo_z'],
             'garis_gaya' => $kopAktif['garis_gaya'],
             'garis_atas_px' => $kopAktif['garis_atas_px'],
             'garis_bawah_px' => $kopAktif['garis_bawah_px'],
@@ -307,6 +316,9 @@ class WorkspaceService
             'bismillah_base64' => $this->gambarKeDataUri($bismillahId),
             'bismillah_width' => max(60, min(520, (int) ($wsSaved['bismillah_width'] ?? 200))),
             'bismillah_height' => max(0, min(260, (int) ($wsSaved['bismillah_height'] ?? 0))),
+            'bismillah_x' => max(-300, min(300, (int) ($wsSaved['bismillah_x'] ?? 0))),
+            'bismillah_y' => max(-160, min(260, (int) ($wsSaved['bismillah_y'] ?? 0))),
+            'bismillah_z' => ((int) ($wsSaved['bismillah_z'] ?? 10)) === 1 ? 1 : 10,
 
             // Gaya tipografi Header opsional
             'header_font_family' => (string) ($wsSaved['header_font_family'] ?? 'sans'),
@@ -325,12 +337,18 @@ class WorkspaceService
             'stempel_base64' => $this->gambarKeDataUri($stempelId),
             'stempel_width' => max(40, min(320, (int) ($wsSaved['stempel_width'] ?? 96))),
             'stempel_height' => max(0, min(320, (int) ($wsSaved['stempel_height'] ?? 0))),
+            'stempel_x' => max(-260, min(260, (int) ($wsSaved['stempel_x'] ?? 0))),
+            'stempel_y' => max(-160, min(160, (int) ($wsSaved['stempel_y'] ?? 0))),
             'ttd_ketua_berkas_id' => $ttdKetuaId,
             'ttd_ketua_base64' => $this->gambarKeDataUri($ttdKetuaId),
             'ttd_ketua_width' => max(40, min(360, (int) ($wsSaved['ttd_ketua_width'] ?? 130))),
+            'ttd_ketua_x' => max(-220, min(220, (int) ($wsSaved['ttd_ketua_x'] ?? 0))),
+            'ttd_ketua_y' => max(-140, min(140, (int) ($wsSaved['ttd_ketua_y'] ?? 0))),
             'ttd_sekretaris_berkas_id' => $ttdSekretarisId,
             'ttd_sekretaris_base64' => $this->gambarKeDataUri($ttdSekretarisId),
             'ttd_sekretaris_width' => max(40, min(360, (int) ($wsSaved['ttd_sekretaris_width'] ?? 130))),
+            'ttd_sekretaris_x' => max(-220, min(220, (int) ($wsSaved['ttd_sekretaris_x'] ?? 0))),
+            'ttd_sekretaris_y' => max(-140, min(140, (int) ($wsSaved['ttd_sekretaris_y'] ?? 0))),
             'ttd_height' => max(24, min(240, (int) ($wsSaved['ttd_height'] ?? 62))),
         ];
     }
@@ -374,7 +392,7 @@ class WorkspaceService
         $ttdKetuaId = $prosesGambar('ttd_ketua', 'ttd_ketua_berkas_id');
         $ttdSekretarisId = $prosesGambar('ttd_sekretaris', 'ttd_sekretaris_berkas_id');
 
-        // Simpan Kop Surat bidang aktif (PA atau BPL) beserta kop_html bebas, logo, & garis kop manual
+        // Simpan Kop Surat bidang aktif (PA atau BPL) beserta kop_html bebas, logo, posisi, & garis kop manual
         $this->simpanKopSuratBidang($kopBidang, [
             'baris1' => $data['baris1'] ?? null,
             'baris2' => $data['baris2'] ?? null,
@@ -384,6 +402,9 @@ class WorkspaceService
             'kop_html' => $data['kop_html'] ?? null,
             'logo_width' => $data['logo_width'] ?? null,
             'logo_height' => $data['logo_height'] ?? null,
+            'logo_x' => $data['logo_x'] ?? null,
+            'logo_y' => $data['logo_y'] ?? null,
+            'logo_z' => $data['logo_z'] ?? null,
             'hapus_logo' => ! empty($data['hapus_logo']),
             'garis_gaya' => $data['garis_gaya'] ?? null,
             'garis_atas_px' => $data['garis_atas_px'] ?? null,
@@ -399,7 +420,7 @@ class WorkspaceService
         $kopBaru = $this->kopSuratBidang($kopBidang);
 
         $fontInput = isset($data['header_font_family']) ? (string) $data['header_font_family'] : '';
-        $headerFont = in_array($fontInput, ['sans', 'serif', 'times', 'tahoma', 'arial', 'calibri'], true)
+        $headerFont = in_array($fontInput, ['sans', 'serif', 'times', 'bookman', 'tahoma', 'arial', 'calibri'], true)
             ? $fontInput
             : ($lamaWs['header_font_family'] ?? 'sans');
         $headerColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($data['header_color'] ?? '')) === 1
@@ -420,6 +441,9 @@ class WorkspaceService
                     'bismillah_berkas_id' => $bismillahId,
                     'bismillah_width' => max(60, min(520, (int) ($data['bismillah_width'] ?? ($lamaWs['bismillah_width'] ?? 200)))),
                     'bismillah_height' => max(0, min(260, (int) ($data['bismillah_height'] ?? ($lamaWs['bismillah_height'] ?? 0)))),
+                    'bismillah_x' => max(-300, min(300, (int) ($data['bismillah_x'] ?? ($lamaWs['bismillah_x'] ?? 0)))),
+                    'bismillah_y' => max(-160, min(260, (int) ($data['bismillah_y'] ?? ($lamaWs['bismillah_y'] ?? 0)))),
+                    'bismillah_z' => ((int) ($data['bismillah_z'] ?? ($lamaWs['bismillah_z'] ?? 10))) === 1 ? 1 : 10,
                     'header_font_family' => $headerFont,
                     'header_font_size' => max(10, min(20, (int) ($data['header_font_size'] ?? ($lamaWs['header_font_size'] ?? 14)))),
                     'header_color' => $headerColor,
@@ -433,10 +457,16 @@ class WorkspaceService
                     'stempel_berkas_id' => $stempelId,
                     'stempel_width' => max(40, min(320, (int) ($data['stempel_width'] ?? ($lamaWs['stempel_width'] ?? 96)))),
                     'stempel_height' => max(0, min(320, (int) ($data['stempel_height'] ?? ($lamaWs['stempel_height'] ?? 0)))),
+                    'stempel_x' => max(-260, min(260, (int) ($data['stempel_x'] ?? ($lamaWs['stempel_x'] ?? 0)))),
+                    'stempel_y' => max(-160, min(160, (int) ($data['stempel_y'] ?? ($lamaWs['stempel_y'] ?? 0)))),
                     'ttd_ketua_berkas_id' => $ttdKetuaId,
                     'ttd_ketua_width' => max(40, min(360, (int) ($data['ttd_ketua_width'] ?? ($lamaWs['ttd_ketua_width'] ?? 130)))),
+                    'ttd_ketua_x' => max(-220, min(220, (int) ($data['ttd_ketua_x'] ?? ($lamaWs['ttd_ketua_x'] ?? 0)))),
+                    'ttd_ketua_y' => max(-140, min(140, (int) ($data['ttd_ketua_y'] ?? ($lamaWs['ttd_ketua_y'] ?? 0)))),
                     'ttd_sekretaris_berkas_id' => $ttdSekretarisId,
                     'ttd_sekretaris_width' => max(40, min(360, (int) ($data['ttd_sekretaris_width'] ?? ($lamaWs['ttd_sekretaris_width'] ?? 130)))),
+                    'ttd_sekretaris_x' => max(-220, min(220, (int) ($data['ttd_sekretaris_x'] ?? ($lamaWs['ttd_sekretaris_x'] ?? 0)))),
+                    'ttd_sekretaris_y' => max(-140, min(140, (int) ($data['ttd_sekretaris_y'] ?? ($lamaWs['ttd_sekretaris_y'] ?? 0)))),
                     'ttd_height' => max(24, min(240, (int) ($data['ttd_height'] ?? ($lamaWs['ttd_height'] ?? 62)))),
                     'diperbarui_at' => now()->toIso8601String(),
                 ],
@@ -696,6 +726,10 @@ class WorkspaceService
             'folio' => [0, 0, 609.45, 935.43], // F4 / Folio (215 x 330 mm)
             default => 'legal',                // Legal (215.9 x 355.6 mm)
         };
+
+        if (! is_dir(storage_path('fonts'))) {
+            @mkdir(storage_path('fonts'), 0755, true);
+        }
 
         return Pdf::loadView('pdf.workspace-dokumen', [
             'jenis' => $jenis,

@@ -642,4 +642,88 @@ class WorkspaceTest extends TestCase
             'konten_json' => json_encode(['body_html' => '<p>Hack</p>']),
         ])->assertForbidden();
     }
+
+    public function test_bookman_old_style_header_polosan_dan_posisi_gambar_bebas(): void
+    {
+        Storage::fake('private_docs');
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+
+        // 1. Verifikasi CSS Bookman Old Style, borderless Header Studio, dan fitur geser bebas gambar tersedia
+        $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
+            ->assertOk()
+            ->assertSee('bookman-font.css')
+            ->assertSee('Bookman Old Style')
+            ->assertSee('border: 0 !important;', false)
+            ->assertSee('mulaiGeserAset');
+
+        $this->actingAs($sa)->get('/workspace/editor/sk_mot')
+            ->assertOk()
+            ->assertSee('bookman-font.css')
+            ->assertSee('Bookman Old Style');
+
+        // 2. Simpan pengaturan Header dengan font Bookman Old Style & koordinat gambar bebas X/Y/Z
+        $this->actingAs($sa)->postJson('/workspace/header-footer', [
+            'kop_aktif' => 'bpl',
+            'kop_html' => '<p style="text-align: center; font-family: \'Bookman Old Style\', Georgia, serif; font-size: 14px; font-weight: bold;">BADAN PENGELOLA LATIHAN</p>',
+            'logo_width' => 70,
+            'logo_height' => 70,
+            'logo_x' => 45,
+            'logo_y' => -12,
+            'logo_z' => 1,
+            'bismillah_width' => 220,
+            'bismillah_x' => -30,
+            'bismillah_y' => 18,
+            'bismillah_z' => 10,
+            'stempel_x' => 15,
+            'stempel_y' => -8,
+            'ttd_ketua_x' => 12,
+            'ttd_ketua_y' => -6,
+            'ttd_sekretaris_x' => -10,
+            'ttd_sekretaris_y' => 5,
+            'header_font_family' => 'bookman',
+            'tampilkan_kop' => 1,
+            'tampilkan_bismillah' => 1,
+            'salam_penutup' => 'Billahittaufiq wal hidayah',
+            'tempat_default' => 'Kabupaten Bekasi',
+            'penandatangan_instansi' => 'BADAN PENGELOLA LATIHAN HMI CABANG (P) KABUPATEN BEKASI',
+            'ketua_nama' => 'KETUA UMUM',
+            'ketua_jabatan' => 'KETUA UMUM',
+            'sekretaris_nama' => 'SEKRETARIS UMUM',
+            'sekretaris_jabatan' => 'SEKRETARIS UMUM',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $hf = app(WorkspaceService::class)->headerFooter('bpl');
+        $this->assertSame('bookman', $hf['header_font_family']);
+        $this->assertSame(45, $hf['logo_x']);
+        $this->assertSame(-12, $hf['logo_y']);
+        $this->assertSame(1, $hf['logo_z']);
+        $this->assertSame(-30, $hf['bismillah_x']);
+        $this->assertSame(18, $hf['bismillah_y']);
+        $this->assertSame(15, $hf['stempel_x']);
+        $this->assertSame(-8, $hf['stempel_y']);
+        $this->assertSame(12, $hf['ttd_ketua_x']);
+        $this->assertSame(-10, $hf['ttd_sekretaris_x']);
+
+        // 3. Simpan & ekspor PDF dengan font utama Bookman Old Style (DomPDF memuat TTF Bookman)
+        $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'judul_workspace' => 'SK MoT Bookman',
+            'konten_json' => json_encode([
+                'body_html' => '<p style="font-family: \'Bookman Old Style\', Georgia, serif;"><strong>SURAT KEPUTUSAN</strong> <em>Bookman Old Style</em></p>',
+                'layout' => ['font_family' => 'bookman', 'font_size' => 11, 'line_height' => 1.5],
+            ]),
+        ])->assertOk();
+
+        $saved = WorkspaceDokumen::where('jenis', 'sk_mot')->where('sumber_tipe', WorkspaceDokumen::SUMBER_TEMPLATE)->firstOrFail();
+        $this->assertSame('bookman', $saved->konten['layout']['font_family']);
+
+        $pdfBytes = $this->actingAs($sa)->post('/workspace/editor/sk_mot/pdf', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($saved->konten),
+        ])->assertOk()->getContent();
+        $this->assertStringStartsWith('%PDF-', (string) $pdfBytes);
+    }
 }

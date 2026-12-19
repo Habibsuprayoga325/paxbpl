@@ -26,7 +26,6 @@ class MenuService
                 ['label' => 'Akun & hak akses', 'route' => 'akun.index', 'pattern' => 'akun.*'],
                 ['label' => 'Master data', 'route' => 'master.index', 'pattern' => 'master.*'],
                 ['label' => 'Workspace', 'route' => 'workspace.index', 'pattern' => 'workspace.*'],
-                ['label' => 'Notifikasi WhatsApp', 'route' => 'whatsapp.index', 'pattern' => 'whatsapp.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
                 ['label' => 'Log aktivitas', 'route' => 'log.index', 'pattern' => 'log.*'],
                 ['label' => 'Backup & pemulihan', 'route' => 'backup.index', 'pattern' => 'backup.*'],

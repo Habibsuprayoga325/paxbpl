@@ -28,8 +28,21 @@ if (-not (Get-Command php -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
+$rootDir = Split-Path -Parent $PSScriptRoot
+$waCreds = Join-Path $rootDir 'wa-gateway\auth_info\creds.json'
+$waServer = Join-Path $rootDir 'wa-gateway\server.js'
+if ((Test-Path $waCreds) -and (Test-Path $waServer) -and (Get-Command node -ErrorAction SilentlyContinue)) {
+    $waRunning = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue
+    if (-not $waRunning) {
+        Write-Host "[WA] Menyalakan Gateway WhatsApp otomatis di latar belakang (127.0.0.1:3001)..." -ForegroundColor Green
+        Start-Process -FilePath 'node' -ArgumentList 'server.js' -WorkingDirectory (Join-Path $rootDir 'wa-gateway') -WindowStyle Hidden
+    } else {
+        Write-Host "[WA] Gateway WhatsApp otomatis sudah aktif di 127.0.0.1:3001." -ForegroundColor Cyan
+    }
+}
+
 Write-Host "[2/2] Menyalakan Dashboard PA x BPL di http://127.0.0.1:8000 (Tekan Ctrl+C untuk berhenti)..." -ForegroundColor Green
 Write-Host "      Buka browser dan kunjungi: http://127.0.0.1:8000" -ForegroundColor Yellow
 Write-Host ""
-Set-Location (Split-Path -Parent $PSScriptRoot)
+Set-Location $rootDir
 php artisan serve --host=127.0.0.1 --port=8000

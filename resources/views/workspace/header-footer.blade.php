@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         [x-cloak] { display: none !important; }
@@ -143,15 +144,16 @@
             font-size: 12.5px; line-height: 1.5; color: #141A17;
         }
         .ws-kop-editor {
-            outline: none; min-height: 68px; padding: 4px 6px;
-            border: 1px solid transparent; border-radius: 4px;
-            transition: border-color 0.12s, background 0.12s;
+            outline: none !important; min-height: 68px; padding: 2px 0;
+            border: 0 !important; border-radius: 0; background: transparent !important;
+            position: relative; z-index: 5;
         }
-        .ws-kop-editor:hover { border-color: #D3E2D9; }
-        .ws-kop-editor:focus { border-color: #0F6A36; background: #FCFDFC; }
+        .ws-kop-editor:hover, .ws-kop-editor:focus {
+            border: 0 !important; outline: none !important; background: transparent !important;
+        }
         .ws-kop-editor p { margin: 0 0 2px; }
         .ws-kop-editor table { width: 100%; border-collapse: collapse; }
-        .ws-kop-editor td, .ws-kop-editor th { border: 1px dashed #CBD4CF; padding: 2px 4px; }
+        .ws-kop-editor td, .ws-kop-editor th { border: 0; padding: 2px 4px; }
 
         .ws-garis-kop-click {
             cursor: pointer; padding: 4px 0; border-radius: 3px;
@@ -160,24 +162,29 @@
         .ws-garis-kop-click:hover { background: #F2F7F4; }
 
         .ws-inline-field {
-            width: 100%; border: 1px solid transparent; background: transparent;
+            width: 100%; border: 0; background: transparent;
             color: inherit; font: inherit; text-align: inherit;
-            padding: 2px 4px; border-radius: 3px; outline: none;
+            padding: 2px 4px; border-radius: 0; outline: none;
         }
-        .ws-inline-field:hover { border-color: #CBD4CF; }
-        .ws-inline-field:focus { border-color: #0F6A36; background: #FCFDFC; }
+        .ws-inline-field:hover { background: rgba(15, 106, 54, 0.03); }
+        .ws-inline-field:focus { background: rgba(15, 106, 54, 0.05); }
 
         .ws-drop-slot {
+            border: 0; border-radius: 0; padding: 4px;
+            background: transparent;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 54px; position: relative;
+        }
+        .ws-drop-slot.kosong {
             border: 1px dashed #CBD4CF; border-radius: 4px; padding: 8px;
             background: #FAFBFA;
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            min-height: 58px; position: relative;
         }
-        .ws-drop-slot:hover { border-color: #0F6A36; }
+        .ws-drop-slot.kosong:hover { border-color: #0F6A36; }
         .ws-resizable-img {
-            cursor: pointer; user-select: none; -webkit-user-drag: none;
+            cursor: grab; user-select: none; -webkit-user-drag: none;
             display: block; object-fit: contain;
         }
+        .ws-resizable-img:active { cursor: grabbing; }
         .ws-resizable-img:hover { outline: 1px dashed #0F6A36; outline-offset: 2px; }
         .ws-resizable-img.selected { outline: 2px solid #0F6A36 !important; outline-offset: 2px; }
 
@@ -438,8 +445,9 @@
 
             {{-- RIBBON FORMAT TEKS RICH-TEXT (BEREFEK LANGSUNG PADA TEKS TERPILIH DI HEADER!) --}}
             <div class="ws-ribbon">
-                <select @mousedown="simpanSeleksiKop()" @focus="simpanSeleksiKop()" @change="terapkanFontTeksKop($event.target.value); $event.target.value=''" class="ws-select" title="Jenis Font Teks Terpilih di Header">
+                <select @mousedown="simpanSeleksiKop()" @focus="simpanSeleksiKop()" @change="terapkanFontTeksKop($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 140px;" title="Jenis Font Teks Terpilih di Header">
                     <option value="">Jenis Font</option>
+                    <option value="'Bookman Old Style', Georgia, serif">Bookman Old Style</option>
                     <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
                     <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
                     <option value="Georgia, serif">Georgia</option>
@@ -519,18 +527,32 @@
                 <button type="button" class="ws-tbtn bahaya" x-show="previewImg.ttd_sekretaris" x-cloak @click="hapusGambar('ttd_sekretaris')" title="Hapus TTD Sekretaris">&times;</button>
             </div>
 
-            {{-- SUB-TOOLBAR KONTEKSTUAL ALAT GAMBAR (RESIZE MANUAL L x T PX) --}}
+            {{-- SUB-TOOLBAR KONTEKSTUAL ALAT GAMBAR (GESER BEBAS X/Y + LAYER + RESIZE MANUAL L x T PX) --}}
             <div x-show="asetTerpilih" x-cloak class="ws-ctx-bar">
                 <span class="font-bold uppercase tracking-wider">Alat Gambar (<span x-text="labelAsetTerpilih"></span>):</span>
                 <label class="flex items-center gap-1 font-semibold">
                     <span>L:</span>
                     <input type="number" min="28" max="520" x-model.number="dimAktifW" @input="ubahDimensiDariBar('w')" @change="catatRiwayat()" class="ws-ctx-input">
-                    <input type="range" min="28" max="480" step="2" x-model.number="dimAktifW" @input="ubahDimensiDariBar('w')" @change="catatRiwayat()" style="width: 90px;">
+                    <input type="range" min="28" max="480" step="2" x-model.number="dimAktifW" @input="ubahDimensiDariBar('w')" @change="catatRiwayat()" style="width: 78px;">
                 </label>
                 <label class="flex items-center gap-1 font-semibold">
                     <span>T:</span>
                     <input type="number" min="24" max="320" x-model.number="dimAktifH" @input="ubahDimensiDariBar('h')" @change="catatRiwayat()" class="ws-ctx-input">
                 </label>
+                <span class="ws-sep"></span>
+                <label class="flex items-center gap-1 font-semibold" title="Geser horizontal (tarik langsung dengan mouse atau ubah angka X)">
+                    <span>X:</span>
+                    <input type="number" min="-300" max="540" x-model.number="posAktifX" @input="ubahPosisiDariBar()" @change="catatRiwayat()" class="ws-ctx-input">
+                </label>
+                <label class="flex items-center gap-1 font-semibold" title="Geser vertikal (tarik langsung dengan mouse atau ubah angka Y)">
+                    <span>Y:</span>
+                    <input type="number" min="-160" max="280" x-model.number="posAktifY" @input="ubahPosisiDariBar()" @change="catatRiwayat()" class="ws-ctx-input">
+                </label>
+                <button type="button" x-show="asetTerpilih === 'logo' || asetTerpilih === 'bismillah'" :class="{ 'aktif-ctx': posAktifZ === 1 }" @mousedown.prevent @click="toggleLayerAset()" title="Letakkan gambar di belakang atau di depan teks Kop">
+                    <span x-text="posAktifZ === 1 ? 'Di Belakang Teks' : 'Di Depan Teks'"></span>
+                </button>
+                <button type="button" @mousedown.prevent @click="resetPosisiAset()">Reset Posisi</button>
+                <span class="ws-sep"></span>
                 <button type="button" :class="{ 'aktif-ctx': kunciRasio }" @mousedown.prevent @click="kunciRasio = !kunciRasio">
                     <span x-text="kunciRasio ? 'Rasio: Terkunci' : 'Rasio: Bebas'"></span>
                 </button>
@@ -648,7 +670,7 @@
                         <span class="ws-rhandle s"  title="Tarik tinggi secara bebas" @mousedown.prevent.stop="mulaiResizeAset($event, 's')"></span>
                     </div>
 
-                    {{-- BAGIAN 1: KOP SURAT RICH-TEXT BEBAS KOTAK + GARIS KOP BISA DIKLIK/DIATUR MANUAL --}}
+                    {{-- BAGIAN 1: KOP SURAT POLOSAN TANPA KOTAK + LOGO BEBAS GESER + GARIS KOP MANUAL --}}
                     <div id="hf-kop" @click="bagianAktif = 'kop'">
                         <div x-show="form.tampilkan_kop" class="a4-kop" style="margin-bottom: 10px;">
                             <div class="a4-kop-row">
@@ -656,16 +678,17 @@
                                     <template x-if="previewImg.logo">
                                         <img :src="previewImg.logo" alt="Logo" x-ref="imgLogo"
                                              class="ws-resizable-img" :class="{ selected: asetTerpilih === 'logo' }"
-                                             :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px;'"
+                                             :style="'position: relative; left:' + form.logo_x + 'px; top:' + form.logo_y + 'px; z-index:' + form.logo_z + '; width:' + form.logo_width + 'px; height:' + form.logo_height + 'px;'"
+                                             @mousedown.prevent.stop="mulaiGeserAset($event, 'logo', $event.target)"
                                              @click.stop="pilihAset('logo', $event.target)"
-                                             title="Klik untuk memperbesar/memperkecil Logo secara manual">
+                                             title="Tarik untuk memindahkan posisi Logo secara bebas, atau klik untuk mengatur ukuran">
                                     </template>
                                     <template x-if="!previewImg.logo">
                                         <button type="button" @click="$refs.fileLogo.click()" class="px-2 py-3 rounded border border-dashed border-line-300 text-[10px] text-hmi-700 font-semibold cursor-pointer">+ Logo</button>
                                     </template>
                                 </div>
 
-                                {{-- KANVAS RICH-TEXT BEBAS (TANPA KOTAK INPUT KAKU — BLOK KATA/BARIS MANA SAJA UNTUK UBAH UKURAN/FONT/WARNA!) --}}
+                                {{-- KANVAS RICH-TEXT POLOSAN TANPA KOTAK (BLOK KATA/BARIS MANA SAJA UNTUK UBAH UKURAN/FONT/WARNA!) --}}
                                 <div class="flex-1 min-w-0">
                                     <div x-ref="kopEditor"
                                          contenteditable="true"
@@ -693,15 +716,16 @@
                         </div>
                     </div>
 
-                    {{-- BAGIAN 2: KALIGRAFI BISMILLAH (KLIK GAMBAR UNTUK RESIZE MANUAL) --}}
+                    {{-- BAGIAN 2: KALIGRAFI BISMILLAH (BEBAS GESER & RESIZE MANUAL TANPA KOTAK) --}}
                     <div id="hf-bismillah" @click="bagianAktif = 'bismillah'" class="mt-2">
-                        <div x-show="form.tampilkan_bismillah" class="ws-drop-slot">
+                        <div x-show="form.tampilkan_bismillah" class="ws-drop-slot" :class="{ kosong: !previewImg.bismillah }">
                             <template x-if="previewImg.bismillah">
                                 <img :src="previewImg.bismillah" alt="Bismillah" x-ref="imgBismillah"
                                      class="ws-resizable-img" :class="{ selected: asetTerpilih === 'bismillah' }"
-                                     :style="'width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + ';'"
+                                     :style="'position: relative; left:' + form.bismillah_x + 'px; top:' + form.bismillah_y + 'px; z-index:' + form.bismillah_z + '; width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + ';'"
+                                     @mousedown.prevent.stop="mulaiGeserAset($event, 'bismillah', $event.target)"
                                      @click.stop="pilihAset('bismillah', $event.target)"
-                                     title="Klik untuk memperbesar/memperkecil Bismillah secara manual">
+                                     title="Tarik untuk memindahkan posisi Bismillah secara bebas, atau klik untuk mengubah ukuran">
                             </template>
                             <template x-if="! previewImg.bismillah">
                                 <button type="button" @click="$refs.fileBismillah.click()" class="text-center cursor-pointer bg-transparent border-0">
@@ -754,42 +778,45 @@
                         </div>
                     </div>
 
-                    {{-- BAGIAN 4: STEMPEL & TTD PENGURUS (KLIK GAMBAR UNTUK RESIZE MANUAL) --}}
+                    {{-- BAGIAN 4: STEMPEL & TTD PENGURUS (BEBAS GESER & RESIZE MANUAL TANPA KOTAK) --}}
                     <div id="hf-ttd" @click="bagianAktif = 'ttd'">
                         <div class="grid grid-cols-3 gap-3 items-end mb-2">
-                            <div class="ws-drop-slot">
+                            <div class="ws-drop-slot" :class="{ kosong: !previewImg.ttd_ketua }">
                                 <template x-if="previewImg.ttd_ketua">
                                     <img :src="previewImg.ttd_ketua" alt="TTD Ketua" x-ref="imgTtdKetua"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'ttd_ketua' }"
-                                         :style="'width:' + form.ttd_ketua_width + 'px; height:' + form.ttd_height + 'px;'"
+                                         :style="'position: relative; left:' + form.ttd_ketua_x + 'px; top:' + form.ttd_ketua_y + 'px; z-index: 6; width:' + form.ttd_ketua_width + 'px; height:' + form.ttd_height + 'px;'"
+                                         @mousedown.prevent.stop="mulaiGeserAset($event, 'ttd_ketua', $event.target)"
                                          @click.stop="pilihAset('ttd_ketua', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil TTD Ketua">
+                                         title="Tarik untuk memindahkan posisi TTD Ketua secara bebas">
                                 </template>
                                 <template x-if="! previewImg.ttd_ketua">
                                     <button type="button" @click="$refs.fileTtdKetua.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ TTD Ketua</button>
                                 </template>
                             </div>
 
-                            <div class="ws-drop-slot">
+                            <div class="ws-drop-slot" :class="{ kosong: !previewImg.stempel }">
                                 <template x-if="previewImg.stempel">
                                     <img :src="previewImg.stempel" alt="Stempel" x-ref="imgStempel"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'stempel' }"
-                                         :style="'width:' + form.stempel_width + 'px; height:' + (form.stempel_height > 0 ? form.stempel_height + 'px' : 'auto') + ';'"
+                                         :style="'position: relative; left:' + form.stempel_x + 'px; top:' + form.stempel_y + 'px; z-index: 6; width:' + form.stempel_width + 'px; height:' + (form.stempel_height > 0 ? form.stempel_height + 'px' : 'auto') + ';'"
+                                         @mousedown.prevent.stop="mulaiGeserAset($event, 'stempel', $event.target)"
                                          @click.stop="pilihAset('stempel', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil Stempel">
+                                         title="Tarik untuk memindahkan posisi Stempel secara bebas">
                                 </template>
                                 <template x-if="! previewImg.stempel">
                                     <button type="button" @click="$refs.fileStempel.click()" class="text-[11px] font-semibold text-gold-700 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ Stempel</button>
                                 </template>
                             </div>
 
-                            <div class="ws-drop-slot">
+                            <div class="ws-drop-slot" :class="{ kosong: !previewImg.ttd_sekretaris }">
                                 <template x-if="previewImg.ttd_sekretaris">
                                     <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" x-ref="imgTtdSekretaris"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'ttd_sekretaris' }"
-                                         :style="'width:' + form.ttd_sekretaris_width + 'px; height:' + form.ttd_height + 'px;'"
+                                         :style="'position: relative; left:' + form.ttd_sekretaris_x + 'px; top:' + form.ttd_sekretaris_y + 'px; z-index: 6; width:' + form.ttd_sekretaris_width + 'px; height:' + form.ttd_height + 'px;'"
+                                         @mousedown.prevent.stop="mulaiGeserAset($event, 'ttd_sekretaris', $event.target)"
                                          @click.stop="pilihAset('ttd_sekretaris', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil TTD Sekretaris">
+                                         title="Tarik untuk memindahkan posisi TTD Sekretaris secara bebas">
                                 </template>
                                 <template x-if="! previewImg.ttd_sekretaris">
                                     <button type="button" @click="$refs.fileTtdSekretaris.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ TTD Sekretaris</button>
@@ -848,14 +875,14 @@
                 <div class="ws-preview-scroll">
                     <div class="a4-scale-wrap" :style="'transform: scale(' + (zoom / 100) + ');'">
                         <div class="a4-page" :style="gayaHalamanPratinjau">
-                            {{-- LIVE HEADER RICH-TEXT + GARIS KOP MANUAL --}}
+                            {{-- LIVE HEADER RICH-TEXT + LOGO BEBAS POSISI + GARIS KOP MANUAL --}}
                             <div x-show="form.tampilkan_kop" class="a4-kop" :style="'font-family:' + fontHeaderCss">
                                 <div class="a4-kop-row">
                                     <template x-if="previewImg.logo">
                                         <img :src="previewImg.logo" alt="Logo"
-                                             :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px; object-fit: contain; flex-shrink: 0;'">
+                                             :style="'position: relative; left:' + form.logo_x + 'px; top:' + form.logo_y + 'px; z-index:' + form.logo_z + '; width:' + form.logo_width + 'px; height:' + form.logo_height + 'px; object-fit: contain; flex-shrink: 0;'">
                                     </template>
-                                    <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="form.kop_html"></div>
+                                    <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="form.kop_html"></div>
                                     <div :style="'width:' + Math.min(20, form.logo_width) + 'px; flex-shrink: 0;'"></div>
                                 </div>
                                 <div x-show="form.garis_gaya !== 'tanpa'" x-html="garisKopHtml"></div>
@@ -864,7 +891,7 @@
                             <div x-show="form.tampilkan_bismillah && contoh !== 'ba'" style="text-align: center; margin: 6px 0 10px;">
                                 <template x-if="previewImg.bismillah">
                                     <img :src="previewImg.bismillah" alt="Bismillah"
-                                         :style="'width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
+                                         :style="'position: relative; left:' + form.bismillah_x + 'px; top:' + form.bismillah_y + 'px; z-index:' + form.bismillah_z + '; width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
                                 </template>
                                 <template x-if="! previewImg.bismillah">
                                     <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
@@ -909,7 +936,7 @@
                                                 <div :style="'min-height:' + (form.ttd_height + 12) + 'px; display:flex; align-items:flex-end; justify-content:flex-start;'">
                                                     <template x-if="previewImg.ttd_ketua">
                                                         <img :src="previewImg.ttd_ketua" alt="TTD Ketua"
-                                                             :style="'position: relative; z-index: 2; width:' + form.ttd_ketua_width + 'px; height:' + form.ttd_height + 'px; object-fit: contain;'">
+                                                             :style="'position: relative; left:' + form.ttd_ketua_x + 'px; top:' + form.ttd_ketua_y + 'px; z-index: 2; width:' + form.ttd_ketua_width + 'px; height:' + form.ttd_height + 'px; object-fit: contain;'">
                                                     </template>
                                                 </div>
                                                 <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px; margin-top: 4px;" x-text="form.ketua_nama"></div>
@@ -943,12 +970,12 @@
                                             <div style="position: relative; width: 100%; padding-top: 6px;">
                                                 <template x-if="previewImg.stempel">
                                                     <img :src="previewImg.stempel" alt="Stempel"
-                                                         :style="'position: absolute; left: -24px; top: -20px; width:' + form.stempel_width + 'px; height:' + (form.stempel_height > 0 ? form.stempel_height + 'px' : 'auto') + '; opacity: 0.85; z-index: 1; pointer-events: none; object-fit: contain;'">
+                                                         :style="'position: absolute; left:' + (-24 + Number(form.stempel_x || 0)) + 'px; top:' + (-20 + Number(form.stempel_y || 0)) + 'px; width:' + form.stempel_width + 'px; height:' + (form.stempel_height > 0 ? form.stempel_height + 'px' : 'auto') + '; opacity: 0.85; z-index: 1; pointer-events: none; object-fit: contain;'">
                                                 </template>
                                                 <div :style="'min-height:' + (form.ttd_height + 12) + 'px; display:flex; align-items:flex-end; justify-content:flex-start;'">
                                                     <template x-if="previewImg.ttd_sekretaris">
                                                         <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris"
-                                                             :style="'position: relative; z-index: 2; width:' + form.ttd_sekretaris_width + 'px; height:' + form.ttd_height + 'px; margin-left: 8px; object-fit: contain;'">
+                                                             :style="'position: relative; left:' + form.ttd_sekretaris_x + 'px; top:' + form.ttd_sekretaris_y + 'px; z-index: 2; width:' + form.ttd_sekretaris_width + 'px; height:' + form.ttd_height + 'px; margin-left: 8px; object-fit: contain;'">
                                                     </template>
                                                 </div>
                                                 <div style="position: relative; z-index: 2; font-weight: 700; text-decoration: underline; font-size: 11.5px; margin-top: 4px;" x-text="form.sekretaris_nama"></div>
@@ -1031,6 +1058,9 @@
                     kop_html: cfg.hf.kop_html || '',
                     logo_width: Number(cfg.hf.logo_width || 58),
                     logo_height: Number(cfg.hf.logo_height || 58),
+                    logo_x: Number(cfg.hf.logo_x ?? 0),
+                    logo_y: Number(cfg.hf.logo_y ?? 0),
+                    logo_z: Number(cfg.hf.logo_z ?? 10) === 1 ? 1 : 10,
                     garis_gaya: cfg.hf.garis_gaya || 'tebal_tipis',
                     garis_atas_px: Number(cfg.hf.garis_atas_px ?? 3),
                     garis_bawah_px: Number(cfg.hf.garis_bawah_px ?? 1),
@@ -1042,6 +1072,9 @@
                     tampilkan_bismillah: Boolean(cfg.hf.tampilkan_bismillah),
                     bismillah_width: Number(cfg.hf.bismillah_width || 200),
                     bismillah_height: Number(cfg.hf.bismillah_height || 0),
+                    bismillah_x: Number(cfg.hf.bismillah_x ?? 0),
+                    bismillah_y: Number(cfg.hf.bismillah_y ?? 0),
+                    bismillah_z: Number(cfg.hf.bismillah_z ?? 10) === 1 ? 1 : 10,
                     header_font_family: cfg.hf.header_font_family || 'sans',
                     header_font_size: Number(cfg.hf.header_font_size || 14),
                     header_color: cfg.hf.header_color || '#0B3B21',
@@ -1054,8 +1087,14 @@
                     sekretaris_jabatan: cfg.hf.sekretaris_jabatan || 'SEKRETARIS UMUM',
                     stempel_width: Number(cfg.hf.stempel_width || 96),
                     stempel_height: Number(cfg.hf.stempel_height || 0),
+                    stempel_x: Number(cfg.hf.stempel_x ?? 0),
+                    stempel_y: Number(cfg.hf.stempel_y ?? 0),
                     ttd_ketua_width: Number(cfg.hf.ttd_ketua_width || 135),
+                    ttd_ketua_x: Number(cfg.hf.ttd_ketua_x ?? 0),
+                    ttd_ketua_y: Number(cfg.hf.ttd_ketua_y ?? 0),
                     ttd_sekretaris_width: Number(cfg.hf.ttd_sekretaris_width || 135),
+                    ttd_sekretaris_x: Number(cfg.hf.ttd_sekretaris_x ?? 0),
+                    ttd_sekretaris_y: Number(cfg.hf.ttd_sekretaris_y ?? 0),
                     ttd_height: Number(cfg.hf.ttd_height || 62),
                 },
                 previewImg: {
@@ -1093,6 +1132,9 @@
                 elemenAsetAktif: null,
                 dimAktifW: 100,
                 dimAktifH: 64,
+                posAktifX: 0,
+                posAktifY: 0,
+                posAktifZ: 10,
                 rasioAset: 1,
                 kunciRasio: true,
                 kotakResize: { left: 0, top: 0, width: 0, height: 0 },
@@ -1118,6 +1160,7 @@
                 },
                 get fontHeaderCss() {
                     switch (this.form.header_font_family) {
+                        case 'bookman': return "'Bookman Old Style', Georgia, serif";
                         case 'serif': return "Georgia, 'Times New Roman', serif";
                         case 'times': return "'Times New Roman', Times, serif";
                         case 'tahoma': return "Tahoma, Geneva, Verdana, sans-serif";
@@ -1414,6 +1457,10 @@
                     this.posisiRiwayat--;
                     Object.assign(this.form, JSON.parse(this.riwayat[this.posisiRiwayat]));
                     if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
+                    if (this.asetTerpilih) {
+                        const pos = this.ambilPosisiAset(this.asetTerpilih);
+                        this.posAktifX = pos.x; this.posAktifY = pos.y; this.posAktifZ = pos.z;
+                    }
                     this.$nextTick(() => this.updateKotakResize());
                     this.tandaiBerubah();
                 },
@@ -1422,11 +1469,31 @@
                     this.posisiRiwayat++;
                     Object.assign(this.form, JSON.parse(this.riwayat[this.posisiRiwayat]));
                     if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
+                    if (this.asetTerpilih) {
+                        const pos = this.ambilPosisiAset(this.asetTerpilih);
+                        this.posAktifX = pos.x; this.posAktifY = pos.y; this.posAktifZ = pos.z;
+                    }
                     this.$nextTick(() => this.updateKotakResize());
                     this.tandaiBerubah();
                 },
                 onShortcutKeyboard(ev) {
-                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+                    const tag = ev.target ? ev.target.tagName : '';
+                    const diTeks = tag === 'INPUT' || tag === 'TEXTAREA' || (ev.target && ev.target.isContentEditable);
+                    if (!diTeks && this.asetTerpilih && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(ev.key)) {
+                        ev.preventDefault();
+                        const step = ev.shiftKey ? 10 : 1;
+                        let dx = 0, dy = 0;
+                        if (ev.key === 'ArrowLeft') dx = -step;
+                        else if (ev.key === 'ArrowRight') dx = step;
+                        else if (ev.key === 'ArrowUp') dy = -step;
+                        else if (ev.key === 'ArrowDown') dy = step;
+                        this.catatRiwayat();
+                        this.posAktifX = Number(this.posAktifX || 0) + dx;
+                        this.posAktifY = Number(this.posAktifY || 0) + dy;
+                        this.terapkanPosisiKeForm(this.asetTerpilih, this.posAktifX, this.posAktifY);
+                        return;
+                    }
+                    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
                     const mod = ev.ctrlKey || ev.metaKey;
                     if (!mod) return;
                     const key = (ev.key || '').toLowerCase();
@@ -1442,6 +1509,9 @@
                         kop_html: this.form.kop_html,
                         logo_width: this.form.logo_width,
                         logo_height: this.form.logo_height,
+                        logo_x: this.form.logo_x,
+                        logo_y: this.form.logo_y,
+                        logo_z: this.form.logo_z,
                         logo_base64: this.previewImg.logo,
                         garis_gaya: this.form.garis_gaya,
                         garis_atas_px: this.form.garis_atas_px,
@@ -1456,6 +1526,9 @@
                     this.form.kop_html = baru.kop_html || '';
                     this.form.logo_width = Number(baru.logo_width || 58);
                     this.form.logo_height = Number(baru.logo_height || 58);
+                    this.form.logo_x = Number(baru.logo_x ?? 0);
+                    this.form.logo_y = Number(baru.logo_y ?? 0);
+                    this.form.logo_z = Number(baru.logo_z ?? 10) === 1 ? 1 : 10;
                     this.form.garis_gaya = baru.garis_gaya || 'tebal_tipis';
                     this.form.garis_atas_px = Number(baru.garis_atas_px ?? 3);
                     this.form.garis_bawah_px = Number(baru.garis_bawah_px ?? 1);
@@ -1473,7 +1546,7 @@
                     this.catatRiwayat();
                 },
 
-                // ---- Manual 6-Handle Image Resize ----
+                // ---- Manual 6-Handle Image Resize & Free Drag Positioning ----
                 updateKotakResize() {
                     if (!this.asetTerpilih || !this.elemenAsetAktif || !this.$refs.wordSheet) return;
                     const imgRect = this.elemenAsetAktif.getBoundingClientRect();
@@ -1485,6 +1558,44 @@
                         height: Math.round(imgRect.height),
                     };
                 },
+                ambilPosisiAset(kunci) {
+                    if (kunci === 'logo') return { x: Number(this.form.logo_x || 0), y: Number(this.form.logo_y || 0), z: Number(this.form.logo_z || 10) };
+                    if (kunci === 'bismillah') return { x: Number(this.form.bismillah_x || 0), y: Number(this.form.bismillah_y || 0), z: Number(this.form.bismillah_z || 10) };
+                    if (kunci === 'stempel') return { x: Number(this.form.stempel_x || 0), y: Number(this.form.stempel_y || 0), z: 6 };
+                    if (kunci === 'ttd_ketua') return { x: Number(this.form.ttd_ketua_x || 0), y: Number(this.form.ttd_ketua_y || 0), z: 6 };
+                    if (kunci === 'ttd_sekretaris') return { x: Number(this.form.ttd_sekretaris_x || 0), y: Number(this.form.ttd_sekretaris_y || 0), z: 6 };
+                    return { x: 0, y: 0, z: 10 };
+                },
+                terapkanPosisiKeForm(kunci, x, y) {
+                    if (kunci === 'logo') {
+                        this.form.logo_x = Math.max(-260, Math.min(540, Math.round(x)));
+                        this.form.logo_y = Math.max(-140, Math.min(280, Math.round(y)));
+                        this.posAktifX = this.form.logo_x;
+                        this.posAktifY = this.form.logo_y;
+                    } else if (kunci === 'bismillah') {
+                        this.form.bismillah_x = Math.max(-300, Math.min(300, Math.round(x)));
+                        this.form.bismillah_y = Math.max(-160, Math.min(260, Math.round(y)));
+                        this.posAktifX = this.form.bismillah_x;
+                        this.posAktifY = this.form.bismillah_y;
+                    } else if (kunci === 'stempel') {
+                        this.form.stempel_x = Math.max(-260, Math.min(260, Math.round(x)));
+                        this.form.stempel_y = Math.max(-160, Math.min(160, Math.round(y)));
+                        this.posAktifX = this.form.stempel_x;
+                        this.posAktifY = this.form.stempel_y;
+                    } else if (kunci === 'ttd_ketua') {
+                        this.form.ttd_ketua_x = Math.max(-220, Math.min(220, Math.round(x)));
+                        this.form.ttd_ketua_y = Math.max(-140, Math.min(140, Math.round(y)));
+                        this.posAktifX = this.form.ttd_ketua_x;
+                        this.posAktifY = this.form.ttd_ketua_y;
+                    } else if (kunci === 'ttd_sekretaris') {
+                        this.form.ttd_sekretaris_x = Math.max(-220, Math.min(220, Math.round(x)));
+                        this.form.ttd_sekretaris_y = Math.max(-140, Math.min(140, Math.round(y)));
+                        this.posAktifX = this.form.ttd_sekretaris_x;
+                        this.posAktifY = this.form.ttd_sekretaris_y;
+                    }
+                    this.$nextTick(() => this.updateKotakResize());
+                    this.tandaiBerubah();
+                },
                 pilihAset(kunci, imgEl) {
                     this.asetTerpilih = kunci;
                     this.elemenAsetAktif = imgEl;
@@ -1494,7 +1605,61 @@
                     this.dimAktifW = w;
                     this.dimAktifH = h;
                     this.rasioAset = w / Math.max(1, h);
+                    const pos = this.ambilPosisiAset(kunci);
+                    this.posAktifX = pos.x;
+                    this.posAktifY = pos.y;
+                    this.posAktifZ = pos.z;
                     this.$nextTick(() => this.updateKotakResize());
+                },
+                mulaiGeserAset(ev, kunci, imgEl) {
+                    this.pilihAset(kunci, imgEl);
+                    const awal = this.ambilPosisiAset(kunci);
+                    const startX = ev.clientX;
+                    const startY = ev.clientY;
+                    let bergerak = false;
+
+                    const onMove = (mEv) => {
+                        const dx = mEv.clientX - startX;
+                        const dy = mEv.clientY - startY;
+                        if (!bergerak && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+                        if (!bergerak) {
+                            bergerak = true;
+                            this.catatRiwayat();
+                        }
+                        this.terapkanPosisiKeForm(kunci, awal.x + dx, awal.y + dy);
+                    };
+                    const onUp = () => {
+                        window.removeEventListener('mousemove', onMove);
+                        window.removeEventListener('mouseup', onUp);
+                        if (bergerak) {
+                            this.catatRiwayat();
+                            this.$nextTick(() => this.updateKotakResize());
+                        }
+                    };
+                    window.addEventListener('mousemove', onMove);
+                    window.addEventListener('mouseup', onUp);
+                },
+                ubahPosisiDariBar() {
+                    if (!this.asetTerpilih) return;
+                    this.terapkanPosisiKeForm(this.asetTerpilih, Number(this.posAktifX || 0), Number(this.posAktifY || 0));
+                },
+                toggleLayerAset() {
+                    if (this.asetTerpilih !== 'logo' && this.asetTerpilih !== 'bismillah') return;
+                    this.catatRiwayat();
+                    const nextZ = this.posAktifZ === 1 ? 10 : 1;
+                    this.posAktifZ = nextZ;
+                    if (this.asetTerpilih === 'logo') this.form.logo_z = nextZ;
+                    else if (this.asetTerpilih === 'bismillah') this.form.bismillah_z = nextZ;
+                    this.catatRiwayat();
+                    this.tandaiBerubah();
+                },
+                resetPosisiAset() {
+                    if (!this.asetTerpilih) return;
+                    this.catatRiwayat();
+                    this.terapkanPosisiKeForm(this.asetTerpilih, 0, 0);
+                    if (this.asetTerpilih === 'logo') { this.form.logo_z = 10; this.posAktifZ = 10; }
+                    else if (this.asetTerpilih === 'bismillah') { this.form.bismillah_z = 10; this.posAktifZ = 10; }
+                    this.catatRiwayat();
                 },
                 batalPilihAset() {
                     this.asetTerpilih = '';

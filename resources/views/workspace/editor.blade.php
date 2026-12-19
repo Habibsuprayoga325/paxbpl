@@ -9,6 +9,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <script src="{{ asset('js/workspace-tools.js') }}"></script>
     <style>
@@ -415,6 +416,9 @@
                 'bismillah_base64' => $hf['bismillah_base64'] ?? null,
                 'bismillah_width' => $hf['bismillah_width'] ?? 200,
                 'bismillah_height' => $hf['bismillah_height'] ?? 0,
+                'bismillah_x' => $hf['bismillah_x'] ?? 0,
+                'bismillah_y' => $hf['bismillah_y'] ?? 0,
+                'bismillah_z' => $hf['bismillah_z'] ?? 10,
                 'header_font_family' => $hf['header_font_family'] ?? 'sans',
                 'header_font_size' => $hf['header_font_size'] ?? 14,
                 'header_color' => $hf['header_color'] ?? '#0B3B21',
@@ -515,6 +519,7 @@
                                     <label class="block font-semibold text-ink-800 mb-1">Font Utama Dokumen</label>
                                     <select x-model="layout.font_family" @change="terapkanLayoutGlobal('font')" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
                                         <option value="serif">Georgia (Serif Resmi)</option>
+                                        <option value="bookman">Bookman Old Style</option>
                                         <option value="times">Times New Roman</option>
                                         <option value="tahoma">Tahoma</option>
                                         <option value="sans">Plus Jakarta Sans (Modern)</option>
@@ -692,8 +697,9 @@
                         <option value="blockquote">Kutipan</option>
                     </select>
 
-                    <select @mousedown="simpanSeleksi()" @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 118px;" title="Jenis Huruf Teks Terpilih">
+                    <select @mousedown="simpanSeleksi()" @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 132px;" title="Jenis Huruf Teks Terpilih">
                         <option value="">Jenis Font</option>
+                        <option value="'Bookman Old Style', Georgia, serif">Bookman Old Style</option>
                         <option value="Georgia, serif">Georgia</option>
                         <option value="'Times New Roman', serif">Times New Roman</option>
                         <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
@@ -1199,9 +1205,9 @@
                                 <div class="a4-kop-row">
                                     <template x-if="kopAktifData.logo_base64">
                                         <img :src="kopAktifData.logo_base64" alt="Logo"
-                                             :style="'width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                             :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
                                     </template>
-                                    <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                    <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
                                     <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                 </div>
                                 <div x-html="garisKopHtml"></div>
@@ -1212,7 +1218,7 @@
                                 <div class="text-center pt-1">
                                     <template x-if="hfCfg.bismillah_base64">
                                         <img :src="hfCfg.bismillah_base64" alt="Bismillah"
-                                             :style="'width:' + Math.min(340, hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
+                                             :style="'position: relative; left:' + (hfCfg.bismillah_x || 0) + 'px; top:' + (hfCfg.bismillah_y || 0) + 'px; z-index:' + (hfCfg.bismillah_z || 10) + '; width:' + Math.min(340, hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
                                     </template>
                                     <template x-if="!hfCfg.bismillah_base64">
                                         <span class="text-xs italic font-bold">Bismillahirrahmanirrahim</span>
@@ -1322,9 +1328,9 @@
                                     <div class="a4-kop-row">
                                         <template x-if="kopAktifData.logo_base64">
                                             <img :src="kopAktifData.logo_base64" alt="Logo"
-                                                 :style="'width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                                 :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
                                         </template>
-                                        <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                        <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
                                         <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                     </div>
                                     <div x-html="garisKopHtml"></div>
@@ -1336,7 +1342,7 @@
                                     <div style="text-align: center; margin: 6px 0 10px;">
                                         <template x-if="hfCfg.bismillah_base64">
                                             <img :src="hfCfg.bismillah_base64" alt="Bismillah"
-                                                 :style="'width:' + (hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
+                                                 :style="'position: relative; left:' + (hfCfg.bismillah_x || 0) + 'px; top:' + (hfCfg.bismillah_y || 0) + 'px; z-index:' + (hfCfg.bismillah_z || 10) + '; width:' + (hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
                                         </template>
                                         <template x-if="!hfCfg.bismillah_base64">
                                             <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
@@ -1356,9 +1362,9 @@
                                         <div class="a4-kop-row">
                                             <template x-if="kopAktifData.logo_base64">
                                                 <img :src="kopAktifData.logo_base64" alt="Logo"
-                                                     :style="'width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; height:' + Math.min(72, Math.round((kopAktifData.logo_height || 58) * 0.9)) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                                     :style="'position: relative; left:' + (kopAktifData.logo_x || 0) + 'px; top:' + (kopAktifData.logo_y || 0) + 'px; z-index:' + (kopAktifData.logo_z || 10) + '; width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; height:' + Math.min(72, Math.round((kopAktifData.logo_height || 58) * 0.9)) + 'px; object-fit: contain; flex-shrink: 0;'">
                                             </template>
-                                            <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                            <div class="flex-1 a4-kop-rich" style="position: relative; z-index: 5;" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
                                             <div :style="'width:' + Math.min(20, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                         </div>
                                         <div x-html="garisKopHtml"></div>
@@ -1957,6 +1963,7 @@
                 },
                 get fontStackCss() {
                     switch (this.layout.font_family) {
+                        case 'bookman': return "'Bookman Old Style', Georgia, 'Times New Roman', serif";
                         case 'times': return "'Times New Roman', Times, Georgia, serif";
                         case 'tahoma': return "Tahoma, Geneva, Verdana, sans-serif";
                         case 'sans': return "'Plus Jakarta Sans', system-ui, sans-serif";
@@ -2003,6 +2010,7 @@
                 },
                 get fontHeaderCss() {
                     switch (this.hfCfg.header_font_family) {
+                        case 'bookman': return "'Bookman Old Style', Georgia, serif";
                         case 'serif': return "Georgia, 'Times New Roman', serif";
                         case 'times': return "'Times New Roman', Times, serif";
                         case 'tahoma': return "Tahoma, Geneva, Verdana, sans-serif";

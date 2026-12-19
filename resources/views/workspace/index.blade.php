@@ -172,9 +172,9 @@
                             <div class="flex items-center gap-3 pb-2">
                                 @if(! empty($k['logo_base64']))
                                     <img src="{{ $k['logo_base64'] }}" alt="Logo {{ strtoupper($bk['kode']) }}"
-                                         style="width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; height: {{ min(72, (int) ($k['logo_height'] ?? 58)) }}px; object-fit: contain; flex-shrink: 0;">
+                                         style="position: relative; left: {{ round(((int) ($k['logo_x'] ?? 0)) * 0.6) }}px; top: {{ round(((int) ($k['logo_y'] ?? 0)) * 0.6) }}px; z-index: {{ ((int) ($k['logo_z'] ?? 10)) === 1 ? 1 : 10 }}; width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; height: {{ min(72, (int) ($k['logo_height'] ?? 58)) }}px; object-fit: contain; flex-shrink: 0;">
                                 @endif
-                                <div class="flex-1 text-center min-w-0">
+                                <div class="flex-1 text-center min-w-0" style="position: relative; z-index: 5;">
                                     @if(! empty($k['kop_html']))
                                         <div class="text-xs leading-snug">{!! $k['kop_html'] !!}</div>
                                     @else

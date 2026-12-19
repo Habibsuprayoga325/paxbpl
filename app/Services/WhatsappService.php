@@ -2,99 +2,60 @@
 
 namespace App\Services;
 
-use App\Models\Pengaturan;
 use App\Models\User;
 use App\Models\WhatsappLog;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Layanan pengiriman notifikasi otomatis ke WhatsApp pengguna berdasarkan nomor HP terdaftar.
- * Mendukung multi-gateway: Fonnte, Wablas, Custom Webhook VPS (WAHA / Baileys / Evolution API),
- * serta Mode Simulasi Lokal (log) untuk pengujian tanpa kredensial eksternal.
+ * Berjalan otomatis di latar belakang tanpa menu konfigurasi tambahan di dashboard:
+ * - Default mengarah ke bridge lokal Baileys (wa-gateway di http://127.0.0.1:3001/send).
+ * - Di VPS/produksi cukup isi WHATSAPP_ENDPOINT / WHATSAPP_TOKEN / WHATSAPP_PROVIDER pada .env.
  */
 class WhatsappService
 {
-    public const KUNCI_PENGATURAN = 'WHATSAPP_GATEWAY';
-
     public const PROVIDERS = [
+        'webhook' => 'Gateway Lokal / Webhook VPS (Baileys / WAHA)',
         'fonnte' => 'Fonnte (api.fonnte.com)',
         'wablas' => 'Wablas',
-        'webhook' => 'Webhook VPS (WAHA / Baileys / Custom)',
-        'log' => 'Simulasi Lokal (Catat Log Uji)',
+        'log' => 'Simulasi Lokal (Log)',
     ];
 
     /**
-     * @return array{aktif: bool, provider: string, endpoint: string, punya_token: bool, footer: string}
+     * @return array{aktif: bool, provider: string, endpoint: string, token: string, footer: string}
      */
     public function konfigurasi(): array
     {
-        $saved = Pengaturan::where('kunci', self::KUNCI_PENGATURAN)->first()?->nilai ?? [];
+        $aktif = (bool) config('pabpl.whatsapp.enabled', true);
+        $token = trim((string) config('pabpl.whatsapp.token', ''));
+        $provider = trim((string) config('pabpl.whatsapp.provider', ''));
+        $endpoint = trim((string) config('pabpl.whatsapp.endpoint', 'http://127.0.0.1:3001/send'));
 
-        $provider = (string) ($saved['provider'] ?? env('WHATSAPP_PROVIDER', 'log'));
-        if (! array_key_exists($provider, self::PROVIDERS)) {
-            $provider = 'log';
+        if ($provider === '' || ! array_key_exists($provider, self::PROVIDERS)) {
+            if ($token !== '' && ($endpoint === '' || str_contains($endpoint, '127.0.0.1:3001'))) {
+                $provider = 'fonnte';
+                $endpoint = 'https://api.fonnte.com/send';
+            } else {
+                $provider = 'webhook';
+            }
         }
 
-        $endpointDefault = match ($provider) {
-            'fonnte' => 'https://api.fonnte.com/send',
-            'wablas' => 'https://pati.wablas.com/api/send-message',
-            default => '',
-        };
-
-        $endpoint = trim((string) ($saved['endpoint'] ?? env('WHATSAPP_ENDPOINT', $endpointDefault)));
-        if ($endpoint === '' && $endpointDefault !== '') {
-            $endpoint = $endpointDefault;
+        if ($endpoint === '') {
+            $endpoint = match ($provider) {
+                'fonnte' => 'https://api.fonnte.com/send',
+                'wablas' => 'https://pati.wablas.com/api/send-message',
+                default => 'http://127.0.0.1:3001/send',
+            };
         }
-
-        $punyaToken = ! empty($saved['token_terenkripsi']) || trim((string) env('WHATSAPP_TOKEN', '')) !== '';
 
         return [
-            'aktif' => array_key_exists('aktif', $saved)
-                ? (bool) $saved['aktif']
-                : filter_var(env('WHATSAPP_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+            'aktif' => $aktif,
             'provider' => $provider,
             'endpoint' => $endpoint,
-            'punya_token' => $punyaToken,
-            'footer' => (string) ($saved['footer'] ?? 'Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi'),
+            'token' => $token,
+            'footer' => (string) config('pabpl.whatsapp.footer', 'Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi'),
         ];
-    }
-
-    public function simpanKonfigurasi(array $data, User $aktor): void
-    {
-        $lama = Pengaturan::where('kunci', self::KUNCI_PENGATURAN)->first()?->nilai ?? [];
-
-        $provider = array_key_exists((string) ($data['provider'] ?? ''), self::PROVIDERS)
-            ? (string) $data['provider']
-            : 'log';
-
-        $tokenEnc = $lama['token_terenkripsi'] ?? null;
-        if (! empty($data['hapus_token'])) {
-            $tokenEnc = null;
-        } elseif (! empty($data['token']) && trim((string) $data['token']) !== '') {
-            $tokenEnc = Crypt::encryptString(trim((string) $data['token']));
-        }
-
-        $endpoint = trim((string) ($data['endpoint'] ?? ''));
-        if ($endpoint === '' && $provider === 'fonnte') {
-            $endpoint = 'https://api.fonnte.com/send';
-        }
-
-        Pengaturan::updateOrCreate(
-            ['kunci' => self::KUNCI_PENGATURAN],
-            [
-                'nilai' => [
-                    'aktif' => (bool) ($data['aktif'] ?? false),
-                    'provider' => $provider,
-                    'endpoint' => $endpoint,
-                    'token_terenkripsi' => $tokenEnc,
-                    'footer' => trim((string) ($data['footer'] ?? 'Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi')),
-                    'diperbarui_at' => now()->toIso8601String(),
-                ],
-                'updated_by' => $aktor->id,
-            ]
-        );
     }
 
     public function kirimKeUser(User $user, string $pesan, ?string $tautan = null): ?WhatsappLog
@@ -142,7 +103,7 @@ class WhatsappService
                 'provider' => $cfg['provider'],
                 'pesan' => $pesan,
                 'status' => 'dilewati',
-                'respons' => 'Pengiriman WhatsApp otomatis sedang dinonaktifkan.',
+                'respons' => 'Pengiriman WhatsApp sedang dinonaktifkan melalui konfigurasi lingkungan.',
                 'created_at' => now(),
             ]);
         }
@@ -159,40 +120,28 @@ class WhatsappService
                 'provider' => 'log',
                 'pesan' => $teksLengkap,
                 'status' => 'simulasi',
-                'respons' => 'Mode Simulasi Lokal — pesan tidak dikirim ke jaringan luar.',
+                'respons' => 'Mode Simulasi Lokal — pesan dicatat di log aplikasi.',
                 'created_at' => now(),
             ]);
         }
 
-        $token = $this->ambilToken();
-        $endpoint = trim($cfg['endpoint']);
-        if ($endpoint === '') {
+        $token = (string) ($cfg['token'] ?? '');
+        $endpoint = trim((string) ($cfg['endpoint'] ?? ''));
+
+        if ($endpoint === '' || ! preg_match('#^https?://#i', $endpoint)) {
             return WhatsappLog::create([
                 'user_id' => $userId,
                 'nomor' => $nomor,
                 'provider' => $provider,
                 'pesan' => $teksLengkap,
                 'status' => 'gagal',
-                'respons' => 'URL Endpoint gateway WhatsApp belum diisi.',
-                'created_at' => now(),
-            ]);
-        }
-
-        // Validasi keamanan URL (tolak skema non-http/https)
-        if (! preg_match('#^https?://#i', $endpoint)) {
-            return WhatsappLog::create([
-                'user_id' => $userId,
-                'nomor' => $nomor,
-                'provider' => $provider,
-                'pesan' => $teksLengkap,
-                'status' => 'gagal',
-                'respons' => 'URL Endpoint harus diawali http:// atau https://.',
+                'respons' => 'URL Endpoint gateway WhatsApp tidak valid.',
                 'created_at' => now(),
             ]);
         }
 
         try {
-            $req = Http::timeout(4)->connectTimeout(2)->acceptJson();
+            $req = Http::timeout(3)->connectTimeout(1)->acceptJson();
 
             if ($provider === 'fonnte') {
                 if ($token !== '') {
@@ -212,7 +161,6 @@ class WhatsappService
                     'message' => $teksLengkap,
                 ]);
             } else {
-                // Custom Webhook VPS (WAHA / Baileys / Evolution API / n8n)
                 if ($token !== '') {
                     $req = $req->withToken($token);
                 }
@@ -221,7 +169,7 @@ class WhatsappService
                     : $tautan;
                 $res = $req->post($endpoint, [
                     'phone' => $nomor,
-                    'chatId' => $nomor.'@c.us',
+                    'chatId' => $nomor.'@s.whatsapp.net',
                     'message' => $teksLengkap,
                     'text' => $teksLengkap,
                     'url' => $urlTautan,
@@ -231,11 +179,15 @@ class WhatsappService
             $bodyRingkas = mb_substr(trim((string) $res->body()), 0, 400);
             $sukses = $res->successful();
 
-            // Fonnte dapat mengembalikan HTTP 200 dengan {"status":false,"reason":"..."}
-            if ($sukses && $provider === 'fonnte') {
+            if ($sukses) {
                 $json = $res->json();
-                if (is_array($json) && array_key_exists('status', $json) && $json['status'] === false) {
-                    $sukses = false;
+                if (is_array($json)) {
+                    if (array_key_exists('status', $json) && $json['status'] === false) {
+                        $sukses = false;
+                    }
+                    if (array_key_exists('ok', $json) && $json['ok'] === false) {
+                        $sukses = false;
+                    }
                 }
             }
 
@@ -261,20 +213,6 @@ class WhatsappService
                 'created_at' => now(),
             ]);
         }
-    }
-
-    private function ambilToken(): string
-    {
-        $saved = Pengaturan::where('kunci', self::KUNCI_PENGATURAN)->first()?->nilai ?? [];
-        if (! empty($saved['token_terenkripsi'])) {
-            try {
-                return trim(Crypt::decryptString((string) $saved['token_terenkripsi']));
-            } catch (\Throwable) {
-                return '';
-            }
-        }
-
-        return trim((string) env('WHATSAPP_TOKEN', ''));
     }
 
     private function susunTeks(string $pesan, ?string $tautan, string $footer): string

@@ -27,7 +27,6 @@ use App\Http\Controllers\SertifikatController;
 use App\Http\Controllers\SuratMandatController;
 use App\Http\Controllers\SuratMasukController;
 use App\Http\Controllers\TugasController;
-use App\Http\Controllers\WhatsappController;
 use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
@@ -111,10 +110,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
         Route::post('/workspace/kop-surat', [WorkspaceController::class, 'simpanKopSurat'])->name('workspace.kop-surat');
         Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
-
-        Route::get('/whatsapp-gateway', [WhatsappController::class, 'index'])->name('whatsapp.index');
-        Route::post('/whatsapp-gateway', [WhatsappController::class, 'simpan'])->name('whatsapp.simpan');
-        Route::post('/whatsapp-gateway/uji', [WhatsappController::class, 'uji'])->name('whatsapp.uji');
 
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');

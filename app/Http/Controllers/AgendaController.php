@@ -66,6 +66,8 @@ class AgendaController extends Controller
             }
             $query->where(function ($sub) use ($user) {
                 $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
+                    ->orWhere('pembuat_id', $user->id)
+                    ->orWhere('pemateri_kader_id', $user->kader_id)
                     ->orWhere('jenis', Agenda::JENIS_LK1);
             });
         } elseif ($peran === User::ROLE_INSTRUKTUR) {

@@ -1,0 +1,1 @@
+{"name":"paxbpl-wa-gateway","version":"1.0.0","type":"module","private":true,"dependencies":{"@whiskeysockets/baileys":"^7.2.4","pino":"^10.4.0","qrcode":"^1.5.4"}}

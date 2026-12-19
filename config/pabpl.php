@@ -28,4 +28,13 @@ return [
 
     // Urutan baku jenjang training HMI
     'urutan_jenjang' => ['LK I', 'LK II', 'LK III', 'LKK', 'SC', 'LPP'],
+
+    // Notifikasi WhatsApp otomatis (aktif langsung tanpa menu konfigurasi dashboard)
+    'whatsapp' => [
+        'enabled' => filter_var(env('WHATSAPP_ENABLED', true), FILTER_VALIDATE_BOOLEAN),
+        'provider' => env('WHATSAPP_PROVIDER', ''),
+        'endpoint' => env('WHATSAPP_ENDPOINT', 'http://127.0.0.1:3001/send'),
+        'token' => env('WHATSAPP_TOKEN', ''),
+        'footer' => env('WHATSAPP_FOOTER', 'Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi'),
+    ],
 ];
