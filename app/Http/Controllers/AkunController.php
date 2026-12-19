@@ -78,6 +78,7 @@ class AkunController extends Controller
             'nama' => ['required', 'string', 'max:120'],
             'username' => ['required', 'string', 'min:3', 'max:40', 'regex:/^[a-zA-Z0-9._]+$/', 'unique:users,username'],
             'email' => ['nullable', 'email', 'max:120', 'unique:users,email'],
+            'no_hp' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in([User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL])],
             'password_manual' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
         ], [
@@ -96,6 +97,7 @@ class AkunController extends Controller
             'username' => mb_strtolower(trim($data['username'])),
             'nama' => trim($data['nama']),
             'email' => ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null,
+            'no_hp' => ! empty($data['no_hp']) ? trim((string) $data['no_hp']) : null,
             'role' => $data['role'],
             'password' => $sandi,
             'aktif' => true,
@@ -122,6 +124,7 @@ class AkunController extends Controller
         $rules = [
             'nama' => ['required', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:120', Rule::unique('users', 'email')->ignore($user->id)],
+            'no_hp' => ['nullable', 'string', 'max:30'],
             'password_baru' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
             'wajib_ganti_sandi' => ['nullable', 'boolean'],
         ];
@@ -144,6 +147,11 @@ class AkunController extends Controller
         $peranLama = $user->role;
         $user->nama = trim($data['nama']);
         $user->email = ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null;
+        $noHpBaru = ! empty($data['no_hp']) ? trim((string) $data['no_hp']) : null;
+        $user->no_hp = $noHpBaru;
+        if ($user->kader_id && $noHpBaru !== null) {
+            $user->kader()->update(['hp' => $noHpBaru]);
+        }
 
         $sandiDiubah = false;
         if (! empty($data['password_baru'])) {

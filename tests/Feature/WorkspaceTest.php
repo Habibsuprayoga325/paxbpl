@@ -103,10 +103,13 @@ class WorkspaceTest extends TestCase
         $this->assertSame(64, $kopPaSaved['logo_width']);
         $this->assertSame(60, $kopBplSaved['logo_width']);
 
-        // 3. Super Admin buka Studio Header & Footer Terkunci (fitur studio lengkap + 6-handle resize manual + Kop PA/BPL switcher)
+        // 3. Super Admin buka Studio Header & Footer Terkunci (kanvas rich-text bebas kotak + garis kop manual + 6-handle resize + auto-close menu)
         $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
             ->assertOk()
             ->assertSee('workspaceHeaderFooterStudio')
+            ->assertSee('ws-kop-editor')
+            ->assertSee('hapusKotakTabelKop')
+            ->assertSee('Garis Kop')
             ->assertSee('ws-resize-box')
             ->assertSee('mulaiResizeAset')
             ->assertSee('Kop BPL')
@@ -120,7 +123,7 @@ class WorkspaceTest extends TestCase
             ->assertDontSee('border-bottom: 1px solid #141A17')
             ->assertDontSee('1. Header Terkunci (Kop Surat &amp; Bismillah)', false);
 
-        // Super Admin simpan Header & Footer Terkunci + ukuran manual & tipografi header -> sinkron dengan KOP_SURAT
+        // Super Admin simpan Header rich-text (ukuran teks beda tiap baris) + Garis Kop tebal-tipis manual + ukuran gambar bebas
         $this->actingAs($sa)->post('/workspace/header-footer', [
             'kop_aktif' => 'bpl',
             'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
@@ -128,6 +131,14 @@ class WorkspaceTest extends TestCase
             'baris3' => 'BADAN PENGELOLA LATIHAN',
             'alamat' => 'Jl. Sekretariat Bekasi No. 1',
             'kontak' => 'bpl@hmi-bekasi.or.id',
+            'kop_html' => '<p style="text-align:center;"><span style="font-size:16px;font-weight:bold;">BADAN PENGELOLA LATIHAN</span></p><p style="text-align:center;"><span style="font-size:14px;">(HMI) CABANG BEKASI</span></p><script>alert(1)</script>',
+            'garis_gaya' => 'tebal_tipis',
+            'garis_atas_px' => 4,
+            'garis_bawah_px' => 1,
+            'garis_jarak_px' => 2,
+            'garis_warna' => '#000000',
+            'garis_kiri_px' => 24,
+            'garis_lebar_pct' => 92,
             'tampilkan_kop' => 1,
             'tampilkan_bismillah' => 1,
             'logo_width' => 72,
@@ -160,6 +171,15 @@ class WorkspaceTest extends TestCase
 
         $hf = app(WorkspaceService::class)->headerFooter('bpl');
         $this->assertEquals('DEVA FAHREZA', $hf['ketua_nama']);
+        $this->assertStringContainsString('font-size: 16px', (string) $hf['kop_html']);
+        $this->assertStringContainsString('font-size: 14px', (string) $hf['kop_html']);
+        $this->assertStringNotContainsString('<script', (string) $hf['kop_html']);
+        $this->assertSame('tebal_tipis', $hf['garis_gaya']);
+        $this->assertSame(4, $hf['garis_atas_px']);
+        $this->assertSame(1, $hf['garis_bawah_px']);
+        $this->assertSame('#000000', $hf['garis_warna']);
+        $this->assertSame(24, $hf['garis_kiri_px']);
+        $this->assertSame(92, $hf['garis_lebar_pct']);
         $this->assertEquals(72, $hf['logo_width']);
         $this->assertEquals(260, $hf['bismillah_width']);
         $this->assertEquals(68, $hf['bismillah_height']);

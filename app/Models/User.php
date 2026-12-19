@@ -20,6 +20,7 @@ class User extends Authenticatable
     protected $fillable = [
         'username',
         'email',
+        'no_hp',
         'password',
         'sandi_terenkripsi',
         'role',
@@ -122,6 +123,38 @@ class User extends Authenticatable
     public function putuskanSemuaSesi(): void
     {
         $this->increment('session_version');
+    }
+
+    public function nomorWhatsapp(): ?string
+    {
+        $raw = trim((string) ($this->no_hp ?? ''));
+        if ($raw === '' && $this->kader_id) {
+            $kader = $this->relationLoaded('kader') ? $this->kader : $this->kader()->first();
+            $raw = trim((string) ($kader?->hp ?? ''));
+        }
+
+        return self::normalisasiNomor($raw);
+    }
+
+    /**
+     * Normalisasi nomor telepon Indonesia ke format internasional WhatsApp (628xxxxxxxxxx).
+     */
+    public static function normalisasiNomor(?string $raw): ?string
+    {
+        $digits = preg_replace('/[^0-9]/', '', (string) $raw);
+        if ($digits === null || strlen($digits) < 9) {
+            return null;
+        }
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+        if (strlen($digits) < 10 || strlen($digits) > 16) {
+            return null;
+        }
+
+        return $digits;
     }
 
     public static function labelPeran(string $peran): string

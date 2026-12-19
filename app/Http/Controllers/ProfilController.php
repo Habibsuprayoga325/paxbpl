@@ -50,15 +50,19 @@ class ProfilController extends Controller
 
         $emailBaru = ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null;
 
+        $hpBaru = ! empty($data['hp']) ? trim($data['hp']) : null;
+
         $kader->update([
-            'hp' => ! empty($data['hp']) ? trim($data['hp']) : null,
+            'hp' => $hpBaru,
             'email' => $emailBaru,
             'alamat' => trim($data['alamat']),
         ]);
 
+        $updateUser = ['no_hp' => $hpBaru];
         if ($emailBaru && ! User::where('email', $emailBaru)->where('id', '!=', $user->id)->exists()) {
-            $user->update(['email' => $emailBaru]);
+            $updateUser['email'] = $emailBaru;
         }
+        $user->update($updateUser);
 
         $this->audit->catat($request, 'Memperbarui kontak profil pribadi', $kader->nama);
 

@@ -16,31 +16,34 @@
         body { margin: 0; background: #EAEEEC; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #141A17; }
 
         .ws-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+        /* Header & Ribbon Datar Institusional (Standar Anti-AI-Slop) */
         .ws-header {
-            background: #0B3B21; color: #FFFFFF; padding: 6px 14px 10px;
-            border-bottom: 1px solid #082B18; flex-shrink: 0;
+            background: #FFFFFF; color: #141A17; padding: 0;
+            border-bottom: 1px solid #D8E0DC; flex-shrink: 0;
         }
         .ws-menubar {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            margin-bottom: 8px; flex-wrap: wrap;
+            background: #0B3B21; color: #FFFFFF; padding: 5px 12px;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            flex-wrap: wrap; border-bottom: 1px solid #082B18;
         }
         .ws-menu-btn {
-            background: transparent; border: 0; color: rgba(255,255,255,0.92);
-            font-size: 12px; font-weight: 600; padding: 5px 8px; border-radius: 6px;
+            background: transparent; border: 1px solid transparent; color: rgba(255,255,255,0.92);
+            font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px;
             cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
             text-decoration: none;
         }
-        .ws-menu-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); color: #FFFFFF; }
+        .ws-menu-btn:hover:not(:disabled) { background: #124C2C; color: #FFFFFF; }
         .ws-menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .ws-menu-btn.aktif-top { background: rgba(255,255,255,0.22); color: #FFFFFF; }
+        .ws-menu-btn.aktif-top { background: #0F6A36; border-color: #19924B; color: #FFFFFF; }
 
         .ws-ribbon {
-            background: #FFFFFF; color: #141A17; border-radius: 10px;
-            padding: 5px 10px; display: flex; align-items: center; gap: 5px;
-            flex-wrap: wrap; border: 1px solid #D8E0DC;
+            background: #FFFFFF; color: #141A17; border-radius: 0;
+            padding: 5px 12px; display: flex; align-items: center; gap: 3px;
+            flex-wrap: wrap; border: 0;
         }
         .ws-tbtn {
-            height: 28px; padding: 0 8px; border-radius: 6px;
+            height: 27px; min-width: 27px; padding: 0 7px; border-radius: 4px;
             border: 1px solid transparent; background: transparent; color: #24302A;
             font-size: 11.5px; font-weight: 600; cursor: pointer;
             display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -50,26 +53,30 @@
         .ws-tbtn.bahaya { color: #B42318; }
         .ws-tbtn.bahaya:hover { background: #FEF3F2; border-color: #F2B8B5; }
         .ws-select {
-            height: 28px; border-radius: 6px; border: 1px solid #D5DDD8;
-            background: #F7F9F8; color: #1E2923; font-size: 11.5px; font-weight: 600;
+            height: 27px; border-radius: 4px; border: 1px solid #CFD8D3;
+            background: #FFFFFF; color: #1E2923; font-size: 11.5px; font-weight: 600;
             padding: 0 6px; cursor: pointer; outline: none;
         }
-        .ws-select:focus { border-color: #0F6A36; background: #FFFFFF; }
-        .ws-sep { width: 1px; height: 20px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
+        .ws-select:focus { border-color: #0F6A36; }
+        .ws-sep { width: 1px; height: 18px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
         .ws-swatch {
             width: 18px; height: 18px; border-radius: 4px; border: 1px solid #C5CFC9;
             cursor: pointer; display: inline-block;
         }
         .ws-swatch:hover { transform: scale(1.1); border-color: #0B3B21; }
+        .ws-dropdown {
+            box-shadow: 0 4px 14px rgba(20, 26, 23, 0.08);
+            border: 1px solid #C8D3CD; border-radius: 6px;
+        }
 
-        /* Contextual Image Resize Bar */
+        /* Sub-Toolbar Kontekstual Alat Gambar */
         .ws-ctx-bar {
-            margin-top: 6px; background: #EBF4EE; border: 1px solid #B7D8C2; border-radius: 8px;
-            padding: 4px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+            background: #F2F7F4; border-top: 1px solid #D3E2D9; border-radius: 0;
+            padding: 4px 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
             font-size: 11px; color: #0B3B21;
         }
         .ws-ctx-bar button {
-            padding: 3px 8px; border-radius: 5px; border: 1px solid #B7D8C2; background: #FFFFFF;
+            padding: 3px 8px; border-radius: 4px; border: 1px solid #B7D8C2; background: #FFFFFF;
             color: #0B3B21; font-size: 11px; font-weight: 600; cursor: pointer;
         }
         .ws-ctx-bar button:hover { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
@@ -84,63 +91,89 @@
         .ws-body { display: flex; flex: 1; min-height: 0; overflow: hidden; }
 
         .ws-outline {
-            width: 224px; background: #FFFFFF; border-right: 1px solid #D8E0DC;
+            width: 216px; background: #FFFFFF; border-right: 1px solid #D8E0DC;
             display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s ease;
         }
-        .ws-outline.collapsed { width: 42px; }
-        .ws-outline-scroll { flex: 1; overflow-y: auto; padding: 12px 10px; }
+        .ws-outline.collapsed { width: 40px; }
+        .ws-outline-scroll { flex: 1; overflow-y: auto; padding: 10px 8px; }
         .ws-outline-footer {
             border-top: 1px solid #E2E7E4; padding: 8px 10px;
             display: flex; align-items: center; justify-content: space-between; gap: 6px;
-            font-size: 11.5px; font-weight: 600;
+            font-size: 11px; font-weight: 600;
         }
         .ws-tree-item {
-            width: 100%; text-align: left; padding: 6px 10px; border-radius: 6px;
+            width: 100%; text-align: left; padding: 6px 8px; border-radius: 4px;
             border: 0; background: transparent; font-size: 11.5px; font-weight: 600;
             color: #36453E; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
         }
         .ws-tree-item:hover { background: #F4F7F5; color: #0B3B21; }
         .ws-tree-item.aktif { background: #EBF4EE; color: #0B3B21; font-weight: 700; }
 
-        /* Penggaris Horizontal (Ruler) */
+        /* Penggaris Horizontal Interaktif (Ruler) */
         .ws-ruler-wrap {
             max-width: 720px; margin: 0 auto 8px; background: #FFFFFF;
-            border: 1px solid #CFD8D3; border-radius: 5px; height: 26px;
-            position: relative; user-select: none; overflow: hidden;
+            border: 1px solid #CFD8D3; border-radius: 4px; height: 28px;
+            position: relative; user-select: none; overflow: visible;
             font-family: 'IBM Plex Mono', monospace;
         }
         .ws-ruler-margin { position: absolute; top: 0; bottom: 0; background: #E3EAE6; pointer-events: none; z-index: 1; }
         .ws-ruler-tick { position: absolute; bottom: 0; width: 1px; background: #96A69D; z-index: 2; }
         .ws-ruler-num { position: absolute; top: 2px; transform: translateX(-50%); font-size: 9px; color: #526058; font-weight: 600; z-index: 2; }
+        .ws-ruler-marker {
+            position: absolute; width: 14px; height: 13px; margin-left: -7px;
+            cursor: ew-resize; z-index: 6; display: flex; align-items: center; justify-content: center;
+        }
+        .ws-ruler-marker.first-line { top: 0; }
+        .ws-ruler-marker.first-line::after { content: ''; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid #0F6A36; }
+        .ws-ruler-marker.left-indent { bottom: 0; }
+        .ws-ruler-marker.left-indent::after { content: ''; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid #0B3B21; }
+        .ws-ruler-marker.right-indent { bottom: 0; }
+        .ws-ruler-marker.right-indent::after { content: ''; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 7px solid #9A6B12; }
 
-        /* Center Pane: Kanvas Edit Langsung Header & Footer di Atas Kertas */
+        /* Center Pane: Kanvas Edit Langsung Bebas Kotak/Tabel */
         .ws-word-pane {
             flex: 1 1 50%; background: #F5F7F6; border-right: 1px solid #D8E0DC;
-            overflow-y: auto; padding: 20px 24px 60px; min-width: 0;
+            overflow-y: auto; padding: 18px 22px 60px; min-width: 0;
         }
         .ws-word-sheet {
             max-width: 720px; margin: 0 auto; background: #FFFFFF;
-            border: 1px solid #D5DDD8; border-radius: 6px;
-            padding: 34px 42px 38px; position: relative;
+            border: 1px solid #D5DDD8; border-radius: 4px;
+            position: relative;
             font-family: Georgia, 'Times New Roman', serif;
             font-size: 12.5px; line-height: 1.5; color: #141A17;
         }
-        .ws-inline-field {
-            width: 100%; border: 1px dashed transparent; background: transparent;
-            color: inherit; font: inherit; text-align: inherit;
-            padding: 2px 6px; border-radius: 4px; outline: none;
+        .ws-kop-editor {
+            outline: none; min-height: 68px; padding: 4px 6px;
+            border: 1px solid transparent; border-radius: 4px;
             transition: border-color 0.12s, background 0.12s;
         }
-        .ws-inline-field:hover { border-color: #B7D8C2; background: #F8FBF9; }
-        .ws-inline-field:focus { border-color: #0F6A36; background: #F1F8F3; }
+        .ws-kop-editor:hover { border-color: #D3E2D9; }
+        .ws-kop-editor:focus { border-color: #0F6A36; background: #FCFDFC; }
+        .ws-kop-editor p { margin: 0 0 2px; }
+        .ws-kop-editor table { width: 100%; border-collapse: collapse; }
+        .ws-kop-editor td, .ws-kop-editor th { border: 1px dashed #CBD4CF; padding: 2px 4px; }
+
+        .ws-garis-kop-click {
+            cursor: pointer; padding: 4px 0; border-radius: 3px;
+            transition: background 0.12s;
+        }
+        .ws-garis-kop-click:hover { background: #F2F7F4; }
+
+        .ws-inline-field {
+            width: 100%; border: 1px solid transparent; background: transparent;
+            color: inherit; font: inherit; text-align: inherit;
+            padding: 2px 4px; border-radius: 3px; outline: none;
+        }
+        .ws-inline-field:hover { border-color: #CBD4CF; }
+        .ws-inline-field:focus { border-color: #0F6A36; background: #FCFDFC; }
 
         .ws-drop-slot {
-            border: 1px dashed #B9C8BF; border-radius: 6px; padding: 10px;
-            background: #FAFBF9; transition: border-color 0.12s, background 0.12s;
+            border: 1px dashed #CBD4CF; border-radius: 4px; padding: 8px;
+            background: #FAFBFA;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
-            min-height: 64px; position: relative;
+            min-height: 58px; position: relative;
         }
-        .ws-drop-slot:hover { border-color: #0F6A36; background: #F1F8F3; }
+        .ws-drop-slot:hover { border-color: #0F6A36; }
         .ws-resizable-img {
             cursor: pointer; user-select: none; -webkit-user-drag: none;
             display: block; object-fit: contain;
@@ -148,7 +181,7 @@
         .ws-resizable-img:hover { outline: 1px dashed #0F6A36; outline-offset: 2px; }
         .ws-resizable-img.selected { outline: 2px solid #0F6A36 !important; outline-offset: 2px; }
 
-        /* 6-Handle Kotak Resize Manual ala Studio Editor */
+        /* 6-Handle Kotak Resize Gambar Manual */
         .ws-resize-box {
             position: absolute; pointer-events: none; z-index: 40;
             border: 1.5px solid #0F6A36;
@@ -166,9 +199,9 @@
         .ws-rhandle.s  { bottom: -5px; left: 50%; transform: translateX(-50%); cursor: ns-resize; }
 
         .ws-mid-placeholder {
-            margin: 22px 0; padding: 18px 16px; border: 1px dashed #C7D1CB;
-            border-radius: 6px; background: #F8FAF9; text-align: center;
-            font-family: 'Plus Jakarta Sans', sans-serif; color: #617068; font-size: 11.5px;
+            margin: 18px 0; padding: 14px 16px; border: 1px dashed #CFD8D3;
+            border-radius: 4px; background: #F8FAF9; text-align: center;
+            font-family: 'Plus Jakarta Sans', sans-serif; color: #617068; font-size: 11px;
             user-select: none;
         }
 
@@ -179,7 +212,7 @@
         }
         .ws-preview-bar {
             background: #FFFFFF; border-bottom: 1px solid #D8E0DC;
-            padding: 6px 14px; display: flex; align-items: center; justify-content: space-between;
+            padding: 6px 12px; display: flex; align-items: center; justify-content: space-between;
             gap: 8px; flex-shrink: 0; flex-wrap: wrap;
         }
         .ws-preview-scroll {
@@ -194,25 +227,22 @@
             font-size: 12.2px; line-height: 1.5; color: #141A17;
             position: relative; margin-bottom: 20px;
         }
-        .a4-kop {
-            border-bottom: 3px double #0B3B21; padding-bottom: 10px; margin-bottom: 14px;
-            display: flex; align-items: center; gap: 14px;
-        }
-        .a4-kop-title { font-size: 14px; font-weight: 800; color: #0B3B21; text-align: center; }
-        .a4-kop-sub { font-size: 11px; font-weight: 700; text-align: center; }
-        .a4-kop-addr { font-size: 9.5px; color: #526058; text-align: center; margin-top: 2px; }
+        .a4-kop { padding-bottom: 6px; margin-bottom: 12px; }
+        .a4-kop-row { display: flex; align-items: center; gap: 14px; }
+        .a4-kop-rich p { margin: 0 0 2px; }
         .a4-ttd-wrap { position: relative; margin-top: 8px; }
 
         /* Dark Mode Studio Chrome (Kertas tetap putih bersih) */
         .ws-shell.ws-dark { background: #0E1511; color: #E4ECE7; }
-        .ws-shell.ws-dark .ws-header { background: #082415; border-bottom-color: #163324; }
-        .ws-shell.ws-dark .ws-ribbon { background: #16221B; border-color: #273B30; color: #E4ECE7; }
+        .ws-shell.ws-dark .ws-header { background: #16221B; border-bottom-color: #273B30; }
+        .ws-shell.ws-dark .ws-menubar { background: #082415; border-bottom-color: #163324; }
+        .ws-shell.ws-dark .ws-ribbon { background: #16221B; color: #E4ECE7; }
         .ws-shell.ws-dark .ws-tbtn { color: #DCE6E0; }
         .ws-shell.ws-dark .ws-tbtn:hover { background: #22352A; border-color: #345242; }
         .ws-shell.ws-dark .ws-tbtn.aktif { background: #0F6A36; border-color: #19924B; color: #FFFFFF; }
         .ws-shell.ws-dark .ws-select { background: #1C2C23; border-color: #2E4739; color: #E4ECE7; }
         .ws-shell.ws-dark .ws-sep { background: #2D4538; }
-        .ws-shell.ws-dark .ws-ctx-bar { background: #142B1E; border-color: #27523A; color: #D7F0E0; }
+        .ws-shell.ws-dark .ws-ctx-bar { background: #142B1E; border-top-color: #27523A; color: #D7F0E0; }
         .ws-shell.ws-dark .ws-ctx-bar button { background: #1C3828; border-color: #326347; color: #E8F5ED; }
         .ws-shell.ws-dark .ws-ctx-bar button.aktif-ctx { background: #19924B; border-color: #19924B; color: #FFFFFF; }
         .ws-shell.ws-dark .ws-outline { background: #131D17; border-right-color: #24362C; color: #DCE6E0; }
@@ -241,7 +271,6 @@
             .ws-body { flex-direction: column; overflow: visible; }
             .ws-outline { width: 100%; border-right: 0; border-bottom: 1px solid #D8E0DC; }
             .ws-word-pane { border-right: 0; border-bottom: 1px solid #D8E0DC; padding: 14px; }
-            .ws-word-sheet { padding: 18px; }
             .a4-page { width: 100% !important; min-height: auto !important; padding: 24px !important; }
         }
     </style>
@@ -260,14 +289,15 @@
          x-init="initStudio()"
          @keydown.ctrl.s.prevent="simpanManual()"
          @keydown.meta.s.prevent="simpanManual()"
+         @keydown.escape.window="menuAktif = ''"
          @keydown="onShortcutKeyboard($event)"
-         @click.away="menuAktif = ''">
+         @click="menuAktif = ''">
 
-        {{-- ================= HEADER STUDIO + RIBBON LENGKAP ALA STUDIO EDITOR ================= --}}
+        {{-- ================= HEADER STUDIO + RIBBON RICH-TEXT BEBAS KOTAK ================= --}}
         <header class="ws-header">
             <div class="ws-menubar">
                 <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                    <a href="{{ route('workspace.index') }}" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);">
+                    <a href="{{ route('workspace.index') }}" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;">
                         &larr; Workspace
                     </a>
 
@@ -276,8 +306,8 @@
 
                     {{-- Menu File --}}
                     <div class="relative">
-                        <button type="button" class="ws-menu-btn" @click.stop="menuAktif = menuAktif === 'file' ? '' : 'file'">File &#9662;</button>
-                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                        <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('file')">File &#9662;</button>
+                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 ws-dropdown py-1 z-50 text-xs">
                             <button type="button" @click="simpanManual(); menuAktif = ''" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold flex justify-between cursor-pointer">
                                 <span>Simpan &amp; Kunci Header</span><span class="font-mono text-ink-500">Ctrl+S</span>
                             </button>
@@ -292,25 +322,75 @@
                     </div>
 
                     {{-- Switcher Kop Surat BPL / PA --}}
-                    <div class="flex items-center rounded-md p-0.5 ml-1" style="background: rgba(255,255,255,0.12);">
-                        <button type="button" @click="gantiKopAktif('bpl')"
+                    <div class="flex items-center rounded p-0.5 ml-1" style="background: #124C2C; border: 1px solid #1B5E39;">
+                        <button type="button" @click.stop="gantiKopAktif('bpl')"
                                 :style="form.kop_aktif === 'bpl' ? 'background:#FFFFFF; color:#0B3B21;' : 'background:transparent; color:#FFFFFF;'"
-                                class="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer border-0">Kop BPL</button>
-                        <button type="button" @click="gantiKopAktif('pa')"
+                                class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop BPL</button>
+                        <button type="button" @click.stop="gantiKopAktif('pa')"
                                 :style="form.kop_aktif === 'pa' ? 'background:#FFFFFF; color:#0B3B21;' : 'background:transparent; color:#FFFFFF;'"
-                                class="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer border-0">Kop Bidang PA</button>
+                                class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Bidang PA</button>
                     </div>
 
-                    {{-- Layout & Margins Pratinjau (Page Setup) --}}
-                    <button type="button" class="ws-menu-btn" @click="modalPageSetup = true; menuAktif = ''">Layout &amp; Margins</button>
+                    {{-- Layout & Margins Pratinjau --}}
+                    <button type="button" class="ws-menu-btn" @click.stop="modalPageSetup = true; menuAktif = ''">Layout &amp; Margins</button>
 
                     {{-- Penggaris (Ruler) --}}
-                    <button type="button" class="ws-menu-btn" :class="{ 'aktif-top': tampilRuler }" @click="tampilRuler = !tampilRuler">Penggaris</button>
+                    <button type="button" class="ws-menu-btn" :class="{ 'aktif-top': tampilRuler }" @click.stop="tampilRuler = !tampilRuler">Penggaris</button>
+
+                    {{-- Garis Kop Manual (Edit Gaya, Tebal Atas/Bawah, Warna, Offset Kiri, & Lebar) --}}
+                    <div class="relative">
+                        <button type="button" class="ws-menu-btn" :class="{ 'aktif-top': menuAktif === 'garisKop' }" @click.stop="toggleMenu('garisKop')">Garis Kop &#9662;</button>
+                        <div x-show="menuAktif === 'garisKop'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 ws-dropdown p-3.5 z-50 text-xs space-y-3">
+                            <div class="flex items-center justify-between border-b border-line-200 pb-2">
+                                <span class="font-bold text-ink-950">Atur Garis Pembatas Kop (<span x-text="form.kop_aktif.toUpperCase()"></span>)</span>
+                                <button type="button" @click="setPresetGarisWord()" class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-[10.5px] font-semibold cursor-pointer">Standar Word</button>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-ink-800 mb-1">Gaya Garis</label>
+                                <select x-model="form.garis_gaya" @change="catatRiwayat(); tandaiBerubah()" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
+                                    <option value="tebal_tipis">Tebal &ndash; Tipis Resmi (Word)</option>
+                                    <option value="ganda">Garis Ganda Rata (Double)</option>
+                                    <option value="tunggal">Garis Tunggal (Solid)</option>
+                                    <option value="tanpa">Tanpa Garis (Hapus)</option>
+                                </select>
+                            </div>
+                            <div x-show="form.garis_gaya !== 'tanpa'" class="space-y-2.5">
+                                <div class="grid grid-cols-3 gap-2">
+                                    <label class="text-[11px] text-ink-700">Tebal Atas (px)
+                                        <input type="number" min="1" max="8" x-model.number="form.garis_atas_px" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-full mt-0.5 rounded border border-line-300 px-2 py-1 font-mono text-xs">
+                                    </label>
+                                    <label x-show="form.garis_gaya === 'tebal_tipis'" class="text-[11px] text-ink-700">Tebal Bawah (px)
+                                        <input type="number" min="0" max="6" x-model.number="form.garis_bawah_px" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-full mt-0.5 rounded border border-line-300 px-2 py-1 font-mono text-xs">
+                                    </label>
+                                    <label x-show="form.garis_gaya === 'tebal_tipis'" class="text-[11px] text-ink-700">Jarak (px)
+                                        <input type="number" min="1" max="8" x-model.number="form.garis_jarak_px" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-full mt-0.5 rounded border border-line-300 px-2 py-1 font-mono text-xs">
+                                    </label>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <label class="text-[11px] text-ink-700">Mulai Kiri (<span class="font-mono" x-text="form.garis_kiri_px + 'px'"></span>)
+                                        <input type="range" min="0" max="160" step="2" x-model.number="form.garis_kiri_px" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-full mt-1">
+                                    </label>
+                                    <label class="text-[11px] text-ink-700">Panjang Garis (<span class="font-mono" x-text="form.garis_lebar_pct + '%'"></span>)
+                                        <input type="range" min="30" max="100" step="2" x-model.number="form.garis_lebar_pct" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-full mt-1">
+                                    </label>
+                                </div>
+                                <div>
+                                    <div class="text-[11px] font-semibold text-ink-700 mb-1">Warna Garis</div>
+                                    <div class="flex items-center gap-1.5">
+                                        <template x-for="cg in ['#000000','#141A17','#0B3B21','#0F6A36','#526058']" :key="cg">
+                                            <button type="button" class="ws-swatch" :style="'background:' + cg" @click="form.garis_warna = cg; catatRiwayat(); tandaiBerubah()"></button>
+                                        </template>
+                                        <input type="color" x-model="form.garis_warna" @input="tandaiBerubah()" @change="catatRiwayat()" class="w-8 h-6 border-0 bg-transparent cursor-pointer ml-auto">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     {{-- Ukuran Aset Cepat --}}
                     <div class="relative">
-                        <button type="button" class="ws-menu-btn" @click.stop="menuAktif = menuAktif === 'ukuran' ? '' : 'ukuran'">Ukuran Aset &#9662;</button>
-                        <div x-show="menuAktif === 'ukuran'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3.5 z-50 text-xs space-y-3">
+                        <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('ukuran')">Ukuran Aset &#9662;</button>
+                        <div x-show="menuAktif === 'ukuran'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 ws-dropdown p-3.5 z-50 text-xs space-y-3">
                             <div>
                                 <div class="flex justify-between font-semibold mb-1"><span>Logo Kop (<span x-text="form.kop_aktif.toUpperCase()"></span>)</span><span class="font-mono" x-text="form.logo_width + '×' + form.logo_height + ' px'"></span></div>
                                 <input type="range" min="28" max="160" step="2" x-model.number="form.logo_width" @input="form.logo_height = form.logo_width; tandaiBerubah(); updateKotakResize()" class="w-full">
@@ -327,85 +407,103 @@
                                 <div class="flex justify-between font-semibold mb-1"><span>Tinggi TTD</span><span class="font-mono" x-text="form.ttd_height + ' px'"></span></div>
                                 <input type="range" min="24" max="200" step="2" x-model.number="form.ttd_height" @input="tandaiBerubah(); updateKotakResize()" class="w-full">
                             </div>
-                            <div class="pt-1 text-[10.5px] text-ink-500">Tips: Anda juga dapat mengklik langsung gambar di kertas dan menyeret 6 kotak handle untuk memperbesar/memperkecil secara manual!</div>
                         </div>
                     </div>
 
-                    <button type="button" class="ws-menu-btn" @click="modalPanduan = true; menuAktif = ''">Panduan</button>
+                    <button type="button" class="ws-menu-btn" @click.stop="modalPanduan = true; menuAktif = ''">Panduan</button>
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);">
+                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;">
                         <span x-text="darkMode ? 'Terang' : 'Gelap'"></span>
                     </button>
 
                     <button type="button"
                             @click="autoSave = !autoSave; if (!autoSave) clearTimeout(timerAutoSave)"
-                            class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
-                            style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 0;">
+                            class="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer"
+                            style="background: #124C2C; color: #FFFFFF; border: 1px solid #1B5E39;">
                         <span>Auto Save</span>
-                        <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:rgba(255,255,255,0.35)'">
+                        <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:#365844'">
                             <span class="ws-switch-knob" :style="autoSave ? 'left:18px' : 'left:2px'"></span>
                         </span>
                     </button>
 
                     <button type="button" @click="simpanManual()"
-                            class="px-3.5 py-1.5 rounded-md text-xs font-bold cursor-pointer"
-                            style="background: #FFFFFF; color: #0B3B21;">
+                            class="px-3 py-1 rounded text-xs font-bold cursor-pointer"
+                            style="background: #FFFFFF; color: #0B3B21; border: 1px solid #FFFFFF;">
                         Simpan Pengaturan
                     </button>
                 </div>
             </div>
 
-            {{-- RIBBON LENGKAP: TIPOGRAFI HEADER, KOP/BISMILLAH TOGGLE, & UNGGAH ASET --}}
+            {{-- RIBBON FORMAT TEKS RICH-TEXT (BEREFEK LANGSUNG PADA TEKS TERPILIH DI HEADER!) --}}
             <div class="ws-ribbon">
-                <select x-model="form.header_font_family" @change="catatRiwayat(); tandaiBerubah()" class="ws-select" title="Jenis Font Header / Kop Surat">
-                    <option value="sans">Plus Jakarta Sans</option>
-                    <option value="tahoma">Tahoma</option>
-                    <option value="serif">Georgia</option>
-                    <option value="times">Times New Roman</option>
-                    <option value="arial">Arial</option>
-                    <option value="calibri">Calibri</option>
+                <select @mousedown="simpanSeleksiKop()" @focus="simpanSeleksiKop()" @change="terapkanFontTeksKop($event.target.value); $event.target.value=''" class="ws-select" title="Jenis Font Teks Terpilih di Header">
+                    <option value="">Jenis Font</option>
+                    <option value="Tahoma, Geneva, sans-serif">Tahoma</option>
+                    <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+                    <option value="Georgia, serif">Georgia</option>
+                    <option value="'Times New Roman', serif">Times New Roman</option>
+                    <option value="Arial, sans-serif">Arial</option>
+                    <option value="Calibri, sans-serif">Calibri</option>
                 </select>
 
-                <select x-model.number="form.header_font_size" @change="catatRiwayat(); tandaiBerubah()" class="ws-select font-mono" title="Ukuran Judul Kop Surat (px)">
-                    <option :value="11">11 px</option>
-                    <option :value="12">12 px</option>
-                    <option :value="13">13 px</option>
-                    <option :value="14">14 px</option>
-                    <option :value="15">15 px</option>
-                    <option :value="16">16 px</option>
-                    <option :value="18">18 px</option>
+                <select @mousedown="simpanSeleksiKop()" @focus="simpanSeleksiKop()" @change="terapkanUkuranTeksKop($event.target.value); $event.target.value=''" class="ws-select font-mono" title="Ukuran Huruf Teks Terpilih (px)">
+                    <option value="">Ukuran (px)</option>
+                    <option value="8">8 px</option>
+                    <option value="9">9 px</option>
+                    <option value="10">10 px</option>
+                    <option value="11">11 px</option>
+                    <option value="12">12 px</option>
+                    <option value="13">13 px</option>
+                    <option value="14">14 px</option>
+                    <option value="15">15 px</option>
+                    <option value="16">16 px</option>
+                    <option value="18">18 px</option>
+                    <option value="20">20 px</option>
+                    <option value="24">24 px</option>
                 </select>
 
-                {{-- Warna Judul Kop --}}
+                <button type="button" class="ws-tbtn" title="Tebal (Ctrl+B)" @mousedown.prevent @click="execKop('bold')"><strong>B</strong></button>
+                <button type="button" class="ws-tbtn" title="Miring (Ctrl+I)" @mousedown.prevent @click="execKop('italic')"><em>I</em></button>
+                <button type="button" class="ws-tbtn" title="Garis Bawah (Ctrl+U)" @mousedown.prevent @click="execKop('underline')"><span style="text-decoration: underline;">U</span></button>
+
+                {{-- Warna Teks Terpilih --}}
                 <div class="relative">
-                    <button type="button" class="ws-tbtn" title="Warna Judul Kop Surat" @click.stop="menuAktif = menuAktif === 'warnaHeader' ? '' : 'warnaHeader'">
-                        <span :style="'border-bottom: 3px solid ' + form.header_color + '; line-height: 1; font-weight: 800;'">A</span> &#9662;
+                    <button type="button" class="ws-tbtn" title="Warna Teks Terpilih" @mousedown.prevent @click.stop="simpanSeleksiKop(); toggleMenu('warnaHeader')">
+                        <span :style="'border-bottom: 3px solid ' + warnaTeksTerpilih + '; line-height: 1; font-weight: 800;'">A</span> &#9662;
                     </button>
-                    <div x-show="menuAktif === 'warnaHeader'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
-                        <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Judul Kop</div>
+                    <div x-show="menuAktif === 'warnaHeader'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 ws-dropdown p-2.5 z-50 text-xs">
+                        <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Teks Terpilih</div>
                         <div class="flex flex-wrap gap-1.5 mb-2">
-                            <template x-for="c in ['#0B3B21','#0F6A36','#141A17','#1D4ED8','#9A6B12','#B42318']" :key="c">
-                                <button type="button" class="ws-swatch" :style="'background:' + c" @click="form.header_color = c; catatRiwayat(); tandaiBerubah(); menuAktif = ''"></button>
+                            <template x-for="c in ['#0B3B21','#0F6A36','#000000','#141A17','#526058','#1D4ED8','#9A6B12','#B42318']" :key="c">
+                                <button type="button" class="ws-swatch" :style="'background:' + c" @mousedown.prevent @click="terapkanWarnaTeksKop(c)"></button>
                             </template>
                         </div>
                         <label class="flex items-center justify-between text-[11px] text-ink-600">
                             <span>Kustom:</span>
-                            <input type="color" x-model="form.header_color" @input="tandaiBerubah()" class="w-8 h-6 border-0 bg-transparent cursor-pointer">
+                            <input type="color" x-model="warnaTeksTerpilih" @input="terapkanWarnaTeksKop($event.target.value)" class="w-8 h-6 border-0 bg-transparent cursor-pointer">
                         </label>
                     </div>
                 </div>
 
                 <span class="ws-sep"></span>
 
+                <button type="button" class="ws-tbtn" title="Rata Kiri" @mousedown.prevent @click="execKop('justifyLeft')">Kiri</button>
+                <button type="button" class="ws-tbtn" title="Rata Tengah" @mousedown.prevent @click="execKop('justifyCenter')">Tengah</button>
+                <button type="button" class="ws-tbtn" title="Rata Kanan" @mousedown.prevent @click="execKop('justifyRight')">Kanan</button>
+
+                <button type="button" class="ws-tbtn bahaya" title="Hapus seluruh kotak atau tabel tempelan di dalam area Kop" @mousedown.prevent @click="hapusKotakTabelKop()">Hapus Kotak/Tabel</button>
+
+                <span class="ws-sep"></span>
+
                 <button type="button" class="ws-tbtn" :class="{ aktif: form.tampilkan_kop }"
                         @click="form.tampilkan_kop = !form.tampilkan_kop; catatRiwayat(); tandaiBerubah()">
-                    Kop Surat: <span x-text="form.tampilkan_kop ? 'Aktif' : 'Nonaktif'"></span>
+                    Kop: <span x-text="form.tampilkan_kop ? 'Aktif' : 'Off'"></span>
                 </button>
                 <button type="button" class="ws-tbtn" :class="{ aktif: form.tampilkan_bismillah }"
                         @click="form.tampilkan_bismillah = !form.tampilkan_bismillah; catatRiwayat(); tandaiBerubah()">
-                    Bismillah: <span x-text="form.tampilkan_bismillah ? 'Aktif' : 'Nonaktif'"></span>
+                    Bismillah: <span x-text="form.tampilkan_bismillah ? 'Aktif' : 'Off'"></span>
                 </button>
 
                 <span class="ws-sep"></span>
@@ -413,9 +511,6 @@
                 <button type="button" class="ws-tbtn" @click="$refs.fileLogo.click()">+ Logo (<span x-text="form.kop_aktif.toUpperCase()"></span>)</button>
                 <button type="button" class="ws-tbtn" @click="$refs.fileBismillah.click()">+ Bismillah</button>
                 <button type="button" class="ws-tbtn bahaya" x-show="previewImg.bismillah" x-cloak @click="hapusGambar('bismillah')" title="Hapus Bismillah">&times;</button>
-
-                <span class="ws-sep"></span>
-
                 <button type="button" class="ws-tbtn" @click="$refs.fileStempel.click()">+ Stempel</button>
                 <button type="button" class="ws-tbtn bahaya" x-show="previewImg.stempel" x-cloak @click="hapusGambar('stempel')" title="Hapus Stempel">&times;</button>
                 <button type="button" class="ws-tbtn" @click="$refs.fileTtdKetua.click()">+ TTD Ketua</button>
@@ -424,7 +519,7 @@
                 <button type="button" class="ws-tbtn bahaya" x-show="previewImg.ttd_sekretaris" x-cloak @click="hapusGambar('ttd_sekretaris')" title="Hapus TTD Sekretaris">&times;</button>
             </div>
 
-            {{-- SUB-TOOLBAR KONTEKSTUAL ALAT GAMBAR (RESIZE MANUAL L x T PX SEPERTI STUDIO EDITOR) --}}
+            {{-- SUB-TOOLBAR KONTEKSTUAL ALAT GAMBAR (RESIZE MANUAL L x T PX) --}}
             <div x-show="asetTerpilih" x-cloak class="ws-ctx-bar">
                 <span class="font-bold uppercase tracking-wider">Alat Gambar (<span x-text="labelAsetTerpilih"></span>):</span>
                 <label class="flex items-center gap-1 font-semibold">
@@ -442,7 +537,7 @@
                 <button type="button" @mousedown.prevent @click="resetUkuranAset()">Reset Ukuran</button>
                 <button type="button" @mousedown.prevent @click="triggerUnggahAsetTerpilih()">Ganti Gambar</button>
                 <button type="button" x-show="asetTerpilih !== 'logo'" @mousedown.prevent @click="hapusGambar(asetTerpilih)" class="bahaya">Hapus</button>
-                <button type="button" @mousedown.prevent @click="batalPilihAset()" title="Tutup pilihan gambar">Selesai</button>
+                <button type="button" @mousedown.prevent @click="batalPilihAset()">Selesai</button>
             </div>
         </header>
 
@@ -458,38 +553,38 @@
             {{-- PANE 1 (KIRI): OUTLINE HEADER & FOOTER --}}
             <aside class="ws-outline" :class="{ collapsed: sidebarLipat }">
                 <div class="ws-outline-scroll" x-show="! sidebarLipat">
-                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2 mb-2">Header &amp; Preset Footer</div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2 mb-2">Struktur Header</div>
 
-                    <div class="mb-2.5 px-2 py-1.5 rounded bg-hmi-50 border border-hmi-200 text-[10.5px] font-semibold text-hmi-900">
-                        Sedang mengatur: <strong x-text="form.kop_aktif === 'pa' ? 'Kop Bidang PA' : 'Kop BPL'"></strong>
+                    <div class="mb-2 px-2 py-1.5 rounded bg-canvas border border-line-200 text-[11px] font-semibold">
+                        Kop aktif: <strong class="text-hmi-800" x-text="form.kop_aktif === 'pa' ? 'Bidang PA' : 'BPL'"></strong>
                     </div>
 
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'kop' }" @click="bagianAktif = 'kop'; scrollKe('hf-kop')">
-                        <span>1. KOP SURAT</span>
+                        <span>1. Kop Surat</span>
                         <span class="text-[10px] text-hmi-700" x-text="form.tampilkan_kop ? 'Aktif' : 'Off'"></span>
                     </button>
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'bismillah' }" @click="bagianAktif = 'bismillah'; scrollKe('hf-bismillah')">
-                        <span>2. BISMILLAH</span>
+                        <span>2. Bismillah</span>
                         <span class="text-[10px] text-hmi-700" x-text="previewImg.bismillah ? 'PNG' : (form.tampilkan_bismillah ? 'Teks' : 'Off')"></span>
                     </button>
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'salam' }" @click="bagianAktif = 'salam'; scrollKe('hf-salam')">
-                        <span>3. SALAM &amp; KOTA</span>
+                        <span>3. Salam &amp; Kota</span>
                     </button>
                     <button type="button" class="ws-tree-item" :class="{ aktif: bagianAktif === 'ttd' }" @click="bagianAktif = 'ttd'; scrollKe('hf-ttd')">
-                        <span>4. STEMPEL &amp; TTD</span>
+                        <span>4. Stempel &amp; TTD</span>
                         <span class="text-[10px] text-hmi-700" x-text="(previewImg.stempel ? 1 : 0) + (previewImg.ttd_ketua ? 1 : 0) + (previewImg.ttd_sekretaris ? 1 : 0) + '/3'"></span>
                     </button>
 
-                    <div class="mt-3 pt-3 border-t border-line-200 space-y-1.5">
-                        <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2">Buka Editor Dokumen</div>
+                    <div class="mt-3 pt-3 border-t border-line-200 space-y-1">
+                        <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2 mb-1">Editor Dokumen</div>
                         @foreach(['sk_mot' => 'SK MoT', 'sk_screener' => 'SK Screener', 'surat_mandat' => 'Surat Mandat', 'berita_acara' => 'Berita Acara'] as $jk => $jl)
                             <a href="{{ route('workspace.editor', ['jenis' => $jk]) }}"
-                               class="block px-2.5 py-1.5 rounded text-xs hover:bg-hmi-50 hover:text-hmi-900 font-semibold">
+                               class="block px-2 py-1.5 rounded text-xs hover:bg-hmi-50 hover:text-hmi-900 font-semibold">
                                 {{ $jl }} &rarr;
                             </a>
                         @endforeach
                         <a href="{{ route('workspace.index', ['tampilan' => 'kop_surat']) }}"
-                           class="block px-2.5 py-1.5 rounded text-xs text-hmi-700 hover:bg-hmi-50 font-bold">
+                           class="block px-2 py-1.5 rounded text-xs text-hmi-700 hover:bg-hmi-50 font-semibold">
                             Tab Kop Surat (PA &amp; BPL) &rarr;
                         </a>
                     </div>
@@ -505,10 +600,10 @@
                 </div>
             </aside>
 
-            {{-- PANE 2 (TENGAH): KANVAS EDIT LANGSUNG + 6-HANDLE MANUAL IMAGE RESIZE --}}
+            {{-- PANE 2 (TENGAH): KANVAS RICH-TEXT BEBAS KOTAK + GARIS KOP MANUAL + 6-HANDLE RESIZE --}}
             <main class="ws-word-pane" x-show="pageView !== 'preview'" :style="pageView === 'editor' ? 'flex: 1 1 100%; border-right: 0;' : ''">
                 <div x-show="pageView === 'editor'" x-cloak class="max-w-2xl mx-auto mb-3 flex items-center justify-between gap-2 text-xs">
-                    <span class="font-semibold opacity-80">Mode Fokus Editor Header (<span x-text="form.kop_aktif === 'pa' ? 'Kop PA' : 'Kop BPL'"></span>)</span>
+                    <span class="font-semibold opacity-80">Mode Editor Header (<span x-text="form.kop_aktif === 'pa' ? 'Kop PA' : 'Kop BPL'"></span>)</span>
                     <div class="flex gap-1">
                         <button type="button" @click="pageView = 'split'" class="px-2.5 py-1 rounded border border-line-300 bg-white text-ink-950 font-semibold cursor-pointer">Split View</button>
                         <button type="button" @click="pageView = 'preview'" class="px-2.5 py-1 rounded border border-line-300 bg-white text-ink-950 font-semibold cursor-pointer">Pratinjau Penuh</button>
@@ -516,26 +611,33 @@
                 </div>
 
                 @if(session('sukses'))
-                    <div class="max-w-2xl mx-auto mb-3 rounded-md bg-hmi-50 border border-hmi-200 text-hmi-900 px-4 py-2 text-xs font-semibold">
+                    <div class="max-w-2xl mx-auto mb-3 rounded bg-hmi-50 border border-hmi-200 text-hmi-900 px-3.5 py-2 text-xs font-semibold">
                         {{ session('sukses') }}
                     </div>
                 @endif
-                <div x-show="pesanGalat" x-cloak class="max-w-2xl mx-auto mb-3 rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-4 py-2 text-xs font-semibold" x-text="pesanGalat"></div>
+                <div x-show="pesanInfo" x-cloak class="max-w-2xl mx-auto mb-3 rounded bg-hmi-50 border border-hmi-200 text-hmi-900 px-3.5 py-2 text-xs font-semibold flex items-center justify-between gap-2">
+                    <span x-text="pesanInfo"></span>
+                    <button type="button" @click="pesanInfo = ''" class="font-bold cursor-pointer">&times;</button>
+                </div>
+                <div x-show="pesanGalat" x-cloak class="max-w-2xl mx-auto mb-3 rounded bg-danger-50 border border-danger-200 text-danger-700 px-3.5 py-2 text-xs font-semibold" x-text="pesanGalat"></div>
 
-                {{-- PENGGARIS HORIZONTAL (RULER) --}}
-                <div x-show="tampilRuler" x-cloak class="ws-ruler-wrap" title="Penggaris Kertas (cm)">
-                    <div class="ws-ruler-margin" style="left: 0;" :style="'width:' + rulerMarginPx.left + 'px;'"></div>
-                    <div class="ws-ruler-margin" style="right: 0;" :style="'width:' + rulerMarginPx.right + 'px;'"></div>
+                {{-- PENGGARIS HORIZONTAL INTERAKTIF (RULER) --}}
+                <div x-show="tampilRuler" x-cloak class="ws-ruler-wrap" x-ref="rulerBar" title="Penggaris Kertas: seret segitiga untuk menggeser indent baris teks Kop yang dipilih">
+                    <div class="ws-ruler-margin" style="left: 0;" :style="'width:' + rulerMetrics.leftMarginPx + 'px;'"></div>
+                    <div class="ws-ruler-margin" style="right: 0;" :style="'width:' + rulerMetrics.rightMarginPx + 'px;'"></div>
                     <template x-for="tk in rulerTicks" :key="tk.id">
                         <div>
                             <span class="ws-ruler-tick" :style="'left:' + tk.leftPx + 'px; height:' + tk.h + 'px;'"></span>
                             <span x-show="tk.label !== ''" class="ws-ruler-num" :style="'left:' + tk.leftPx + 'px;'" x-text="tk.label"></span>
                         </div>
                     </template>
+                    <div class="ws-ruler-marker first-line" :style="'left:' + rulerMetrics.firstLinePx + 'px;'" title="First Line Indent" @mousedown.prevent.stop="mulaiSeretRuler($event, 'firstLine')"></div>
+                    <div class="ws-ruler-marker left-indent" :style="'left:' + rulerMetrics.leftIndentPx + 'px;'" title="Left Indent" @mousedown.prevent.stop="mulaiSeretRuler($event, 'left')"></div>
+                    <div class="ws-ruler-marker right-indent" :style="'left:' + rulerMetrics.rightIndentPx + 'px;'" title="Right Indent" @mousedown.prevent.stop="mulaiSeretRuler($event, 'right')"></div>
                 </div>
 
-                <div class="ws-word-sheet" x-ref="wordSheet" @click.self="batalPilihAset()">
-                    {{-- 6-HANDLE KOTAK RESIZE GAMBAR MANUAL ALA STUDIO EDITOR --}}
+                <div class="ws-word-sheet" x-ref="wordSheet" :style="gayaKanvasSheet" @click.self="batalPilihAset()">
+                    {{-- 6-HANDLE KOTAK RESIZE GAMBAR MANUAL --}}
                     <div x-show="asetTerpilih" x-cloak class="ws-resize-box"
                          :style="'left:' + kotakResize.left + 'px; top:' + kotakResize.top + 'px; width:' + kotakResize.width + 'px; height:' + kotakResize.height + 'px;'">
                         <span class="ws-rhandle nw" title="Tarik untuk ubah ukuran" @mousedown.prevent.stop="mulaiResizeAset($event, 'nw')"></span>
@@ -546,84 +648,77 @@
                         <span class="ws-rhandle s"  title="Tarik tinggi secara bebas" @mousedown.prevent.stop="mulaiResizeAset($event, 's')"></span>
                     </div>
 
-                    {{-- BAGIAN 1: KOP SURAT (KLIK TEKS UNTUK EDIT, KLIK LOGO UNTUK RESIZE MANUAL!) --}}
+                    {{-- BAGIAN 1: KOP SURAT RICH-TEXT BEBAS KOTAK + GARIS KOP BISA DIKLIK/DIATUR MANUAL --}}
                     <div id="hf-kop" @click="bagianAktif = 'kop'">
-                        <div class="flex items-center justify-between mb-2" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-hmi-800">
-                                Header 1 &mdash; Kop Surat <span x-text="form.kop_aktif === 'pa' ? 'Bidang PA' : 'BPL'"></span> (Klik Teks / Klik Logo untuk Resize)
-                            </span>
-                            <span class="text-[10px] font-semibold text-ink-500">Sinkron otomatis ke Tab Kop Surat</span>
-                        </div>
+                        <div x-show="form.tampilkan_kop" class="a4-kop" style="margin-bottom: 10px;">
+                            <div class="a4-kop-row">
+                                <div class="shrink-0 flex flex-col items-center">
+                                    <template x-if="previewImg.logo">
+                                        <img :src="previewImg.logo" alt="Logo" x-ref="imgLogo"
+                                             class="ws-resizable-img" :class="{ selected: asetTerpilih === 'logo' }"
+                                             :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px;'"
+                                             @click.stop="pilihAset('logo', $event.target)"
+                                             title="Klik untuk memperbesar/memperkecil Logo secara manual">
+                                    </template>
+                                    <template x-if="!previewImg.logo">
+                                        <button type="button" @click="$refs.fileLogo.click()" class="px-2 py-3 rounded border border-dashed border-line-300 text-[10px] text-hmi-700 font-semibold cursor-pointer">+ Logo</button>
+                                    </template>
+                                </div>
 
-                        <div x-show="form.tampilkan_kop" class="a4-kop" style="margin-bottom: 10px;" :style="'font-family:' + fontHeaderCss">
-                            <div class="shrink-0 flex flex-col items-center">
-                                <template x-if="previewImg.logo">
-                                    <img :src="previewImg.logo" alt="Logo" x-ref="imgLogo"
-                                         class="ws-resizable-img" :class="{ selected: asetTerpilih === 'logo' }"
-                                         :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px;'"
-                                         @click.stop="pilihAset('logo', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil Logo secara manual">
-                                </template>
-                                <template x-if="!previewImg.logo">
-                                    <button type="button" @click="$refs.fileLogo.click()" class="px-2 py-3 rounded border border-dashed border-line-300 text-[10px] text-hmi-700 font-semibold cursor-pointer">+ Logo</button>
-                                </template>
+                                {{-- KANVAS RICH-TEXT BEBAS (TANPA KOTAK INPUT KAKU — BLOK KATA/BARIS MANA SAJA UNTUK UBAH UKURAN/FONT/WARNA!) --}}
+                                <div class="flex-1 min-w-0">
+                                    <div x-ref="kopEditor"
+                                         contenteditable="true"
+                                         spellcheck="false"
+                                         class="ws-kop-editor"
+                                         :style="'font-family:' + fontHeaderCss"
+                                         @input="onKetikKop()"
+                                         @keyup="simpanSeleksiKop()"
+                                         @mouseup="simpanSeleksiKop()"></div>
+                                </div>
+                                <div :style="'width:' + Math.min(20, form.logo_width) + 'px; flex-shrink: 0;'"></div>
                             </div>
-                            <div style="flex: 1; text-align: center; min-width: 0;">
-                                <input type="text" x-model="form.baris1" @input="tandaiBerubah()"
-                                       class="ws-inline-field a4-kop-title"
-                                       :style="'font-family:' + fontHeaderCss + '; font-size:' + form.header_font_size + 'px; color:' + form.header_color"
-                                       placeholder="Baris 1 (Nama Organisasi)">
-                                <input type="text" x-model="form.baris2" @input="tandaiBerubah()"
-                                       class="ws-inline-field a4-kop-sub" :style="'font-family:' + fontHeaderCss" placeholder="Baris 2 (Cabang)">
-                                <textarea rows="2" x-model="form.baris3" @input="tandaiBerubah()"
-                                          class="ws-inline-field a4-kop-sub" :style="'font-family:' + fontHeaderCss + '; resize: none; line-height: 1.3;'" placeholder="Baris 3 (Bidang / Lembaga)"></textarea>
-                                <input type="text" x-model="form.alamat" @input="tandaiBerubah()"
-                                       class="ws-inline-field a4-kop-addr" :style="'font-family:' + fontHeaderCss" placeholder="Alamat Sekretariat">
-                                <input type="text" x-model="form.kontak" @input="tandaiBerubah()"
-                                       class="ws-inline-field a4-kop-addr" :style="'font-family:' + fontHeaderCss" placeholder="Kontak / Email">
+
+                            {{-- GARIS PEMBATAS KOP (KLIK LANGSUNG UNTUK MEMBUKA PANEL PENGATURAN GARIS MANUAL!) --}}
+                            <div class="ws-garis-kop-click" @click.stop="menuAktif = 'garisKop'" title="Klik garis ini untuk mengubah gaya, ketebalan, warna, posisi kiri, atau panjang garis kop">
+                                <div x-show="form.garis_gaya !== 'tanpa'" x-html="garisKopHtml"></div>
+                                <div x-show="form.garis_gaya === 'tanpa'" x-cloak class="text-center text-[10px] text-ink-500 border border-dashed border-line-300 py-0.5 rounded" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+                                    Garis Kop disembunyikan &mdash; klik untuk mengaktifkan kembali
+                                </div>
                             </div>
-                            <div :style="'width:' + Math.min(72, form.logo_width) + 'px; flex-shrink: 0;'"></div>
                         </div>
 
                         <div x-show="! form.tampilkan_kop" x-cloak class="p-3 rounded border border-dashed border-line-300 text-center text-xs text-ink-500 mb-3" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                            Kop Surat sedang disembunyikan (aktifkan kembali lewat tombol <strong>Kop Surat</strong> di toolbar atas).
+                            Kop Surat disembunyikan (aktifkan kembali lewat tombol <strong>Kop</strong> di toolbar atas).
                         </div>
                     </div>
 
-                    {{-- BAGIAN 2: KALIGRAFI BISMILLAH (KLIK GAMBAR UNTUK RESIZE MANUAL 6-HANDLE!) --}}
-                    <div id="hf-bismillah" @click="bagianAktif = 'bismillah'" class="mt-3">
+                    {{-- BAGIAN 2: KALIGRAFI BISMILLAH (KLIK GAMBAR UNTUK RESIZE MANUAL) --}}
+                    <div id="hf-bismillah" @click="bagianAktif = 'bismillah'" class="mt-2">
                         <div x-show="form.tampilkan_bismillah" class="ws-drop-slot">
                             <template x-if="previewImg.bismillah">
-                                <div class="flex flex-col items-center">
-                                    <img :src="previewImg.bismillah" alt="Bismillah" x-ref="imgBismillah"
-                                         class="ws-resizable-img" :class="{ selected: asetTerpilih === 'bismillah' }"
-                                         :style="'width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + ';'"
-                                         @click.stop="pilihAset('bismillah', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil Kaligrafi Bismillah secara manual">
-                                    <span class="text-[10px] text-ink-500 mt-1" style="font-family: 'Plus Jakarta Sans', sans-serif;">Klik gambar untuk menarik ukuran (<span x-text="form.bismillah_width + 'px'"></span>)</span>
-                                </div>
+                                <img :src="previewImg.bismillah" alt="Bismillah" x-ref="imgBismillah"
+                                     class="ws-resizable-img" :class="{ selected: asetTerpilih === 'bismillah' }"
+                                     :style="'width:' + form.bismillah_width + 'px; height:' + (form.bismillah_height > 0 ? form.bismillah_height + 'px' : 'auto') + ';'"
+                                     @click.stop="pilihAset('bismillah', $event.target)"
+                                     title="Klik untuk memperbesar/memperkecil Bismillah secara manual">
                             </template>
                             <template x-if="! previewImg.bismillah">
                                 <button type="button" @click="$refs.fileBismillah.click()" class="text-center cursor-pointer bg-transparent border-0">
                                     <div style="font-size: 13px; font-style: italic; font-weight: 700;">Bismillahirrahmanirrahim</div>
-                                    <div class="text-[10.5px] text-hmi-700 mt-0.5" style="font-family: 'Plus Jakarta Sans', sans-serif;">Klik di sini untuk mengunggah gambar Kaligrafi Bismillah (PNG/JPG)</div>
+                                    <div class="text-[10.5px] text-hmi-700 mt-0.5" style="font-family: 'Plus Jakarta Sans', sans-serif;">Unggah Kaligrafi Bismillah (PNG/JPG)</div>
                                 </button>
                             </template>
                         </div>
                     </div>
 
-                    {{-- AREA ISI DOKUMEN (VISUAL PLACEHOLDER) --}}
+                    {{-- AREA ISI DOKUMEN --}}
                     <div class="ws-mid-placeholder">
-                        <div class="font-bold text-ink-800">Area Isi Dokumen (SK MoT / SK Screener / Surat Mandat / Berita Acara)</div>
-                        <div class="text-[11px] mt-0.5">Hanya <strong>Header (Kop &amp; Bismillah)</strong> di atas yang dikunci. Isi dokumen dan <strong>Footer (Stempel &amp; TTD)</strong> di bawah bersifat preset bawaan yang bebas diedit ulang pada kanvas Word.</div>
+                        Isi Dokumen (SK MoT / SK Screener / Surat Mandat / Berita Acara) diedit pada masing-masing editor. Hanya Header di atas yang terkunci.
                     </div>
 
                     {{-- BAGIAN 3: SALAM PENUTUP, TEMPAT DEFAULT, & INSTANSI PENANDATANGAN --}}
                     <div id="hf-salam" @click="bagianAktif = 'salam'">
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-hmi-800 mb-2" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                            Preset Footer &mdash; Pengesahan, Stempel, &amp; TTD (Bebas Diedit Ulang di Kanvas Editor)
-                        </div>
-
                         <div class="mb-2">
                             <input type="text" x-model="form.salam_penutup" @input="tandaiBerubah()"
                                    class="ws-inline-field" style="font-style: italic; font-weight: 700; width: 260px;" placeholder="Billahittaufiq wal hidayah">
@@ -659,48 +754,45 @@
                         </div>
                     </div>
 
-                    {{-- BAGIAN 4: STEMPEL & TTD PENGURUS (KLIK GAMBAR UNTUK RESIZE MANUAL 6-HANDLE!) --}}
+                    {{-- BAGIAN 4: STEMPEL & TTD PENGURUS (KLIK GAMBAR UNTUK RESIZE MANUAL) --}}
                     <div id="hf-ttd" @click="bagianAktif = 'ttd'">
                         <div class="grid grid-cols-3 gap-3 items-end mb-2">
-                            {{-- Slot TTD Kiri (Ketua Umum) --}}
                             <div class="ws-drop-slot">
                                 <template x-if="previewImg.ttd_ketua">
                                     <img :src="previewImg.ttd_ketua" alt="TTD Ketua" x-ref="imgTtdKetua"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'ttd_ketua' }"
                                          :style="'width:' + form.ttd_ketua_width + 'px; height:' + form.ttd_height + 'px;'"
                                          @click.stop="pilihAset('ttd_ketua', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil TTD Ketua secara manual">
+                                         title="Klik untuk memperbesar/memperkecil TTD Ketua">
                                 </template>
                                 <template x-if="! previewImg.ttd_ketua">
-                                    <button type="button" @click="$refs.fileTtdKetua.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ Klik Unggah<br>TTD Ketua Umum</button>
+                                    <button type="button" @click="$refs.fileTtdKetua.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ TTD Ketua</button>
                                 </template>
                             </div>
 
-                            {{-- Slot Stempel Tengah --}}
                             <div class="ws-drop-slot">
                                 <template x-if="previewImg.stempel">
                                     <img :src="previewImg.stempel" alt="Stempel" x-ref="imgStempel"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'stempel' }"
                                          :style="'width:' + form.stempel_width + 'px; height:' + (form.stempel_height > 0 ? form.stempel_height + 'px' : 'auto') + ';'"
                                          @click.stop="pilihAset('stempel', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil Stempel secara manual">
+                                         title="Klik untuk memperbesar/memperkecil Stempel">
                                 </template>
                                 <template x-if="! previewImg.stempel">
-                                    <button type="button" @click="$refs.fileStempel.click()" class="text-[11px] font-semibold text-gold-700 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ Klik Unggah<br>Stempel Resmi</button>
+                                    <button type="button" @click="$refs.fileStempel.click()" class="text-[11px] font-semibold text-gold-700 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ Stempel</button>
                                 </template>
                             </div>
 
-                            {{-- Slot TTD Kanan (Sekretaris Umum) --}}
                             <div class="ws-drop-slot">
                                 <template x-if="previewImg.ttd_sekretaris">
                                     <img :src="previewImg.ttd_sekretaris" alt="TTD Sekretaris" x-ref="imgTtdSekretaris"
                                          class="ws-resizable-img" :class="{ selected: asetTerpilih === 'ttd_sekretaris' }"
                                          :style="'width:' + form.ttd_sekretaris_width + 'px; height:' + form.ttd_height + 'px;'"
                                          @click.stop="pilihAset('ttd_sekretaris', $event.target)"
-                                         title="Klik untuk memperbesar/memperkecil TTD Sekretaris secara manual">
+                                         title="Klik untuk memperbesar/memperkecil TTD Sekretaris">
                                 </template>
                                 <template x-if="! previewImg.ttd_sekretaris">
-                                    <button type="button" @click="$refs.fileTtdSekretaris.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ Klik Unggah<br>TTD Sekretaris</button>
+                                    <button type="button" @click="$refs.fileTtdSekretaris.click()" class="text-[11px] font-semibold text-hmi-800 text-center bg-transparent border-0 cursor-pointer" style="font-family: 'Plus Jakarta Sans', sans-serif;">+ TTD Sekretaris</button>
                                 </template>
                             </div>
                         </div>
@@ -745,7 +837,7 @@
                     </div>
 
                     <div class="flex items-center gap-1.5 shrink-0 font-mono text-xs">
-                        <span class="px-2 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 text-[10.5px] font-bold" x-text="labelKertas"></span>
+                        <span class="px-2 py-0.5 rounded bg-canvas border border-line-300 text-ink-800 text-[10.5px] font-bold" x-text="labelKertas"></span>
                         <button type="button" @click="zoom = Math.max(50, zoom - 10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">&minus;</button>
                         <span class="w-10 text-center font-semibold" x-text="zoom + '%'"></span>
                         <button type="button" @click="zoom = Math.min(130, zoom + 10)" class="px-2 py-0.5 rounded border border-line-300 bg-white text-ink-950 font-bold cursor-pointer">+</button>
@@ -756,19 +848,17 @@
                 <div class="ws-preview-scroll">
                     <div class="a4-scale-wrap" :style="'transform: scale(' + (zoom / 100) + ');'">
                         <div class="a4-page" :style="gayaHalamanPratinjau">
-                            {{-- LIVE HEADER --}}
+                            {{-- LIVE HEADER RICH-TEXT + GARIS KOP MANUAL --}}
                             <div x-show="form.tampilkan_kop" class="a4-kop" :style="'font-family:' + fontHeaderCss">
-                                <template x-if="previewImg.logo">
-                                    <img :src="previewImg.logo" alt="Logo"
-                                         :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px; object-fit: contain; flex-shrink: 0;'">
-                                </template>
-                                <div style="flex: 1;">
-                                    <div class="a4-kop-title" :style="'font-family:' + fontHeaderCss + '; font-size:' + form.header_font_size + 'px; color:' + form.header_color" x-text="form.baris1 || '-'"></div>
-                                    <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="form.baris2 || '-'"></div>
-                                    <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="form.baris3 || '-'"></div>
-                                    <div class="a4-kop-addr" :style="'font-family:' + fontHeaderCss"><span x-text="form.alamat || '-'"></span> &middot; <span x-text="form.kontak || '-'"></span></div>
+                                <div class="a4-kop-row">
+                                    <template x-if="previewImg.logo">
+                                        <img :src="previewImg.logo" alt="Logo"
+                                             :style="'width:' + form.logo_width + 'px; height:' + form.logo_height + 'px; object-fit: contain; flex-shrink: 0;'">
+                                    </template>
+                                    <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="form.kop_html"></div>
+                                    <div :style="'width:' + Math.min(20, form.logo_width) + 'px; flex-shrink: 0;'"></div>
                                 </div>
-                                <div :style="'width:' + form.logo_width + 'px; flex-shrink: 0;'"></div>
+                                <div x-show="form.garis_gaya !== 'tanpa'" x-html="garisKopHtml"></div>
                             </div>
 
                             <div x-show="form.tampilkan_bismillah && contoh !== 'ba'" style="text-align: center; margin: 6px 0 10px;">
@@ -797,7 +887,7 @@
                                     <div>
                                         <p style="text-align: center; font-weight: 700; text-decoration: underline; letter-spacing: 2px; font-size: 13.5px; margin: 0 0 2px;">SURAT MANDAT</p>
                                         <p style="text-align: center; margin: 0 0 12px;">Nomor : 001/A/Sek/I/1448</p>
-                                        <p style="text-align: justify; margin: 6px 0;">Dengan senantiasa mengharap rahmat dan ridho Allah SWT, Pengurus HMI Cabang (P) Kabupaten Bekasi dengan ini memberikan mandat kepada kader yang namanya tercantum untuk mengikuti pelatihan dengan penuh amanah dan tanggung jawab...</p>
+                                        <p style="text-align: justify; margin: 6px 0;">Dengan senantiasa mengharap rahmat dan ridho Allah SWT, Pengurus HMI Cabang (P) Kabupaten Bekasi dengan ini memberikan mandat kepada kader yang namanya tercantum untuk mengikuti pelatihan...</p>
                                     </div>
                                 </template>
                                 <template x-if="contoh === 'ba'">
@@ -808,7 +898,7 @@
                                 </template>
                             </div>
 
-                            {{-- LIVE FOOTER (TANPA GARIS HORIZONTAL CELL — HANYA UNDERLINE TEKS TANGGAL HIJRIAH!) --}}
+                            {{-- LIVE FOOTER --}}
                             <div style="font-style: italic; font-weight: 700; margin: 18px 0 10px;" x-text="form.salam_penutup || 'Billahittaufiq wal hidayah'"></div>
 
                             <div class="a4-ttd-wrap">
@@ -874,11 +964,11 @@
             </section>
         </div>
 
-        {{-- MODAL LAYOUT & MARGINS PRATINJAU (PAGE SETUP) --}}
+        {{-- MODAL LAYOUT & MARGINS PRATINJAU --}}
         <div x-show="modalPageSetup" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalPageSetup = false">
-            <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs">
+            <div @click.stop class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs">
                 <div class="flex items-center justify-between border-b border-line-200 pb-2">
-                    <h3 class="text-sm font-bold text-ink-950">Layout &amp; Margin Pratinjau Kertas</h3>
+                    <h3 class="text-sm font-bold text-ink-950">Layout &amp; Margin Kertas Pratinjau</h3>
                     <button type="button" @click="modalPageSetup = false" class="text-ink-500 font-bold cursor-pointer">&times;</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
@@ -905,23 +995,23 @@
                     <label>Right (mm)<input type="number" step="0.5" min="2" max="60" x-model.number="previewLayout.margin_right" class="w-full mt-0.5 rounded border border-line-300 px-2 py-1 font-mono text-xs"></label>
                 </div>
                 <div class="flex justify-end gap-2 pt-2 border-t border-line-200">
-                    <button type="button" @click="modalPageSetup = false" class="px-4 py-1.5 rounded-md bg-hmi-700 text-white font-semibold cursor-pointer">Tutup</button>
+                    <button type="button" @click="modalPageSetup = false" class="px-4 py-1.5 rounded bg-hmi-700 text-white font-semibold cursor-pointer">Tutup</button>
                 </div>
             </div>
         </div>
 
         {{-- MODAL PANDUAN --}}
         <div x-show="modalPanduan" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60" @click.self="modalPanduan = false">
-            <div class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs text-ink-600">
-                <h3 class="text-sm font-bold text-ink-950">Panduan Studio Header Terkunci &amp; Preset Footer</h3>
+            <div @click.stop class="bg-white text-ink-950 rounded-lg border border-line-200 max-w-md w-full p-5 space-y-3 text-xs text-ink-600">
+                <h3 class="text-sm font-bold text-ink-950">Panduan Studio Header &amp; Preset Footer</h3>
                 <ul class="space-y-1.5 list-disc pl-4 leading-relaxed">
-                    <li>Gunakan tombol <strong>Kop BPL</strong> / <strong>Kop Bidang PA</strong> di bar atas untuk mengatur Kop Surat secara terpisah bagi dokumen BPL maupun Bidang PA.</li>
-                    <li>Klik gambar <strong>Logo Kop</strong>, <strong>Bismillah</strong>, <strong>Stempel</strong>, atau <strong>TTD</strong> langsung di kanvas kertas, lalu <strong>tarik 6 kotak handle</strong> (atau atur angka L &times; T px pada bar <strong>Alat Gambar</strong>) untuk memperbesar/memperkecil secara manual seperti di Studio Editor.</li>
-                    <li>Tersedia <strong>Undo/Redo</strong>, pengaturan <strong>Font (termasuk Tahoma) &amp; Warna Judul Kop</strong>, <strong>Layout &amp; Margins</strong>, <strong>Penggaris (Ruler)</strong>, <strong>Page View</strong>, dan <strong>Dark Mode</strong>.</li>
-                    <li>Perubahan langsung tersinkron ke Tab <strong>Kop Surat</strong>, seluruh 4 editor <strong>Workspace</strong>, dan ekspor <strong>PDF Legal</strong>.</li>
+                    <li>Area teks Kop Surat bersifat <strong>bebas tanpa kotak/tabel kaku</strong>: blok kata atau baris mana saja (mis. <em>(HMI)</em> atau <em>BADAN PENGELOLA LATIHAN</em>) lalu ubah <strong>Jenis Font</strong>, <strong>Ukuran (px)</strong>, <strong>B/I/U</strong>, <strong>Warna</strong>, atau <strong>Perataan</strong> tanpa memengaruhi baris lain.</li>
+                    <li>Klik <strong>Hapus Kotak/Tabel</strong> bila menempelkan teks bertabel dari Word agar bersih kembali.</li>
+                    <li>Klik langsung <strong>Garis Kop</strong> di bawah Kop Surat (atau menu <strong>Garis Kop ▾</strong>) untuk mengatur gaya garis <em>Tebal&ndash;Tipis Resmi</em>, ketebalan atas/bawah, warna, posisi kiri, dan panjang garis secara manual.</li>
+                    <li>Klik <strong>Logo Kop</strong>, <strong>Bismillah</strong>, <strong>Stempel</strong>, atau <strong>TTD</strong> untuk menarik 6 handle ukuran secara manual.</li>
                 </ul>
                 <div class="flex justify-end pt-2">
-                    <button type="button" @click="modalPanduan = false" class="px-4 py-1.5 rounded-md bg-hmi-700 text-white text-xs font-semibold cursor-pointer">Mengerti</button>
+                    <button type="button" @click="modalPanduan = false" class="px-4 py-1.5 rounded bg-hmi-700 text-white text-xs font-semibold cursor-pointer">Mengerti</button>
                 </div>
             </div>
         </div>
@@ -938,13 +1028,16 @@
                 },
                 form: {
                     kop_aktif: cfg.kopAktif === 'pa' ? 'pa' : 'bpl',
-                    baris1: cfg.hf.baris1 || '',
-                    baris2: cfg.hf.baris2 || '',
-                    baris3: cfg.hf.baris3 || '',
-                    alamat: cfg.hf.alamat || '',
-                    kontak: cfg.hf.kontak || '',
+                    kop_html: cfg.hf.kop_html || '',
                     logo_width: Number(cfg.hf.logo_width || 58),
                     logo_height: Number(cfg.hf.logo_height || 58),
+                    garis_gaya: cfg.hf.garis_gaya || 'tebal_tipis',
+                    garis_atas_px: Number(cfg.hf.garis_atas_px ?? 3),
+                    garis_bawah_px: Number(cfg.hf.garis_bawah_px ?? 1),
+                    garis_jarak_px: Number(cfg.hf.garis_jarak_px ?? 2),
+                    garis_warna: cfg.hf.garis_warna || '#000000',
+                    garis_kiri_px: Number(cfg.hf.garis_kiri_px ?? 0),
+                    garis_lebar_pct: Number(cfg.hf.garis_lebar_pct ?? 100),
                     tampilkan_kop: Boolean(cfg.hf.tampilkan_kop),
                     tampilkan_bismillah: Boolean(cfg.hf.tampilkan_bismillah),
                     bismillah_width: Number(cfg.hf.bismillah_width || 200),
@@ -975,7 +1068,12 @@
                 pendingFiles: { logo: null, bismillah: null, stempel: null, ttd_ketua: null, ttd_sekretaris: null },
                 hapusFlags: { logo: false, bismillah: false, stempel: false, ttd_ketua: false, ttd_sekretaris: false },
 
-                // Studio Controls: Undo/Redo, Dark Mode, Page View, Ruler, Manual Image Resize
+                // Seleksi Rich-Text Kop & Ruler
+                seleksiKop: null,
+                blokKopAktif: null,
+                warnaTeksTerpilih: '#0B3B21',
+                paraKop: { leftPx: 0, rightPx: 0, firstLinePx: 0 },
+
                 riwayat: [],
                 posisiRiwayat: -1,
                 darkMode: false,
@@ -1008,6 +1106,7 @@
                 bagianAktif: 'kop',
                 modalPageSetup: false,
                 modalPanduan: false,
+                pesanInfo: '',
                 pesanGalat: '',
 
                 get bisaUndo() { return this.posisiRiwayat > 0; },
@@ -1027,15 +1126,60 @@
                         default: return "'Plus Jakarta Sans', system-ui, sans-serif";
                     }
                 },
+                get garisKopHtml() {
+                    const gaya = this.form.garis_gaya || 'tebal_tipis';
+                    if (gaya === 'tanpa') return '';
+                    const atas = Math.max(1, Math.min(8, Number(this.form.garis_atas_px ?? 3)));
+                    const bawah = Math.max(0, Math.min(6, Number(this.form.garis_bawah_px ?? 1)));
+                    const jarak = Math.max(1, Math.min(8, Number(this.form.garis_jarak_px ?? 2)));
+                    const warna = /^#[0-9a-fA-F]{6}$/.test(String(this.form.garis_warna || '')) ? this.form.garis_warna : '#000000';
+                    const kiri = Math.max(0, Math.min(160, Number(this.form.garis_kiri_px ?? 0)));
+                    const lebar = Math.max(30, Math.min(100, Number(this.form.garis_lebar_pct ?? 100)));
+                    let isi = '';
+                    if (gaya === 'tebal_tipis') {
+                        isi = `<div style="border-top:${atas}px solid ${warna};height:0;"></div>`
+                            + (bawah > 0 ? `<div style="border-top:${bawah}px solid ${warna};margin-top:${jarak}px;height:0;"></div>` : '');
+                    } else if (gaya === 'ganda') {
+                        isi = `<div style="border-top:${Math.max(3, atas)}px double ${warna};height:0;"></div>`;
+                    } else {
+                        isi = `<div style="border-top:${atas}px solid ${warna};height:0;"></div>`;
+                    }
+                    return `<div style="margin-top:6px;margin-left:${kiri}px;width:${lebar}%;">${isi}</div>`;
+                },
                 get labelAsetTerpilih() {
-                    const map = {
-                        logo: 'Logo Kop',
-                        bismillah: 'Bismillah',
-                        stempel: 'Stempel',
-                        ttd_ketua: 'TTD Ketua',
-                        ttd_sekretaris: 'TTD Sekretaris',
-                    };
+                    const map = { logo: 'Logo Kop', bismillah: 'Bismillah', stempel: 'Stempel', ttd_ketua: 'TTD Ketua', ttd_sekretaris: 'TTD Sekretaris' };
                     return map[this.asetTerpilih] || '';
+                },
+                get rulerMetrics() {
+                    const totalW = 720;
+                    const paperWidthMm = this.previewLayout.paper_size === 'a4' ? 210 : (this.previewLayout.paper_size === 'folio' ? 215 : 215.9);
+                    const pxPerMm = totalW / paperWidthMm;
+                    const leftMarginPx = Math.max(14, Math.min(200, Math.round(Number(this.previewLayout.margin_left || 20) * pxPerMm)));
+                    const rightMarginPx = Math.max(14, Math.min(200, Math.round(Number(this.previewLayout.margin_right || 20) * pxPerMm)));
+                    const minX = leftMarginPx;
+                    const maxX = totalW - rightMarginPx;
+                    const leftIndentPx = Math.max(minX, Math.min(maxX - 40, Math.round(minX + this.paraKop.leftPx)));
+                    const firstLinePx = Math.max(minX, Math.min(maxX - 40, Math.round(minX + this.paraKop.leftPx + this.paraKop.firstLinePx)));
+                    const rightIndentPx = Math.max(leftIndentPx + 40, Math.min(maxX, Math.round(maxX - this.paraKop.rightPx)));
+                    return { totalW, pxPerMm, leftMarginPx, rightMarginPx, leftIndentPx, firstLinePx, rightIndentPx };
+                },
+                get rulerTicks() {
+                    const m = this.rulerMetrics;
+                    const out = [];
+                    const totalMm = m.totalW / m.pxPerMm;
+                    let idx = 0;
+                    for (let mm = 5; mm < totalMm - 2; mm += 5) {
+                        idx++;
+                        const major = idx % 2 === 0;
+                        out.push({ id: idx, leftPx: Math.round(mm * m.pxPerMm), h: major ? 9 : 4, label: major ? String(idx / 2) : '' });
+                    }
+                    return out;
+                },
+                get gayaKanvasSheet() {
+                    const m = this.rulerMetrics;
+                    const mt = Math.max(18, Math.min(80, Math.round(Number(this.previewLayout.margin_top || 18) * 1.5)));
+                    const mb = Math.max(24, Math.min(80, Math.round(Number(this.previewLayout.margin_bottom || 18) * 1.6)));
+                    return `padding: ${mt}px ${m.rightMarginPx}px ${mb}px ${m.leftMarginPx}px;`;
                 },
                 get gayaHalamanPratinjau() {
                     let w = 720, h = 1186;
@@ -1048,24 +1192,6 @@
                     const ml = Math.round(Math.max(2, Math.min(60, Number(this.previewLayout.margin_left || 20))) * 2.5);
                     return `width:${w}px; min-height:${h}px; padding:${mt}px ${mr}px ${mb}px ${ml}px;`;
                 },
-                get rulerMarginPx() {
-                    const pxPerMm = 720 / 215.9;
-                    return {
-                        left: Math.round(Math.max(12, Math.min(200, Number(this.previewLayout.margin_left || 20) * pxPerMm))),
-                        right: Math.round(Math.max(12, Math.min(200, Number(this.previewLayout.margin_right || 20) * pxPerMm))),
-                    };
-                },
-                get rulerTicks() {
-                    const pxPerMm = 720 / 215.9;
-                    const out = [];
-                    let idx = 0;
-                    for (let mm = 5; mm < 214; mm += 5) {
-                        idx++;
-                        const major = idx % 2 === 0;
-                        out.push({ id: idx, leftPx: Math.round(mm * pxPerMm), h: major ? 9 : 4, label: major ? String(idx / 2) : '' });
-                    }
-                    return out;
-                },
                 get labelStatusSimpan() {
                     if (this.statusSimpan === 'menyimpan') return 'Menyimpan...';
                     if (this.statusSimpan === 'belum') return 'Belum disimpan';
@@ -1074,25 +1200,220 @@
 
                 initStudio() {
                     try { this.darkMode = localStorage.getItem('ws_dark_mode') === '1'; } catch (_) {}
+                    if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
                     this.catatRiwayat();
                     window.addEventListener('resize', () => this.updateKotakResize());
+                    document.addEventListener('selectionchange', () => this.simpanSeleksiKop());
+                },
+                toggleMenu(nama) {
+                    this.menuAktif = this.menuAktif === nama ? '' : nama;
                 },
                 toggleDarkMode() {
                     this.darkMode = !this.darkMode;
                     try { localStorage.setItem('ws_dark_mode', this.darkMode ? '1' : '0'); } catch (_) {}
                 },
+
+                // ---- Rich-Text Kop Surat (Bebas Kotak/Tabel — Format Tepat pada Teks Terpilih!) ----
+                simpanSeleksiKop() {
+                    const ed = this.$refs.kopEditor;
+                    if (!ed) return;
+                    const sel = window.getSelection();
+                    if (!sel || sel.rangeCount === 0) return;
+                    const r = sel.getRangeAt(0);
+                    if (!ed.contains(r.commonAncestorContainer)) return;
+                    this.seleksiKop = r.cloneRange();
+                    const n = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+                    const blk = n ? n.closest('p, div, h1, h2, h3, h4, li') : null;
+                    if (blk && blk !== ed && ed.contains(blk)) {
+                        this.blokKopAktif = blk;
+                        const cs = window.getComputedStyle(blk);
+                        this.paraKop.leftPx = Math.max(0, Math.round(parseFloat(cs.marginLeft) || 0));
+                        this.paraKop.rightPx = Math.max(0, Math.round(parseFloat(cs.marginRight) || 0));
+                        this.paraKop.firstLinePx = Math.round(parseFloat(cs.textIndent) || 0);
+                    }
+                },
+                pulihkanSeleksiKop() {
+                    const ed = this.$refs.kopEditor;
+                    if (!ed) return false;
+                    ed.focus();
+                    if (this.seleksiKop && ed.contains(this.seleksiKop.commonAncestorContainer)) {
+                        const sel = window.getSelection();
+                        sel.removeAllRanges();
+                        sel.addRange(this.seleksiKop);
+                        return true;
+                    }
+                    return false;
+                },
+                onKetikKop() {
+                    if (this.$refs.kopEditor) this.form.kop_html = this.$refs.kopEditor.innerHTML;
+                    this.tandaiBerubah();
+                },
+                execKop(cmd, val = null) {
+                    this.catatRiwayat();
+                    this.pulihkanSeleksiKop();
+                    document.execCommand(cmd, false, val);
+                    this.onKetikKop();
+                    this.catatRiwayat();
+                },
+                terapkanFontTeksKop(fontName) {
+                    if (!fontName) return;
+                    this.catatRiwayat();
+                    this.pulihkanSeleksiKop();
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        if (this.blokKopAktif && this.$refs.kopEditor?.contains(this.blokKopAktif)) {
+                            this.blokKopAktif.style.fontFamily = fontName;
+                        }
+                    } else {
+                        document.execCommand('fontName', false, fontName);
+                    }
+                    this.onKetikKop();
+                    this.catatRiwayat();
+                },
+                terapkanUkuranTeksKop(pxVal) {
+                    const px = Number(pxVal);
+                    if (!px) return;
+                    this.catatRiwayat();
+                    this.pulihkanSeleksiKop();
+                    const ed = this.$refs.kopEditor;
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        if (this.blokKopAktif && ed?.contains(this.blokKopAktif)) {
+                            this.blokKopAktif.style.fontSize = px + 'px';
+                        } else {
+                            this.pesanInfo = 'Blok atau klik baris teks pada Kop Surat terlebih dahulu untuk mengubah ukurannya.';
+                        }
+                        this.onKetikKop();
+                        this.catatRiwayat();
+                        return;
+                    }
+                    // Ubah tepat teks terpilih saja (tidak memengaruhi baris lain!)
+                    document.execCommand('fontSize', false, '7');
+                    if (ed) {
+                        ed.querySelectorAll('font[size="7"]').forEach((f) => {
+                            const sp = document.createElement('span');
+                            sp.style.fontSize = px + 'px';
+                            sp.innerHTML = f.innerHTML;
+                            f.replaceWith(sp);
+                        });
+                    }
+                    this.onKetikKop();
+                    this.catatRiwayat();
+                },
+                terapkanWarnaTeksKop(warna) {
+                    this.warnaTeksTerpilih = warna;
+                    this.catatRiwayat();
+                    this.pulihkanSeleksiKop();
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        if (this.blokKopAktif && this.$refs.kopEditor?.contains(this.blokKopAktif)) {
+                            this.blokKopAktif.style.color = warna;
+                        }
+                    } else {
+                        document.execCommand('foreColor', false, warna);
+                    }
+                    this.menuAktif = '';
+                    this.onKetikKop();
+                    this.catatRiwayat();
+                },
+                hapusKotakTabelKop() {
+                    const ed = this.$refs.kopEditor;
+                    if (!ed) return;
+                    this.catatRiwayat();
+                    let dihapus = 0;
+                    // Ubah seluruh table / td / th menjadi paragraf bebas tanpa kotak
+                    ed.querySelectorAll('table').forEach((tbl) => {
+                        const frag = document.createDocumentFragment();
+                        tbl.querySelectorAll('tr').forEach((tr) => {
+                            const teks = tr.innerText.trim();
+                            if (teks !== '') {
+                                const p = document.createElement('p');
+                                p.style.textAlign = 'center';
+                                p.style.margin = '0 0 2px';
+                                p.textContent = teks;
+                                frag.appendChild(p);
+                            }
+                        });
+                        tbl.replaceWith(frag);
+                        dihapus++;
+                    });
+                    ed.querySelectorAll('[style*="border"]').forEach((el) => {
+                        el.style.border = '';
+                        el.style.borderTop = '';
+                        el.style.borderBottom = '';
+                        el.style.borderLeft = '';
+                        el.style.borderRight = '';
+                        dihapus++;
+                    });
+                    this.onKetikKop();
+                    this.catatRiwayat();
+                    this.pesanInfo = dihapus > 0
+                        ? 'Seluruh kotak/tabel pada Kop Surat berhasil dihapus menjadi teks bebas.'
+                        : 'Tidak ada kotak atau tabel di dalam area teks Kop Surat.';
+                },
+                setPresetGarisWord() {
+                    this.catatRiwayat();
+                    this.form.garis_gaya = 'tebal_tipis';
+                    this.form.garis_atas_px = 3;
+                    this.form.garis_bawah_px = 1;
+                    this.form.garis_jarak_px = 2;
+                    this.form.garis_warna = '#000000';
+                    this.form.garis_kiri_px = 0;
+                    this.form.garis_lebar_pct = 100;
+                    this.catatRiwayat();
+                    this.tandaiBerubah();
+                },
+                mulaiSeretRuler(ev, tipe) {
+                    const ed = this.$refs.kopEditor;
+                    if (!this.$refs.rulerBar || !ed) return;
+                    const blk = this.blokKopAktif && ed.contains(this.blokKopAktif) ? this.blokKopAktif : null;
+                    if (!blk) {
+                        this.pesanInfo = 'Klik terlebih dahulu baris teks Kop Surat yang ingin digeser dengan Penggaris.';
+                        return;
+                    }
+                    this.catatRiwayat();
+                    const rect = this.$refs.rulerBar.getBoundingClientRect();
+                    const scale = 720 / Math.max(1, rect.width);
+                    const onMove = (mEv) => {
+                        const x = (mEv.clientX - rect.left) * scale;
+                        const m = this.rulerMetrics;
+                        const minX = m.leftMarginPx;
+                        const maxX = m.totalW - m.rightMarginPx;
+                        if (tipe === 'left') {
+                            this.paraKop.leftPx = Math.max(0, Math.min(maxX - minX - 60, Math.round(x - minX)));
+                            blk.style.marginLeft = this.paraKop.leftPx + 'px';
+                        } else if (tipe === 'firstLine') {
+                            this.paraKop.firstLinePx = Math.max(-this.paraKop.leftPx, Math.min(maxX - minX - this.paraKop.leftPx - 40, Math.round(x - minX - this.paraKop.leftPx)));
+                            blk.style.textIndent = this.paraKop.firstLinePx + 'px';
+                        } else if (tipe === 'right') {
+                            this.paraKop.rightPx = Math.max(0, Math.min(maxX - minX - 60, Math.round(maxX - x)));
+                            blk.style.marginRight = this.paraKop.rightPx + 'px';
+                        }
+                        this.onKetikKop();
+                    };
+                    const onUp = () => {
+                        window.removeEventListener('mousemove', onMove);
+                        window.removeEventListener('mouseup', onUp);
+                        this.catatRiwayat();
+                    };
+                    window.addEventListener('mousemove', onMove);
+                    window.addEventListener('mouseup', onUp);
+                },
+
+                // ---- Undo / Redo ----
                 catatRiwayat() {
                     const snap = JSON.stringify(this.form);
                     if (this.riwayat[this.posisiRiwayat] === snap) return;
                     this.riwayat = this.riwayat.slice(0, this.posisiRiwayat + 1);
                     this.riwayat.push(snap);
-                    if (this.riwayat.length > 35) this.riwayat.shift();
+                    if (this.riwayat.length > 40) this.riwayat.shift();
                     this.posisiRiwayat = this.riwayat.length - 1;
                 },
                 undoAksi() {
                     if (this.posisiRiwayat <= 0) return;
                     this.posisiRiwayat--;
                     Object.assign(this.form, JSON.parse(this.riwayat[this.posisiRiwayat]));
+                    if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
                     this.$nextTick(() => this.updateKotakResize());
                     this.tandaiBerubah();
                 },
@@ -1100,6 +1421,7 @@
                     if (this.posisiRiwayat >= this.riwayat.length - 1) return;
                     this.posisiRiwayat++;
                     Object.assign(this.form, JSON.parse(this.riwayat[this.posisiRiwayat]));
+                    if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
                     this.$nextTick(() => this.updateKotakResize());
                     this.tandaiBerubah();
                 },
@@ -1115,35 +1437,43 @@
                 // ---- Switcher Kop BPL / Kop PA ----
                 gantiKopAktif(bidang) {
                     if (this.form.kop_aktif === bidang) return;
-                    // Simpan perubahan sementara ke cache lokal bidang sebelumnya
                     const lama = this.form.kop_aktif;
                     this.kopCache[lama] = Object.assign({}, this.kopCache[lama], {
-                        baris1: this.form.baris1,
-                        baris2: this.form.baris2,
-                        baris3: this.form.baris3,
-                        alamat: this.form.alamat,
-                        kontak: this.form.kontak,
+                        kop_html: this.form.kop_html,
                         logo_width: this.form.logo_width,
                         logo_height: this.form.logo_height,
                         logo_base64: this.previewImg.logo,
+                        garis_gaya: this.form.garis_gaya,
+                        garis_atas_px: this.form.garis_atas_px,
+                        garis_bawah_px: this.form.garis_bawah_px,
+                        garis_jarak_px: this.form.garis_jarak_px,
+                        garis_warna: this.form.garis_warna,
+                        garis_kiri_px: this.form.garis_kiri_px,
+                        garis_lebar_pct: this.form.garis_lebar_pct,
                     });
                     const baru = this.kopCache[bidang] || {};
                     this.form.kop_aktif = bidang;
-                    this.form.baris1 = baru.baris1 || '';
-                    this.form.baris2 = baru.baris2 || '';
-                    this.form.baris3 = baru.baris3 || '';
-                    this.form.alamat = baru.alamat || '';
-                    this.form.kontak = baru.kontak || '';
+                    this.form.kop_html = baru.kop_html || '';
                     this.form.logo_width = Number(baru.logo_width || 58);
                     this.form.logo_height = Number(baru.logo_height || 58);
+                    this.form.garis_gaya = baru.garis_gaya || 'tebal_tipis';
+                    this.form.garis_atas_px = Number(baru.garis_atas_px ?? 3);
+                    this.form.garis_bawah_px = Number(baru.garis_bawah_px ?? 1);
+                    this.form.garis_jarak_px = Number(baru.garis_jarak_px ?? 2);
+                    this.form.garis_warna = baru.garis_warna || '#000000';
+                    this.form.garis_kiri_px = Number(baru.garis_kiri_px ?? 0);
+                    this.form.garis_lebar_pct = Number(baru.garis_lebar_pct ?? 100);
                     this.previewImg.logo = baru.logo_base64 || null;
                     this.pendingFiles.logo = null;
                     this.hapusFlags.logo = false;
+                    this.seleksiKop = null;
+                    this.blokKopAktif = null;
+                    if (this.$refs.kopEditor) this.$refs.kopEditor.innerHTML = this.form.kop_html;
                     this.batalPilihAset();
                     this.catatRiwayat();
                 },
 
-                // ---- Manual 6-Handle Image Resize (Persis seperti Studio Editor!) ----
+                // ---- Manual 6-Handle Image Resize ----
                 updateKotakResize() {
                     if (!this.asetTerpilih || !this.elemenAsetAktif || !this.$refs.wordSheet) return;
                     const imgRect = this.elemenAsetAktif.getBoundingClientRect();
@@ -1204,13 +1534,10 @@
                     const onMove = (mEv) => {
                         const dx = mEv.clientX - startX;
                         const dy = mEv.clientY - startY;
-                        let newW = startW;
-                        let newH = startH;
-                        if (arah === 'e') {
-                            newW = Math.max(28, Math.min(520, Math.round(startW + dx)));
-                        } else if (arah === 's') {
-                            newH = Math.max(24, Math.min(320, Math.round(startH + dy)));
-                        } else {
+                        let newW = startW, newH = startH;
+                        if (arah === 'e') newW = Math.max(28, Math.min(520, Math.round(startW + dx)));
+                        else if (arah === 's') newH = Math.max(24, Math.min(320, Math.round(startH + dy)));
+                        else {
                             const dX = (arah === 'nw' || arah === 'sw') ? -dx : dx;
                             const dY = (arah === 'nw' || arah === 'ne') ? -dy : dy;
                             newW = Math.max(28, Math.min(520, Math.round(startW + dX)));
@@ -1236,13 +1563,8 @@
                     if (!this.asetTerpilih) return;
                     let w = Number(this.dimAktifW) || 100;
                     let h = Number(this.dimAktifH) || 64;
-                    if (sumbu === 'w' && this.kunciRasio) {
-                        h = Math.max(24, Math.round(w / Math.max(0.1, this.rasioAset)));
-                        this.dimAktifH = h;
-                    } else if (sumbu === 'h' && this.kunciRasio) {
-                        w = Math.max(28, Math.round(h * Math.max(0.1, this.rasioAset)));
-                        this.dimAktifW = w;
-                    }
+                    if (sumbu === 'w' && this.kunciRasio) { h = Math.max(24, Math.round(w / Math.max(0.1, this.rasioAset))); this.dimAktifH = h; }
+                    else if (sumbu === 'h' && this.kunciRasio) { w = Math.max(28, Math.round(h * Math.max(0.1, this.rasioAset))); this.dimAktifW = w; }
                     this.terapkanDimensiKeForm(this.asetTerpilih, w, h);
                 },
                 resetUkuranAset() {
@@ -1257,13 +1579,7 @@
                     this.tandaiBerubah();
                 },
                 triggerUnggahAsetTerpilih() {
-                    const map = {
-                        logo: this.$refs.fileLogo,
-                        bismillah: this.$refs.fileBismillah,
-                        stempel: this.$refs.fileStempel,
-                        ttd_ketua: this.$refs.fileTtdKetua,
-                        ttd_sekretaris: this.$refs.fileTtdSekretaris,
-                    };
+                    const map = { logo: this.$refs.fileLogo, bismillah: this.$refs.fileBismillah, stempel: this.$refs.fileStempel, ttd_ketua: this.$refs.fileTtdKetua, ttd_sekretaris: this.$refs.fileTtdSekretaris };
                     if (map[this.asetTerpilih]) map[this.asetTerpilih].click();
                 },
 
@@ -1302,6 +1618,7 @@
                 async simpanAjax() {
                     this.statusSimpan = 'menyimpan';
                     this.pesanGalat = '';
+                    if (this.$refs.kopEditor) this.form.kop_html = this.$refs.kopEditor.innerHTML;
                     try {
                         const fd = new FormData();
                         fd.append('_token', this.csrf);
@@ -1327,7 +1644,7 @@
                             this.hapusFlags = { logo: false, bismillah: false, stempel: false, ttd_ketua: false, ttd_sekretaris: false };
                         } else {
                             this.statusSimpan = 'belum';
-                            this.pesanGalat = 'Gagal menyimpan. Pastikan seluruh kolom teks utama terisi dan gambar berformat PNG/JPG/WEBP.';
+                            this.pesanGalat = 'Gagal menyimpan pengaturan Header. Pastikan data lengkap dan gambar berformat PNG/JPG/WEBP.';
                         }
                     } catch (_) {
                         this.statusSimpan = 'belum';

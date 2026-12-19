@@ -25,6 +25,16 @@
     $logoH = max(28, min(180, (int) ($hf['logo_height'] ?? 58)));
     $bismillahW = max(60, min(520, (int) ($hf['bismillah_width'] ?? 200)));
     $bismillahH = max(0, min(260, (int) ($hf['bismillah_height'] ?? 0)));
+    $garisGaya = (string) ($hf['garis_gaya'] ?? 'tebal_tipis');
+    $garisAtasPx = max(1, min(8, (int) ($hf['garis_atas_px'] ?? 3)));
+    $garisBawahPx = max(0, min(6, (int) ($hf['garis_bawah_px'] ?? 1)));
+    $garisJarakPx = max(1, min(8, (int) ($hf['garis_jarak_px'] ?? 2)));
+    $garisWarna = preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) ($hf['garis_warna'] ?? ''))
+        ? (string) $hf['garis_warna']
+        : '#000000';
+    $garisKiriPx = max(0, min(160, (int) ($hf['garis_kiri_px'] ?? 0)));
+    $garisLebarPct = max(30, min(100, (int) ($hf['garis_lebar_pct'] ?? 100)));
+    $kopHtml = trim((string) ($hf['kop_html'] ?? ''));
     $bodyHtml = (string) ($konten['body_html'] ?? '');
     $lampiranHtml = trim((string) ($konten['lampiran_html'] ?? ''));
 @endphp
@@ -42,14 +52,18 @@
             margin: 0;
         }
         .kop {
-            border-bottom: 3px double #0B3B21;
-            padding-bottom: 8px;
+            padding-bottom: 6px;
             margin-bottom: 12px;
         }
         .kop table { width: 100%; border-collapse: collapse; }
+        .kop-rich { font-family: {{ $headerFontStack }}; }
+        .kop-rich p { margin: 0 0 2px; }
         .kop-title { font-family: {{ $headerFontStack }}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
         .kop-sub { font-family: {{ $headerFontStack }}; font-size: 10.5px; font-weight: bold; text-align: center; }
         .kop-addr { font-family: {{ $headerFontStack }}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
+        .kop-divider { margin-top: 6px; margin-left: {{ $garisKiriPx }}px; width: {{ $garisLebarPct }}%; }
+        .kop-divider-top { border-top: {{ $garisAtasPx }}px solid {{ $garisWarna }}; height: 0; }
+        .kop-divider-bot { border-top: {{ $garisBawahPx }}px solid {{ $garisWarna }}; margin-top: {{ $garisJarakPx }}px; height: 0; }
 
         .bismillah { text-align: center; margin: 4px 0 10px; }
         .bismillah img { width: {{ $bismillahW }}px; height: {{ $bismillahH > 0 ? $bismillahH.'px' : 'auto' }}; max-width: 100%; }
@@ -119,25 +133,41 @@
     </style>
 </head>
 <body>
-    {{-- HEADER TERKUNCI (KOP SURAT & BISMILLAH) --}}
+    {{-- HEADER TERKUNCI (KOP SURAT RICH-TEXT + GARIS KOP MANUAL & BISMILLAH) --}}
     @if(! empty($hf['tampilkan_kop']))
         <div class="kop">
             <table>
                 <tr>
-                    <td style="width: {{ $logoW + 8 }}px;">
+                    <td style="width: {{ $logoW + 8 }}px; vertical-align: middle;">
                         @if(! empty($hf['logo_base64']))
                             <img src="{{ $hf['logo_base64'] }}" style="width: {{ $logoW }}px; height: {{ $logoH }}px;">
                         @endif
                     </td>
-                    <td>
-                        <div class="kop-title">{{ $hf['baris1'] }}</div>
-                        <div class="kop-sub">{{ $hf['baris2'] }}</div>
-                        <div class="kop-sub">{{ $hf['baris3'] }}</div>
-                        <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
+                    <td style="vertical-align: middle;">
+                        @if($kopHtml !== '')
+                            <div class="kop-rich">{!! $kopHtml !!}</div>
+                        @else
+                            <div class="kop-title">{{ $hf['baris1'] }}</div>
+                            <div class="kop-sub">{{ $hf['baris2'] }}</div>
+                            <div class="kop-sub">{{ $hf['baris3'] }}</div>
+                            <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
+                        @endif
                     </td>
-                    <td style="width: {{ $logoW + 8 }}px;"></td>
+                    <td style="width: {{ min(32, $logoW) }}px;"></td>
                 </tr>
             </table>
+            @if($garisGaya !== 'tanpa')
+                <div class="kop-divider">
+                    @if($garisGaya === 'tebal_tipis')
+                        <div class="kop-divider-top"></div>
+                        @if($garisBawahPx > 0)<div class="kop-divider-bot"></div>@endif
+                    @elseif($garisGaya === 'ganda')
+                        <div style="border-top: {{ max(1, $garisAtasPx) }}px double {{ $garisWarna }}; height: 0;"></div>
+                    @else
+                        <div class="kop-divider-top"></div>
+                    @endif
+                </div>
+            @endif
         </div>
     @endif
 
@@ -162,20 +192,36 @@
             <div class="kop">
                 <table>
                     <tr>
-                        <td style="width: 58px;">
+                        <td style="width: {{ min(64, $logoW) + 8 }}px; vertical-align: middle;">
                             @if(! empty($hf['logo_base64']))
-                                <img src="{{ $hf['logo_base64'] }}" style="width: 50px; height: 50px;">
+                                <img src="{{ $hf['logo_base64'] }}" style="width: {{ min(64, $logoW) }}px; height: {{ min(64, $logoH) }}px;">
                             @endif
                         </td>
-                        <td>
-                            <div class="kop-title">{{ $hf['baris1'] }}</div>
-                            <div class="kop-sub">{{ $hf['baris2'] }}</div>
-                            <div class="kop-sub">{{ $hf['baris3'] }}</div>
-                            <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
+                        <td style="vertical-align: middle;">
+                            @if($kopHtml !== '')
+                                <div class="kop-rich">{!! $kopHtml !!}</div>
+                            @else
+                                <div class="kop-title">{{ $hf['baris1'] }}</div>
+                                <div class="kop-sub">{{ $hf['baris2'] }}</div>
+                                <div class="kop-sub">{{ $hf['baris3'] }}</div>
+                                <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
+                            @endif
                         </td>
-                        <td style="width: 58px;"></td>
+                        <td style="width: {{ min(24, $logoW) }}px;"></td>
                     </tr>
                 </table>
+                @if($garisGaya !== 'tanpa')
+                    <div class="kop-divider">
+                        @if($garisGaya === 'tebal_tipis')
+                            <div class="kop-divider-top"></div>
+                            @if($garisBawahPx > 0)<div class="kop-divider-bot"></div>@endif
+                        @elseif($garisGaya === 'ganda')
+                            <div style="border-top: {{ max(1, $garisAtasPx) }}px double {{ $garisWarna }}; height: 0;"></div>
+                        @else
+                            <div class="kop-divider-top"></div>
+                        @endif
+                    </div>
+                @endif
             </div>
         @endif
 

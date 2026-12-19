@@ -13,6 +13,7 @@
             nama: @js(old('_form') === 'edit_akun' ? old('nama', '') : ''),
             username: @js(old('_form') === 'edit_akun' ? old('_edit_username', '') : ''),
             email: @js(old('_form') === 'edit_akun' ? old('email', '') : ''),
+            no_hp: @js(old('_form') === 'edit_akun' ? old('no_hp', '') : ''),
             role: @js(old('_form') === 'edit_akun' ? old('role', '') : ''),
             sandi: @js(old('_form') === 'edit_akun' ? old('_edit_sandi', '') : '')
         },
@@ -102,6 +103,8 @@
                                     <div class="text-xs text-ink-500 font-mono">
                                         {{ $u->username }}
                                         @if($u->email) &middot; {{ $u->email }} @endif
+                                        @php($waTampil = $u->no_hp ?: $u->kader?->hp)
+                                        @if($waTampil) &middot; WA: {{ $waTampil }} @endif
                                     </div>
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
@@ -149,7 +152,7 @@
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex flex-wrap justify-end gap-1.5">
                                         <button type="button"
-                                                @click="bukaEdit({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: @js($u->email ?? ''), role: @js($u->role), sandi: @js($sandiAktif ?? '') })"
+                                                @click="bukaEdit({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: @js($u->email ?? ''), no_hp: @js($u->no_hp ?: ($u->kader?->hp ?? '')), role: @js($u->role), sandi: @js($sandiAktif ?? '') })"
                                                 class="px-2.5 py-1 rounded border border-line-300 hover:bg-canvas text-xs font-semibold text-ink-800 cursor-pointer">
                                             Ubah
                                         </button>
@@ -190,7 +193,7 @@
 
         {{-- Modal Buat Akun Admin --}}
         <div x-show="modalTambah" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60">
-            <div @click.outside="modalTambah = false" class="bg-white rounded-lg border border-line-200 max-w-md w-full p-6 shadow-xl">
+            <div @click.outside="modalTambah = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6">
                 <h2 class="text-lg font-bold text-ink-950">Buat Akun Admin Baru</h2>
                 <p class="text-xs text-ink-500 mt-1">Akun Komisariat dibuat otomatis saat menambah Komisariat di Master Data; akun Kader dibuat otomatis oleh Admin PA.</p>
 
@@ -220,6 +223,11 @@
                                class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                     </div>
                     <div>
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">No. WhatsApp (Opsional, untuk notifikasi WA otomatis)</label>
+                        <input name="no_hp" type="text" value="{{ old('_form') === 'tambah_akun' ? old('no_hp') : '' }}"
+                               placeholder="0812xxxxxxxx" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                    </div>
+                    <div>
                         <label class="block text-xs font-semibold text-ink-800 mb-1">Peran *</label>
                         <select name="role" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
                             <option value="admin_pa" @selected(old('role') === 'admin_pa')>Admin PA</option>
@@ -242,7 +250,7 @@
 
         {{-- Modal Edit Akun (Nama, Email, Peran, Lihat & Ubah Kata Sandi) --}}
         <div x-show="modalEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto">
-            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-200 max-w-md w-full p-6 shadow-xl my-8">
+            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6 my-8">
                 <h2 class="text-lg font-bold text-ink-950">Ubah Akun <span class="font-mono text-hmi-800" x-text="terpilih.username"></span></h2>
                 <form method="POST" :action="'/akun/' + terpilih.id" class="mt-4 space-y-3.5">
                     @csrf
@@ -267,6 +275,10 @@
                     <div>
                         <label class="block text-xs font-semibold text-ink-800 mb-1">Email</label>
                         <input name="email" type="email" x-model="terpilih.email" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-ink-800 mb-1">No. WhatsApp (Notifikasi WA Otomatis)</label>
+                        <input name="no_hp" type="text" x-model="terpilih.no_hp" placeholder="0812xxxxxxxx" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
                     </div>
                     <template x-if="['super_admin', 'admin_pa', 'admin_bpl'].includes(terpilih.role)">
                         <div>
@@ -317,7 +329,7 @@
 
         {{-- Modal Reset Sandi --}}
         <div x-show="modalReset" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60">
-            <div @click.outside="modalReset = false" class="bg-white rounded-lg border border-line-200 max-w-md w-full p-6 shadow-xl">
+            <div @click.outside="modalReset = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6">
                 <h2 class="text-lg font-bold text-ink-950">Reset Kata Sandi</h2>
                 <p class="text-xs text-ink-600 mt-1">
                     Reset kata sandi untuk <strong x-text="terpilih.nama"></strong> (<span class="font-mono" x-text="terpilih.username"></span>). Seluruh sesi login aktif akun ini akan langsung diputus.

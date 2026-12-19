@@ -188,11 +188,19 @@ class WorkspaceController extends Controller
         $maxKb = (int) config('pabpl.foto_max_kb', 5120);
         $val = $request->validate([
             'kop_aktif' => ['nullable', 'in:pa,bpl'],
-            'baris1' => ['required', 'string', 'max:150'],
-            'baris2' => ['required', 'string', 'max:150'],
-            'baris3' => ['required', 'string', 'max:180'],
-            'alamat' => ['required', 'string', 'max:250'],
-            'kontak' => ['required', 'string', 'max:180'],
+            'baris1' => ['nullable', 'string', 'max:150'],
+            'baris2' => ['nullable', 'string', 'max:150'],
+            'baris3' => ['nullable', 'string', 'max:180'],
+            'alamat' => ['nullable', 'string', 'max:250'],
+            'kontak' => ['nullable', 'string', 'max:180'],
+            'kop_html' => ['nullable', 'string', 'max:30000'],
+            'garis_gaya' => ['nullable', 'in:tebal_tipis,ganda,tunggal,tanpa'],
+            'garis_atas_px' => ['nullable', 'integer', 'min:1', 'max:8'],
+            'garis_bawah_px' => ['nullable', 'integer', 'min:0', 'max:6'],
+            'garis_jarak_px' => ['nullable', 'integer', 'min:1', 'max:8'],
+            'garis_warna' => ['nullable', 'string', 'max:20'],
+            'garis_kiri_px' => ['nullable', 'integer', 'min:0', 'max:160'],
+            'garis_lebar_pct' => ['nullable', 'integer', 'min:30', 'max:100'],
             'tampilkan_kop' => ['nullable', 'boolean'],
             'tampilkan_bismillah' => ['nullable', 'boolean'],
             'salam_penutup' => ['required', 'string', 'max:120'],
@@ -239,7 +247,8 @@ class WorkspaceController extends Controller
         ], $request->user());
 
         if (! $request->expectsJson()) {
-            $this->audit->catat($request, 'Memperbarui Header Terkunci & Preset Footer (Kop '.strtoupper($kopAktif).')', $val['baris1'].' | '.$val['ketua_nama']);
+            $ringkas = trim((string) ($val['baris1'] ?? 'Kop '.strtoupper($kopAktif)));
+            $this->audit->catat($request, 'Memperbarui Header Terkunci & Preset Footer (Kop '.strtoupper($kopAktif).')', $ringkas.' | '.$val['ketua_nama']);
         }
 
         if ($request->expectsJson()) {

@@ -18,33 +18,34 @@
 
         .ws-shell { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
-        /* Top Dark Green Studio Header */
+        /* Header & Ribbon Institusional Datar ala Aplikasi Desktop (Anti-AI-Slop) */
         .ws-header {
-            background: #0B3B21; color: #FFFFFF; padding: 6px 14px 10px;
-            border-bottom: 1px solid #082B18; flex-shrink: 0;
+            background: #FFFFFF; color: #141A17; padding: 0;
+            border-bottom: 1px solid #D8E0DC; flex-shrink: 0;
         }
         .ws-menubar {
-            display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            margin-bottom: 8px; flex-wrap: wrap;
+            background: #0B3B21; color: #FFFFFF; padding: 5px 12px;
+            display: flex; align-items: center; justify-content: space-between; gap: 6px;
+            flex-wrap: wrap; border-bottom: 1px solid #082B18;
         }
         .ws-menu-btn {
-            background: transparent; border: 0; color: rgba(255,255,255,0.92);
-            font-size: 12px; font-weight: 600; padding: 5px 8px; border-radius: 6px;
+            background: transparent; border: 1px solid transparent; color: rgba(255,255,255,0.92);
+            font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 4px;
             cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
             text-decoration: none;
         }
-        .ws-menu-btn:hover:not(:disabled) { background: rgba(255,255,255,0.14); color: #FFFFFF; }
+        .ws-menu-btn:hover:not(:disabled) { background: #124C2C; color: #FFFFFF; }
         .ws-menu-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .ws-menu-btn.aktif-top { background: rgba(255,255,255,0.2); color: #FFFFFF; }
+        .ws-menu-btn.aktif-top { background: #0F6A36; border-color: #19924B; color: #FFFFFF; }
 
-        /* Ribbon Toolbar Putih Membulat ala Microsoft Word */
+        /* Ribbon Toolbar Datar Penuh (Menempel Langsung Tanpa Kapsul Melayang) */
         .ws-ribbon {
-            background: #FFFFFF; color: #141A17; border-radius: 10px;
-            padding: 5px 10px; display: flex; align-items: center; gap: 4px;
-            flex-wrap: wrap; border: 1px solid #D8E0DC;
+            background: #FFFFFF; color: #141A17; border-radius: 0;
+            padding: 5px 12px; display: flex; align-items: center; gap: 3px;
+            flex-wrap: wrap; border: 0;
         }
         .ws-tbtn {
-            height: 28px; min-width: 28px; padding: 0 7px; border-radius: 6px;
+            height: 27px; min-width: 27px; padding: 0 7px; border-radius: 4px;
             border: 1px solid transparent; background: transparent; color: #24302A;
             font-size: 12px; font-weight: 600; cursor: pointer;
             display: inline-flex; align-items: center; justify-content: center; gap: 4px;
@@ -52,29 +53,36 @@
         .ws-tbtn:hover { background: #F0F4F2; border-color: #D8E0DC; }
         .ws-tbtn.aktif { background: #E4F2E9; border-color: #9CCBA9; color: #0B3B21; }
         .ws-select {
-            height: 28px; border-radius: 6px; border: 1px solid #D5DDD8;
-            background: #F7F9F8; color: #1E2923; font-size: 11.5px; font-weight: 600;
+            height: 27px; border-radius: 4px; border: 1px solid #CFD8D3;
+            background: #FFFFFF; color: #1E2923; font-size: 11.5px; font-weight: 600;
             padding: 0 6px; cursor: pointer; outline: none;
         }
-        .ws-select:focus { border-color: #0F6A36; background: #FFFFFF; }
-        .ws-sep { width: 1px; height: 20px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
+        .ws-select:focus { border-color: #0F6A36; }
+        .ws-sep { width: 1px; height: 18px; background: #DCE3DF; margin: 0 3px; flex-shrink: 0; }
+
+        /* Dropdown Panel Bersih (Garis Tepi 1px, Tanpa Bayangan Berat) */
+        .ws-dropdown {
+            box-shadow: 0 4px 14px rgba(20, 26, 23, 0.08);
+            border: 1px solid #C8D3CD;
+            border-radius: 6px;
+        }
 
         /* Numbering & Bullet Library Visual Grid */
         .ws-num-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .ws-num-card {
-            border: 1px solid #D8E0DC; border-radius: 6px; padding: 6px; background: #F9FBFA;
+            border: 1px solid #D8E0DC; border-radius: 4px; padding: 6px; background: #F9FBFA;
             text-align: left; font-size: 10.5px; line-height: 1.35; cursor: pointer; color: #141A17;
         }
         .ws-num-card:hover { border-color: #0F6A36; background: #EBF4EE; }
 
         /* Sub-Toolbar Kontekstual (Tabel / Gambar) */
         .ws-ctx-bar {
-            margin-top: 6px; background: #EBF4EE; border: 1px solid #B7D8C2; border-radius: 8px;
-            padding: 4px 10px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+            background: #F2F7F4; border-top: 1px solid #D3E2D9; border-radius: 0;
+            padding: 4px 12px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
             font-size: 11px; color: #0B3B21;
         }
         .ws-ctx-bar button {
-            padding: 3px 7px; border-radius: 5px; border: 1px solid #B7D8C2; background: #FFFFFF;
+            padding: 3px 7px; border-radius: 4px; border: 1px solid #B7D8C2; background: #FFFFFF;
             color: #0B3B21; font-size: 11px; font-weight: 600; cursor: pointer;
         }
         .ws-ctx-bar button:hover { background: #0F6A36; color: #FFFFFF; border-color: #0F6A36; }
@@ -294,9 +302,12 @@
             color: #141A17; position: relative; margin-bottom: 20px;
         }
         .a4-kop {
-            border-bottom: 3px double #0B3B21; padding-bottom: 10px; margin-bottom: 14px;
+            padding-bottom: 6px; margin-bottom: 12px;
+        }
+        .a4-kop-row {
             display: flex; align-items: center; gap: 14px;
         }
+        .a4-kop-rich p { margin: 0 0 2px; }
         .a4-kop-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 14px; font-weight: 800; color: #0B3B21; text-align: center; }
         .a4-kop-sub { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 11px; font-weight: 700; text-align: center; }
         .a4-kop-addr { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 9.5px; color: #526058; text-align: center; margin-top: 2px; }
@@ -417,15 +428,16 @@
          x-init="initStudio()"
          @keydown.ctrl.s.prevent="simpanManual()"
          @keydown.meta.s.prevent="simpanManual()"
+         @keydown.escape.window="tutupMenu()"
          @keydown="onShortcutKeyboard($event)"
-         @click.away="tutupMenu()">
+         @click="tutupMenu()">
 
         {{-- ================= HEADER + RIBBON ALA MICROSOFT WORD ================= --}}
         <header class="ws-header">
             {{-- BARIS 1: MENU UTAMA --}}
             <div class="ws-menubar">
                 <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                    <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);">
+                    <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;">
                         &larr; {{ $bolehAturHeader ? 'Workspace' : 'Kembali' }}
                     </a>
 
@@ -435,7 +447,7 @@
                     {{-- Menu File --}}
                     <div class="relative">
                         <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('file')">File &#9662;</button>
-                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                        <div x-show="menuAktif === 'file'" x-cloak class="absolute left-0 mt-1 w-60 bg-white text-ink-950 ws-dropdown py-1 z-50 text-xs">
                             <button type="button" @click="simpanManual(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold flex justify-between cursor-pointer">
                                 <span>Simpan Dokumen</span><span class="font-mono text-ink-500">Ctrl+S</span>
                             </button>
@@ -461,7 +473,7 @@
                         {{-- Menu Custom Page Layout (Default: Legal Portrait + Custom Margins Word) --}}
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('layout')">Layout &#9662;</button>
-                            <div x-show="menuAktif === 'layout'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3.5 z-50 text-xs space-y-3">
+                            <div x-show="menuAktif === 'layout'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 ws-dropdown p-3.5 z-50 text-xs space-y-3">
                                 {{-- Pilihan Kop Surat Aktif (BPL / PA) --}}
                                 <div class="pb-2.5 border-b border-line-200">
                                     <div class="flex items-center justify-between mb-1">
@@ -501,7 +513,7 @@
                                 </div>
                                 <div>
                                     <label class="block font-semibold text-ink-800 mb-1">Font Utama Dokumen</label>
-                                    <select x-model="layout.font_family" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
+                                    <select x-model="layout.font_family" @change="terapkanLayoutGlobal('font')" class="w-full rounded border border-line-300 px-2.5 py-1.5 text-xs">
                                         <option value="serif">Georgia (Serif Resmi)</option>
                                         <option value="times">Times New Roman</option>
                                         <option value="tahoma">Tahoma</option>
@@ -514,7 +526,7 @@
                                 <div class="grid grid-cols-2 gap-2">
                                     <div>
                                         <label class="block font-semibold text-ink-800 mb-1">Ukuran Font</label>
-                                        <select x-model.number="layout.font_size" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs font-mono">
+                                        <select x-model.number="layout.font_size" @change="terapkanLayoutGlobal('size')" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs font-mono">
                                             <option :value="9">9 pt</option>
                                             <option :value="10">10 pt</option>
                                             <option :value="11">11 pt</option>
@@ -527,7 +539,7 @@
                                     </div>
                                     <div>
                                         <label class="block font-semibold text-ink-800 mb-1">Spasi Baris</label>
-                                        <select x-model.number="layout.line_height" @change="tandaiBerubah()" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs font-mono">
+                                        <select x-model.number="layout.line_height" @change="terapkanLayoutGlobal('line_height')" class="w-full rounded border border-line-300 px-2 py-1.5 text-xs font-mono">
                                             <option :value="1.0">1.0</option>
                                             <option :value="1.15">1.15</option>
                                             <option :value="1.3">1.3</option>
@@ -579,7 +591,7 @@
                         {{-- Menu Sisipkan (Lengkap: Tabel, Gambar, Grafik, LaTeX, TTD, TOC, Cover, Callout, HR, Page Break) --}}
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="simpanSeleksi(); toggleMenu('sisipkan')">Sisipkan &#9662;</button>
-                            <div x-show="menuAktif === 'sisipkan'" x-cloak class="absolute left-0 mt-1 w-64 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                            <div x-show="menuAktif === 'sisipkan'" x-cloak class="absolute left-0 mt-1 w-64 bg-white text-ink-950 ws-dropdown py-1 z-50 text-xs">
                                 <button type="button" @click="modalTabel = true; tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Tabel Kustom (Baris &times; Kolom)</button>
                                 <button type="button" @click="tutupMenu(); $refs.inputUnggahGambar.click()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">+ Unggah Gambar (PNG / JPG / WEBP)</button>
                                 <button type="button" @click="bukaModalGrafik(); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">+ Grafik / Chart (Batang, Garis, Pie)</button>
@@ -619,7 +631,7 @@
                     @if(count($daftarSumber) > 0)
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('data')">Dokumen &#9662;</button>
-                            <div x-show="menuAktif === 'data'" x-cloak class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs" style="max-height: 300px; overflow-y: auto;">
+                            <div x-show="menuAktif === 'data'" x-cloak class="absolute left-0 mt-1 w-72 bg-white text-ink-950 ws-dropdown py-1 z-50 text-xs" style="max-height: 300px; overflow-y: auto;">
                                 @foreach($daftarSumber as $src)
                                     <a href="{{ $src['url'] }}"
                                        class="block px-3.5 py-2 truncate {{ $src['aktif'] ? 'bg-hmi-50 text-hmi-900 font-bold' : 'hover:bg-canvas text-ink-800' }}">
@@ -636,33 +648,33 @@
 
                 {{-- KANAN: DARK MODE + AUTO SAVE + SIMPAN + EKSPOR --}}
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: rgba(255,255,255,0.12);" :title="darkMode ? 'Beralih ke Tema Terang' : 'Beralih ke Tema Gelap'">
+                    <button type="button" @click="toggleDarkMode()" class="ws-menu-btn" style="background: #124C2C; border-color: #1B5E39;" :title="darkMode ? 'Beralih ke Tema Terang' : 'Beralih ke Tema Gelap'">
                         <span x-text="darkMode ? 'Terang' : 'Gelap'"></span>
                     </button>
 
                     <button type="button"
                             @click="autoSave = !autoSave; if (!autoSave) clearTimeout(timerAutoSave)"
-                            class="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
-                            style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 0;">
+                            class="flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold cursor-pointer"
+                            style="background: #124C2C; color: #FFFFFF; border: 1px solid #1B5E39;">
                         <span>Auto Save</span>
-                        <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:rgba(255,255,255,0.35)'">
+                        <span class="ws-switch" :style="autoSave ? 'background:#19924B' : 'background:#365844'">
                             <span class="ws-switch-knob" :style="autoSave ? 'left:18px' : 'left:2px'"></span>
                         </span>
                     </button>
 
                     <button type="button" @click="simpanManual()"
-                            class="px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer"
-                            style="background: #FFFFFF; color: #0B3B21;">
+                            class="px-3 py-1 rounded text-xs font-bold cursor-pointer"
+                            style="background: #FFFFFF; color: #0B3B21; border: 1px solid #FFFFFF;">
                         Simpan
                     </button>
                     <button type="button" @click="ekspor('formPdf')"
-                            class="px-3 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-semibold cursor-pointer"
-                            style="border: 1px solid rgba(255,255,255,0.28);">
+                            class="px-3 py-1 rounded bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-semibold cursor-pointer"
+                            style="border: 1px solid #19924B;">
                         Unduh PDF
                     </button>
                     <button type="button" @click="ekspor('formCsv')"
-                            class="px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer"
-                            style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.25);">
+                            class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer"
+                            style="background: #124C2C; color: #FFFFFF; border: 1px solid #1B5E39;">
                         CSV
                     </button>
                 </div>
@@ -670,9 +682,9 @@
 
             {{-- BARIS 2: TOOLBAR FORMAT --}}
             @if($bolehEditKanvas)
-                {{-- RIBBON LENGKAP MICROSOFT WORD (KHUSUS SUPER ADMIN) --}}
+                {{-- RIBBON LENGKAP MICROSOFT WORD (SINKRON UNTUK SUPER ADMIN, ADMIN PA, & ADMIN BPL) --}}
                 <div class="ws-ribbon">
-                    <select @focus="simpanSeleksi()" @change="terapkanBlok($event.target.value); $event.target.value='p'" class="ws-select" title="Gaya Paragraf">
+                    <select @mousedown="simpanSeleksi()" @focus="simpanSeleksi()" @change="terapkanBlok($event.target.value); $event.target.value='p'" class="ws-select" title="Gaya Paragraf">
                         <option value="p">Paragraf</option>
                         <option value="h1">Judul Besar (H1)</option>
                         <option value="h2">Sub Judul (H2)</option>
@@ -680,7 +692,7 @@
                         <option value="blockquote">Kutipan</option>
                     </select>
 
-                    <select @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 118px;" title="Jenis Huruf Teks Terpilih">
+                    <select @mousedown="simpanSeleksi()" @focus="simpanSeleksi()" @change="terapkanFontTeks($event.target.value); $event.target.value=''" class="ws-select" style="max-width: 118px;" title="Jenis Huruf Teks Terpilih">
                         <option value="">Jenis Font</option>
                         <option value="Georgia, serif">Georgia</option>
                         <option value="'Times New Roman', serif">Times New Roman</option>
@@ -691,7 +703,7 @@
                         <option value="'Courier New', monospace">Courier New</option>
                     </select>
 
-                    <select @focus="simpanSeleksi()" @change="terapkanUkuranTeks($event.target.value); $event.target.value=''" class="ws-select font-mono" title="Ukuran Huruf Teks Terpilih">
+                    <select @mousedown="simpanSeleksi()" @focus="simpanSeleksi()" @change="terapkanUkuranTeks($event.target.value); $event.target.value=''" class="ws-select font-mono" title="Ukuran Huruf Teks Terpilih">
                         <option value="">Ukuran</option>
                         <option value="9">9 pt</option>
                         <option value="10">10 pt</option>
@@ -715,7 +727,7 @@
                     {{-- Change Case --}}
                     <div class="relative">
                         <button type="button" class="ws-tbtn" title="Ubah Huruf Besar/Kecil" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('case')">Aa &#9662;</button>
-                        <div x-show="menuAktif === 'case'" x-cloak @mousedown.prevent class="absolute left-0 mt-1 w-48 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1 z-50 text-xs">
+                        <div x-show="menuAktif === 'case'" x-cloak @mousedown.prevent class="absolute left-0 mt-1 w-48 bg-white text-ink-950 ws-dropdown py-1 z-50 text-xs">
                             <button type="button" @click="ubahKasus('upper'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">HURUF BESAR (UPPERCASE)</button>
                             <button type="button" @click="ubahKasus('lower'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">huruf kecil (lowercase)</button>
                             <button type="button" @click="ubahKasus('title'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">Kapital Setiap Kata</button>
@@ -727,7 +739,7 @@
                         <button type="button" class="ws-tbtn" title="Warna Teks" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('warnaTeks')">
                             <span style="border-bottom: 3px solid #0B3B21; line-height: 1;">A</span> &#9662;
                         </button>
-                        <div x-show="menuAktif === 'warnaTeks'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'warnaTeks'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 ws-dropdown p-2.5 z-50 text-xs">
                             <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Teks</div>
                             <div class="flex flex-wrap gap-1.5 mb-2">
                                 <button type="button" class="ws-swatch" style="background:#141A17" title="Hitam" @mousedown.prevent @click="terapkanWarnaTeks('#141A17')"></button>
@@ -750,7 +762,7 @@
                         <button type="button" class="ws-tbtn" title="Sorotan Teks" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('highlight')">
                             <span style="background: #FEF08A; color: #141A17; padding: 0 3px; border-radius: 2px;">ab</span> &#9662;
                         </button>
-                        <div x-show="menuAktif === 'highlight'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'highlight'" x-cloak @click.stop class="absolute left-0 mt-1 w-44 bg-white text-ink-950 ws-dropdown p-2.5 z-50 text-xs">
                             <div class="text-[10.5px] font-bold text-ink-600 mb-1.5">Warna Sorotan</div>
                             <div class="flex flex-wrap gap-1.5">
                                 <button type="button" class="ws-swatch" style="background:#FFFFFF" title="Tanpa Sorotan" @mousedown.prevent @click="terapkanSorotan('transparent')"></button>
@@ -768,7 +780,7 @@
                     {{-- NUMBERING LIBRARY (GALERI PENOMORAN ALA MS WORD) --}}
                     <div class="relative">
                         <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ol }" title="Numbering Library (Galeri Penomoran)" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('penomoran')">1. &#9662;</button>
-                        <div x-show="menuAktif === 'penomoran'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3 z-50 text-xs">
+                        <div x-show="menuAktif === 'penomoran'" x-cloak @click.stop class="absolute left-0 mt-1 w-72 bg-white text-ink-950 ws-dropdown p-3 z-50 text-xs">
                             <div class="font-bold text-ink-800 mb-2">Numbering Library</div>
                             <div class="ws-num-grid mb-2.5">
                                 <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanPenomoran('none'); tutupMenu()">
@@ -807,7 +819,7 @@
                     {{-- BULLET LIBRARY --}}
                     <div class="relative">
                         <button type="button" class="ws-tbtn" :class="{ aktif: fmt.ul }" title="Bullet Library (Daftar Poin)" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('bullet')">&#8226; &#9662;</button>
-                        <div x-show="menuAktif === 'bullet'" x-cloak @click.stop class="absolute left-0 mt-1 w-56 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-2.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'bullet'" x-cloak @click.stop class="absolute left-0 mt-1 w-56 bg-white text-ink-950 ws-dropdown p-2.5 z-50 text-xs">
                             <div class="font-bold text-ink-800 mb-2">Bullet Library</div>
                             <div class="grid grid-cols-2 gap-1.5">
                                 <button type="button" class="ws-num-card" @mousedown.prevent @click="terapkanBullet('none'); tutupMenu()">None (Hapus)</button>
@@ -819,8 +831,8 @@
                         </div>
                     </div>
 
-                    <button type="button" class="ws-tbtn" title="Kurangi Indent" @mousedown.prevent @click="exec('outdent')">&larr;|</button>
-                    <button type="button" class="ws-tbtn" title="Tambah Indent" @mousedown.prevent @click="exec('indent')">|&rarr;</button>
+                    <button type="button" class="ws-tbtn" title="Kurangi Indent Paragraf (-0.25 in)" @mousedown.prevent @click="ubahIndentCepat(-0.25)">&larr;|</button>
+                    <button type="button" class="ws-tbtn" title="Tambah Indent Paragraf (+0.25 in)" @mousedown.prevent @click="ubahIndentCepat(0.25)">|&rarr;</button>
 
                     <span class="ws-sep"></span>
 
@@ -833,7 +845,7 @@
                     {{-- Line & Paragraph Spacing (Spasi Baris & Paragraf ala MS Word) --}}
                     <div class="relative">
                         <button type="button" class="ws-tbtn" title="Line &amp; Paragraph Spacing (Spasi Baris &amp; Paragraf)" @mousedown.prevent @click.stop="simpanSeleksi(); muatPropertiParagraf(); toggleMenu('spasi')">&#8597; Spasi &#9662;</button>
-                        <div x-show="menuAktif === 'spasi'" x-cloak @click.stop class="absolute left-0 mt-1 w-60 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg py-1.5 z-50 text-xs">
+                        <div x-show="menuAktif === 'spasi'" x-cloak @click.stop class="absolute left-0 mt-1 w-60 bg-white text-ink-950 ws-dropdown py-1.5 z-50 text-xs">
                             <div class="px-3 py-1 text-[10.5px] font-bold uppercase tracking-wider text-ink-500">Line Spacing (Spasi Baris)</div>
                             <template x-for="lh in [1.0, 1.15, 1.3, 1.5, 1.75, 2.0, 2.5]" :key="lh">
                                 <button type="button" @mousedown.prevent @click="terapkanSpasiBarisParagraf(lh); tutupMenu()"
@@ -859,7 +871,7 @@
                     {{-- Paragraph Indent & Spacing ala MS Word (Left, Right, First Line, Before pt, After pt) --}}
                     <div class="relative">
                         <button type="button" class="ws-tbtn" title="Paragraph Indent &amp; Spacing (Left, Right, First Line, Before, After)" @mousedown.prevent @click.stop="simpanSeleksi(); muatPropertiParagraf(); toggleMenu('paragraf')">Paragraf &#9662;</button>
-                        <div x-show="menuAktif === 'paragraf'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 rounded-lg border border-line-200 shadow-lg p-3.5 z-50 text-xs space-y-3">
+                        <div x-show="menuAktif === 'paragraf'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 ws-dropdown p-3.5 z-50 text-xs space-y-3">
                             <div class="flex items-center justify-between border-b border-line-200 pb-2">
                                 <span class="font-bold text-ink-950">Paragraph &mdash; Indent &amp; Spacing</span>
                                 <div class="flex rounded border border-line-300 overflow-hidden text-[10px] font-semibold">
@@ -1148,7 +1160,7 @@
                 <div class="ws-word-sheet"
                      x-ref="wordSheet"
                      :class="{ 'drag-file-over': sedangSeretFile }"
-                     :style="gayaFontDokumen"
+                     :style="gayaKanvasSheet"
                      @dragover.prevent="onSheetDragOver($event)"
                      @dragleave.prevent="onSheetDragLeave($event)"
                      @drop.prevent="onSheetDrop($event)">
@@ -1174,34 +1186,33 @@
                         </div>
                     @endif
 
-                    {{-- HEADER TERKUNCI (HANYA HEADER YANG DIKUNCI — SINKRON KOP BPL / KOP PA) --}}
-                    <div id="word-header" class="ws-locked-band mb-4" contenteditable="false">
-                        <div class="flex items-center justify-between gap-2 mb-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-gold-700" style="font-family: 'Plus Jakarta Sans', sans-serif;">
-                                Header &amp; Kop Surat (<span x-text="layout.kop_tipe === 'pa' ? 'Bidang PA' : 'BPL'"></span> &middot; Terkunci)
+                    {{-- HEADER TERKUNCI (KOP RICH-TEXT + GARIS KOP MANUAL — TANPA KOTAK BISING) --}}
+                    <div id="word-header" class="mb-4 pb-1" style="user-select: none;" contenteditable="false">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-[10px] font-semibold uppercase tracking-wider text-ink-500" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+                                Header Kop <span x-text="layout.kop_tipe === 'pa' ? 'Bidang PA' : 'BPL'"></span>
                             </span>
-                            <span class="px-2 py-0.5 rounded bg-gold-50 border border-gold-200 text-gold-700 text-[10px] font-bold" style="font-family: 'Plus Jakarta Sans', sans-serif;">Terkunci</span>
+                            <span class="px-1.5 py-0.5 rounded bg-canvas border border-line-200 text-ink-600 text-[10px] font-semibold" style="font-family: 'Plus Jakarta Sans', sans-serif;">Terkunci</span>
                         </div>
                         <template x-if="hfCfg.tampilkan_kop">
-                            <div class="flex items-center gap-3 pb-2 border-b-2 border-hmi-900">
-                                <template x-if="kopAktifData.logo_base64">
-                                    <img :src="kopAktifData.logo_base64" alt="Logo"
-                                         :style="'width:' + Math.min(80, Math.round((kopAktifData.logo_width || 58) * 0.85)) + 'px; height:' + Math.min(80, Math.round((kopAktifData.logo_height || 58) * 0.85)) + 'px; object-fit: contain; flex-shrink: 0;'">
-                                </template>
-                                <div class="flex-1 text-center" :style="'font-family:' + fontHeaderCss">
-                                    <div class="font-extrabold" :style="'font-size:' + Math.max(11, Number(hfCfg.header_font_size || 14) - 1) + 'px; color:' + (hfCfg.header_color || '#0B3B21')" x-text="kopAktifData.baris1"></div>
-                                    <div class="text-[11px] font-bold text-ink-950" x-text="kopAktifData.baris2"></div>
-                                    <div class="text-[10px] font-semibold text-ink-800" x-text="kopAktifData.baris3"></div>
+                            <div class="a4-kop" style="margin-bottom: 6px;">
+                                <div class="a4-kop-row">
+                                    <template x-if="kopAktifData.logo_base64">
+                                        <img :src="kopAktifData.logo_base64" alt="Logo"
+                                             :style="'width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                    </template>
+                                    <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                    <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                 </div>
-                                <div :style="'width:' + Math.min(80, Math.round((kopAktifData.logo_width || 58) * 0.85)) + 'px; flex-shrink: 0;'"></div>
+                                <div x-html="garisKopHtml"></div>
                             </div>
                         </template>
                         @if($isSk || $isMandat)
                             <template x-if="hfCfg.tampilkan_bismillah">
-                                <div class="text-center pt-2">
+                                <div class="text-center pt-1">
                                     <template x-if="hfCfg.bismillah_base64">
                                         <img :src="hfCfg.bismillah_base64" alt="Bismillah"
-                                             :style="'width:' + Math.min(300, Math.round((hfCfg.bismillah_width || 200) * 0.8)) + 'px; height:' + (hfCfg.bismillah_height > 0 ? Math.min(90, Math.round(hfCfg.bismillah_height * 0.8)) + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
+                                             :style="'width:' + Math.min(340, hfCfg.bismillah_width || 200) + 'px; height:' + (hfCfg.bismillah_height > 0 ? hfCfg.bismillah_height + 'px' : 'auto') + '; margin: 0 auto; object-fit: contain;'">
                                     </template>
                                     <template x-if="!hfCfg.bismillah_base64">
                                         <span class="text-xs italic font-bold">Bismillahirrahmanirrahim</span>
@@ -1308,17 +1319,15 @@
                         <div class="a4-page" :style="gayaHalamanKertas">
                             <template x-if="hfCfg.tampilkan_kop">
                                 <div class="a4-kop" :style="'font-family:' + fontHeaderCss">
-                                    <template x-if="kopAktifData.logo_base64">
-                                        <img :src="kopAktifData.logo_base64" alt="Logo"
-                                             :style="'width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
-                                    </template>
-                                    <div style="flex: 1;">
-                                        <div class="a4-kop-title" :style="'font-family:' + fontHeaderCss + '; font-size:' + (hfCfg.header_font_size || 14) + 'px; color:' + (hfCfg.header_color || '#0B3B21')" x-text="kopAktifData.baris1"></div>
-                                        <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="kopAktifData.baris2"></div>
-                                        <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="kopAktifData.baris3"></div>
-                                        <div class="a4-kop-addr" :style="'font-family:' + fontHeaderCss" x-text="(kopAktifData.alamat || '') + ' · ' + (kopAktifData.kontak || '')"></div>
+                                    <div class="a4-kop-row">
+                                        <template x-if="kopAktifData.logo_base64">
+                                            <img :src="kopAktifData.logo_base64" alt="Logo"
+                                                 :style="'width:' + (kopAktifData.logo_width || 58) + 'px; height:' + (kopAktifData.logo_height || 58) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                        </template>
+                                        <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                        <div :style="'width:' + Math.min(24, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                     </div>
-                                    <div :style="'width:' + (kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
+                                    <div x-html="garisKopHtml"></div>
                                 </div>
                             </template>
 
@@ -1344,17 +1353,15 @@
                             <div class="a4-page" :style="gayaHalamanKertas">
                                 <template x-if="hfCfg.tampilkan_kop">
                                     <div class="a4-kop" :style="'font-family:' + fontHeaderCss">
-                                        <template x-if="kopAktifData.logo_base64">
-                                            <img :src="kopAktifData.logo_base64" alt="Logo"
-                                                 :style="'width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; height:' + Math.min(72, Math.round((kopAktifData.logo_height || 58) * 0.9)) + 'px; object-fit: contain; flex-shrink: 0;'">
-                                        </template>
-                                        <div style="flex: 1;">
-                                            <div class="a4-kop-title" :style="'font-family:' + fontHeaderCss + '; font-size:' + (hfCfg.header_font_size || 14) + 'px; color:' + (hfCfg.header_color || '#0B3B21')" x-text="kopAktifData.baris1"></div>
-                                            <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="kopAktifData.baris2"></div>
-                                            <div class="a4-kop-sub" :style="'font-family:' + fontHeaderCss" x-text="kopAktifData.baris3"></div>
-                                            <div class="a4-kop-addr" :style="'font-family:' + fontHeaderCss" x-text="(kopAktifData.alamat || '') + ' · ' + (kopAktifData.kontak || '')"></div>
+                                        <div class="a4-kop-row">
+                                            <template x-if="kopAktifData.logo_base64">
+                                                <img :src="kopAktifData.logo_base64" alt="Logo"
+                                                     :style="'width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; height:' + Math.min(72, Math.round((kopAktifData.logo_height || 58) * 0.9)) + 'px; object-fit: contain; flex-shrink: 0;'">
+                                            </template>
+                                            <div class="flex-1 a4-kop-rich" :style="'font-family:' + fontHeaderCss" x-html="kopAktifHtml"></div>
+                                            <div :style="'width:' + Math.min(20, kopAktifData.logo_width || 58) + 'px; flex-shrink: 0;'"></div>
                                         </div>
-                                        <div :style="'width:' + Math.min(72, Math.round((kopAktifData.logo_width || 58) * 0.9)) + 'px; flex-shrink: 0;'"></div>
+                                        <div x-html="garisKopHtml"></div>
                                     </div>
                                 </template>
                                 <div class="a4-rich" x-html="previewLampiranHtml"></div>
@@ -1878,6 +1885,7 @@
 
                 // Format, daftar, tabel, & gambar
                 seleksiTersimpan: null,
+                blokAktifTerakhir: null,
                 nomorMulai: 1,
                 dalamTabel: false,
                 selAktif: null,
@@ -1963,6 +1971,36 @@
                         ? (this.hfCfg.kop_pa || {})
                         : (this.hfCfg.kop_bpl || {});
                 },
+                get kopAktifHtml() {
+                    const k = this.kopAktifData;
+                    if (k.kop_html && String(k.kop_html).trim() !== '') return k.kop_html;
+                    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    return `<p style="text-align:center;margin:0 0 2px;font-weight:bold;font-size:${this.hfCfg.header_font_size || 14}px;color:${this.hfCfg.header_color || '#0B3B21'};">${esc(k.baris1)}</p>`
+                        + `<p style="text-align:center;margin:0 0 2px;font-weight:bold;font-size:12px;">${esc(k.baris2)}</p>`
+                        + `<p style="text-align:center;margin:0 0 3px;font-weight:bold;font-size:11px;">${esc(k.baris3)}</p>`
+                        + `<p style="text-align:center;margin:0;font-size:9.5px;color:#526058;">${esc(k.alamat)} &middot; ${esc(k.kontak)}</p>`;
+                },
+                get garisKopHtml() {
+                    const k = this.kopAktifData;
+                    const gaya = k.garis_gaya || 'tebal_tipis';
+                    if (gaya === 'tanpa') return '';
+                    const atas = Math.max(1, Math.min(8, Number(k.garis_atas_px ?? 3)));
+                    const bawah = Math.max(0, Math.min(6, Number(k.garis_bawah_px ?? 1)));
+                    const jarak = Math.max(1, Math.min(8, Number(k.garis_jarak_px ?? 2)));
+                    const warna = /^#[0-9a-fA-F]{6}$/.test(String(k.garis_warna || '')) ? k.garis_warna : '#000000';
+                    const kiri = Math.max(0, Math.min(160, Number(k.garis_kiri_px ?? 0)));
+                    const lebar = Math.max(30, Math.min(100, Number(k.garis_lebar_pct ?? 100)));
+                    let isi = '';
+                    if (gaya === 'tebal_tipis') {
+                        isi = `<div style="border-top:${atas}px solid ${warna};height:0;"></div>`
+                            + (bawah > 0 ? `<div style="border-top:${bawah}px solid ${warna};margin-top:${jarak}px;height:0;"></div>` : '');
+                    } else if (gaya === 'ganda') {
+                        isi = `<div style="border-top:${Math.max(3, atas)}px double ${warna};height:0;"></div>`;
+                    } else {
+                        isi = `<div style="border-top:${atas}px solid ${warna};height:0;"></div>`;
+                    }
+                    return `<div style="margin-top:6px;margin-left:${kiri}px;width:${lebar}%;">${isi}</div>`;
+                },
                 get fontHeaderCss() {
                     switch (this.hfCfg.header_font_family) {
                         case 'serif': return "Georgia, 'Times New Roman', serif";
@@ -1975,6 +2013,12 @@
                 },
                 get gayaFontDokumen() {
                     return `font-family: ${this.fontStackCss}; font-size: ${Number(this.layout.font_size) + 1.2}px; line-height: ${this.layout.line_height};`;
+                },
+                get gayaKanvasSheet() {
+                    const m = this.rulerMetrics;
+                    const mt = Math.max(18, Math.min(90, Math.round(Number(this.layout.margin_top ?? 18) * 1.6)));
+                    const mb = Math.max(24, Math.min(90, Math.round(Number(this.layout.margin_bottom ?? 18) * 1.8)));
+                    return `${this.gayaFontDokumen} padding: ${mt}px ${m.rightMarginPx}px ${mb}px ${m.leftMarginPx}px;`;
                 },
                 get gayaHalamanKertas() {
                     let w = 720;
@@ -2086,6 +2130,22 @@
                     this.perbaruiOutlineDanStatistik();
                     this.catatRiwayatSekarang();
                     window.addEventListener('resize', () => this.updateKotakResize());
+                    document.addEventListener('selectionchange', () => {
+                        const sel = window.getSelection();
+                        if (!sel || sel.rangeCount === 0) return;
+                        const r = sel.getRangeAt(0);
+                        const inBody = this.$refs.editorBody && this.$refs.editorBody.contains(r.commonAncestorContainer);
+                        const inLamp = this.$refs.editorLampiran && this.$refs.editorLampiran.contains(r.commonAncestorContainer);
+                        if (!inBody && !inLamp) return;
+                        this.editorAktif = inLamp ? 'lampiran' : 'body';
+                        this.seleksiTersimpan = r.cloneRange();
+                        const root = inLamp ? this.$refs.editorLampiran : this.$refs.editorBody;
+                        const startEl = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+                        const blk = startEl ? startEl.closest('p, li, h1, h2, h3, h4, blockquote, td, th, div') : null;
+                        if (blk && blk !== root && root.contains(blk)) {
+                            this.blokAktifTerakhir = blk;
+                        }
+                    });
                 },
                 toggleDarkMode() {
                     this.darkMode = !this.darkMode;
@@ -2409,7 +2469,7 @@
                     this.para.right = this.pxKeUnitPara(rPx);
                     this.para.firstLine = this.pxKeUnitPara(fPx);
                 },
-                ambilBlokParagrafAktif() {
+                ambilBlokParagrafAktif(tampilkanPeringatan = false) {
                     const root = this.editorAktif === 'lampiran' && this.punyaLampiran ? this.$refs.editorLampiran : this.$refs.editorBody;
                     if (!root) return [];
                     const sel = window.getSelection();
@@ -2421,26 +2481,43 @@
                         if (el && el !== root && root.contains(el) && !hasil.includes(el)) hasil.push(el);
                     };
                     if (range) {
-                        const kandidat = root.querySelectorAll('p, li, h1, h2, h3, h4, blockquote');
-                        kandidat.forEach((el) => {
-                            try {
-                                if (range.intersectsNode(el)) tambahUnik(el);
-                            } catch (_) {}
-                        });
-                        if (hasil.length === 0) {
+                        if (range.collapsed) {
                             const n = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
-                            const blk = n ? n.closest('p, li, h1, h2, h3, h4, blockquote, div') : null;
-                            if (blk && blk !== root) tambahUnik(blk);
+                            const blk = n ? n.closest('p, li, h1, h2, h3, h4, blockquote, td, th, div') : null;
+                            if (blk && blk !== root && root.contains(blk)) tambahUnik(blk);
+                        } else {
+                            const kandidat = root.querySelectorAll('p, li, h1, h2, h3, h4, blockquote');
+                            kandidat.forEach((el) => {
+                                try {
+                                    if (range.intersectsNode(el)) tambahUnik(el);
+                                } catch (_) {}
+                            });
+                            if (hasil.length === 0) {
+                                const kandidatSel = root.querySelectorAll('td, th, div');
+                                kandidatSel.forEach((el) => {
+                                    if (el === root || el.querySelector('p, li, h1, h2, h3, h4, table')) return;
+                                    try {
+                                        if (range.intersectsNode(el)) tambahUnik(el);
+                                    } catch (_) {}
+                                });
+                            }
+                            if (hasil.length === 0) {
+                                const n = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+                                const blk = n ? n.closest('p, li, h1, h2, h3, h4, blockquote, td, th, div') : null;
+                                if (blk && blk !== root && root.contains(blk)) tambahUnik(blk);
+                            }
                         }
                     }
-                    if (hasil.length === 0) {
-                        const firstP = root.querySelector('p, li, h1, h2, h3');
-                        if (firstP) tambahUnik(firstP);
+                    if (hasil.length === 0 && this.blokAktifTerakhir && root.contains(this.blokAktifTerakhir) && this.blokAktifTerakhir !== root) {
+                        tambahUnik(this.blokAktifTerakhir);
+                    }
+                    if (hasil.length === 0 && tampilkanPeringatan) {
+                        this.pesanInfo = 'Klik terlebih dahulu paragraf atau teks di kanvas yang ingin digeser indentasinya.';
                     }
                     return hasil;
                 },
                 muatPropertiParagraf() {
-                    const blocks = this.ambilBlokParagrafAktif();
+                    const blocks = this.ambilBlokParagrafAktif(false);
                     if (blocks.length === 0) return;
                     const el = blocks[0];
                     const cs = window.getComputedStyle(el);
@@ -2449,8 +2526,9 @@
                         if (raw.endsWith('pt')) return Number((parseFloat(raw) || 0).toFixed(1));
                         return Number(((parseFloat(compPx) || 0) * 0.75).toFixed(1));
                     };
-                    const ml = parseFloat(cs.marginLeft) || 0;
-                    const mr = parseFloat(cs.marginRight) || 0;
+                    const adalahSel = el.tagName === 'TD' || el.tagName === 'TH';
+                    const ml = parseFloat(adalahSel ? (el.style.paddingLeft || '0') : cs.marginLeft) || 0;
+                    const mr = parseFloat(adalahSel ? (el.style.paddingRight || '0') : cs.marginRight) || 0;
                     const ti = parseFloat(cs.textIndent) || 0;
                     const lhRaw = parseFloat(el.style.lineHeight);
                     this.para.left = this.pxKeUnitPara(Math.max(0, ml));
@@ -2469,10 +2547,20 @@
                     this.para.lineHeight = Number(lh);
                     this.terapkanPropertiParagraf(true);
                 },
+                ubahIndentCepat(deltaInch) {
+                    if (!this.bolehEditKanvas) return;
+                    const blocks = this.ambilBlokParagrafAktif(true);
+                    if (blocks.length === 0) return;
+                    this.muatPropertiParagraf();
+                    const stepUnit = this.para.unit === 'in' ? deltaInch : Number((deltaInch * 2.54).toFixed(2));
+                    this.para.left = Math.max(0, Number((Number(this.para.left || 0) + stepUnit).toFixed(2)));
+                    this.terapkanPropertiParagraf(true);
+                },
                 terapkanPropertiParagraf(catat = true) {
                     if (!this.bolehEditKanvas) return;
+                    const blocks = this.ambilBlokParagrafAktif(true);
+                    if (blocks.length === 0) return;
                     if (catat) this.catatRiwayatSekarang();
-                    const blocks = this.ambilBlokParagrafAktif();
                     const lPx = Math.max(0, this.unitParaKePx(this.para.left));
                     const rPx = Math.max(0, this.unitParaKePx(this.para.right));
                     const fPx = this.unitParaKePx(this.para.firstLine);
@@ -2480,11 +2568,17 @@
                     const afterPt = Math.max(0, Math.min(72, Number(this.para.after) || 0));
                     const lh = Math.max(0.8, Math.min(3.5, Number(this.para.lineHeight) || 1.5));
                     blocks.forEach((el) => {
-                        el.style.marginLeft = lPx > 0 ? (lPx + 'px') : '0px';
-                        el.style.marginRight = rPx > 0 ? (rPx + 'px') : '0px';
+                        const adalahSel = el.tagName === 'TD' || el.tagName === 'TH';
+                        if (adalahSel) {
+                            el.style.paddingLeft = (lPx + 6) + 'px';
+                            el.style.paddingRight = (rPx + 6) + 'px';
+                        } else {
+                            el.style.marginLeft = lPx > 0 ? (lPx + 'px') : '0px';
+                            el.style.marginRight = rPx > 0 ? (rPx + 'px') : '0px';
+                            el.style.marginTop = beforePt + 'pt';
+                            el.style.marginBottom = afterPt + 'pt';
+                        }
                         el.style.textIndent = fPx !== 0 ? (fPx + 'px') : '0px';
-                        el.style.marginTop = beforePt + 'pt';
-                        el.style.marginBottom = afterPt + 'pt';
                         el.style.lineHeight = String(lh);
                     });
                     this.syncDariEditor(catat);
@@ -2500,6 +2594,8 @@
                 },
                 mulaiSeretRuler(ev, tipe) {
                     if (!this.bolehEditKanvas || !this.$refs.rulerBar) return;
+                    const targetBlocks = this.ambilBlokParagrafAktif(true);
+                    if (targetBlocks.length === 0) return;
                     this.catatRiwayatSekarang();
                     const rect = this.$refs.rulerBar.getBoundingClientRect();
                     const scale = 720 / Math.max(1, rect.width);
@@ -2528,6 +2624,20 @@
                     };
                     window.addEventListener('mousemove', onMove);
                     window.addEventListener('mouseup', onUp);
+                },
+                terapkanLayoutGlobal(jenisProp) {
+                    this.catatRiwayatSekarang();
+                    const editors = [this.$refs.editorBody, this.punyaLampiran ? this.$refs.editorLampiran : null].filter(Boolean);
+                    editors.forEach((ed) => {
+                        if (jenisProp === 'font') {
+                            // Hapus override font-family inline lama agar Font Utama Dokumen langsung terasa ke seluruh naskah
+                            ed.querySelectorAll('font[face]').forEach((f) => f.removeAttribute('face'));
+                            ed.querySelectorAll('[style*="font-family"]').forEach((el) => { el.style.fontFamily = ''; });
+                        } else if (jenisProp === 'line_height') {
+                            ed.querySelectorAll('[style*="line-height"]').forEach((el) => { el.style.lineHeight = ''; });
+                        }
+                    });
+                    this.syncDariEditor(true);
                 },
 
                 // ---- Pewarisan Gaya Penomoran (Numbering Library ::marker) ----
@@ -2589,7 +2699,13 @@
                     if (!fontName || !this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
-                    document.execCommand('fontName', false, fontName);
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        const blocks = this.ambilBlokParagrafAktif(true);
+                        blocks.forEach((b) => { b.style.fontFamily = fontName; });
+                    } else {
+                        document.execCommand('fontName', false, fontName);
+                    }
                     this.terapkanGayaKeListTerpilih('fontFamily', fontName);
                     this.syncDariEditor(true);
                 },
@@ -2597,9 +2713,15 @@
                     if (!pt || !this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
-                    const sel = window.getSelection();
-                    if (!sel || sel.isCollapsed) return;
                     const px = Math.round(Number(pt) * 1.33);
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        const blocks = this.ambilBlokParagrafAktif(true);
+                        blocks.forEach((b) => { b.style.fontSize = px + 'px'; });
+                        this.terapkanGayaKeListTerpilih('fontSize', px + 'px');
+                        this.syncDariEditor(true);
+                        return;
+                    }
                     const root = this.editorAktif === 'lampiran' && this.punyaLampiran ? this.$refs.editorLampiran : this.$refs.editorBody;
                     document.execCommand('fontSize', false, '7');
                     if (root) {
@@ -2617,7 +2739,13 @@
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
                     this.pulihkanSeleksi();
-                    document.execCommand('foreColor', false, warna);
+                    const sel = window.getSelection();
+                    if (!sel || sel.isCollapsed) {
+                        const blocks = this.ambilBlokParagrafAktif(true);
+                        blocks.forEach((b) => { b.style.color = warna; });
+                    } else {
+                        document.execCommand('foreColor', false, warna);
+                    }
                     this.terapkanGayaKeListTerpilih('color', warna);
                     this.tutupMenu();
                     this.syncDariEditor(true);
@@ -2916,9 +3044,25 @@
                 resetParagraf() {
                     if (!this.bolehEditKanvas) return;
                     this.catatRiwayatSekarang();
-                    document.execCommand('formatBlock', false, '<p>');
+                    this.pulihkanSeleksi();
+                    const blocks = this.ambilBlokParagrafAktif(false);
+                    blocks.forEach((el) => {
+                        el.style.marginLeft = '';
+                        el.style.marginRight = '';
+                        el.style.textIndent = '';
+                        el.style.marginTop = '';
+                        el.style.marginBottom = '';
+                        el.style.lineHeight = '';
+                        el.style.fontFamily = '';
+                        el.style.fontSize = '';
+                    });
                     document.execCommand('removeFormat', false, null);
-                    document.execCommand('justifyFull', false, null);
+                    this.para.left = 0;
+                    this.para.right = 0;
+                    this.para.firstLine = 0;
+                    this.para.before = 0;
+                    this.para.after = 4;
+                    this.para.lineHeight = Number(this.layout.line_height || 1.5);
                     this.syncDariEditor(true);
                 },
                 bersihkanFormat() {

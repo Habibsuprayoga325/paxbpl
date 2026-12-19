@@ -3,69 +3,46 @@
 @section('judul', 'Workspace Dokumen Resmi')
 
 @section('konten')
-    {{-- Banner Header Workspace Institusional (Hijau HMI Solid) --}}
-    <div class="rounded-lg bg-hmi-900 text-white p-6 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    {{-- Header Halaman Institusional Bersih (Anti-AI-Slop) --}}
+    <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: rgba(255,255,255,0.75);">Super Admin &middot; Studio Dokumen Resmi</div>
-            <h1 class="text-2xl font-bold tracking-tight mt-1">Workspace Dokumen</h1>
-            <p class="text-xs sm:text-sm mt-1" style="color: rgba(255,255,255,0.85);">
-                Pusat seluruh tata tulis dokumen resmi: Kop Surat Bidang PA &amp; BPL, Header Terkunci &amp; Preset Footer, serta Studio Editor kertas Legal ala Microsoft Word untuk SK MoT, SK Screener, Surat Mandat, dan Berita Acara.
+            <h1 class="text-xl font-bold text-ink-950 tracking-tight">Workspace Dokumen</h1>
+            <p class="text-sm text-ink-600 mt-0.5">
+                Pengaturan Kop Surat (PA &amp; BPL), Header Terkunci &amp; Preset Footer, serta editor dokumen resmi kertas Legal (SK MoT, SK Screener, Surat Mandat, &amp; Berita Acara).
             </p>
         </div>
         <div class="flex flex-wrap gap-2 shrink-0">
-            <a href="{{ route('workspace.index', ['tampilan' => 'kop_surat']) }}"
-               class="px-4 py-2 rounded-md text-xs font-semibold {{ $tampilan === 'kop_surat' ? 'bg-white text-hmi-900' : 'bg-hmi-800 hover:bg-hmi-700 text-white' }}"
-               style="border: 1px solid rgba(255,255,255,0.28);">
-                Kop Surat (PA &amp; BPL)
-            </a>
             <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
-               class="px-4 py-2 rounded-md text-xs font-semibold {{ $tampilan === 'header_footer' ? 'bg-white text-hmi-900' : 'bg-hmi-800 hover:bg-hmi-700 text-white' }}"
-               style="border: 1px solid rgba(255,255,255,0.28);">
-                Header Kunci &amp; Preset Footer
+               class="px-3.5 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold">
+                Buka Studio Header &amp; Footer
             </a>
         </div>
     </div>
 
-    {{-- Bar Navigasi Mode (Cover | Indeks | Kop Surat PA & BPL | Header & Footer) --}}
-    <div class="bg-white border border-line-200 rounded-lg px-5 py-3.5 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-            <div class="font-bold text-sm text-ink-950">
-                @if($tampilan === 'cover')
-                    Dokumen Resmi Organisasi
-                @elseif($tampilan === 'indeks')
-                    Indeks Dokumen Nyata Sistem
-                @elseif($tampilan === 'kop_surat')
-                    Kop Surat Resmi &mdash; Bidang PA &amp; BPL
-                @else
-                    Pengaturan Header &amp; Footer Terkunci
-                @endif
-            </div>
-            <div class="text-xs text-ink-500">
-                @if($tampilan === 'cover')
-                    4 jenis dokumen utama (Header terkunci; seluruh alat Word tersinkron ke Super Admin, Admin PA, &amp; Admin BPL)
-                @elseif($tampilan === 'indeks')
-                    {{ $indeksDokumen->count() }} dokumen terbaru siap ditinjau, dirapikan, dan diekspor ke PDF/CSV
-                @elseif($tampilan === 'kop_surat')
-                    Atur Kop Surat terpisah untuk dokumen <strong>Bidang Pembinaan Anggota (PA)</strong> dan <strong>Badan Pengelola Latihan (BPL)</strong>
-                @else
-                    Tersinkron otomatis dengan Tab Kop Surat (PA &amp; BPL)
-                @endif
-            </div>
-        </div>
-
-        <div class="flex flex-wrap gap-1.5">
+    {{-- Tab Navigasi Datar --}}
+    <div class="border-b border-line-200 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-1 -mb-px">
             @foreach([
-                'cover' => 'Cover (4 Jenis)',
+                'cover' => 'Format Baku (4 Jenis)',
                 'indeks' => 'Indeks Dokumen ('.$indeksDokumen->count().')',
                 'kop_surat' => 'Kop Surat (PA & BPL)',
                 'header_footer' => 'Header Kunci & Preset Footer',
             ] as $kodeT => $lblT)
                 <a href="{{ route('workspace.index', ['tampilan' => $kodeT]) }}"
-                   class="px-3.5 py-1.5 rounded-md text-xs font-semibold {{ $tampilan === $kodeT ? 'bg-hmi-700 text-white' : 'bg-canvas border border-line-200 text-ink-800 hover:bg-hmi-50' }}">
+                   class="px-3.5 py-2.5 text-xs font-semibold border-b-2 {{ $tampilan === $kodeT ? 'border-hmi-700 text-hmi-800' : 'border-transparent text-ink-600 hover:text-ink-950 hover:border-line-300' }}">
                     {{ $lblT }}
                 </a>
             @endforeach
         </div>
+        <span class="text-xs text-ink-500 pb-2 hidden md:inline">
+            @if($tampilan === 'cover')
+                Header terkunci · editor penuh aktif untuk Super Admin, Admin PA, &amp; Admin BPL
+            @elseif($tampilan === 'indeks')
+                {{ $indeksDokumen->count() }} dokumen nyata siap ditinjau &amp; diekspor PDF/CSV
+            @elseif($tampilan === 'kop_surat')
+                Konfigurasi terpisah Bidang PA dan BPL
+            @endif
+        </span>
     </div>
 
     {{-- ================= MODE 1: COVER (4 KARTU MINIATUR KERTAS) ================= --}}
@@ -192,19 +169,44 @@
                         {{-- Live Preview Miniatur Kop Surat --}}
                         <div class="rounded-md border border-line-200 bg-white p-4">
                             <div class="text-[10px] font-bold uppercase tracking-wider text-ink-500 mb-2">Pratinjau Kop {{ strtoupper($bk['kode']) }}</div>
-                            <div class="flex items-center gap-3 pb-2.5" style="border-bottom: 3px double #0B3B21;">
+                            <div class="flex items-center gap-3 pb-2">
                                 @if(! empty($k['logo_base64']))
                                     <img src="{{ $k['logo_base64'] }}" alt="Logo {{ strtoupper($bk['kode']) }}"
                                          style="width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; height: {{ min(72, (int) ($k['logo_height'] ?? 58)) }}px; object-fit: contain; flex-shrink: 0;">
                                 @endif
                                 <div class="flex-1 text-center min-w-0">
-                                    <div class="text-xs font-extrabold text-hmi-900 leading-tight">{{ $k['baris1'] ?? '-' }}</div>
-                                    <div class="text-[11px] font-bold text-ink-950 leading-tight mt-0.5">{{ $k['baris2'] ?? '-' }}</div>
-                                    <div class="text-[10.5px] font-bold text-ink-800 leading-tight mt-0.5">{{ $k['baris3'] ?? '-' }}</div>
-                                    <div class="text-[9.5px] text-ink-500 mt-1">{{ $k['alamat'] ?? '-' }} &middot; {{ $k['kontak'] ?? '-' }}</div>
+                                    @if(! empty($k['kop_html']))
+                                        <div class="text-xs leading-snug">{!! $k['kop_html'] !!}</div>
+                                    @else
+                                        <div class="text-xs font-extrabold text-hmi-900 leading-tight">{{ $k['baris1'] ?? '-' }}</div>
+                                        <div class="text-[11px] font-bold text-ink-950 leading-tight mt-0.5">{{ $k['baris2'] ?? '-' }}</div>
+                                        <div class="text-[10.5px] font-bold text-ink-800 leading-tight mt-0.5">{{ $k['baris3'] ?? '-' }}</div>
+                                        <div class="text-[9.5px] text-ink-500 mt-1">{{ $k['alamat'] ?? '-' }} &middot; {{ $k['kontak'] ?? '-' }}</div>
+                                    @endif
                                 </div>
-                                <div style="width: {{ min(72, (int) ($k['logo_width'] ?? 58)) }}px; flex-shrink: 0;"></div>
+                                <div style="width: {{ min(20, (int) ($k['logo_width'] ?? 58)) }}px; flex-shrink: 0;"></div>
                             </div>
+                            @php
+                                $gGaya = $k['garis_gaya'] ?? 'tebal_tipis';
+                                $gWarna = $k['garis_warna'] ?? '#000000';
+                                $gAtas = (int) ($k['garis_atas_px'] ?? 3);
+                                $gBawah = (int) ($k['garis_bawah_px'] ?? 1);
+                                $gJarak = (int) ($k['garis_jarak_px'] ?? 2);
+                                $gKiri = (int) ($k['garis_kiri_px'] ?? 0);
+                                $gLebar = (int) ($k['garis_lebar_pct'] ?? 100);
+                            @endphp
+                            @if($gGaya !== 'tanpa')
+                                <div style="margin-top: 4px; margin-left: {{ $gKiri }}px; width: {{ $gLebar }}%;">
+                                    @if($gGaya === 'tebal_tipis')
+                                        <div style="border-top: {{ $gAtas }}px solid {{ $gWarna }}; height: 0;"></div>
+                                        @if($gBawah > 0)<div style="border-top: {{ $gBawah }}px solid {{ $gWarna }}; margin-top: {{ $gJarak }}px; height: 0;"></div>@endif
+                                    @elseif($gGaya === 'ganda')
+                                        <div style="border-top: {{ max(3, $gAtas) }}px double {{ $gWarna }}; height: 0;"></div>
+                                    @else
+                                        <div style="border-top: {{ $gAtas }}px solid {{ $gWarna }}; height: 0;"></div>
+                                    @endif
+                                </div>
+                            @endif
                         </div>
 
                         {{-- Form Edit Kop Surat --}}
