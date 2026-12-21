@@ -47,7 +47,7 @@
                 <h2 class="rt-card-title">Kop Surat — {{ $labelUnit }}</h2>
                 <span class="text-xs text-ink-500">Berlaku otomatis untuk seluruh surat &amp; dokumen unit {{ $labelUnit }}</span>
             </div>
-            <a href="{{ route('workspace.index', ['tampilan' => 'header_footer', 'kop' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
+            <a href="{{ route('workspace.admin', ['tab' => 'header_footer', 'kop' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
                 Buka Studio Header &amp; Garis Bebas &rarr;
             </a>
         </div>
@@ -61,7 +61,9 @@
                         <div class="flex items-center gap-2">
                             <input type="text" x-model="b.teks" class="rt-input font-semibold" placeholder="Nama instansi / lembaga">
                             <button type="button" @click="naikBaris(idx)" class="rt-btn rt-btn-sm" title="Naikkan">&uarr;</button>
-                            <button type="button" @click="hapusBaris(idx)" class="rt-btn rt-btn-sm rt-btn-danger" title="Hapus baris">&times;</button>
+                            <button type="button" @click="hapusBaris(idx)" class="rt-icon-x" title="Hapus baris" aria-label="Hapus baris">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                            </button>
                         </div>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <select x-model="b.font" class="rt-select" style="width: auto; padding: 4px 8px;">

@@ -103,16 +103,17 @@
         {{-- Pola Khusus per Jenis Surat --}}
         <fieldset class="rt-fieldset">
             <legend>Pola khusus per jenis surat (kosongkan = ikut pola umum)</legend>
-            <div class="space-y-2">
+            <div class="space-y-2.5">
                 @foreach($daftarJenis as $dj)
                     @php $pkVal = (string) ($penomoran['pola_khusus'][$dj['id']] ?? ''); @endphp
-                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <div x-data="{ pk: @js($pkVal) }" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
                         <div class="sm:col-span-5 text-xs font-semibold text-ink-800 truncate">
                             {{ $dj['nama'] }} <span class="rt-code-chip">{{ $dj['kode'] }}</span>
                         </div>
-                        <div class="sm:col-span-7">
-                            <input type="text" name="pola_khusus[{{ $dj['id'] }}]" value="{{ $pkVal }}"
+                        <div class="sm:col-span-7 space-y-0.5">
+                            <input type="text" name="pola_khusus[{{ $dj['id'] }}]" x-model="pk"
                                    placeholder="Ikut pola umum" class="rt-input font-mono text-xs" style="padding: 6px 9px;">
+                            <div class="text-[10.5px] font-mono text-ink-500 truncate" x-text="'Contoh: ' + renderContoh(pk || pola, '{{ $dj['kode'] }}', false)"></div>
                         </div>
                     </div>
                 @endforeach

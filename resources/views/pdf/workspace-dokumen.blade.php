@@ -179,20 +179,75 @@
             vertical-align: top;
         }
         .ws-rich table.ws-table th, .ws-rich table.ws-table td,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta) th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta) td {
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th,
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) td {
             border: 1px solid #9AA8A0;
             padding: 5px 7px;
             text-align: left;
             vertical-align: top;
         }
         .ws-rich table.ws-table th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta) th {
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th {
             background: #EAEFF6;
             color: #24344B;
             font-family: 'Tahoma', DejaVu Sans, sans-serif;
             font-weight: bold;
         }
+
+        /* Sinkronisasi 1:1 Kelas Tata Letak Ruang Tulis pada DomPDF (Legal 21,59 x 35,56 cm / A4 / F4) */
+        .ws-rich .l-meta, .ws-rich .f-detail, .ws-rich .f-items, .ws-rich .l-close, .ws-rich .l-penetapan, .ws-rich .l-lamp-head {
+            border-collapse: collapse; margin-top: 0;
+        }
+        .ws-rich .l-meta td, .ws-rich .f-detail td, .ws-rich .f-items td,
+        .ws-rich .l-close td, .ws-rich .l-penetapan td, .ws-rich .l-lamp-head td {
+            border: 0 !important; background: transparent !important; padding: 1pt 3pt 1pt 0 !important; vertical-align: top;
+        }
+        .ws-rich .l-meta { width: 100%; margin-bottom: 10pt; }
+        .ws-rich .l-mk { width: 2.2cm; }
+        .ws-rich .l-mc { width: 10pt; }
+        .ws-rich .l-md { text-align: right; white-space: nowrap; }
+        .ws-rich .l-to { margin: 0 0 10pt; }
+        .ws-rich .l-to-place { padding-left: 1cm; }
+        .ws-rich .l-salam p { font-weight: bold; font-style: italic; margin: 0; }
+        .ws-rich .l-salam-buka { margin-bottom: 6pt; }
+        .ws-rich .l-salam-tutup { margin-top: 6pt; }
+        .ws-rich .l-title { margin-top: 6pt; }
+        .ws-rich .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: {{ $fontSize + 2 }}pt; margin: 0; }
+        .ws-rich .l-title-sk p { text-decoration: none; }
+        .ws-rich .l-no { text-align: center; margin: 4pt 0 12pt; }
+        .ws-rich .l-tentang-k, .ws-rich .l-tentang p { text-align: center; font-weight: bold; margin: 0; }
+        .ws-rich .l-sep { border-top: 1.5pt solid #000; height: 0; margin: 6pt 0 10pt; }
+        .ws-rich .f-p { text-align: justify; margin: 0 0 6pt; }
+        .ws-rich .f-center { text-align: center !important; text-indent: 0 !important; }
+        .ws-rich .f-left { text-align: left !important; }
+        .ws-rich .f-right { text-align: right !important; text-indent: 0 !important; }
+        .ws-rich .f-justify { text-align: justify !important; }
+        .ws-rich .f-h2 { font-weight: bold; margin: 8pt 0 5pt; }
+        .ws-rich .f-detail { margin: 0 0 6pt 1cm; }
+        .ws-rich .l-body-salam .f-detail, .ws-rich .l-body-rata .f-detail, .ws-rich .f-detail.f-kons { margin-left: 0; }
+        .ws-rich .f-detail.f-kons, .ws-rich .f-kons .f-items { width: 100%; }
+        .ws-rich .f-dk { white-space: nowrap; }
+        .ws-rich .f-dc { width: 8pt; }
+        .ws-rich .f-dv { width: 100%; text-align: justify; }
+        .ws-rich .f-im { width: 16pt; white-space: nowrap; }
+        .ws-rich .f-it { text-align: justify; }
+        .ws-rich .f-table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }
+        .ws-rich .f-table th, .ws-rich .f-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; }
+        .ws-rich .f-table th { text-align: center; font-weight: bold; background: #F4F6F9; color: #141A17; }
+        .ws-rich .l-close { width: 100%; margin-top: 14pt; page-break-inside: avoid; }
+        .ws-rich .l-close-center .l-cr { text-align: center; }
+        .ws-rich .l-penetapan { width: 100%; margin-bottom: 6pt; }
+        .ws-rich .l-pk, .ws-rich .l-pc { width: 1%; white-space: nowrap; }
+        .ws-rich .l-py { text-align: right; white-space: nowrap; }
+        .ws-rich .l-pu { border-bottom: 1px solid #000 !important; }
+        .ws-rich .l-auth { font-weight: bold; margin: 0; }
+        .ws-rich .l-auth-wrap { margin-bottom: 3pt; }
+        .ws-rich .l-sign-gap { height: 2.2cm; position: relative; }
+        .ws-rich .l-mark { position: absolute; height: auto; }
+        .ws-rich .l-cc { margin-top: 14pt; }
+        .ws-rich .l-lamp-head { width: 100%; margin-bottom: 12pt; }
+        .ws-rich .l-lk, .ws-rich .l-lc { white-space: nowrap; }
+        .ws-rich .l-lv { width: 100%; text-align: justify; }
 
         .page-break, .ws-rich hr.ws-page-break { page-break-before: always; border: 0; height: 0; margin: 0; }
     </style>

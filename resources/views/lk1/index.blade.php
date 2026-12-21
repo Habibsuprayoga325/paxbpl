@@ -166,6 +166,16 @@
                         <div class="bg-white border border-line-200 rounded-lg p-6">
                             <h2 class="text-base font-bold text-ink-950">Data Pendukung Rakor II (Fiksasi Peserta + 4 Dokumen)</h2>
                             <p class="text-xs text-ink-600 mt-1">Pendaftaran peserta LK I publik telah otomatis dibuka. Verifikasi pendaftar di menu <a href="{{ route('pendaftar-lk1.index') }}" class="text-hmi-700 font-semibold underline">Pendaftar LK I</a>.</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <a href="{{ route('workspace.index', ['baru' => 1, 'baru_jenis' => 'pemberitahuan', 'data_tipe' => 'pengajuan_lk1', 'data_id' => $aktif->id]) }}"
+                                   class="px-3 py-1.5 rounded-md bg-hmi-50 border border-hmi-200 text-hmi-800 text-xs font-semibold hover:bg-hmi-100">
+                                    Buat Surat Pemberitahuan LK I di Workspace &rarr;
+                                </a>
+                                <a href="{{ route('workspace.index', ['baru' => 1, 'baru_jenis' => 'permohonan', 'data_tipe' => 'pengajuan_lk1', 'data_id' => $aktif->id]) }}"
+                                   class="px-3 py-1.5 rounded-md bg-hmi-50 border border-hmi-200 text-hmi-800 text-xs font-semibold hover:bg-hmi-100">
+                                    Buat Surat Permohonan MoT / Screener di Workspace &rarr;
+                                </a>
+                            </div>
                             <form method="POST" action="{{ route('lk1.pendukung-rakor2', $aktif) }}" enctype="multipart/form-data" class="mt-4 space-y-3.5">
                                 @csrf
                                 <div><label class="block text-xs font-semibold mb-1">Fiksasi Total Kepesertaan LK I *</label><input name="fiksasi_peserta" type="number" min="1" required value="{{ old('fiksasi_peserta', $aktif->data['fiksasi_peserta'] ?? '') }}" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono"></div>

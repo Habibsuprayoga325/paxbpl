@@ -67,6 +67,19 @@
             <h2 class="rt-card-title" x-text="form.id ? 'Ubah penanda tangan' : 'Tambah penanda tangan baru'"></h2>
         </div>
 
+        @if(! empty($kandidatPejabat))
+            <div class="rt-field">
+                <label>Tarik cepat dari Data Pengurus / Struktur</label>
+                <select class="rt-select"
+                        @change="if ($event.target.value !== '') { const k = JSON.parse($event.target.value); form.nama = k.nama; form.jabatan = k.jabatan; $event.target.value = ''; }">
+                    <option value="">-- Pilih pengurus terdaftar untuk mengisi otomatis --</option>
+                    @foreach($kandidatPejabat as $kp)
+                        <option value="{{ json_encode($kp) }}">{{ $kp['nama'] }} — {{ $kp['jabatan'] }} ({{ $kp['sumber'] }})</option>
+                    @endforeach
+                </select>
+            </div>
+        @endif
+
         <div class="rt-field">
             <label for="ptNama">Nama Lengkap</label>
             <input id="ptNama" type="text" name="nama" required x-model="form.nama" class="rt-input" placeholder="Contoh: Faris Muammar">
@@ -95,7 +108,7 @@
             <div>
                 <template x-if="form.id">
                     <button type="button"
-                            @click="if(confirm('Hapus pejabat ' + form.nama + '?')) { const f = document.getElementById('formHapusPejabat'); f.action = '/workspace/penanda-tangan/' + form.id; f.submit(); }"
+                            @click="window.tampilKonfirmasi({ judul: 'Hapus Penanda Tangan', pesan: 'Hapus pejabat ' + form.nama + ' dari daftar penanda tangan?', tombol: 'Ya, Hapus', jenis: 'bahaya', aksi: () => { const f = document.getElementById('formHapusPejabat'); f.action = '/workspace/penanda-tangan/' + form.id; f.submit(); } })"
                             class="rt-btn rt-btn-sm rt-btn-danger">
                         Hapus
                     </button>

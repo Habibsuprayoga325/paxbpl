@@ -309,8 +309,8 @@
         <header class="ws-header">
             <div class="ws-menubar">
                 <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                    <a href="{{ route('workspace.index') }}" class="ws-menu-btn" style="background: #456086; border-color: #56739C;">
-                        &larr; Workspace
+                    <a href="{{ route('workspace.admin', ['tab' => 'kop_surat', 'unit' => $kopAktif ?? 'bpl']) }}" class="ws-menu-btn" style="background: #456086; border-color: #56739C;">
+                        &larr; Admin Surat
                     </a>
 
                     <button type="button" class="ws-menu-btn" :disabled="!bisaUndo" title="Undo (Ctrl+Z)" @mousedown.prevent @click="undoAksi()">&#8630; Undo</button>
@@ -324,23 +324,27 @@
                                 <span>Simpan &amp; Kunci Header</span><span class="font-mono text-ink-500">Ctrl+S</span>
                             </button>
                             <div class="border-t border-line-200 my-1"></div>
-                            <a href="{{ route('workspace.index', ['tampilan' => 'kop_surat']) }}" class="block px-3.5 py-2 hover:bg-canvas text-hmi-800 font-semibold">Buka Tab Kop Surat (PA &amp; BPL) &rarr;</a>
-                            <div class="border-t border-line-200 my-1"></div>
-                            <a href="{{ route('workspace.editor', ['jenis' => 'sk_mot']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor SK MoT &rarr;</a>
-                            <a href="{{ route('workspace.editor', ['jenis' => 'sk_screener']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor SK Screener &rarr;</a>
-                            <a href="{{ route('workspace.editor', ['jenis' => 'surat_mandat']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor Surat Mandat &rarr;</a>
-                            <a href="{{ route('workspace.editor', ['jenis' => 'berita_acara']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor Berita Acara &rarr;</a>
+                            <a href="{{ route('workspace.admin', ['tab' => 'kop_surat', 'unit' => $kopAktif ?? 'bpl']) }}" class="block px-3.5 py-2 hover:bg-canvas text-hmi-800 font-semibold">Buka Tab Kop Surat &rarr;</a>
+                            @if($bolehAdminWs)
+                                <div class="border-t border-line-200 my-1"></div>
+                                <a href="{{ route('workspace.editor', ['jenis' => 'sk_mot']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor SK MoT &rarr;</a>
+                                <a href="{{ route('workspace.editor', ['jenis' => 'sk_screener']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor SK Screener &rarr;</a>
+                                <a href="{{ route('workspace.editor', ['jenis' => 'surat_mandat']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor Surat Mandat &rarr;</a>
+                                <a href="{{ route('workspace.editor', ['jenis' => 'berita_acara']) }}" class="block px-3.5 py-2 hover:bg-canvas text-ink-800">Buka Editor Berita Acara &rarr;</a>
+                            @endif
                         </div>
                     </div>
 
-                    {{-- Switcher Kop Surat 3 Unit (BPL / PA / Komisariat) --}}
+                    {{-- Switcher Kop Surat 3 Unit (Super Admin/PA/BPL: 3 Unit; Komisariat: khusus Kop Komisariat) --}}
                     <div class="flex items-center rounded p-0.5 ml-1" style="background: #456086; border: 1px solid #56739C;">
-                        <button type="button" @click.stop="gantiKopAktif('bpl')"
-                                :style="form.kop_aktif === 'bpl' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
-                                class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop BPL</button>
-                        <button type="button" @click.stop="gantiKopAktif('pa')"
-                                :style="form.kop_aktif === 'pa' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
-                                class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Bidang PA</button>
+                        @if($bolehAdminWs)
+                            <button type="button" @click.stop="gantiKopAktif('bpl')"
+                                    :style="form.kop_aktif === 'bpl' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
+                                    class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop BPL</button>
+                            <button type="button" @click.stop="gantiKopAktif('pa')"
+                                    :style="form.kop_aktif === 'pa' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
+                                    class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Bidang PA</button>
+                        @endif
                         <button type="button" @click.stop="gantiKopAktif('komisariat')"
                                 :style="form.kop_aktif === 'komisariat' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
                                 class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Komisariat</button>

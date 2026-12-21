@@ -120,10 +120,16 @@
                                 <button type="submit" class="rt-btn rt-btn-sm" style="padding: 3px 7px; font-size: 11px;" title="Duplikat pedoman">Salin</button>
                             </form>
                             @if(count($pedomanList) > 1)
-                                <form method="POST" action="{{ route('workspace.pedoman.hapus', $p['id']) }}" onsubmit="return confirm('Hapus pedoman ini?')">
+                                <form method="POST" action="{{ route('workspace.pedoman.hapus', $p['id']) }}"
+                                      data-konfirmasi="Hapus pedoman format '{{ $p['nama'] }}'?"
+                                      data-konfirmasi-judul="Hapus Pedoman Format"
+                                      data-konfirmasi-tombol="Ya, Hapus"
+                                      data-konfirmasi-jenis="bahaya">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rt-btn rt-btn-sm rt-btn-danger" style="padding: 3px 7px; font-size: 11px;" title="Hapus">&times;</button>
+                                    <button type="submit" class="rt-icon-x" title="Hapus pedoman" aria-label="Hapus pedoman">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                    </button>
                                 </form>
                             @endif
                         </div>
@@ -232,7 +238,7 @@
                 <div>
                     <template x-if="form.id">
                         <button type="button"
-                                @click="if(confirm('Timpa pengaturan kertas, margin, & huruf seluruh surat yang memakai pedoman ini?')) { document.getElementById('formTerapkanPedoman').action = '/workspace/pedoman/' + form.id + '/terapkan'; document.getElementById('formTerapkanPedoman').submit(); }"
+                                @click="window.tampilKonfirmasi({ judul: 'Terapkan Pedoman Format', pesan: 'Timpa pengaturan kertas, margin, & huruf seluruh surat yang memakai pedoman ' + form.nama + '?', tombol: 'Ya, Terapkan', jenis: 'utama', aksi: () => { const f = document.getElementById('formTerapkanPedoman'); f.action = '/workspace/pedoman/' + form.id + '/terapkan'; f.submit(); } })"
                                 class="rt-btn rt-btn-sm rt-btn-ghost">
                             Terapkan ke surat jenis ini
                         </button>

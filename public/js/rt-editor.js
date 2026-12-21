@@ -1,0 +1,928 @@
+// Kontroler Utama Workspace Editor Ruang Tulis — Terhubung Penuh ke Laravel PA x BPL
+(() => {
+  const payloadEl = document.getElementById('rtPayloadData');
+  if (!payloadEl) return;
+
+  const payload = JSON.parse(payloadEl.textContent || '{}');
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+  const $ = s => document.querySelector(s);
+  const F = window.RTFormatter;
+  const doc = payload.doc;
+  const settings = payload.settings;
+  const routes = payload.routes;
+  const sumberData = payload.sumberData || {};
+
+  const editor = $('#editor');
+  const mf = $('#metaForm');
+  const previewBox = $('#preview');
+  let saveTimer = null, previewTimer = null, currentScale = 1, fmtBefore = null;
+
+  // ---------- Toast & Dialog Konfirmasi Sistem (NOL Chrome alert/confirm) ----------
+  function toast(msg) {
+    const t = $('#toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  function askConfirm({ judul = 'Konfirmasi Tindakan', pesan = '', tombol = 'Ya, Lanjutkan', jenis = 'utama' }) {
+    return new Promise(resolve => {
+      const back = $('#sysConfirmModal');
+      $('#sysConfirmBar').className = 'sys-dialog-bar' + (jenis === 'bahaya' ? ' bahaya' : '');
+      $('#sysConfirmTitle').textContent = judul;
+      $('#sysConfirmMsg').textContent = pesan;
+      const btnOk = $('#sysConfirmOk');
+      btnOk.textContent = tombol;
+      btnOk.className = 'btn ' + (jenis === 'bahaya' ? 'btn-danger' : 'btn-primary');
+      if (jenis === 'bahaya') {
+        btnOk.style.background = '#c62828';
+        btnOk.style.borderColor = '#c62828';
+        btnOk.style.color = '#fff';
+      } else {
+        btnOk.style.background = '';
+        btnOk.style.borderColor = '';
+        btnOk.style.color = '';
+      }
+      const close = val => {
+        back.classList.remove('open');
+        btnOk.onclick = null;
+        $('#sysConfirmCancel').onclick = null;
+        back.onclick = null;
+        resolve(val);
+      };
+      btnOk.onclick = () => close(true);
+      $('#sysConfirmCancel').onclick = () => close(false);
+      back.onclick = e => { if (e.target === back) close(false); };
+      back.classList.add('open');
+      btnOk.focus();
+    });
+  }
+
+  // ---------- Simpan Otomatis ke Laravel (PostgreSQL + Sinkronisasi PDF 1:1) ----------
+  const FONT_TO_CODE = {
+    'Tahoma': 'tahoma',
+    'Bookman Old Style': 'bookman',
+    'Georgia': 'serif',
+    'Times New Roman': 'times',
+    'Arial': 'arial',
+    'Calibri': 'calibri',
+  };
+  const PAPER_TO_CODE = { Legal: 'legal', A4: 'a4', F4: 'folio' };
+
+  function buildKontenPayload() {
+    const f = doc.format || {};
+    const rendered = F.renderInnerParts(doc, settings, { plain: true });
+    const paperCode = PAPER_TO_CODE[f.paper] || 'legal';
+    const fontCode = FONT_TO_CODE[f.font] || f.font_code || 'tahoma';
+    const N = settings.numbering || {};
+
+    return {
+      nomor: doc.nomor || '',
+      kode_instansi: doc.tujuan || 'internal',
+      perihal: doc.perihal || '',
+      tentang: doc.useTentang ? (doc.perihal || '') : '',
+      kepada: doc.kepada || '',
+      judul_dokumen: doc.judul || '',
+      tempat_tetap: doc.tempat || '',
+      tanggal_iso: doc.tanggal || F.todayIso(),
+      tanggal_hijriah: F.tanggalH(doc.tanggal, N.hijriOffset) || '',
+      tanggal_masehi: doc.tanggal ? (F.tanggal(doc.tanggal) + ' M') : '',
+      penanda_tangan_nama: (doc.ttd && doc.ttd.nama) || '',
+      body_text: doc.body || '',
+      lampiran_text: doc.lampiranIsi || '',
+      lampiran_fill: doc.lampiranFill || [],
+      rt_style: doc.style || {},
+      rt_marks: doc.marks || {},
+      rt_images: doc.images || {},
+      sumber_terhubung: doc.sumber_terhubung || null,
+      body_html: rendered.bodyInner,
+      lampiran_html: rendered.lampInner,
+      layout: {
+        paper_size: paperCode,
+        orientation: 'portrait',
+        font_family: fontCode,
+        font_size: Number(f.size) || 11,
+        line_height: Number(f.line) || 1.15,
+        margin_top: Math.round((Number(f.top) || 1.8) * 100) / 10,
+        margin_right: Math.round((Number(f.right) || 2.0) * 100) / 10,
+        margin_bottom: Math.round((Number(f.bottom) || 1.8) * 100) / 10,
+        margin_left: Math.round((Number(f.left) || 2.0) * 100) / 10,
+        gutter: 0,
+        gutter_pos: 'left',
+        margin_unit: 'cm',
+        kop_tipe: doc.unit || 'bpl',
+      },
+    };
+  }
+
+  function setSaveState(state, text) {
+    const el = $('#saveState');
+    if (!el) return;
+    el.classList.toggle('saving', state === 'saving');
+    el.classList.toggle('error', state === 'error');
+    el.querySelector('span').textContent = text || (state === 'saving' ? 'Menyimpan…' : state === 'error' ? 'Gagal simpan' : 'Tersimpan');
+  }
+
+  function markDirty() {
+    setSaveState('saving', 'Menyimpan…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveNow(false), 750);
+  }
+
+  async function saveNow(manual = false) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    setSaveState('saving', 'Menyimpan…');
+    try {
+      const res = await fetch(routes.simpan, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-CSRF-TOKEN': csrf,
+        },
+        body: JSON.stringify({
+          sumber_tipe: doc.sumber_tipe,
+          sumber_id: doc.sumber_id,
+          judul_workspace: doc.title || doc.perihal || doc.typeLabel,
+          konten_json: JSON.stringify(buildKontenPayload()),
+        }),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      setSaveState('saved', 'Tersimpan');
+      if (manual) toast('Surat tersimpan ke server');
+    } catch (err) {
+      setSaveState('error', 'Gagal menyimpan');
+      if (manual) toast('Gagal menyimpan surat: ' + err.message);
+    }
+  }
+
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => { renderPreview(); renderChecklist(); }, 180);
+  }
+
+  // ---------- Checklist Kelengkapan Data Surat ----------
+  function checklistItems() {
+    const items = [
+      { label: 'Nomor surat sudah diambil', ok: Boolean((doc.nomor || '').trim()) },
+      { label: 'Tanggal & tempat surat terisi', ok: Boolean((doc.tanggal || '').trim() && (doc.tempat || '').trim()) },
+      { label: doc.useTentang ? 'Pokok keputusan (Tentang) terisi' : 'Perihal surat terisi', ok: Boolean((doc.perihal || '').trim()) && !/\.{3,}/.test(doc.perihal || '') },
+    ];
+    if (doc.layout !== 'naskah') {
+      items.push({ label: 'Tujuan (Kepada Yth.) terisi', ok: Boolean((doc.kepada || '').trim()) && !/\.{3,}/.test(doc.kepada || '') });
+    }
+    const cleanBody = (doc.body || '').trim();
+    items.push({ label: 'Isi surat tidak ada titik-titik kosong (...)', ok: cleanBody.length > 0 && !/\.{3,}/.test(cleanBody) });
+    if (doc.lampiranOn) {
+      const slots = F.lampSlots(doc.lampiranIsi, doc.lampiranFill || []).labels;
+      const kosong = slots.filter((_, i) => !String((doc.lampiranFill || [])[i] || '').trim()).length;
+      if (slots.length) items.push({ label: `Semua ${slots.length} bagian lampiran diisi`, ok: kosong === 0 });
+    }
+    return items;
+  }
+
+  function renderChecklist() {
+    const items = checklistItems();
+    $('#checklist').innerHTML = items.map(i => `<li class="${i.ok ? 'ok' : ''}">${i.ok ? '✓' : '○'} ${F.escapeHtml(i.label)}</li>`).join('');
+    const todo = items.filter(i => !i.ok).length;
+    const b = $('#dataBadge');
+    b.hidden = !todo;
+    b.textContent = todo;
+    b.title = todo ? `${todo} bagian belum lengkap` : '';
+  }
+
+  // ---------- Data Surat Modal ----------
+  function fillMeta() {
+    const e = mf.elements;
+    e.nomor.value = doc.nomor || '';
+    e.tempat.value = doc.tempat || '';
+    e.tanggal.value = doc.tanggal || '';
+    e.perihal.value = doc.perihal || '';
+    e.perihal2.value = doc.perihal || '';
+    e.kepada.value = doc.kepada || '';
+    e.judul.value = doc.judul || '';
+    e.tujuan.value = doc.tujuan === 'eksternal' ? 'eksternal' : 'internal';
+    document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
+    $('#typeChip').textContent = doc.typeLabel || '';
+    $('#unitChip').textContent = doc.unitLabel || '';
+    $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
+    const N = settings.numbering || {};
+    e.tujuan.options[0].textContent = `Internal (${N.internal || 'A'})`;
+    e.tujuan.options[1].textContent = `Eksternal (${N.external || 'B'})`;
+    $('#lblPerihal2').textContent = doc.useTentang ? 'Tentang (pokok keputusan, dicetak)' : 'Perihal (untuk daftar, tidak dicetak)';
+    const anyMark = ['sig1', 'sig2', 'stamp'].some(k => F.markOf(doc, k).on);
+    $('[data-mark-reset]').hidden = !anyMark;
+    renderNomorHint();
+  }
+
+  function renderNomorHint() {
+    const N = settings.numbering || {};
+    const sample = F.nomor(N.pattern, {
+      urut: 'urut',
+      kode: doc.kode,
+      instansi: doc.tujuan === 'eksternal' ? (N.external || 'B') : (N.internal || 'A'),
+      unit: (settings.kop || {}).unit || '',
+      iso: doc.tanggal,
+      digits: N.digits || 3,
+      hijriOffset: N.hijriOffset || 0,
+    }).replace('urut', '…');
+    $('#nomorHint').innerHTML = doc.nomor
+      ? 'Surat sudah bernomor.'
+      : `Contoh: <code>${F.escapeHtml(sample)}</code>`;
+    $('#btnNomor').textContent = doc.nomor ? 'Nomor baru' : 'Ambil nomor';
+    $('#btnNomor').classList.toggle('btn-primary', !doc.nomor);
+  }
+
+  function openData(focusName) {
+    fillMeta();
+    renderChecklist();
+    $('#dataModal').classList.add('open');
+    const el = focusName && mf.elements[focusName];
+    const target = (el && !el.closest('[hidden]')) ? el : mf.querySelector('input:not([type=hidden])');
+    if (target) target.focus();
+  }
+
+  $('#btnData').addEventListener('click', () => openData());
+  $('#dataModal').addEventListener('click', e => {
+    if (e.target.id === 'dataModal' || e.target.closest('[data-close]')) $('#dataModal').classList.remove('open');
+  });
+
+  mf.addEventListener('input', e => {
+    const el = e.target, k = el.name, v = el.value;
+    if (!k) return;
+    if (k === 'perihal' || k === 'perihal2') {
+      if (!doc.title || doc.title === doc.perihal) {
+        doc.title = v.replace(/\n/g, ' ');
+        $('#docTitle').value = doc.title;
+      }
+      doc.perihal = v;
+      mf.elements[k === 'perihal' ? 'perihal2' : 'perihal'].value = v;
+    } else if (k === 'nomor') {
+      doc.nomor = v.trim();
+      renderNomorHint();
+    } else if (['tempat', 'tanggal', 'kepada', 'judul', 'tujuan'].includes(k)) {
+      doc[k] = v;
+    } else return;
+    if (k === 'tanggal' || k === 'tujuan') renderNomorHint();
+    markDirty();
+    schedulePreview();
+  });
+  mf.addEventListener('submit', e => e.preventDefault());
+
+  $('#btnNomor').onclick = async () => {
+    if (!doc.tanggal) return toast('Isi tanggal surat dulu');
+    if (doc.nomor) {
+      const ya = await askConfirm({
+        judul: 'Ambil Nomor Surat Baru',
+        pesan: `Surat ini sudah bernomor ${doc.nomor}. Ambil nomor urut baru? Nomor lama tidak dipakai lagi.`,
+        tombol: 'Ya, Ambil Nomor Baru',
+      });
+      if (!ya) return;
+    }
+    const btn = $('#btnNomor');
+    btn.disabled = true;
+    try {
+      const res = await fetch(routes.ambilNomor, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+        body: JSON.stringify({
+          unit: doc.unit,
+          jenis: doc.jenis,
+          instansi: doc.tujuan || 'internal',
+          tanggal: doc.tanggal,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.nomor) throw new Error(json.message || 'Gagal mengambil nomor');
+      doc.nomor = json.nomor;
+      mf.elements.nomor.value = doc.nomor;
+      renderNomorHint();
+      renderPreview();
+      renderChecklist();
+      await saveNow(false);
+      toast('Nomor surat: ' + doc.nomor);
+    } catch (err) {
+      toast('Gagal mengambil nomor: ' + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
+  // ---------- Lampiran: Isi slot "...." ----------
+  function lampInfo() { return F.lampSlots(doc.lampiranIsi, doc.lampiranFill || []); }
+  function updateLampBtn() {
+    const btn = $('#lampNote');
+    const n = doc.lampiranOn ? lampInfo().labels.length : 0;
+    btn.hidden = !doc.lampiranOn;
+    const empty = n ? lampInfo().labels.filter((_, i) => !String((doc.lampiranFill || [])[i] || '').trim()).length : 0;
+    btn.firstChild.textContent = n ? 'Isi lampiran ' : 'Lampiran baku ';
+    btn.disabled = !n;
+    const b = $('#lampBadge');
+    b.hidden = !empty;
+    b.textContent = empty;
+  }
+  function openLamp(focusIdx) {
+    const labels = lampInfo().labels, fill = doc.lampiranFill || [];
+    $('#lampFields').innerHTML = labels.length
+      ? labels.map((l, i) => `<label class="lamp-slot"><span>${F.escapeHtml(l)}</span><input data-slot="${i}" value="${F.escapeHtml(fill[i] || '')}" placeholder="...."></label>`).join('')
+      : '<p class="hint-small">Lampiran ini tidak punya bagian bertanda titik-titik.</p>';
+    $('#lampModal').classList.add('open');
+    const idx = Number.isInteger(focusIdx) ? focusIdx : fill.findIndex((v, i) => i < labels.length && !String(v || '').trim());
+    const el = $(`#lampFields [data-slot="${idx >= 0 ? idx : 0}"]`) || $('#lampFields [data-slot]');
+    if (el) { el.focus(); el.select(); }
+  }
+  $('#lampNote').addEventListener('click', () => openLamp());
+  $('#lampModal').addEventListener('click', e => {
+    if (e.target.id === 'lampModal' || e.target.closest('[data-close]')) $('#lampModal').classList.remove('open');
+  });
+  $('#lampFields').addEventListener('input', e => {
+    const i = Number(e.target.dataset.slot);
+    if (!Number.isInteger(i)) return;
+    doc.lampiranFill = (doc.lampiranFill || []).slice();
+    while (doc.lampiranFill.length < i) doc.lampiranFill.push('');
+    doc.lampiranFill[i] = e.target.value;
+    markDirty();
+    schedulePreview();
+    updateLampBtn();
+  });
+  previewBox.addEventListener('click', e => {
+    const s = e.target.closest('.l-slot[data-slot]');
+    if (s) openLamp(Number(s.dataset.slot));
+  });
+
+  // ---------- Tarik Data Otomatis dari Sistem (Profil Saya / Kader / Pengurus / LK I / Agenda / Mandat / Surat Masuk) ----------
+  const TARIK_LABELS = {
+    saya: 'Profil Saya',
+    kader: 'Kader',
+    pengurus: 'Pengurus',
+    pengajuan_lk1: 'Pengajuan LK I',
+    agenda: 'Agenda',
+    surat_mandat: 'Surat Mandat',
+    surat_masuk: 'Surat Masuk',
+  };
+  let tarikTab = 'saya';
+
+  function terapkanDataSistem(item) {
+    if (!item || !item.rincian) return;
+    const aliasMap = {};
+    Object.entries(item.rincian).forEach(([k, v]) => {
+      const val = String(v || '').trim();
+      if (val && val !== '-') aliasMap[k.toLowerCase().trim()] = val;
+    });
+    const sin = {
+      'nama lengkap': aliasMap['nama'],
+      'nama kader': aliasMap['nama'],
+      'nama pemohon': aliasMap['nama'],
+      'hari / tanggal': aliasMap['hari/tanggal'],
+      'tanggal': aliasMap['hari/tanggal'] || aliasMap['tanggal pelaksanaan'],
+      'pukul': aliasMap['waktu'],
+      'jam': aliasMap['waktu'],
+      'lokasi': aliasMap['tempat'],
+      'kegiatan': aliasMap['acara'],
+      'agenda': aliasMap['acara'],
+      'asal komisariat': aliasMap['komisariat'],
+      'unit': aliasMap['unit kerja'] || aliasMap['komisariat'],
+      'instansi': aliasMap['komisariat'] || aliasMap['unit kerja'],
+      'prodi': aliasMap['program studi'],
+      'jurusan': aliasMap['program studi'],
+      'ttl': aliasMap['tempat/tgl. lahir'],
+      'telepon': aliasMap['no. hp'],
+      'kontak': aliasMap['no. hp'],
+      'jenjang': aliasMap['jenjang training'],
+      'jenjang pelatihan': aliasMap['jenjang training'],
+    };
+    Object.entries(sin).forEach(([ak, av]) => { if (av && !aliasMap[ak]) aliasMap[ak] = av; });
+
+    const linesArr = (editor.value || '').split('\n');
+    let replaced = 0;
+    const updated = linesArr.map(line => {
+      const m = line.trim().match(/^([^:|\[>#\s][^:]{0,35}?)\s*:\s*(.*)$/);
+      if (m) {
+        const lbl = m[1].trim();
+        const key = lbl.toLowerCase();
+        if (aliasMap[key]) {
+          replaced++;
+          return `${lbl} : ${aliasMap[key]}`;
+        }
+      }
+      return line;
+    });
+
+    let newText = updated.join('\n');
+    if (replaced === 0) {
+      const blok = Object.entries(item.rincian)
+        .filter(([, v]) => String(v || '').trim() && String(v).trim() !== '-')
+        .map(([k, v]) => `${k} : ${v}`).join('\n');
+      if (blok) {
+        tools.insertBlock(blok);
+        newText = editor.value;
+      }
+    } else {
+      editor.value = newText;
+    }
+
+    if (item.perihal_saran && (!doc.perihal || /\.{3,}/.test(doc.perihal))) {
+      doc.perihal = item.perihal_saran;
+      if (!doc.title || doc.title.includes('—')) {
+        doc.title = item.perihal_saran;
+        $('#docTitle').value = doc.title;
+      }
+    }
+    if (item.kepada_saran && (!doc.kepada || /\.{3,}/.test(doc.kepada))) {
+      doc.kepada = item.kepada_saran;
+    }
+    doc.body = editor.value;
+    doc.sumber_terhubung = { tipe: item.tipe || tarikTab, id: item.id || 0, label: item.label || '' };
+    fillMeta();
+    updateCounts();
+    renderPreview();
+    renderChecklist();
+    markDirty();
+    $('#tarikModal').classList.remove('open');
+    toast(`Data "${item.label || item.nama || 'sistem'}" otomatis diisikan ke surat`);
+  }
+
+  function renderTarikModal() {
+    const availTabs = Object.keys(TARIK_LABELS).filter(k => Array.isArray(sumberData[k]) && sumberData[k].length > 0);
+    if (!availTabs.includes(tarikTab)) tarikTab = availTabs[0] || 'saya';
+    $('#tarikTabs').innerHTML = availTabs.map(k =>
+      `<button type="button" class="tarik-tab${k === tarikTab ? ' on' : ''}" data-ttab="${k}">${TARIK_LABELS[k]} (${sumberData[k].length})</button>`
+    ).join('');
+    const q = ($('#tarikSearch').value || '').trim().toLowerCase();
+    const list = (sumberData[tarikTab] || []).filter(item => {
+      if (!q) return true;
+      const hay = (item.label + ' ' + Object.values(item.rincian || {}).join(' ')).toLowerCase();
+      return hay.includes(q);
+    });
+    $('#tarikList').innerHTML = list.length
+      ? list.map((item, idx) => {
+          const previewVals = Object.entries(item.rincian || {}).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(' · ');
+          return `<button type="button" class="tarik-item" data-tidx="${idx}">
+            <div style="min-width:0;flex:1"><b>${F.escapeHtml(item.label || item.nama || '-')}</b><small>${F.escapeHtml(previewVals)}</small></div>
+            <span class="btn btn-sm btn-primary">Isikan</span>
+          </button>`;
+        }).join('')
+      : '<p class="hint-small" style="text-align:center;padding:18px 0">Tidak ada data yang cocok dengan pencarian.</p>';
+
+    $('#tarikList').onclick = e => {
+      const b = e.target.closest('[data-tidx]');
+      if (!b) return;
+      const item = list[Number(b.dataset.tidx)];
+      if (item) terapkanDataSistem(item);
+    };
+  }
+
+  function openTarikData() {
+    $('#tarikSearch').value = '';
+    renderTarikModal();
+    $('#tarikModal').classList.add('open');
+    $('#tarikSearch').focus();
+  }
+
+  $('#btnTarikData')?.addEventListener('click', openTarikData);
+  $('#btnTarikDiDataSurat')?.addEventListener('click', () => {
+    $('#dataModal').classList.remove('open');
+    openTarikData();
+  });
+  $('#tarikTabs')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-ttab]');
+    if (!b) return;
+    tarikTab = b.dataset.ttab;
+    renderTarikModal();
+  });
+  $('#tarikSearch')?.addEventListener('input', renderTarikModal);
+  $('#tarikModal')?.addEventListener('click', e => {
+    if (e.target.id === 'tarikModal' || e.target.closest('[data-close]')) $('#tarikModal').classList.remove('open');
+  });
+
+  // ---------- Editor Input, Word Count, Toolbar, StyleBar ----------
+  function updateCounts() {
+    const words = (doc.body || '').trim().split(/\s+/).filter(Boolean).length;
+    $('#wcDoc').textContent = `${words.toLocaleString('id-ID')} kata`;
+  }
+
+  editor.addEventListener('input', () => {
+    doc.body = editor.value;
+    markDirty();
+    updateCounts();
+    schedulePreview();
+  });
+
+  $('#docTitle').addEventListener('input', e => {
+    doc.title = e.target.value;
+    document.title = (doc.title || 'Workspace') + ' — Workspace PA × BPL';
+    markDirty();
+  });
+
+  async function uploadImage(file) {
+    const fd = new FormData();
+    fd.append('gambar', file);
+    const res = await fetch(routes.unggahGambar, {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+      body: fd,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.url) throw new Error(json.message || 'Gagal mengunggah gambar');
+    return { url: json.url, w: 600, h: 400 };
+  }
+
+  const tools = window.RTToolbar.attach({
+    editor,
+    root: $('#toolbar'),
+    getDoc: () => doc,
+    toast,
+    defaultAlign: () => (doc.format || {}).align || 'justify',
+    uploadImage,
+    openTarikData,
+  });
+
+  const setStyle = st => { doc.style = st; markDirty(); schedulePreview(); };
+  window.RTStyleBar.attach({
+    root: $('#sbIsi'),
+    scopes: ['sel', 'isi'],
+    getDoc: () => doc,
+    isLocked: () => Boolean(settings.lockFormat),
+    onChange: setStyle,
+    editor,
+    insertText: tools.insertText,
+    toast,
+  });
+  window.RTStyleBar.attach({
+    root: $('#sbKel'),
+    scopes: ['kel'],
+    getDoc: () => doc,
+    isLocked: () => Boolean(settings.lockFormat),
+    onChange: setStyle,
+    toast,
+  });
+
+  // Lanjut otomatis daftar bernomor/berpoin saat tekan Enter
+  editor.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+      const s = editor.selectionStart, v = editor.value;
+      const line = v.slice(v.lastIndexOf('\n', s - 1) + 1, s);
+      let m;
+      if ((m = line.match(/^(\s*)([-*•])\s+(.*)$/)) || (m = line.match(/^(\s*)(\d+)[.)]\s+(.*)$/))) {
+        e.preventDefault();
+        if (!m[3].trim()) editor.setRangeText('', s - line.length, s, 'end');
+        else {
+          const marker = /\d/.test(m[2]) ? `${Number(m[2]) + 1}. ` : `${m[2]} `;
+          editor.setRangeText('\n' + m[1] + marker, s, editor.selectionEnd, 'end');
+        }
+        editor.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+
+  // ---------- Pratinjau + Estimasi Halaman + Drag Kolom & TTD/Stempel ----------
+  function applyFormat(f = doc.format) {
+    Object.entries(F.cssVars(f)).forEach(([k, v]) => previewBox.style.setProperty(k, v));
+    let st = document.getElementById('fmtPrint');
+    if (!st) { st = document.createElement('style'); st.id = 'fmtPrint'; document.head.appendChild(st); }
+    st.textContent = F.printCss(f);
+  }
+
+  const MM = 3.7795;
+  function kopMetrics(page, scale) {
+    const block = page.querySelector(':scope > .l-kop-block');
+    if (!block) return { h: 0, gap: 0 };
+    const b = block.getBoundingClientRect();
+    const next = block.nextElementSibling;
+    const h = b.height / scale;
+    const gap = next ? Math.max(0, next.getBoundingClientRect().top - b.bottom) / scale : 0;
+    return { h, gap };
+  }
+  function pagesOf(page, K) {
+    const scale = currentScale || 1;
+    const cs = getComputedStyle(page);
+    const mt = parseFloat(cs.paddingTop) || 0, mb = parseFloat(cs.paddingBottom) || 0;
+    const H = (parseFloat(cs.minHeight) || 355.6 * MM) - mt - mb;
+    const top = page.getBoundingClientRect().top;
+    const bottom = Math.max(top, ...[...page.children].filter(c => !c.classList.contains('pg-mark')).map(c => c.getBoundingClientRect().bottom));
+    const used = (bottom - top) / scale - mt;
+    const step = Math.max(H * 0.3, H - K);
+    const n = used <= H + 0.5 ? 1 : 1 + Math.ceil((used - H - 0.5) / step);
+    return { n, mt, H, step };
+  }
+
+  function fitPreview() {
+    const pane = $('#previewPane');
+    if (!pane || getComputedStyle(pane).display === 'none') return;
+    const pg = previewBox.querySelector('.f-page');
+    const pageW = (pg ? pg.offsetWidth : F.paperOf(doc.format).w * 10 * 3.7795) + 4;
+    const avail = Math.max(240, pane.clientWidth - 40);
+    currentScale = Math.min(1, avail / pageW);
+    previewBox.style.width = pageW + 'px';
+    previewBox.style.transformOrigin = 'top left';
+    previewBox.style.marginLeft = Math.max(0, (avail - pageW * currentScale) / 2) + 'px';
+    previewBox.style.transform = `scale(${currentScale})`;
+    previewBox.style.height = '0px';
+    previewBox.style.marginBottom = (previewBox.scrollHeight * currentScale) + 'px';
+  }
+
+  function renderPreview() {
+    const pane = $('#previewPane');
+    if (!pane || getComputedStyle(pane).display === 'none') return;
+    previewBox.innerHTML = F.render(doc, settings);
+    fitPreview();
+    let total = 0, no = 0;
+    const main = previewBox.querySelector('.f-page');
+    const km = main ? kopMetrics(main, currentScale || 1) : { h: 0, gap: 0 };
+    previewBox.style.setProperty('--kop-gap', km.gap + 'px');
+    const K = km.h ? km.h + km.gap : 0;
+    previewBox.querySelectorAll('.f-page').forEach(page => {
+      const cs = getComputedStyle(page);
+      const { n, mt, H, step } = pagesOf(page, K);
+      total += n; no += 1;
+      for (let j = 0; j < n - 1; j++) {
+        no += 1;
+        const mk = document.createElement('div');
+        mk.className = 'pg-mark';
+        mk.style.top = (mt + H + j * step) + 'px';
+        mk.style.left = cs.paddingLeft;
+        mk.style.right = cs.paddingRight;
+        mk.innerHTML = `<span>Halaman ${no}${K ? ' · kop diulang' : ''}</span>`;
+        page.appendChild(mk);
+      }
+    });
+    const n = Math.max(1, total);
+    $('#pageEst').textContent = n > 1 ? `± ${n} halaman` : '1 halaman';
+    $('#pageEst').classList.toggle('warn', n > 1 && !doc.lampiranOn);
+    previewBox.classList.add('marks-edit');
+    fitPreview();
+  }
+  window.addEventListener('resize', fitPreview);
+
+  // Seret lebar kolom tabel di pratinjau
+  let colDrag = null;
+  function columnEdge(e) {
+    const cell = e.target.closest && e.target.closest('[data-src="body"] .f-table td, [data-src="body"] .f-table th');
+    if (!cell) return null;
+    const table = cell.closest('.f-table');
+    const r = cell.getBoundingClientRect();
+    let idx = null;
+    if (Math.abs(e.clientX - r.right) <= 5) idx = cell.cellIndex;
+    else if (Math.abs(e.clientX - r.left) <= 5 && cell.cellIndex > 0) idx = cell.cellIndex - 1;
+    if (idx == null || idx >= Number(table.dataset.cols) - 1) return null;
+    return { table, idx };
+  }
+  previewBox.addEventListener('mousemove', e => {
+    if (!colDrag) previewBox.style.cursor = columnEdge(e) ? 'col-resize' : '';
+  });
+  previewBox.addEventListener('mousedown', e => {
+    const hit = columnEdge(e);
+    if (!hit) return;
+    const { table, idx } = hit;
+    e.preventDefault();
+    const C = Number(table.dataset.cols);
+    const row = [...table.rows].find(r => r.cells.length === C) || table.rows[0];
+    const tw = table.getBoundingClientRect().width;
+    const widths = [...row.cells].map(c => c.getBoundingClientRect().width / tw * 100);
+    let cg = table.querySelector('colgroup');
+    if (!cg) { cg = document.createElement('colgroup'); widths.forEach(() => cg.appendChild(document.createElement('col'))); table.prepend(cg); }
+    table.style.tableLayout = 'fixed';
+    [...cg.children].forEach((c, i) => { c.style.width = widths[i] + '%'; });
+    colDrag = { idx, widths, startX: e.clientX, tw, cg, line: Number(table.dataset.line) };
+    document.body.classList.add('col-resizing');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!colDrag) return;
+    const d = colDrag, a = d.widths[d.idx], b = d.widths[d.idx + 1];
+    const na = Math.max(4, Math.min(a + b - 4, a + (e.clientX - d.startX) / d.tw * 100));
+    d.cur = d.widths.slice(); d.cur[d.idx] = na; d.cur[d.idx + 1] = a + b - na;
+    [...d.cg.children].forEach((c, i) => { c.style.width = d.cur[i] + '%'; });
+  });
+  window.addEventListener('mouseup', () => {
+    if (!colDrag) return;
+    const d = colDrag; colDrag = null;
+    document.body.classList.remove('col-resizing');
+    if (!d.cur) return;
+    const r = d.cur.map(w => Math.max(1, Math.round(w)));
+    r[r.length - 1] += 100 - r.reduce((x, y) => x + y, 0);
+    tools.setTagOpts(d.line, { lebar: r.join(',') });
+    toast('Lebar kolom: ' + r.join('% · ') + '%');
+  });
+
+  // Seret & ubah ukuran Tanda Tangan & Stempel di pratinjau
+  let markDrag = null;
+  const nearCorner = (img, e) => { const r = img.getBoundingClientRect(); return e.clientX > r.right - 14 && e.clientY > r.bottom - 14; };
+  previewBox.addEventListener('mousemove', e => {
+    if (markDrag || colDrag) return;
+    const img = e.target.closest && e.target.closest('.l-mark');
+    if (img) img.style.cursor = nearCorner(img, e) ? 'nwse-resize' : 'move';
+  });
+  previewBox.addEventListener('mousedown', e => {
+    const img = e.target.closest && e.target.closest('.l-mark');
+    if (!img) return;
+    e.preventDefault();
+    const k = img.dataset.mark, m = F.markOf(doc, k);
+    markDrag = { k, img, m, x0: e.clientX, y0: e.clientY, resize: nearCorner(img, e), cur: { ...m } };
+    img.classList.add('dragging');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!markDrag) return;
+    const d = markDrag, px = 37.795 * currentScale;
+    const dx = (e.clientX - d.x0) / px, dy = (e.clientY - d.y0) / px;
+    const r2 = v => Math.round(v * 100) / 100;
+    if (d.resize) { d.cur.w = r2(Math.max(0.8, Math.min(12, d.m.w + dx))); d.img.style.width = d.cur.w + 'cm'; }
+    else { d.cur.x = r2(d.m.x + dx); d.cur.y = r2(d.m.y + dy); d.img.style.left = d.cur.x + 'cm'; d.img.style.top = d.cur.y + 'cm'; }
+  });
+  window.addEventListener('mouseup', () => {
+    if (!markDrag) return;
+    const d = markDrag; markDrag = null;
+    d.img.classList.remove('dragging');
+    doc.marks = doc.marks || {};
+    doc.marks[d.k] = { ...F.markOf(doc, d.k), x: d.cur.x, y: d.cur.y, w: d.cur.w };
+    markDirty();
+    renderPreview();
+  });
+  $('[data-mark-reset]').addEventListener('click', () => {
+    ['sig1', 'sig2', 'stamp'].forEach(k => {
+      const on = F.markOf(doc, k).on;
+      doc.marks = doc.marks || {};
+      doc.marks[k] = { ...F.MARK_DEF[k], on };
+    });
+    markDirty();
+    renderPreview();
+    toast('Posisi tanda tangan & stempel dikembalikan');
+  });
+
+  // ---------- Mode Tampilan & Fokus ----------
+  function setMode(mode) {
+    const body = $('#wsBody');
+    body.classList.remove('mode-write', 'mode-preview');
+    if (mode !== 'split') body.classList.add('mode-' + mode);
+    document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    renderPreview();
+  }
+  $('#modeSeg').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) setMode(b.dataset.mode); };
+
+  function toggleFocus(force) {
+    const body = $('#wsBody');
+    const on = body.classList.toggle('focus', force);
+    $('#btnFocus').classList.toggle('btn-primary', on);
+    $('#btnFocus').textContent = on ? 'Keluar Fokus (Esc)' : 'Mode Fokus';
+    if (on) { editor.focus(); toast('Mode fokus aktif — tekan Esc untuk keluar'); }
+    else renderPreview();
+  }
+  $('#btnFocus').onclick = () => toggleFocus();
+
+  // ---------- Modal Panduan (?) ----------
+  $('#btnHelp').onclick = () => $('#helpModal').classList.add('open');
+  $('#helpModal').addEventListener('click', e => {
+    if (e.target.id === 'helpModal' || e.target.closest('[data-close]')) $('#helpModal').classList.remove('open');
+  });
+
+  // ---------- Drawer Pengaturan Format ----------
+  const fmtForm = $('#fmtForm');
+  const FMT_FIELDS = ['font', 'size', 'chapterSize', 'line', 'align', 'indent', 'gap', 'paper', 'top', 'right', 'bottom', 'left'];
+  const NUM_FIELDS = ['size', 'chapterSize', 'line', 'indent', 'gap', 'top', 'right', 'bottom', 'left'];
+
+  function fillFmt(f) {
+    FMT_FIELDS.forEach(k => { if (fmtForm.elements[k]) fmtForm.elements[k].value = f[k] ?? ''; });
+    F.sample($('#fmtSample'), f);
+  }
+  function readFmt() {
+    const f = { ...doc.format };
+    FMT_FIELDS.forEach(k => {
+      const el = fmtForm.elements[k];
+      if (!el) return;
+      if (NUM_FIELDS.includes(k)) { const n = parseFloat(String(el.value).replace(',', '.')); if (!isNaN(n)) f[k] = n; }
+      else f[k] = el.value;
+    });
+    return f;
+  }
+  function previewFmt() {
+    const f = readFmt();
+    F.sample($('#fmtSample'), f);
+    applyFormat(f);
+    renderPreview();
+  }
+
+  $('#btnFormat').onclick = () => {
+    const locked = Boolean(settings.lockFormat);
+    const formats = settings.formats || [];
+    const pid = settings.pedomanJenisId;
+    const def = formats.find(x => x.id === pid) || formats[0];
+    $('#fmtPresets').innerHTML = locked ? '' : formats.map((p, i) =>
+      `<button type="button" data-preset="${i}" title="${F.escapeHtml(F.describe(p))}">${F.escapeHtml(p.name)}${p.id === pid ? ' (jenis ini)' : ''}</button>`
+    ).join('');
+    $('#fmtLockNote').hidden = !locked;
+    $('#fmtLockNote').innerHTML = locked ? `Format dikunci admin sesuai pedoman <b>${F.escapeHtml(def ? def.name : '')}</b>. Anda dapat melihatnya, tetapi tidak dapat mengubahnya.` : '';
+    fmtForm.querySelectorAll('input, select').forEach(el => { el.disabled = locked; });
+    $('#fmtReset').hidden = locked;
+    $('#fmtSave').hidden = locked;
+    $('#fmtCancel').textContent = locked ? 'Tutup' : 'Batal';
+    fmtBefore = { ...doc.format };
+    fillFmt(fmtBefore);
+    if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
+    if ($('#wsBody').classList.contains('mode-write')) setMode('split');
+    $('#fmtModal').classList.add('open');
+  };
+  fmtForm.addEventListener('input', previewFmt);
+  fmtForm.addEventListener('change', previewFmt);
+  $('#fmtPresets').onclick = e => {
+    const b = e.target.closest('[data-preset]');
+    if (!b) return;
+    const p = (settings.formats || [])[Number(b.dataset.preset)];
+    if (p) { fillFmt(p); previewFmt(); }
+  };
+  $('#fmtReset').onclick = () => {
+    const def = (settings.formats || []).find(x => x.id === settings.pedomanJenisId) || (settings.formats || [])[0];
+    if (def) { fillFmt(def); previewFmt(); }
+  };
+  function closeFmt(keep) {
+    if (!keep && fmtBefore) { applyFormat(fmtBefore); renderPreview(); }
+    fmtBefore = null;
+    $('#fmtModal').classList.remove('open');
+  }
+  $('#fmtCancel').onclick = () => closeFmt(false);
+  $('#fmtModal').addEventListener('click', e => { if (e.target.id === 'fmtModal') closeFmt(false); });
+  fmtForm.onsubmit = e => {
+    e.preventDefault();
+    if (settings.lockFormat) return closeFmt(false);
+    doc.format = readFmt();
+    saveNow(false);
+    applyFormat(doc.format);
+    renderPreview();
+    closeFmt(true);
+    toast('Format surat disimpan');
+  };
+
+  // ---------- Ekspor (Word .docx, PDF 1:1 Server, PDF Cetak Browser, CSV, Teks Polos) ----------
+  function submitExportForm(actionUrl) {
+    const f = document.createElement('form');
+    f.method = 'POST';
+    f.action = actionUrl;
+    f.style.display = 'none';
+    const add = (name, value) => {
+      const inp = document.createElement('input');
+      inp.type = 'hidden';
+      inp.name = name;
+      inp.value = value;
+      f.appendChild(inp);
+    };
+    add('_token', csrf);
+    add('sumber_tipe', doc.sumber_tipe);
+    add('sumber_id', String(doc.sumber_id));
+    add('konten_json', JSON.stringify(buildKontenPayload()));
+    document.body.appendChild(f);
+    f.submit();
+    setTimeout(() => f.remove(), 2000);
+  }
+
+  $('#btnExport').onclick = e => {
+    e.stopPropagation();
+    $('#exportMenu').classList.toggle('open');
+  };
+  document.addEventListener('click', () => $('#exportMenu').classList.remove('open'));
+  $('#exportMenu').onclick = async e => {
+    const t = e.target.closest('[data-export]')?.dataset.export;
+    if (!t) return;
+    $('#exportMenu').classList.remove('open');
+    await saveNow(false);
+    const missing = checklistItems().filter(i => !i.ok).map(i => i.label);
+    if (t !== 'txt' && t !== 'csv' && missing.length) {
+      const lanjut = await askConfirm({
+        judul: 'Surat Belum Lengkap',
+        pesan: `Masih ada bagian belum lengkap: ${missing.join(', ')}. Tetap lanjutkan ekspor?`,
+        tombol: 'Tetap Ekspor',
+      });
+      if (!lanjut) return;
+    }
+    if (t === 'docx') { toast('Menyiapkan berkas Word (.docx)…'); submitExportForm(routes.docx); }
+    else if (t === 'pdf') { toast('Menyiapkan PDF 1:1…'); submitExportForm(routes.pdf); }
+    else if (t === 'print') { window.print(); }
+    else if (t === 'csv') { submitExportForm(routes.csv); }
+    else if (t === 'txt') { submitExportForm(routes.txt); }
+  };
+
+  // ---------- Pintasan Keyboard (Persis Ruang Tulis) ----------
+  document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
+    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true); }
+    else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); saveNow(false).then(() => window.print()); }
+    else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
+    else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }
+    else if (e.key === 'Escape') {
+      if ($('#fmtModal').classList.contains('open')) closeFmt(false);
+      document.querySelectorAll('.modal-back.open').forEach(m => { if (m.id !== 'sysConfirmModal') m.classList.remove('open'); });
+      if ($('#wsBody').classList.contains('focus')) toggleFocus(false);
+      $('#exportMenu').classList.remove('open');
+    }
+  });
+
+  // ---------- Inisialisasi Awal ----------
+  $('#docTitle').value = doc.title || '';
+  editor.value = doc.body || '';
+  applyFormat(doc.format);
+  fillMeta();
+  updateLampBtn();
+  updateCounts();
+  renderChecklist();
+  renderPreview();
+})();

@@ -36,9 +36,15 @@
                         <h2 class="mt-1.5 font-bold text-ink-950">{{ $s->perihal ?: 'Permohonan Surat' }}</h2>
                         <div class="text-xs text-ink-600">Dari: <strong>{{ $s->dari }}</strong> &middot; Kontak: <span class="font-mono">{{ $s->kontak }}</span></div>
                     </div>
-                    @if($s->berkas)
-                        <a href="{{ route('berkas.dokumen', [$s->berkas, 'unduh' => 1]) }}" class="px-3 py-1.5 rounded border border-line-300 text-xs font-semibold shrink-0">Unduh Lampiran PDF</a>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <a href="{{ route('workspace.index', ['baru' => 1, 'baru_jenis' => 'pemberitahuan', 'data_tipe' => 'surat_masuk', 'data_id' => $s->id]) }}"
+                           class="px-3 py-1.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800 hover:bg-hmi-100 text-xs font-semibold shrink-0">
+                            Buat Surat Balasan di Workspace
+                        </a>
+                        @if($s->berkas)
+                            <a href="{{ route('berkas.dokumen', [$s->berkas, 'unduh' => 1]) }}" class="px-3 py-1.5 rounded border border-line-300 text-xs font-semibold shrink-0">Unduh Lampiran PDF</a>
+                        @endif
+                    </div>
                 </div>
 
                 <p class="text-sm text-ink-800 whitespace-pre-line">{{ $s->isi }}</p>

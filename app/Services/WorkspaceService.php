@@ -1684,18 +1684,18 @@ HTML;
         $allowedTags = [
             'p', 'br', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'strike',
             'h1', 'h2', 'h3', 'h4', 'ul', 'ol', 'li',
-            'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+            'table', 'colgroup', 'col', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
             'blockquote', 'hr', 'sub', 'sup', 'img', 'font',
         ];
         $allowedCssProps = [
             'text-align', 'font-weight', 'font-style', 'text-decoration', 'font-family',
-            'width', 'max-width', 'height', 'max-height', 'min-height',
+            'width', 'max-width', 'min-width', 'height', 'max-height', 'min-height',
             'padding', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right',
             'margin', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right',
             'letter-spacing', 'font-size', 'border', 'border-top', 'border-bottom', 'border-left', 'border-right',
             'border-collapse', 'border-radius', 'text-indent', 'vertical-align', 'line-height',
             'background', 'background-color', 'color', 'display', 'opacity', 'list-style-type',
-            'position', 'top', 'left', 'right', 'bottom', 'z-index',
+            'position', 'top', 'left', 'right', 'bottom', 'z-index', 'white-space', 'table-layout',
         ];
 
         $prevErrors = libxml_use_internal_errors(true);
@@ -1756,6 +1756,17 @@ HTML;
                                     'ws-table', 'ws-diktum', 'ws-meta', 'ws-page-break', 'ws-callout',
                                     'ws-list-paren', 'ws-list-dash', 'ws-eq', 'ws-eq-frac', 'ws-eq-num', 'ws-eq-den',
                                     'ws-toc', 'ws-cover',
+                                    // Kelas tata letak resmi Ruang Tulis (untuk sinkronisasi PDF 1:1)
+                                    'l-meta', 'l-meta-salam', 'l-mk', 'l-mc', 'l-mv', 'l-mto', 'l-md', 'l-to', 'l-to-place',
+                                    'l-salam', 'l-salam-buka', 'l-salam-tutup', 'l-title', 'l-title-sk', 'l-no',
+                                    'l-tentang-k', 'l-tentang', 'l-sep', 'l-body', 'l-body-salam', 'l-body-rata',
+                                    'l-close', 'l-close-center', 'l-close-salam', 'l-cl', 'l-cr',
+                                    'l-penetapan', 'l-sdate', 'l-sdate-t', 'l-pk', 'l-pc', 'l-pd', 'l-py', 'l-pu',
+                                    'l-auth', 'l-auth-wrap', 'l-sign-gap', 'l-mark', 'l-mark-sig', 'l-mark-stamp',
+                                    'l-cc', 'l-lamp-head', 'l-lk', 'l-lc', 'l-lv',
+                                    'f-p', 'f-h2', 'f-list', 'f-quote', 'f-figure', 'f-img', 'f-caption',
+                                    'f-table', 'f-detail', 'f-kons', 'f-kons-mid', 'f-dk', 'f-dc', 'f-dv',
+                                    'f-items', 'f-im', 'f-it', 'f-center', 'f-left', 'f-right', 'f-justify',
                                 ], true)
                             );
                             if ($safeClasses === []) {

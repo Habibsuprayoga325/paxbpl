@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Berkas;
 use App\Models\Pengaturan;
+use App\Models\Pengurus;
 use App\Models\User;
 use App\Models\WorkspaceDokumen;
 use Carbon\Carbon;
@@ -517,7 +518,7 @@ class WorkspaceRuangTulisService
                 'perihal_bawaan' => 'Permohonan ...',
                 'kepada_bawaan' => "Pimpinan / Ketua ...\ndi\nTempat",
                 'baris_kosong_kepada' => 2,
-                'isi_baku' => "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua.\n\nSehubungan dengan pelaksanaan kegiatan ..., dengan ini kami mengajukan permohonan ... pada:\n\nHari / Tanggal : ....\nWaktu : .... WIB\nTempat : ....\n\nDemikian surat permohonan ini kami sampaikan. Atas perhatian dan kerja sama yang baik kami ucapkan terima kasih.",
+                'isi_baku' => "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua.\n\nSehubungan dengan ..., bersama surat ini saya/kami yang bertanda tangan di bawah ini:\n\nNama : ....\nJabatan : ....\nKomisariat : ....\nNo. HP : ....\n\nMengajukan permohonan ... yang insya Allah akan dilaksanakan pada:\n\nHari/Tanggal : ....\nWaktu : .... WIB\nTempat : ....\n\nDemikian surat permohonan ini kami sampaikan. Atas perhatian dan kerja sama yang baik kami ucapkan terima kasih.",
             ]),
             $buat([
                 'id' => WorkspaceDokumen::JENIS_PEMBERITAHUAN,
@@ -840,20 +841,47 @@ class WorkspaceRuangTulisService
                 WorkspaceDokumen::UNIT_KOMISARIAT => 'Komisariat',
                 default => 'BPL',
             };
-            $list = [
-                [
-                    'id' => 'ketua',
-                    'nama' => (string) ($unit === 'bpl' ? ($hf['ketua_nama'] ?? 'KETUA UMUM') : 'KETUA '.$labelUnit),
-                    'jabatan' => (string) ($unit === 'bpl' ? ($hf['ketua_jabatan'] ?? 'KETUA UMUM') : 'KETUA '.$labelUnit),
-                    'ttd_berkas_id' => $unit === 'bpl' && ! empty($hf['ttd_ketua_berkas_id']) ? (int) $hf['ttd_ketua_berkas_id'] : null,
-                ],
-                [
-                    'id' => 'sekretaris',
-                    'nama' => (string) ($unit === 'bpl' ? ($hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM') : 'SEKRETARIS '.$labelUnit),
-                    'jabatan' => (string) ($unit === 'bpl' ? ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM') : 'SEKRETARIS '.$labelUnit),
-                    'ttd_berkas_id' => $unit === 'bpl' && ! empty($hf['ttd_sekretaris_berkas_id']) ? (int) $hf['ttd_sekretaris_berkas_id'] : null,
-                ],
-            ];
+
+            // Tarik otomatis pengurus nyata dari tabel `pengurus` (Profil & Struktur) jika sudah ada
+            $pengurusDb = in_array($unit, [WorkspaceDokumen::UNIT_BPL, WorkspaceDokumen::UNIT_PA], true)
+                ? Pengurus::with('kader')->where('bidang', $unit)->orderBy('urutan')->limit(6)->get()
+                : collect();
+
+            if ($pengurusDb->isNotEmpty()) {
+                $list = [];
+                foreach ($pengurusDb as $idx => $pg) {
+                    $pid = $idx === 0 ? 'ketua' : ($idx === 1 ? 'sekretaris' : 'pengurus_'.$pg->id);
+                    $ttdId = null;
+                    if ($unit === 'bpl') {
+                        if ($idx === 0 && ! empty($hf['ttd_ketua_berkas_id'])) {
+                            $ttdId = (int) $hf['ttd_ketua_berkas_id'];
+                        } elseif ($idx === 1 && ! empty($hf['ttd_sekretaris_berkas_id'])) {
+                            $ttdId = (int) $hf['ttd_sekretaris_berkas_id'];
+                        }
+                    }
+                    $list[] = [
+                        'id' => $pid,
+                        'nama' => $pg->namaTampil(),
+                        'jabatan' => $pg->jabatan,
+                        'ttd_berkas_id' => $ttdId,
+                    ];
+                }
+            } else {
+                $list = [
+                    [
+                        'id' => 'ketua',
+                        'nama' => (string) ($unit === 'bpl' ? ($hf['ketua_nama'] ?? 'KETUA UMUM') : 'KETUA '.$labelUnit),
+                        'jabatan' => (string) ($unit === 'bpl' ? ($hf['ketua_jabatan'] ?? 'KETUA UMUM') : 'KETUA '.$labelUnit),
+                        'ttd_berkas_id' => $unit === 'bpl' && ! empty($hf['ttd_ketua_berkas_id']) ? (int) $hf['ttd_ketua_berkas_id'] : null,
+                    ],
+                    [
+                        'id' => 'sekretaris',
+                        'nama' => (string) ($unit === 'bpl' ? ($hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM') : 'SEKRETARIS '.$labelUnit),
+                        'jabatan' => (string) ($unit === 'bpl' ? ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM') : 'SEKRETARIS '.$labelUnit),
+                        'ttd_berkas_id' => $unit === 'bpl' && ! empty($hf['ttd_sekretaris_berkas_id']) ? (int) $hf['ttd_sekretaris_berkas_id'] : null,
+                    ],
+                ];
+            }
         }
 
         return array_values(array_map(function (array $p): array {
@@ -1692,6 +1720,171 @@ class WorkspaceRuangTulisService
         }
 
         return implode("\n\n", $bagian)."\n";
+    }
+
+    /**
+     * Bangun teks polos berformat Ruang Tulis dari konten terstruktur (untuk SK MoT, SK Screener,
+     * Surat Mandat, Berita Acara, serta dokumen lama yang belum memiliki `body_text`).
+     *
+     * @param  array<string, mixed>  $konten
+     * @param  array<string, mixed>|null  $jenisDef
+     */
+    public function bangunBodyTextDariKonten(string $jenis, array $konten, ?array $jenisDef = null): string
+    {
+        if (isset($konten['body_text']) && trim((string) $konten['body_text']) !== '') {
+            return (string) $konten['body_text'];
+        }
+
+        if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
+            $blok = [];
+            $pembuka = trim((string) ($konten['pembuka'] ?? ''));
+            if ($pembuka !== '') {
+                $blok[] = $pembuka;
+            }
+            $formatButir = static function (string $label, string $isi): string {
+                $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $isi) ?: [])));
+                if ($lines === []) {
+                    return "{$label} : ....";
+                }
+                $first = array_shift($lines);
+                $out = "{$label} : {$first}";
+                foreach ($lines as $l) {
+                    $out .= "\n{$l}";
+                }
+
+                return $out;
+            };
+            $blok[] = $formatButir('Menimbang', (string) ($konten['menimbang'] ?? ''));
+            $blok[] = $formatButir('Mengingat', (string) ($konten['mengingat'] ?? ''));
+            $blok[] = $formatButir('Memperhatikan', (string) ($konten['memperhatikan'] ?? ''));
+            $blok[] = '[tengah] **MEMUTUSKAN**';
+            $blok[] = $formatButir('Menetapkan', (string) ($konten['menetapkan'] ?? ''));
+
+            return implode("\n\n", array_filter($blok));
+        }
+
+        if ($jenis === WorkspaceDokumen::JENIS_SURAT_MANDAT) {
+            $blok = [];
+            $pembuka = trim((string) ($konten['pembuka'] ?? ''));
+            if ($pembuka !== '') {
+                $blok[] = $pembuka;
+            }
+            $rincian = [];
+            foreach ([
+                'Nama Lengkap' => 'nama_kader',
+                'NIM' => 'nim',
+                'Komisariat' => 'komisariat',
+                'Jenjang Pelatihan' => 'jenjang',
+                'Penyelenggara' => 'penyelenggara',
+                'Tanggal Pelaksanaan' => 'tanggal_pelaksanaan',
+            ] as $lbl => $k) {
+                $val = trim((string) ($konten[$k] ?? ''));
+                if ($val !== '') {
+                    $rincian[] = "{$lbl} : {$val}";
+                }
+            }
+            if ($rincian !== []) {
+                $blok[] = implode("\n", $rincian);
+            }
+            $penutup = trim((string) ($konten['penutup'] ?? ''));
+            if ($penutup !== '') {
+                $blok[] = $penutup;
+            }
+
+            return implode("\n\n", $blok);
+        }
+
+        if ($jenis === WorkspaceDokumen::JENIS_BERITA_ACARA) {
+            $blok = [];
+            $rincian = [];
+            foreach ([
+                'Jenis Kegiatan' => 'jenis_kegiatan',
+                'Nama Kegiatan' => 'nama_kegiatan',
+                'Hari/Tanggal & Waktu' => 'hari_tanggal',
+                'Tempat' => 'tempat',
+                'Penyelenggara' => 'penyelenggara',
+            ] as $lbl => $k) {
+                $val = trim((string) ($konten[$k] ?? ''));
+                if ($val !== '') {
+                    $rincian[] = "{$lbl} : {$val}";
+                }
+            }
+            if ($rincian !== []) {
+                $blok[] = implode("\n", $rincian);
+            }
+            if (trim((string) ($konten['ringkasan'] ?? '')) !== '') {
+                $blok[] = "## Ringkasan & Pembahasan\n".trim((string) $konten['ringkasan']);
+            }
+            if (trim((string) ($konten['poin_penting'] ?? '')) !== '') {
+                $blok[] = "## Poin Penting\n".trim((string) $konten['poin_penting']);
+            }
+            if (trim((string) ($konten['tindak_lanjut'] ?? '')) !== '') {
+                $blok[] = "## Tindak Lanjut\n".trim((string) $konten['tindak_lanjut']);
+            }
+
+            return implode("\n\n", $blok);
+        }
+
+        if ($jenisDef && trim((string) ($jenisDef['isi_baku'] ?? '')) !== '') {
+            return (string) $jenisDef['isi_baku'];
+        }
+
+        $html = (string) ($konten['body_html'] ?? '');
+        if ($html !== '') {
+            $s = preg_replace('/<br\s*\/?>/i', "\n", $html) ?? $html;
+            $s = preg_replace('/<\/(?:p|div|tr|h[1-4]|li)>/i', "\n", $s) ?? $s;
+            $s = html_entity_decode(strip_tags($s), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $s = preg_replace("/\n{3,}/", "\n\n", $s) ?? $s;
+
+            return trim($s);
+        }
+
+        return '';
+    }
+
+    /**
+     * Bangun isi lampiran teks Ruang Tulis dari baris lampiran terstruktur (SK MoT / SK Screener / Berita Acara).
+     *
+     * @param  array<string, mixed>  $konten
+     * @param  array<string, mixed>|null  $jenisDef
+     */
+    public function bangunLampiranTextDariKonten(string $jenis, array $konten, ?array $jenisDef = null): string
+    {
+        if (isset($konten['lampiran_text']) && trim((string) $konten['lampiran_text']) !== '') {
+            return (string) $konten['lampiran_text'];
+        }
+
+        $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
+        if ($rows !== []) {
+            $out = [];
+            $judulLamp = trim((string) ($konten['lampiran_judul'] ?? ''));
+            if ($judulLamp !== '') {
+                $out[] = $judulLamp;
+            }
+            if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
+                $tbl = ["[tabel | lebar: 10,55,35]", '| No | Nama | Jabatan / Peran |'];
+                foreach ($rows as $i => $r) {
+                    $nm = str_replace('|', '/', trim((string) ($r['nama'] ?? '....')) ?: '....');
+                    $pr = str_replace('|', '/', trim((string) ($r['peran'] ?? '....')) ?: '....');
+                    $tbl[] = '| '.($i + 1).'. | '.$nm.' | '.$pr.' |';
+                }
+                $out[] = implode("\n", $tbl);
+            } else {
+                $tbl = ["[tabel | lebar: 8,34,20,18,20]", '| No | Nama | Kehadiran | Nilai | Catatan |'];
+                foreach ($rows as $i => $r) {
+                    $nm = str_replace('|', '/', trim((string) ($r['nama'] ?? '....')) ?: '....');
+                    $k2 = str_replace('|', '/', trim((string) ($r['kolom2'] ?? '-')) ?: '-');
+                    $k3 = str_replace('|', '/', trim((string) ($r['kolom3'] ?? '-')) ?: '-');
+                    $ct = str_replace('|', '/', trim((string) ($r['catatan'] ?? '-')) ?: '-');
+                    $tbl[] = '| '.($i + 1).'. | '.$nm.' | '.$k2.' | '.$k3.' | '.$ct.' |';
+                }
+                $out[] = implode("\n", $tbl);
+            }
+
+            return implode("\n\n", $out);
+        }
+
+        return (string) ($jenisDef['isi_lampiran'] ?? '');
     }
 
     // =========================================================================

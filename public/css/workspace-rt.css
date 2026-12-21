@@ -169,6 +169,16 @@
     background: transparent; border-color: transparent; color: #C45B3B;
 }
 .rt-btn-danger:hover { background: #FDF3F0; border-color: #F5C9BC; }
+/* Ikon silang (X) abu tipis bersih ala Ruang Tulis (bukan merah tebal) */
+.rt-icon-x {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 24px; height: 24px; border-radius: 6px; border: 0;
+    background: transparent; color: #8C8887; padding: 0;
+    cursor: pointer; transition: background-color 0.14s ease, color 0.14s ease;
+    line-height: 1; flex-shrink: 0;
+}
+.rt-icon-x svg { width: 13px; height: 13px; stroke-width: 1.75; }
+.rt-icon-x:hover { background: #F4F0EE; color: #292727; }
 .rt-pill-quick {
     display: inline-flex; align-items: center; gap: 5px;
     padding: 6px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600;

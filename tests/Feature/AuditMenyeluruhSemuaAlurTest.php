@@ -167,11 +167,11 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             $this->actingAs($bpl)->get($url)->assertForbidden();
         }
 
-        // Komisariat: boleh halaman Komisariat + Dashboard Workspace (dilarang tab pengaturan admin Workspace)
-        foreach (['/beranda', '/workspace', '/agenda', '/pengajuan-lk1', '/pendaftar-lk1', '/kader', '/absensi-nilai', '/notifikasi'] as $url) {
+        // Komisariat: boleh halaman Komisariat + Dashboard Workspace + Admin Surat khusus unit Komisariat (dilarang tab global Admin Surat & menu peran lain)
+        foreach (['/beranda', '/workspace', '/workspace/admin?tab=kop_surat', '/workspace/admin?tab=pejabat', '/workspace/admin?tab=penomoran', '/agenda', '/pengajuan-lk1', '/pendaftar-lk1', '/kader', '/absensi-nilai', '/notifikasi'] as $url) {
             $this->actingAs($uKom)->get($url)->assertOk();
         }
-        foreach (['/akun', '/tugas', '/arsip', '/instruktur', '/surat-mandat', '/profil', '/workspace?tampilan=pedoman', '/workspace?tampilan=kop_surat'] as $url) {
+        foreach (['/akun', '/tugas', '/arsip', '/instruktur', '/surat-mandat', '/profil', '/workspace/admin?tab=pedoman', '/workspace/admin?tab=jenis', '/workspace/admin?tab=pengguna', '/workspace/admin?tab=keamanan'] as $url) {
             $this->actingAs($uKom)->get($url)->assertForbidden();
         }
 

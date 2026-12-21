@@ -85,7 +85,11 @@
                 <span class="rt-card-hint">klik untuk mengubah ({{ count($daftarJenis) }} jenis)</span>
             </div>
             <div class="flex flex-wrap gap-2">
-                <form method="POST" action="{{ route('workspace.jenis.reset') }}" onsubmit="return confirm('Kembalikan daftar jenis surat ke bawaan?')">
+                <form method="POST" action="{{ route('workspace.jenis.reset') }}"
+                      data-konfirmasi="Kembalikan daftar jenis surat ke bawaan sistem? Perubahan kustom pada jenis bawaan akan diatur ulang."
+                      data-konfirmasi-judul="Kembalikan Jenis Surat Bawaan"
+                      data-konfirmasi-tombol="Ya, Kembalikan"
+                      data-konfirmasi-jenis="bahaya">
                     @csrf
                     <button type="submit" class="rt-btn rt-btn-sm">Kembalikan jenis bawaan</button>
                 </form>
@@ -110,10 +114,16 @@
                             <span class="text-hmi-700 font-semibold">Terhubung Sistem</span>
                         @else
                             <span class="text-ink-500">Ruang Tulis</span>
-                            <form method="POST" action="{{ route('workspace.jenis.hapus', $dj['id']) }}" @click.stop onsubmit="return confirm('Hapus jenis surat {{ $dj['nama'] }}?')">
+                            <form method="POST" action="{{ route('workspace.jenis.hapus', $dj['id']) }}" @click.stop
+                                  data-konfirmasi="Hapus jenis surat '{{ $dj['nama'] }}'?"
+                                  data-konfirmasi-judul="Hapus Jenis Surat"
+                                  data-konfirmasi-tombol="Ya, Hapus"
+                                  data-konfirmasi-jenis="bahaya">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="text-danger-600 hover:underline bg-transparent border-0 cursor-pointer font-bold">&times;</button>
+                                <button type="submit" class="rt-icon-x" title="Hapus jenis surat" aria-label="Hapus jenis surat">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                                </button>
                             </form>
                         @endif
                     </div>
@@ -405,7 +415,7 @@
                 <div>
                     <template x-if="form.id && !form.sistem_inti">
                         <button type="button"
-                                @click="if(confirm('Hapus jenis surat ' + form.nama + '?')) { document.getElementById('formHapusJenis').action = '/workspace/jenis-surat/' + form.id; document.getElementById('formHapusJenis').submit(); }"
+                                @click="window.tampilKonfirmasi({ judul: 'Hapus Jenis Surat', pesan: 'Hapus jenis surat ' + form.nama + '?', tombol: 'Ya, Hapus', jenis: 'bahaya', aksi: () => { const f = document.getElementById('formHapusJenis'); f.action = '/workspace/jenis-surat/' + form.id; f.submit(); } })"
                                 class="rt-btn rt-btn-sm rt-btn-danger">
                             Hapus jenis
                         </button>

@@ -86,7 +86,7 @@
                         {{ $pedoman['kunci_format'] ? 'TERKUNCI (pengguna non-admin mengikuti Pedoman Format)' : 'TERBUKA (pengguna dapat mengatur format sendiri)' }}
                     </strong>.
                 </p>
-                <a href="{{ route('workspace.index', ['tampilan' => 'pedoman', 'unit' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
+                <a href="{{ route('workspace.admin', ['tab' => 'pedoman', 'unit' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
                     Atur di Pedoman Format &rarr;
                 </a>
             </div>
@@ -123,7 +123,7 @@
                 </div>
                 <div class="rt-form-footer">
                     <button type="button"
-                            @click="if(confirm('Kembalikan Pedoman Format, Jenis Surat, Penanda Tangan, & Penomoran Workspace ke bawaan awal?')) { document.getElementById('formResetWs').submit(); }"
+                            @click="window.tampilKonfirmasi({ judul: 'Kembalikan Pengaturan Awal', pesan: 'Kembalikan Pedoman Format, Jenis Surat, Penanda Tangan, & Penomoran Workspace ke pengaturan bawaan awal?', tombol: 'Ya, Kembalikan', jenis: 'bahaya', aksi: () => { document.getElementById('formResetWs').submit(); } })"
                             class="rt-btn rt-btn-sm rt-btn-danger">
                         Kembalikan semua ke awal
                     </button>
