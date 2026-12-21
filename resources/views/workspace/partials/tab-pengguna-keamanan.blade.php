@@ -1,0 +1,137 @@
+{{-- TAB 7 & 8: PENGGUNA WORKSPACE & KEAMANAN & DATA ALA RUANG TULIS --}}
+@if($tampilan === 'pengguna')
+    <div x-data="{ cari: '' }" class="rt-card">
+        <div class="rt-card-head">
+            <div>
+                <h2 class="rt-card-title">Pengguna Terkorelasi Workspace</h2>
+                <span class="text-xs text-ink-500">
+                    {{ $penggunaWs->count() }} akun sistem terdaftar &middot;
+                    Super Admin, Admin BPL, &amp; Admin PA mengelola pengaturan Workspace; Komisariat, Instruktur, &amp; Kader menulis surat sesuai hak akses.
+                </span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <input type="text" x-model="cari" placeholder="Cari nama, username, peran..." class="rt-input" style="width: 230px; padding: 6px 10px;">
+                @if($peran === \App\Models\User::ROLE_SUPER_ADMIN)
+                    <a href="{{ route('akun.index') }}" class="rt-btn rt-btn-sm rt-btn-primary">+ Kelola Akun Sistem</a>
+                @endif
+            </div>
+        </div>
+
+        <div class="rt-table-wrap">
+            <table class="rt-table">
+                <thead>
+                    <tr>
+                        <th>Nama</th>
+                        <th>Nama pengguna</th>
+                        <th>Peran</th>
+                        <th>Hak Workspace</th>
+                        <th>Surat</th>
+                        <th>Terakhir menulis</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($penggunaWs as $u)
+                        @php
+                            $isAdmWs = in_array($u['role'], [\App\Models\User::ROLE_SUPER_ADMIN, \App\Models\User::ROLE_ADMIN_PA, \App\Models\User::ROLE_ADMIN_BPL], true);
+                            $searchKey = strtolower($u['nama'].' '.$u['username'].' '.$u['label_peran']);
+                        @endphp
+                        <tr x-show="cari.trim() === '' || @js($searchKey).includes(cari.trim().toLowerCase())">
+                            <td class="font-semibold text-xs text-ink-950">{{ $u['nama'] }}</td>
+                            <td class="font-mono text-xs text-ink-600">
+                                &#64;{{ $u['username'] }}
+                                @if($u['id'] === auth()->id())
+                                    <span class="rt-badge-standar" style="margin-left: 4px; font-size: 9.5px;">Anda</span>
+                                @endif
+                            </td>
+                            <td><span class="rt-code-chip">{{ $u['label_peran'] }}</span></td>
+                            <td class="text-xs text-ink-700">
+                                {{ $isAdmWs ? 'Penuh (Pengaturan + Editor + Buku Agenda)' : 'Penulis Surat & Buku Agenda Pribadi' }}
+                            </td>
+                            <td class="font-mono text-xs font-bold">{{ $u['jumlah_surat'] }}</td>
+                            <td class="text-xs text-ink-500">{{ $u['terakhir'] }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+@else
+    {{-- TAB KEAMANAN & DATA WORKSPACE --}}
+    <div x-data="{ salinOk: false }" class="rt-grid-2">
+        {{-- KIRI: KEAMANAN AKUN & KEBIJAKAN --}}
+        <div class="space-y-4">
+            <div class="rt-card">
+                <div class="rt-card-head">
+                    <h2 class="rt-card-title">Keamanan Akun &amp; Akses</h2>
+                </div>
+                <p class="text-xs text-ink-600 leading-relaxed mb-3">
+                    Autentikasi, enkripsi kata sandi, dan log audit Workspace terintegrasi langsung dengan sistem keamanan utama Dashboard PA &times; BPL agar tetap konsisten dan terlindungi.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('sandi.edit') }}" class="rt-btn rt-btn-sm rt-btn-primary">Ganti Kata Sandi Akun</a>
+                    @if($peran === \App\Models\User::ROLE_SUPER_ADMIN)
+                        <a href="{{ route('log.index') }}" class="rt-btn rt-btn-sm">Lihat Log Aktivitas</a>
+                        <a href="{{ route('backup.index') }}" class="rt-btn rt-btn-sm">Backup Database Penuh</a>
+                    @endif
+                </div>
+            </div>
+
+            <div class="rt-card">
+                <div class="rt-card-head">
+                    <h2 class="rt-card-title">Ringkasan Kunci Format</h2>
+                </div>
+                <p class="text-xs text-ink-600 leading-relaxed mb-3">
+                    Status kunci format saat ini:
+                    <strong class="{{ $pedoman['kunci_format'] ? 'text-hmi-700' : 'text-ink-950' }}">
+                        {{ $pedoman['kunci_format'] ? 'TERKUNCI (pengguna non-admin mengikuti Pedoman Format)' : 'TERBUKA (pengguna dapat mengatur format sendiri)' }}
+                    </strong>.
+                </p>
+                <a href="{{ route('workspace.index', ['tampilan' => 'pedoman', 'unit' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
+                    Atur di Pedoman Format &rarr;
+                </a>
+            </div>
+        </div>
+
+        {{-- KANAN: BAGIKAN / EKSPOR / IMPOR PENGATURAN (.JSON) --}}
+        <div class="rt-card">
+            <div class="rt-card-head">
+                <h2 class="rt-card-title">Bagikan &amp; Cadangkan Pengaturan Workspace</h2>
+            </div>
+            <p class="text-xs text-ink-600 mb-3">
+                Ekspor seluruh Pedoman Format, Jenis Surat, Kop Surat (3 unit), Penanda Tangan, dan Pola Penomoran ke berkas <code>.json</code> untuk dicadangkan atau dipindahkan ke server lain.
+            </p>
+
+            <div class="flex flex-wrap gap-2 mb-4">
+                <a href="{{ route('workspace.pengaturan.ekspor') }}" class="rt-btn rt-btn-sm rt-btn-primary">Unduh pengaturan (.json)</a>
+                <button type="button"
+                        @click="navigator.clipboard.writeText(document.getElementById('wsExportJsonBox').value).then(() => { salinOk = true; setTimeout(() => salinOk = false, 2000); })"
+                        class="rt-btn rt-btn-sm">
+                    <span x-text="salinOk ? 'Tersalin!' : 'Salin sebagai teks'"></span>
+                </button>
+            </div>
+            <textarea id="wsExportJsonBox" class="hidden">{{ $pengaturanJson }}</textarea>
+
+            <form method="POST" action="{{ route('workspace.pengaturan.impor') }}" enctype="multipart/form-data" class="space-y-3 pt-3 border-t border-line-200">
+                @csrf
+                <div class="rt-field">
+                    <label>Impor dari berkas (.json)</label>
+                    <input type="file" name="berkas_json" accept=".json,application/json" class="rt-input text-xs">
+                </div>
+                <div class="rt-field">
+                    <label>atau tempel teks pengaturan JSON</label>
+                    <textarea name="teks_json" rows="4" class="rt-textarea font-mono text-xs" placeholder='{"pedoman_format": ..., "jenis_surat": [...]}'></textarea>
+                </div>
+                <div class="rt-form-footer">
+                    <button type="button"
+                            @click="if(confirm('Kembalikan Pedoman Format, Jenis Surat, Penanda Tangan, & Penomoran Workspace ke bawaan awal?')) { document.getElementById('formResetWs').submit(); }"
+                            class="rt-btn rt-btn-sm rt-btn-danger">
+                        Kembalikan semua ke awal
+                    </button>
+                    <button type="submit" class="rt-btn rt-btn-sm rt-btn-primary">Impor Pengaturan</button>
+                </div>
+            </form>
+
+            <form id="formResetWs" method="POST" action="{{ route('workspace.pengaturan.reset') }}" class="hidden">@csrf</form>
+        </div>
+    </div>
+@endif

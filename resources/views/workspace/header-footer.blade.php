@@ -293,6 +293,7 @@
             hf: @js($hf),
             kopPa: @js($kopPa ?? ($hf['kop_pa'] ?? [])),
             kopBpl: @js($kopBpl ?? ($hf['kop_bpl'] ?? [])),
+            kopKom: @js($kopKom ?? ($hf['kop_komisariat'] ?? [])),
             kopAktif: @js($kopAktif ?? 'bpl'),
             urlSimpan: @js(route('workspace.header-footer')),
             csrf: @js(csrf_token()),
@@ -332,7 +333,7 @@
                         </div>
                     </div>
 
-                    {{-- Switcher Kop Surat BPL / PA --}}
+                    {{-- Switcher Kop Surat 3 Unit (BPL / PA / Komisariat) --}}
                     <div class="flex items-center rounded p-0.5 ml-1" style="background: #456086; border: 1px solid #56739C;">
                         <button type="button" @click.stop="gantiKopAktif('bpl')"
                                 :style="form.kop_aktif === 'bpl' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
@@ -340,6 +341,9 @@
                         <button type="button" @click.stop="gantiKopAktif('pa')"
                                 :style="form.kop_aktif === 'pa' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
                                 class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Bidang PA</button>
+                        <button type="button" @click.stop="gantiKopAktif('komisariat')"
+                                :style="form.kop_aktif === 'komisariat' ? 'background:#FFFFFF; color:#334866;' : 'background:transparent; color:#FFFFFF;'"
+                                class="px-2.5 py-0.5 rounded text-[11px] font-bold cursor-pointer border-0">Kop Komisariat</button>
                     </div>
 
                     {{-- Layout & Margins Pratinjau --}}
@@ -1058,9 +1062,10 @@
                 kopCache: {
                     bpl: Object.assign({}, cfg.kopBpl || {}),
                     pa: Object.assign({}, cfg.kopPa || {}),
+                    komisariat: Object.assign({}, cfg.kopKom || {}),
                 },
                 form: {
-                    kop_aktif: cfg.kopAktif === 'pa' ? 'pa' : 'bpl',
+                    kop_aktif: ['pa', 'bpl', 'komisariat'].includes(cfg.kopAktif) ? cfg.kopAktif : 'bpl',
                     kop_html: cfg.hf.kop_html || '',
                     logo_width: Number(cfg.hf.logo_width || 58),
                     logo_height: Number(cfg.hf.logo_height || 58),

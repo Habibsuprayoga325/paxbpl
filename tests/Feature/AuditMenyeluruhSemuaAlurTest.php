@@ -147,39 +147,39 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             $this->actingAs($sa)->get($url)->assertForbidden();
         }
 
-        // Admin PA: boleh halaman PA, dilarang halaman SA/BPL/Komisariat/Kader
-        foreach (['/beranda', '/tugas', '/kader', "/sertifikat/tambah?kader_id={$kader->id}", '/surat-mandat', '/surat-masuk', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin PA: boleh halaman PA (termasuk Workspace & Pengaturan Admin Workspace), dilarang halaman SA/BPL/Komisariat/Kader
+        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=pedoman', '/kader', "/sertifikat/tambah?kader_id={$kader->id}", '/surat-mandat', '/surat-masuk', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($pa)->get($url)->assertOk();
         }
         // Akses /sertifikat/tambah tanpa kader_id diarahkan ke Data Kader (hanya via Detail Kader)
         $this->actingAs($pa)->get('/sertifikat/tambah')->assertRedirect('/kader');
-        foreach (['/akun', '/master', '/kop-surat', '/workspace', '/log', '/backup', '/instruktur', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($pa)->get($url)->assertForbidden();
         }
 
-        // Admin BPL: boleh halaman BPL (menu /jadwal-pelatihan & /template-sk sudah dihapus -> digantikan Workspace di Super Admin)
-        foreach (['/beranda', '/tugas', '/instruktur', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin BPL: boleh halaman BPL (termasuk Workspace & Pengaturan Admin Workspace)
+        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=jenis', '/instruktur', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($bpl)->get($url)->assertOk();
         }
         $this->actingAs($bpl)->get('/jadwal-pelatihan')->assertNotFound();
         $this->actingAs($bpl)->get('/template-sk')->assertNotFound();
-        foreach (['/akun', '/master', '/kop-surat', '/workspace', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($bpl)->get($url)->assertForbidden();
         }
 
-        // Komisariat: boleh halaman Komisariat (termasuk /absensi-nilai khusus agenda Follow Up/Upgrading buatannya sendiri)
-        foreach (['/beranda', '/agenda', '/pengajuan-lk1', '/pendaftar-lk1', '/kader', '/absensi-nilai', '/notifikasi'] as $url) {
+        // Komisariat: boleh halaman Komisariat + Dashboard Workspace (dilarang tab pengaturan admin Workspace)
+        foreach (['/beranda', '/workspace', '/agenda', '/pengajuan-lk1', '/pendaftar-lk1', '/kader', '/absensi-nilai', '/notifikasi'] as $url) {
             $this->actingAs($uKom)->get($url)->assertOk();
         }
-        foreach (['/akun', '/tugas', '/arsip', '/instruktur', '/surat-mandat', '/profil'] as $url) {
+        foreach (['/akun', '/tugas', '/arsip', '/instruktur', '/surat-mandat', '/profil', '/workspace?tampilan=pedoman', '/workspace?tampilan=kop_surat'] as $url) {
             $this->actingAs($uKom)->get($url)->assertForbidden();
         }
 
-        // Kader: boleh halaman Kader
-        foreach (['/beranda', '/agenda', '/profil', '/sertifikat', '/follow-up', '/surat-mandat', '/notifikasi'] as $url) {
+        // Kader: boleh halaman Kader + Dashboard Workspace (dilarang tab pengaturan admin Workspace)
+        foreach (['/beranda', '/workspace', '/agenda', '/profil', '/sertifikat', '/follow-up', '/surat-mandat', '/notifikasi'] as $url) {
             $this->actingAs($uKader)->get($url)->assertOk();
         }
-        foreach (['/kader', '/tugas', '/arsip', '/instruktur', '/pengajuan-lk1', '/absensi-nilai', '/riwayat-pengelolaan', '/jadwal-memandu'] as $url) {
+        foreach (['/kader', '/tugas', '/arsip', '/instruktur', '/pengajuan-lk1', '/absensi-nilai', '/riwayat-pengelolaan', '/jadwal-memandu', '/workspace?tampilan=pedoman'] as $url) {
             $this->actingAs($uKader)->get($url)->assertForbidden();
         }
 

@@ -219,7 +219,11 @@
                             <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
                         @endif
                     </td>
-                    <td style="width: {{ min(24, $logoW) }}px;"></td>
+                    <td style="width: {{ ! empty($hf['logo_kanan_base64']) ? ((int) ($hf['logo_kanan_width'] ?? 58) + 8) : min(24, $logoW) }}px; vertical-align: middle; text-align: right;">
+                        @if(! empty($hf['logo_kanan_base64']))
+                            <img src="{{ $hf['logo_kanan_base64'] }}" alt="Logo Kanan" style="width: {{ (int) ($hf['logo_kanan_width'] ?? 58) }}px; height: auto; max-height: {{ (int) ($hf['logo_kanan_height'] ?? 58) }}px;">
+                        @endif
+                    </td>
                 </tr>
             </table>
             @if($garisGaya !== 'tanpa')
@@ -237,7 +241,7 @@
         </div>
     @endif
 
-    @if(! empty($hf['tampilkan_bismillah']) && in_array($jenis, ['sk_mot', 'sk_screener', 'surat_mandat'], true))
+    @if(! empty($hf['tampilkan_bismillah']) && in_array($jenis, ['sk_mot', 'sk_screener', 'surat_keputusan', 'surat_mandat', 'undangan', 'permohonan', 'pemberitahuan'], true))
         <div class="bismillah">
             @if(! empty($hf['bismillah_base64']))
                 <img src="{{ $hf['bismillah_base64'] }}" alt="Bismillahirrahmanirrahim">

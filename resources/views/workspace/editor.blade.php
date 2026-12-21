@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/workspace-rt.css') }}">
     <script src="{{ asset('js/workspace-tools.js') }}"></script>
     <style>
         [x-cloak] { display: none !important; }
@@ -440,6 +441,23 @@
                 'header_color' => $hf['header_color'] ?? '#0B3B21',
                 'kop_bpl' => $hf['kop_bpl'] ?? [],
                 'kop_pa' => $hf['kop_pa'] ?? [],
+                'kop_komisariat' => $hf['kop_komisariat'] ?? [],
+            ]),
+            rtCfg: @js([
+                'unit' => $kopTipe ?? 'bpl',
+                'labelUnit' => \App\Models\WorkspaceDokumen::labelUnit($kopTipe ?? 'bpl'),
+                'labelJenis' => $jenisDef['nama'] ?? \App\Models\WorkspaceDokumen::labelJenis($jenis),
+                'bentuk' => $jenisDef['bentuk'] ?? 'naskah',
+                'pakaiTentang' => (bool) ($jenisDef['pakai_tentang'] ?? in_array($jenis, ['sk_mot', 'sk_screener', 'surat_keputusan'], true)),
+                'formatTerkunci' => (bool) ($formatTerkunci ?? false),
+                'pedomanDaftar' => $pedomanCfg['daftar'] ?? [],
+                'pedomanJenis' => $pedomanJenis ?? null,
+                'pejabatUnit' => $pejabatUnit ?? [],
+                'kodeInternal' => $penomoranUnit['kode_internal'] ?? 'A',
+                'kodeEksternal' => $penomoranUnit['kode_eksternal'] ?? 'B',
+                'contohNomor' => $contohNomor ?? '001/A/UND/I/1448',
+                'hijriahSekarang' => $hijriahSekarang['teks'] ?? '1448 H',
+                'urlAmbilNomor' => route('workspace.ambil-nomor'),
             ]),
             urlSimpan: @js(route('workspace.editor.simpan', $jenis)),
             urlUnggahGambar: @js($bolehEditKanvas ? route('workspace.unggah-gambar') : ''),
@@ -452,15 +470,78 @@
          @keydown="onShortcutKeyboard($event)"
          @click="tutupMenu()">
 
-        {{-- ================= HEADER + RIBBON ALA MICROSOFT WORD ================= --}}
+        {{-- ================= HEADER HYBRID: TOP BAR RUANG TULIS + ALAT LENGKAP MS WORD ================= --}}
         <header class="ws-header">
-            {{-- BARIS 1: MENU UTAMA --}}
-            <div class="ws-menubar">
-                <div class="flex items-center gap-1 min-w-0 flex-wrap">
-                    <a href="{{ $urlKembali }}" class="ws-menu-btn" style="background: #456086; border-color: #56739C;">
-                        &larr; {{ $bolehAturHeader ? 'Workspace' : 'Kembali' }}
-                    </a>
+            {{-- BARIS UTAMA RUANG TULIS (RINGKAS, BERSIH, & ERGONOMIS) --}}
+            <div class="rt-ws-top">
+                <a href="{{ $urlKembali }}" class="rt-btn rt-btn-sm" title="Kembali ke Workspace">
+                    &larr; Workspace
+                </a>
+                <span class="rt-ws-unit-chip" x-text="labelUnitAktif" title="Unit aktif (kop surat, penanda tangan, &amp; penomoran)"></span>
+                <input type="text" x-model="judulWorkspace" @input="tandaiBerubah()" class="rt-ws-title-input" aria-label="Judul surat" title="Judul surat di Buku Agenda">
+                <span class="rt-ws-save">
+                    <span class="rt-ws-save-dot" :class="{ busy: statusSimpan === 'menyimpan' }"></span>
+                    <span x-text="labelStatusSimpan"></span>
+                </span>
 
+                <div style="flex: 1;"></div>
+
+                {{-- Segmented Mode Switcher Ruang Tulis --}}
+                <div class="rt-ws-seg" role="group" aria-label="Mode tampilan">
+                    <button type="button" :class="{ aktif: pageView === 'editor' }" @click="pageView = 'editor'">Tulis</button>
+                    <button type="button" :class="{ aktif: pageView === 'split' }" @click="pageView = 'split'">Tulis + Pratinjau</button>
+                    <button type="button" :class="{ aktif: pageView === 'preview' }" @click="pageView = 'preview'">Pratinjau</button>
+                </div>
+
+                {{-- Tombol Data Surat + Badge Merah --}}
+                <button type="button" @click.stop="modalDataSurat = true; tutupMenu()" class="rt-btn rt-btn-sm" title="Nomor, tanggal, perihal, tujuan (Ctrl+Shift+D)">
+                    <span>Data Surat</span>
+                    <span x-show="jumlahKurangData > 0" x-cloak class="rt-badge-merah" x-text="jumlahKurangData"></span>
+                </button>
+
+                {{-- Tombol Mode Fokus --}}
+                <button type="button" @click="toggleModeFokus()" class="rt-btn rt-btn-sm" :class="{ 'rt-btn-primary': modeFokus }" title="Mode Fokus bebas gangguan (Ctrl+Shift+F)">
+                    <span x-text="modeFokus ? 'Keluar Fokus' : 'Mode Fokus'"></span>
+                </button>
+
+                {{-- Tombol Pengaturan Format (Drawer Kiri agar Pratinjau tetap terlihat) --}}
+                <button type="button" @click.stop="modalFormatRt = true; tutupMenu()" class="rt-btn rt-btn-sm" title="Pedoman format, huruf, spasi, kertas &amp; margin">
+                    Format
+                </button>
+
+                {{-- Tombol Toggle Bar Alat Word Lanjutan --}}
+                <button type="button" @click="tampilAlatWord = !tampilAlatWord" class="rt-btn rt-btn-sm" :class="{ 'rt-btn-primary': tampilAlatWord }" title="Tampilkan / sembunyikan menu alat Word lanjutan">
+                    Alat Word &#9662;
+                </button>
+
+                {{-- Panduan --}}
+                <button type="button" @click="modalPanduan = true; tutupMenu()" class="rt-btn rt-btn-sm" title="Panduan menulis &amp; pintasan">?</button>
+
+                {{-- Dropdown Ekspor Ruang Tulis (PDF / Word .docx / CSV / Teks .txt) --}}
+                <div class="relative">
+                    <button type="button" @click.stop="toggleMenu('eksporRt')" class="rt-btn rt-btn-sm rt-btn-primary">
+                        Ekspor &#9662;
+                    </button>
+                    <div x-show="menuAktif === 'eksporRt'" x-cloak @click.stop style="width: 215px;" class="absolute right-0 mt-1.5 bg-white text-ink-950 ws-dropdown py-1.5 z-50 text-xs">
+                        <button type="button" @click="ekspor('formPdf'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer flex justify-between">
+                            <span>PDF (1:1 Presisi)</span><span class="font-mono text-[10px] text-ink-500">Ctrl+P</span>
+                        </button>
+                        <button type="button" @click="ekspor('formDocx'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">
+                            Word (.docx)
+                        </button>
+                        <button type="button" @click="ekspor('formCsv'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">
+                            CSV Tabel (.csv)
+                        </button>
+                        <button type="button" @click="ekspor('formTxt'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas cursor-pointer">
+                            Teks Polos (.txt)
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- BARIS ALAT LANJUTAN MS WORD (DAPAT DILIPAT AGAR TENANG ALA RUANG TULIS) --}}
+            <div class="ws-menubar" x-show="tampilAlatWord && !modeFokus" x-cloak>
+                <div class="flex items-center gap-1 min-w-0 flex-wrap">
                     <button type="button" class="ws-menu-btn" :disabled="!bisaUndo" title="Undo (Ctrl+Z)" @mousedown.prevent @click="undoAksi()">&#8630; Undo</button>
                     <button type="button" class="ws-menu-btn" :disabled="!bisaRedo" title="Redo (Ctrl+Y)" @mousedown.prevent @click="redoAksi()">&#8631; Redo</button>
 
@@ -473,6 +554,9 @@
                             </button>
                             <button type="button" @click="ekspor('formPdf'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold text-hmi-800 cursor-pointer">
                                 Save As &rarr; Unduh PDF (<span x-text="labelKertas"></span>)
+                            </button>
+                            <button type="button" @click="ekspor('formDocx'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">
+                                Save As &rarr; Unduh Word (.docx)
                             </button>
                             <button type="button" @click="ekspor('formCsv'); tutupMenu()" class="w-full text-left px-3.5 py-2 hover:bg-canvas font-semibold cursor-pointer">
                                 Save As &rarr; Unduh CSV (Tabel)
@@ -490,27 +574,30 @@
                     </div>
 
                     @if($bolehEditKanvas)
-                        {{-- Menu Custom Page Layout (Default: Legal Portrait + Custom Margins Word) --}}
+                        {{-- Menu Custom Page Layout (Default: Legal Portrait + Custom Margins Word + 3 Unit Kop) --}}
                         <div class="relative">
                             <button type="button" class="ws-menu-btn" @click.stop="toggleMenu('layout')">Layout &#9662;</button>
                             <div x-show="menuAktif === 'layout'" x-cloak @click.stop class="absolute left-0 mt-1 w-80 bg-white text-ink-950 ws-dropdown p-3.5 z-50 text-xs space-y-3">
-                                {{-- Pilihan Kop Surat Aktif (BPL / PA) --}}
+                                {{-- Pilihan Kop Surat Aktif (BPL / PA / Komisariat) --}}
                                 <div class="pb-2.5 border-b border-line-200">
                                     <div class="flex items-center justify-between mb-1">
                                         <span class="font-semibold text-ink-800">Kop Surat Aktif</span>
-                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800" x-text="layout.kop_tipe === 'pa' ? 'Bidang PA' : 'BPL'"></span>
+                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-hmi-50 border border-hmi-200 text-hmi-800" x-text="labelUnitAktif"></span>
                                     </div>
                                     @if($bolehAturHeader)
-                                        <div class="grid grid-cols-2 gap-1.5">
+                                        <div class="grid grid-cols-3 gap-1">
                                             <button type="button" @click="layout.kop_tipe = 'bpl'; tandaiBerubah()"
-                                                    :class="layout.kop_tipe !== 'pa' ? 'bg-hmi-700 text-white border-hmi-700' : 'bg-canvas text-ink-800 border-line-300'"
-                                                    class="px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer">Kop BPL</button>
+                                                    :class="layout.kop_tipe === 'bpl' ? 'bg-hmi-700 text-white border-hmi-700' : 'bg-canvas text-ink-800 border-line-300'"
+                                                    class="px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer">BPL</button>
                                             <button type="button" @click="layout.kop_tipe = 'pa'; tandaiBerubah()"
                                                     :class="layout.kop_tipe === 'pa' ? 'bg-hmi-700 text-white border-hmi-700' : 'bg-canvas text-ink-800 border-line-300'"
-                                                    class="px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer">Kop Bidang PA</button>
+                                                    class="px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer">Bidang PA</button>
+                                            <button type="button" @click="layout.kop_tipe = 'komisariat'; tandaiBerubah()"
+                                                    :class="layout.kop_tipe === 'komisariat' ? 'bg-hmi-700 text-white border-hmi-700' : 'bg-canvas text-ink-800 border-line-300'"
+                                                    class="px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer">Komisariat</button>
                                         </div>
                                     @else
-                                        <div class="text-[10.5px] text-ink-500">Header &amp; Kop Surat terkunci dan disinkronkan otomatis oleh Super Admin.</div>
+                                        <div class="text-[10.5px] text-ink-500">Header &amp; Kop Surat terkunci dan disinkronkan otomatis oleh pengelola Workspace.</div>
                                     @endif
                                 </div>
 
@@ -951,6 +1038,19 @@
                     <button type="button" class="ws-tbtn" title="Sisipkan Rumus / LaTeX" @mousedown.prevent @click="simpanSeleksi(); modalRumus = true">&Sigma; Rumus</button>
                     <button type="button" class="ws-tbtn" title="Sisipkan Blok TTD Resmi" @mousedown.prevent @click="sisipkanBlokTtd('preset')">+ TTD</button>
                     <button type="button" class="ws-tbtn" title="Pemisah Halaman (Page Break)" @mousedown.prevent @click="sisipkanPageBreak()">Page Break</button>
+                    <button type="button" class="ws-tbtn" title="Sisipkan rincian dengan titik dua sejajar (Nama : ..., Waktu : ...)" @mousedown.prevent @click="sisipkanRincianSejajar()">&equiv; Rincian</button>
+                    <div class="relative">
+                        <button type="button" class="ws-tbtn" title="Sisipkan kalimat pembuka / penutup baku HMI" @mousedown.prevent @click.stop="simpanSeleksi(); toggleMenu('kalimatBaku')">&#10077; Kalimat baku</button>
+                        <div x-show="menuAktif === 'kalimatBaku'" x-cloak @click.stop class="absolute right-0 mt-1 w-80 bg-white text-ink-950 ws-dropdown py-1.5 z-50 text-xs">
+                            <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-500">Kalimat Baku Surat Resmi &amp; HMI</div>
+                            <button type="button" @click="sisipkanKalimatBaku('Assalamu\'alaikum Wr. Wb.', true); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas font-semibold italic cursor-pointer">Assalamu'alaikum Wr. Wb.</button>
+                            <button type="button" @click="sisipkanKalimatBaku('Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan hidayah-Nya kepada kita semua dalam menjalankan aktivitas keseharian. Aamiin.'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">Pembuka: Teriring salam dan doa...</button>
+                            <button type="button" @click="sisipkanKalimatBaku('Dengan senantiasa mengharap rahmat dan ridho Allah SWT, Pengurus HMI Cabang (P) Kabupaten Bekasi dengan ini menyampaikan:'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">Pembuka SK/Mandat: Dengan senantiasa mengharap...</button>
+                            <button type="button" @click="sisipkanKalimatBaku('Demikian surat ini kami sampaikan, atas perhatian dan kerja sama yang baik kami ucapkan terima kasih.'); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas cursor-pointer">Penutup: Demikian surat ini kami sampaikan...</button>
+                            <button type="button" @click="sisipkanKalimatBaku('Billahittaufiq Wal Hidayah', true); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas font-semibold italic cursor-pointer">Billahittaufiq Wal Hidayah</button>
+                            <button type="button" @click="sisipkanKalimatBaku('Wassalamu\'alaikum Wr. Wb.', true); tutupMenu()" class="w-full text-left px-3 py-1.5 hover:bg-canvas font-semibold italic cursor-pointer">Wassalamu'alaikum Wr. Wb.</button>
+                        </div>
+                    </div>
                     <button type="button" class="ws-tbtn" title="Smart Cleanup (rapikan spasi ganda &amp; paragraf kosong)" @mousedown.prevent @click="jalankanSmartCleanup()">Smart Cleanup</button>
                     <button type="button" class="ws-tbtn" title="Reset Paragraf" @mousedown.prevent @click="resetParagraf()">&para; Reset</button>
                     <button type="button" class="ws-tbtn" title="Bersihkan Format Teks (Tx)" @mousedown.prevent @click="bersihkanFormat()">T<sub>x</sub></button>
@@ -1064,11 +1164,23 @@
             <input type="hidden" name="sumber_id" value="{{ $sumberId }}">
             <input type="hidden" name="konten_json" value="">
         </form>
+        <form x-ref="formDocx" method="POST" action="{{ route('workspace.editor.docx', $jenis) }}" class="hidden">
+            @csrf
+            <input type="hidden" name="sumber_tipe" value="{{ $sumberTipe }}">
+            <input type="hidden" name="sumber_id" value="{{ $sumberId }}">
+            <input type="hidden" name="konten_json" value="">
+        </form>
+        <form x-ref="formTxt" method="POST" action="{{ route('workspace.editor.txt', $jenis) }}" class="hidden">
+            @csrf
+            <input type="hidden" name="sumber_tipe" value="{{ $sumberTipe }}">
+            <input type="hidden" name="sumber_id" value="{{ $sumberId }}">
+            <input type="hidden" name="konten_json" value="">
+        </form>
 
         {{-- ================= 3-PANE STUDIO BODY ================= --}}
         <div class="ws-body">
             {{-- PANE 1 (KIRI): OUTLINE STRUKTUR DOKUMEN + DAFTAR HEADING DINAMIS + STATUS --}}
-            <aside class="ws-outline" :class="{ collapsed: sidebarLipat }">
+            <aside class="ws-outline" x-show="!modeFokus" :class="{ collapsed: sidebarLipat }">
                 <div class="ws-outline-scroll" x-show="! sidebarLipat">
                     <div class="text-[10px] font-bold uppercase tracking-wider opacity-70 px-2 mb-2">Struktur Dokumen</div>
 
@@ -1310,19 +1422,9 @@
                         <input type="text" x-model="cariPreview" @input="updateCariPreview()"
                                placeholder="Cari di preview..."
                                class="rounded-md border border-line-300 px-2.5 py-1 text-xs text-ink-950 bg-white outline-none focus:border-hmi-700"
-                               style="width: 148px;">
+                               style="width: 156px;">
                         <span x-show="cariPreview.trim() !== ''" x-cloak class="font-mono text-[11px] shrink-0" x-text="jumlahCocok + ' cocok'"></span>
                         <button type="button" x-show="cariPreview.trim() !== ''" x-cloak @click="cariPreview = ''; updateCariPreview()" class="px-1 text-xs cursor-pointer">&times;</button>
-
-                        {{-- Page View Switcher --}}
-                        <div class="flex items-center gap-1">
-                            <button type="button" @click="pageView = 'split'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
-                                    :class="pageView === 'split' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Split</button>
-                            <button type="button" @click="pageView = 'editor'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
-                                    :class="pageView === 'editor' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Editor</button>
-                            <button type="button" @click="pageView = 'preview'" class="px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer"
-                                    :class="pageView === 'preview' ? 'bg-hmi-700 text-white' : 'border border-line-300 bg-white text-ink-800'">Pratinjau</button>
-                        </div>
                     </div>
 
                     <div class="flex items-center gap-1.5 flex-wrap font-mono text-xs">
@@ -1831,6 +1933,221 @@
                 </div>
             </div>
         </div>
+        {{-- 10. MODAL DATA SURAT ALA RUANG TULIS (2 KOLOM: NOMOR + AMBIL NOMOR + CHECKLIST | JUDUL / PERIHAL / TUJUAN) --}}
+        <div x-show="modalDataSurat" x-cloak class="rt-modal-back" @click.self="modalDataSurat = false">
+            <div class="rt-modal rt-modal-lg" role="dialog" aria-labelledby="rtDataSuratTitle">
+                <div class="flex items-start justify-between gap-3 mb-4">
+                    <div>
+                        <h2 id="rtDataSuratTitle" class="text-lg font-bold text-ink-950 m-0 flex items-center gap-2">
+                            <span>Data Surat</span>
+                            <span class="rt-ws-unit-chip" x-text="rtCfg.labelJenis || jenis"></span>
+                        </h2>
+                        <p class="text-xs text-ink-500 mt-0.5">
+                            Isian yang berbeda tiap surat. Kop surat, pedoman format, tanda tangan, &amp; stempel mengikuti pengaturan unit <strong x-text="labelUnitAktif"></strong>.
+                        </p>
+                    </div>
+                    <button type="button" @click="modalDataSurat = false" class="rt-btn rt-btn-sm">Tutup</button>
+                </div>
+
+                <div class="rt-grid-2">
+                    {{-- KOLOM KIRI: NOMOR, TANGGAL, & CHECKLIST --}}
+                    <div class="space-y-3">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-hmi-700">Nomor &amp; Tanggal</div>
+
+                        <div class="rt-field">
+                            <label>Nomor surat</label>
+                            <div class="flex gap-2">
+                                <input type="text" x-model="dataForm.nomor" class="rt-input font-mono" placeholder="Belum bernomor (draf)">
+                                <button type="button" @click="ambilNomorOtomatis()" :disabled="sedangAmbilNomor" class="rt-btn rt-btn-sm rt-btn-primary shrink-0">
+                                    <span x-text="sedangAmbilNomor ? 'Mengambil...' : 'Ambil nomor'"></span>
+                                </button>
+                            </div>
+                            <span class="text-[11px] text-ink-500">Contoh pola: <code x-text="rtCfg.contohNomor"></code></span>
+                        </div>
+
+                        <div class="rt-field">
+                            <label>Kode instansi pada nomor</label>
+                            <select x-model="dataForm.kode_instansi" class="rt-select">
+                                <option value="internal" x-text="'Internal (' + (rtCfg.kodeInternal || 'A') + ')'"></option>
+                                <option value="eksternal" x-text="'Eksternal (' + (rtCfg.kodeEksternal || 'B') + ')'"></option>
+                            </select>
+                        </div>
+
+                        <div class="rt-row rt-row-2">
+                            <div class="rt-field">
+                                <label>Tempat</label>
+                                <input type="text" x-model="dataForm.tempat_tetap" class="rt-input" placeholder="Kabupaten Bekasi">
+                            </div>
+                            <div class="rt-field">
+                                <label>Tanggal surat</label>
+                                <input type="date" x-model="dataForm.tanggal_iso" class="rt-input">
+                            </div>
+                        </div>
+
+                        <div class="rt-field">
+                            <label>Tanggal Hijriah</label>
+                            <input type="text" x-model="dataForm.tanggal_hijriah" class="rt-input" placeholder="12 Rajab 1448 H">
+                        </div>
+
+                        <div class="pt-2 border-t border-line-200">
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-hmi-700">Periksa sebelum dicetak</div>
+                            <ul class="rt-checklist">
+                                <template x-for="ck in ceklistData" :key="ck.label">
+                                    <li :class="ck.ok ? 'ok' : 'warn'">
+                                        <span x-text="ck.ok ? '✓' : '○'"></span>
+                                        <span x-text="ck.label"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </div>
+
+                    {{-- KOLOM KANAN: PERIHAL / JUDUL / TUJUAN / PENANDA TANGAN --}}
+                    <div class="space-y-3">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-hmi-700"
+                             x-text="rtCfg.bentuk === 'naskah' ? 'Judul Naskah &amp; Penanda Tangan' : 'Perihal, Tujuan, &amp; Penanda Tangan'"></div>
+
+                        <div class="rt-field" x-show="rtCfg.bentuk === 'naskah'">
+                            <label>Judul naskah</label>
+                            <input type="text" x-model="dataForm.judul_dokumen" class="rt-input font-semibold" placeholder="SURAT KEPUTUSAN">
+                        </div>
+
+                        <div class="rt-field" x-show="rtCfg.pakaiTentang">
+                            <label>Tentang (pokok keputusan)</label>
+                            <textarea rows="2" x-model="dataForm.tentang" class="rt-textarea" placeholder="PENETAPAN ..."></textarea>
+                        </div>
+
+                        <div class="rt-field">
+                            <label>Perihal / Nama di Buku Agenda</label>
+                            <input type="text" x-model="dataForm.perihal" class="rt-input" placeholder="Perihal surat">
+                        </div>
+
+                        <div class="rt-field" x-show="rtCfg.bentuk !== 'naskah'">
+                            <label>Kepada Yth.</label>
+                            <textarea rows="3" x-model="dataForm.kepada" class="rt-textarea" placeholder="Ketua Umum Komisariat ...&#10;di&#10;Tempat"></textarea>
+                        </div>
+
+                        <div class="rt-field">
+                            <label>Penanda tangan utama</label>
+                            <select x-model="dataForm.penanda_tangan_nama" class="rt-select">
+                                <template x-for="pt in (rtCfg.pejabatUnit || [])" :key="pt.id">
+                                    <option :value="pt.nama" x-text="pt.nama + ' — ' + pt.jabatan"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rt-form-footer">
+                    <span class="text-xs text-ink-500">Nomor &amp; metadata otomatis disinkronkan ke isi dokumen dan Buku Agenda.</span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" @click="modalDataSurat = false" class="rt-btn rt-btn-sm">Tutup</button>
+                        <button type="button" @click="terapkanDataSurat()" class="rt-btn rt-btn-sm rt-btn-primary">Terapkan &amp; Selesai</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- 11. DRAWER KIRI PENGATURAN FORMAT ALA RUANG TULIS (PRATINJAU KANAN TETAP TERLIHAT!) --}}
+        <div x-show="modalFormatRt" x-cloak class="rt-modal-drawer-left" @click.self="modalFormatRt = false">
+            <div class="rt-drawer-panel" role="dialog" aria-labelledby="rtFormatTitle">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h2 id="rtFormatTitle" class="text-base font-bold text-ink-950 m-0">Pengaturan Format</h2>
+                        <p class="text-xs text-ink-500 mt-0.5">Berlaku langsung untuk pratinjau, PDF, dan Word (.docx). Pilih pedoman atau atur bebas.</p>
+                    </div>
+                    <button type="button" @click="modalFormatRt = false" class="rt-btn rt-btn-sm">&times;</button>
+                </div>
+
+                <div x-show="rtCfg.formatTerkunci" x-cloak class="mb-3 p-3 rounded-xl bg-gold-50 border border-gold-200 text-xs text-gold-700 font-semibold">
+                    Format sedang dikunci oleh Admin melalui Pedoman Format. Anda dapat melihat pengaturan aktif di bawah ini.
+                </div>
+
+                {{-- Tombol Preset Pedoman Format --}}
+                <div class="flex flex-wrap gap-1.5 mb-4" x-show="(rtCfg.pedomanDaftar || []).length > 0">
+                    <template x-for="p in (rtCfg.pedomanDaftar || [])" :key="p.id">
+                        <button type="button"
+                                :disabled="rtCfg.formatTerkunci"
+                                @click="terapkanPedomanPreset(p)"
+                                class="rt-btn rt-btn-sm"
+                                :class="rtCfg.pedomanJenis && rtCfg.pedomanJenis.id === p.id ? 'rt-btn-primary' : ''"
+                                x-text="p.nama + (rtCfg.pedomanJenis && rtCfg.pedomanJenis.id === p.id ? ' (jenis ini)' : '')"></button>
+                    </template>
+                </div>
+
+                <fieldset class="rt-fieldset" :disabled="rtCfg.formatTerkunci">
+                    <legend>Huruf (Bebas Pilih)</legend>
+                    <div class="rt-row rt-row-2">
+                        <div class="rt-field">
+                            <label>Jenis huruf</label>
+                            <select x-model="layout.font_family" @change="terapkanLayoutGlobal('font')" class="rt-select">
+                                <option value="bookman">Bookman Old Style</option>
+                                <option value="tahoma">Tahoma</option>
+                                <option value="serif">Georgia (Serif Resmi)</option>
+                                <option value="times">Times New Roman</option>
+                                <option value="arial">Arial</option>
+                                <option value="calibri">Calibri</option>
+                                <option value="sans">Plus Jakarta Sans</option>
+                            </select>
+                        </div>
+                        <div class="rt-field">
+                            <label>Ukuran isi (pt)</label>
+                            <input type="number" min="8" max="16" step="0.5" x-model.number="layout.font_size" @input="terapkanLayoutGlobal('size')" class="rt-input font-mono">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="rt-fieldset" :disabled="rtCfg.formatTerkunci">
+                    <legend>Paragraf</legend>
+                    <div class="rt-row rt-row-2">
+                        <div class="rt-field">
+                            <label>Spasi baris</label>
+                            <select x-model.number="layout.line_height" @change="terapkanLayoutGlobal('line_height')" class="rt-select font-mono">
+                                <option :value="1.0">1,0</option>
+                                <option :value="1.15">1,15</option>
+                                <option :value="1.25">1,25</option>
+                                <option :value="1.5">1,5</option>
+                                <option :value="1.75">1,75</option>
+                                <option :value="2.0">2,0</option>
+                            </select>
+                        </div>
+                        <div class="rt-field">
+                            <label>Orientasi</label>
+                            <select x-model="layout.orientation" @change="tandaiBerubah(); hitungBatasHalaman()" class="rt-select">
+                                <option value="portrait">Portrait (Tegak)</option>
+                                <option value="landscape">Landscape (Mendatar)</option>
+                            </select>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <fieldset class="rt-fieldset" :disabled="rtCfg.formatTerkunci">
+                    <legend>Kertas dan margin (mm)</legend>
+                    <div class="rt-field">
+                        <label>Ukuran kertas</label>
+                        <select x-model="layout.paper_size" @change="tandaiBerubah(); hitungBatasHalaman()" class="rt-select">
+                            <option value="legal">Legal (21,59 × 35,56 cm / 8,5 × 14 in)</option>
+                            <option value="a4">A4 (21 × 29,7 cm)</option>
+                            <option value="folio">F4 / Folio (21,5 × 33 cm)</option>
+                        </select>
+                    </div>
+                    <div class="rt-row rt-row-4">
+                        <div class="rt-field"><label>Atas</label><input type="number" step="0.5" min="2" max="60" x-model.number="layout.margin_top" @input="tandaiBerubah(); hitungBatasHalaman()" class="rt-input font-mono"></div>
+                        <div class="rt-field"><label>Kanan</label><input type="number" step="0.5" min="2" max="60" x-model.number="layout.margin_right" @input="tandaiBerubah(); hitungBatasHalaman()" class="rt-input font-mono"></div>
+                        <div class="rt-field"><label>Bawah</label><input type="number" step="0.5" min="2" max="60" x-model.number="layout.margin_bottom" @input="tandaiBerubah(); hitungBatasHalaman()" class="rt-input font-mono"></div>
+                        <div class="rt-field"><label>Kiri</label><input type="number" step="0.5" min="2" max="60" x-model.number="layout.margin_left" @input="tandaiBerubah(); hitungBatasHalaman()" class="rt-input font-mono"></div>
+                    </div>
+                    <button type="button" @click="modalFormatRt = false; bukaPageSetup()" :disabled="rtCfg.formatTerkunci" class="rt-btn rt-btn-sm w-full mt-1">
+                        Custom Margins &amp; Gutter (Inci / cm / mm)...
+                    </button>
+                </fieldset>
+
+                <div class="rt-form-footer">
+                    <button type="button" @click="kembalikanKePedoman()" :disabled="rtCfg.formatTerkunci" class="rt-btn rt-btn-sm rt-btn-ghost">Kembalikan ke pedoman</button>
+                    <button type="button" @click="modalFormatRt = false; simpanManual()" class="rt-btn rt-btn-sm rt-btn-primary">Simpan Format</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -1842,6 +2159,25 @@
                 bolehEditKanvas: Boolean(cfg.bolehEditKanvas),
                 bolehAturHeader: Boolean(cfg.bolehAturHeader),
                 hfCfg: cfg.hfCfg || {},
+                rtCfg: cfg.rtCfg || {},
+                modalDataSurat: false,
+                modalFormatRt: false,
+                modeFokus: false,
+                tampilAlatWord: false,
+                sedangAmbilNomor: false,
+                dataForm: {
+                    nomor: (cfg.konten && cfg.konten.nomor && cfg.konten.nomor !== '-') ? String(cfg.konten.nomor) : '',
+                    kode_instansi: (cfg.konten && cfg.konten.kode_instansi) || 'internal',
+                    tempat_tetap: (cfg.konten && cfg.konten.tempat_tetap) || 'Kabupaten Bekasi',
+                    tanggal_iso: (cfg.konten && cfg.konten.tanggal_iso) || new Date().toISOString().slice(0, 10),
+                    tanggal_hijriah: (cfg.konten && cfg.konten.tanggal_hijriah) || ((cfg.rtCfg && cfg.rtCfg.hijriahSekarang) || '1448 H'),
+                    tanggal_masehi: (cfg.konten && cfg.konten.tanggal_masehi) || '',
+                    judul_dokumen: (cfg.konten && cfg.konten.judul_dokumen) || '',
+                    tentang: (cfg.konten && cfg.konten.tentang) || '',
+                    perihal: (cfg.konten && cfg.konten.perihal) || cfg.judul || '',
+                    kepada: (cfg.konten && cfg.konten.kepada) || '',
+                    penanda_tangan_nama: (cfg.konten && cfg.konten.penanda_tangan_nama) || ((cfg.rtCfg && cfg.rtCfg.pejabatUnit && cfg.rtCfg.pejabatUnit[0]) ? cfg.rtCfg.pejabatUnit[0].nama : ''),
+                },
                 sumberTipe: cfg.sumberTipe,
                 sumberId: cfg.sumberId,
                 judulWorkspace: cfg.judul,
@@ -2001,10 +2337,28 @@
                         default: return "Georgia, 'Times New Roman', serif";
                     }
                 },
+                get labelUnitAktif() {
+                    if (this.layout.kop_tipe === 'pa') return 'Bidang PA';
+                    if (this.layout.kop_tipe === 'komisariat') return 'Komisariat';
+                    return 'BPL';
+                },
                 get kopAktifData() {
-                    return this.layout.kop_tipe === 'pa'
-                        ? (this.hfCfg.kop_pa || {})
-                        : (this.hfCfg.kop_bpl || {});
+                    if (this.layout.kop_tipe === 'pa') return this.hfCfg.kop_pa || {};
+                    if (this.layout.kop_tipe === 'komisariat') return this.hfCfg.kop_komisariat || {};
+                    return this.hfCfg.kop_bpl || {};
+                },
+                get ceklistData() {
+                    const plain = String(this.bodyHtml || '').replace(/<[^>]+>/g, ' ');
+                    return [
+                        { label: 'Nomor surat sudah diisi', ok: Boolean(this.dataForm.nomor && this.dataForm.nomor.trim() !== '' && this.dataForm.nomor.trim() !== '-') },
+                        { label: 'Tanggal surat terisi', ok: Boolean(this.dataForm.tanggal_iso) },
+                        { label: 'Judul / Perihal terisi', ok: Boolean((this.dataForm.perihal || this.dataForm.judul_dokumen || '').trim()) },
+                        { label: 'Isi surat tanpa titik-titik (....)', ok: !plain.includes('....') },
+                        { label: 'Penanda tangan dipilih', ok: Boolean((this.dataForm.penanda_tangan_nama || '').trim()) },
+                    ];
+                },
+                get jumlahKurangData() {
+                    return this.ceklistData.filter(c => !c.ok).length;
                 },
                 get kopAktifHtml() {
                     const k = this.kopAktifData;
@@ -2334,12 +2688,112 @@
                     this.terapkanSnapshot(this.riwayat[this.posisiRiwayat]);
                 },
                 onShortcutKeyboard(ev) {
-                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
                     const mod = ev.ctrlKey || ev.metaKey;
-                    if (!mod) return;
                     const key = (ev.key || '').toLowerCase();
+                    if (mod && ev.shiftKey && key === 'd') { ev.preventDefault(); this.modalDataSurat = !this.modalDataSurat; return; }
+                    if (mod && ev.shiftKey && key === 'f') { ev.preventDefault(); this.toggleModeFokus(); return; }
+                    if (mod && key === 'p') { ev.preventDefault(); this.ekspor('formPdf'); return; }
+                    if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+                    if (!mod) return;
                     if (key === 'z' && !ev.shiftKey) { ev.preventDefault(); this.undoAksi(); }
                     else if (key === 'y' || (key === 'z' && ev.shiftKey)) { ev.preventDefault(); this.redoAksi(); }
+                },
+                toggleModeFokus() {
+                    this.modeFokus = !this.modeFokus;
+                    if (this.modeFokus) {
+                        this.tampilAlatWord = false;
+                        this.tutupMenu();
+                    }
+                },
+                async ambilNomorOtomatis() {
+                    if (!this.rtCfg.urlAmbilNomor || this.sedangAmbilNomor) return;
+                    this.sedangAmbilNomor = true;
+                    try {
+                        const res = await fetch(this.rtCfg.urlAmbilNomor, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': this.csrf,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            body: JSON.stringify({
+                                unit: this.layout.kop_tipe || 'bpl',
+                                jenis: this.jenis,
+                                instansi: this.dataForm.kode_instansi || 'internal',
+                                tanggal: this.dataForm.tanggal_iso || null,
+                            }),
+                        });
+                        if (res.ok) {
+                            const d = await res.json();
+                            if (d.nomor) {
+                                this.dataForm.nomor = d.nomor;
+                                if (d.tanggal_hijriah) this.dataForm.tanggal_hijriah = d.tanggal_hijriah;
+                                this.pesanInfo = 'Nomor surat otomatis berhasil diambil: ' + d.nomor;
+                            }
+                        }
+                    } catch (_) {
+                        this.pesanInfo = 'Gagal mengambil nomor otomatis dari server.';
+                    } finally {
+                        this.sedangAmbilNomor = false;
+                    }
+                },
+                terapkanDataSurat() {
+                    const nomorBaru = (this.dataForm.nomor || '').trim();
+                    if (this.dataForm.perihal && this.dataForm.perihal.trim() !== '') {
+                        this.judulWorkspace = this.dataForm.perihal.trim();
+                    }
+                    // Sinkronkan nomor surat ke dalam teks kanvas bila masih bertanda placeholder atau baris "Nomor :"
+                    if (nomorBaru !== '' && this.$refs.editorBody) {
+                        let html = this.ambilHtmlBersih(this.$refs.editorBody);
+                        if (html.includes('(nomor belum diambil)')) {
+                            html = html.replaceAll('(nomor belum diambil)', nomorBaru);
+                        } else {
+                            html = html.replace(/(Nomor\s*:\s*)([^<\n]+)/i, '$1' + nomorBaru);
+                        }
+                        this.$refs.editorBody.innerHTML = html;
+                        this.bodyHtml = html;
+                    }
+                    this.modalDataSurat = false;
+                    this.catatRiwayatSekarang();
+                    this.tandaiBerubah();
+                    this.simpanManual();
+                },
+                terapkanPedomanPreset(p) {
+                    if (this.rtCfg.formatTerkunci || !p) return;
+                    this.layout.paper_size = p.paper_size === 'f4' ? 'folio' : (p.paper_size || 'legal');
+                    this.layout.font_family = p.font_family || 'tahoma';
+                    this.layout.font_size = Number(p.font_size || 11);
+                    this.layout.line_height = Number(p.line_height || 1.15);
+                    this.layout.margin_top = Math.round(Number(p.margin_top_cm || 1.8) * 10 * 10) / 10;
+                    this.layout.margin_right = Math.round(Number(p.margin_right_cm || 2.0) * 10 * 10) / 10;
+                    this.layout.margin_bottom = Math.round(Number(p.margin_bottom_cm || 1.8) * 10 * 10) / 10;
+                    this.layout.margin_left = Math.round(Number(p.margin_left_cm || 2.0) * 10 * 10) / 10;
+                    this.terapkanLayoutGlobal('font');
+                    this.terapkanLayoutGlobal('size');
+                    this.terapkanLayoutGlobal('line_height');
+                    this.hitungBatasHalaman();
+                    this.pesanInfo = 'Pedoman "' + p.nama + '" diterapkan ke dokumen ini.';
+                },
+                kembalikanKePedoman() {
+                    if (this.rtCfg.pedomanJenis) {
+                        this.terapkanPedomanPreset(this.rtCfg.pedomanJenis);
+                    }
+                },
+                sisipkanRincianSejajar() {
+                    const html = '<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 6px 0 10px;"><tbody>'
+                        + '<tr><td style="width: 145px; font-weight: bold; padding: 2px 4px 2px 0;">Hari / Tanggal</td><td style="width: 14px; text-align: center;">:</td><td>....</td></tr>'
+                        + '<tr><td style="width: 145px; font-weight: bold; padding: 2px 4px 2px 0;">Waktu</td><td style="width: 14px; text-align: center;">:</td><td>.... WIB</td></tr>'
+                        + '<tr><td style="width: 145px; font-weight: bold; padding: 2px 4px 2px 0;">Tempat</td><td style="width: 14px; text-align: center;">:</td><td>....</td></tr>'
+                        + '</tbody></table><p><br></p>';
+                    this.sisipkanHtmlAman(html);
+                },
+                sisipkanKalimatBaku(teks, miringTebal = false) {
+                    const esc = String(teks || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    const html = miringTebal
+                        ? '<p style="font-style: italic; font-weight: bold; margin: 8px 0;">' + esc + '</p>'
+                        : '<p style="text-align: justify; margin: 6px 0;">' + esc + '</p>';
+                    this.sisipkanHtmlAman(html);
                 },
 
                 toggleMenu(nama) { this.menuAktif = this.menuAktif === nama ? '' : nama; },
@@ -3834,7 +4288,7 @@
                     this.tandaiBerubah();
                 },
                 bangunPayloadKonten() {
-                    return Object.assign({}, this.konten, {
+                    return Object.assign({}, this.konten, this.dataForm, {
                         body_html: this.bodyHtml,
                         lampiran_html: this.punyaLampiran ? this.lampiranHtml : '',
                         footer_di_kanvas: true,

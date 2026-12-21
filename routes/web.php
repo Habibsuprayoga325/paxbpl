@@ -107,10 +107,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/kop-surat', [KopSuratController::class, 'index'])->name('kop.index');
         Route::post('/kop-surat', [KopSuratController::class, 'simpan'])->name('kop.simpan');
 
-        Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
-        Route::post('/workspace/kop-surat', [WorkspaceController::class, 'simpanKopSurat'])->name('workspace.kop-surat');
-        Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
-
         Route::get('/log', [LogController::class, 'index'])->name('log.index');
         Route::get('/log/ekspor', [LogController::class, 'ekspor'])->name('log.ekspor');
 
@@ -118,6 +114,40 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/backup/unduh', [BackupController::class, 'unduh'])->name('backup.unduh');
         Route::post('/backup/pulihkan', [BackupController::class, 'pulihkan'])->name('backup.pulihkan');
     });
+
+    // ---------------- WORKSPACE DOKUMEN (SEMUA PERAN TERKORELASI — OTORISASI KETAT DI CONTROLLER) ----------------
+    Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
+    Route::post('/workspace/surat-baru', [WorkspaceController::class, 'buatSuratBaru'])->name('workspace.surat-baru');
+    Route::post('/workspace/salin/{dokumen}', [WorkspaceController::class, 'salinDokumen'])
+        ->whereNumber('dokumen')
+        ->name('workspace.salin');
+    Route::delete('/workspace/hapus/{dokumen}', [WorkspaceController::class, 'hapusDokumen'])
+        ->whereNumber('dokumen')
+        ->name('workspace.hapus');
+    Route::get('/workspace/agenda-csv', [WorkspaceController::class, 'unduhAgendaCsv'])->name('workspace.agenda-csv');
+    Route::post('/workspace/ambil-nomor', [WorkspaceController::class, 'ambilNomor'])->name('workspace.ambil-nomor');
+    Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])->name('workspace.unggah-gambar');
+    Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
+        ->whereNumber('berkas')
+        ->name('workspace.aset');
+    Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor');
+    Route::post('/workspace/editor/{jenis}/simpan', [WorkspaceController::class, 'simpanKonten'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor.simpan');
+    Route::post('/workspace/editor/{jenis}/pdf', [WorkspaceController::class, 'eksporPdf'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor.pdf');
+    Route::post('/workspace/editor/{jenis}/docx', [WorkspaceController::class, 'eksporDocx'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor.docx');
+    Route::post('/workspace/editor/{jenis}/csv', [WorkspaceController::class, 'eksporCsv'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor.csv');
+    Route::post('/workspace/editor/{jenis}/txt', [WorkspaceController::class, 'eksporTxt'])
+        ->where('jenis', '[a-z0-9_-]{2,40}')
+        ->name('workspace.editor.txt');
 
     // ---------------- TUGAS & PROFIL BIDANG (ADMIN PA + ADMIN BPL) ----------------
     Route::middleware('peran:admin_pa,admin_bpl')->group(function () {
@@ -134,27 +164,48 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->name('profil-bidang.pengurus.destroy');
     });
 
-    // ---------------- ARSIP DOKUMEN & EDITOR WORKSPACE (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
+    // ---------------- ARSIP DOKUMEN & PENGATURAN ADMIN WORKSPACE (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
 
-        Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])
-            ->name('workspace.unggah-gambar');
-        Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
-            ->whereNumber('berkas')
-            ->name('workspace.aset');
-        Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
-            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
-            ->name('workspace.editor');
-        Route::post('/workspace/editor/{jenis}/simpan', [WorkspaceController::class, 'simpanKonten'])
-            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
-            ->name('workspace.editor.simpan');
-        Route::post('/workspace/editor/{jenis}/pdf', [WorkspaceController::class, 'eksporPdf'])
-            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
-            ->name('workspace.editor.pdf');
-        Route::post('/workspace/editor/{jenis}/csv', [WorkspaceController::class, 'eksporCsv'])
-            ->whereIn('jenis', ['sk_mot', 'sk_screener', 'surat_mandat', 'berita_acara'])
-            ->name('workspace.editor.csv');
+        Route::post('/workspace/kop-surat', [WorkspaceController::class, 'simpanKopSurat'])->name('workspace.kop-surat');
+        Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
+
+        Route::post('/workspace/pedoman', [WorkspaceController::class, 'simpanPedoman'])->name('workspace.pedoman.simpan');
+        Route::post('/workspace/pedoman/kunci', [WorkspaceController::class, 'toggleKunciFormat'])->name('workspace.pedoman.kunci');
+        Route::post('/workspace/pedoman/{id}/standar', [WorkspaceController::class, 'jadikanPedomanStandar'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pedoman.standar');
+        Route::post('/workspace/pedoman/{id}/duplikat', [WorkspaceController::class, 'duplikatPedoman'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pedoman.duplikat');
+        Route::post('/workspace/pedoman/{id}/terapkan', [WorkspaceController::class, 'terapkanPedoman'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pedoman.terapkan');
+        Route::delete('/workspace/pedoman/{id}', [WorkspaceController::class, 'hapusPedoman'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pedoman.hapus');
+
+        Route::post('/workspace/jenis-surat', [WorkspaceController::class, 'simpanJenisSurat'])->name('workspace.jenis.simpan');
+        Route::post('/workspace/jenis-surat/reset', [WorkspaceController::class, 'kembalikanJenisBawaan'])->name('workspace.jenis.reset');
+        Route::delete('/workspace/jenis-surat/{id}', [WorkspaceController::class, 'hapusJenisSurat'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.jenis.hapus');
+
+        Route::post('/workspace/penanda-tangan', [WorkspaceController::class, 'simpanPenandaTangan'])->name('workspace.pejabat.simpan');
+        Route::post('/workspace/penanda-tangan/{id}/naik', [WorkspaceController::class, 'naikkanPenandaTangan'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pejabat.naik');
+        Route::delete('/workspace/penanda-tangan/{id}', [WorkspaceController::class, 'hapusPenandaTangan'])
+            ->where('id', '[a-z0-9_-]{2,40}')
+            ->name('workspace.pejabat.hapus');
+
+        Route::post('/workspace/penomoran/pola', [WorkspaceController::class, 'simpanPolaPenomoran'])->name('workspace.penomoran.pola');
+        Route::post('/workspace/penomoran/terakhir', [WorkspaceController::class, 'simpanNomorTerakhir'])->name('workspace.penomoran.terakhir');
+
+        Route::get('/workspace/pengaturan/ekspor', [WorkspaceController::class, 'eksporPengaturan'])->name('workspace.pengaturan.ekspor');
+        Route::post('/workspace/pengaturan/impor', [WorkspaceController::class, 'imporPengaturan'])->name('workspace.pengaturan.impor');
+        Route::post('/workspace/pengaturan/reset', [WorkspaceController::class, 'resetPengaturan'])->name('workspace.pengaturan.reset');
     });
 
     Route::middleware('peran:super_admin,admin_pa')->group(function () {

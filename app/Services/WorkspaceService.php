@@ -29,23 +29,31 @@ class WorkspaceService
 
     public const KUNCI_KOP_BPL = 'KOP_SURAT_BPL';
 
+    public const KUNCI_KOP_KOMISARIAT = 'KOP_SURAT_KOMISARIAT';
+
     public function __construct(private BerkasService $berkasService) {}
 
     /**
-     * Ambil konfigurasi Kop Surat untuk masing-masing bidang ('pa' atau 'bpl').
+     * Ambil konfigurasi Kop Surat untuk masing-masing unit ('bpl', 'pa', atau 'komisariat').
      *
      * @return array<string, mixed>
      */
     public function kopSuratBidang(string $bidang = 'bpl'): array
     {
-        $bidang = $bidang === 'pa' ? 'pa' : 'bpl';
-        $kunci = $bidang === 'pa' ? self::KUNCI_KOP_PA : self::KUNCI_KOP_BPL;
+        $bidang = WorkspaceDokumen::normalisasiUnit($bidang);
+        $kunci = match ($bidang) {
+            WorkspaceDokumen::UNIT_PA => self::KUNCI_KOP_PA,
+            WorkspaceDokumen::UNIT_KOMISARIAT => self::KUNCI_KOP_KOMISARIAT,
+            default => self::KUNCI_KOP_BPL,
+        };
         $saved = Pengaturan::where('kunci', $kunci)->first()?->nilai ?? [];
         $legacyKop = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai ?? [];
 
-        $defaultBaris3 = $bidang === 'pa'
-            ? 'BIDANG PEMBINAAN ANGGOTA (PA)'
-            : 'BADAN PENGELOLA LATIHAN (BPL)';
+        $defaultBaris3 = match ($bidang) {
+            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA (PA)',
+            WorkspaceDokumen::UNIT_KOMISARIAT => 'PENGURUS KOMISARIAT',
+            default => 'BADAN PENGELOLA LATIHAN (BPL)',
+        };
 
         $logoId = ! empty($saved['logo_berkas_id']) ? (int) $saved['logo_berkas_id'] : null;
         $logoBase64 = $this->gambarKeDataUri($logoId);
@@ -56,6 +64,12 @@ class WorkspaceService
                 : null;
         }
 
+        $logoKananId = ! empty($saved['logo_kanan_berkas_id']) ? (int) $saved['logo_kanan_berkas_id'] : null;
+        $logoKananBase64 = $this->gambarKeDataUri($logoKananId);
+
+        $stempelUnitId = ! empty($saved['stempel_berkas_id']) ? (int) $saved['stempel_berkas_id'] : null;
+        $stempelUnitBase64 = $this->gambarKeDataUri($stempelUnitId);
+
         // BPL mewarisi data legacy KOP_SURAT jika KOP_SURAT_BPL belum pernah disimpan tersendiri
         $fallback = $bidang === 'bpl' ? $legacyKop : [];
 
@@ -64,6 +78,16 @@ class WorkspaceService
         $baris3 = $saved['baris3'] ?? $fallback['baris3'] ?? $defaultBaris3;
         $alamat = $saved['alamat'] ?? $fallback['alamat'] ?? 'Sekretariat HMI Cabang (P) Kabupaten Bekasi, Jawa Barat';
         $kontak = $saved['kontak'] ?? $fallback['kontak'] ?? 'Email: sekretariat@hmi-kabbekasi.or.id';
+        $kota = $saved['kota'] ?? 'Kabupaten Bekasi';
+        $kodeUnit = $saved['kode_unit'] ?? strtoupper($bidang === 'komisariat' ? 'KOM' : $bidang);
+
+        $barisInstansi = is_array($saved['baris_instansi'] ?? null) && $saved['baris_instansi'] !== []
+            ? array_values($saved['baris_instansi'])
+            : [
+                ['teks' => $baris1, 'font' => 'Bookman Old Style', 'ukuran' => 14, 'warna' => '#0B3B21', 'bold' => true, 'italic' => false, 'underline' => false],
+                ['teks' => $baris2, 'font' => 'Bookman Old Style', 'ukuran' => 12, 'warna' => '#141A17', 'bold' => true, 'italic' => false, 'underline' => false],
+                ['teks' => $baris3, 'font' => 'Bookman Old Style', 'ukuran' => 11, 'warna' => '#141A17', 'bold' => true, 'italic' => false, 'underline' => false],
+            ];
 
         $kopHtml = trim((string) ($saved['kop_html'] ?? ''));
         if ($kopHtml === '') {
@@ -82,8 +106,11 @@ class WorkspaceService
             'baris1' => $baris1,
             'baris2' => $baris2,
             'baris3' => $baris3,
+            'baris_instansi' => $barisInstansi,
             'alamat' => $alamat,
             'kontak' => $kontak,
+            'kota' => $kota,
+            'kode_unit' => $kodeUnit,
             'kop_html' => $kopHtml,
             'logo_berkas_id' => $logoId,
             'logo_base64' => $logoBase64,
@@ -92,6 +119,12 @@ class WorkspaceService
             'logo_x' => max(-260, min(540, (int) ($saved['logo_x'] ?? 0))),
             'logo_y' => max(-140, min(280, (int) ($saved['logo_y'] ?? 0))),
             'logo_z' => ((int) ($saved['logo_z'] ?? 10)) === 1 ? 1 : 10,
+            'logo_kanan_berkas_id' => $logoKananId,
+            'logo_kanan_base64' => $logoKananBase64,
+            'logo_kanan_width' => max(28, min(180, (int) ($saved['logo_kanan_width'] ?? 58))),
+            'logo_kanan_height' => max(28, min(180, (int) ($saved['logo_kanan_height'] ?? 58))),
+            'stempel_berkas_id' => $stempelUnitId,
+            'stempel_base64' => $stempelUnitBase64,
             'garis_gaya' => $garisGaya,
             'garis_atas_px' => max(1, min(8, (int) ($saved['garis_atas_px'] ?? 3))),
             'garis_bawah_px' => max(0, min(6, (int) ($saved['garis_bawah_px'] ?? 1))),
@@ -115,15 +148,19 @@ class WorkspaceService
     }
 
     /**
-     * Simpan pengaturan Kop Surat khusus bidang PA atau BPL (termasuk logo & .docx kop opsional).
+     * Simpan pengaturan Kop Surat khusus unit (bpl, pa, atau komisariat) beserta logo kiri/kanan, stempel, & baris instansi.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, ?UploadedFile>  $files
      */
     public function simpanKopSuratBidang(string $bidang, array $data, array $files, User $aktor): void
     {
-        $bidang = $bidang === 'pa' ? 'pa' : 'bpl';
-        $kunci = $bidang === 'pa' ? self::KUNCI_KOP_PA : self::KUNCI_KOP_BPL;
+        $bidang = WorkspaceDokumen::normalisasiUnit($bidang);
+        $kunci = match ($bidang) {
+            WorkspaceDokumen::UNIT_PA => self::KUNCI_KOP_PA,
+            WorkspaceDokumen::UNIT_KOMISARIAT => self::KUNCI_KOP_KOMISARIAT,
+            default => self::KUNCI_KOP_BPL,
+        };
         $lama = Pengaturan::where('kunci', $kunci)->first()?->nilai ?? [];
 
         $logoId = ! empty($lama['logo_berkas_id']) ? (int) $lama['logo_berkas_id'] : null;
@@ -140,6 +177,34 @@ class WorkspaceService
             $logoId = $baru->id;
         }
 
+        $logoKananId = ! empty($lama['logo_kanan_berkas_id']) ? (int) $lama['logo_kanan_berkas_id'] : null;
+        if (! empty($data['hapus_logo_kanan'])) {
+            if ($logoKananId) {
+                $this->berkasService->hapus(Berkas::find($logoKananId));
+            }
+            $logoKananId = null;
+        } elseif (! empty($files['logo_kanan']) && $files['logo_kanan'] instanceof UploadedFile) {
+            $baruKanan = $this->berkasService->simpanGambar($files['logo_kanan'], $aktor, 'logo_kanan');
+            if ($logoKananId) {
+                $this->berkasService->hapus(Berkas::find($logoKananId));
+            }
+            $logoKananId = $baruKanan->id;
+        }
+
+        $stempelUnitId = ! empty($lama['stempel_berkas_id']) ? (int) $lama['stempel_berkas_id'] : null;
+        if (! empty($data['hapus_stempel_unit'])) {
+            if ($stempelUnitId) {
+                $this->berkasService->hapus(Berkas::find($stempelUnitId));
+            }
+            $stempelUnitId = null;
+        } elseif (! empty($files['stempel_unit']) && $files['stempel_unit'] instanceof UploadedFile) {
+            $baruSt = $this->berkasService->simpanGambar($files['stempel_unit'], $aktor, 'stempel_unit');
+            if ($stempelUnitId) {
+                $this->berkasService->hapus(Berkas::find($stempelUnitId));
+            }
+            $stempelUnitId = $baruSt->id;
+        }
+
         $berkasId = ! empty($lama['berkas_id']) ? (int) $lama['berkas_id'] : null;
         if (! empty($files['berkas_kop']) && $files['berkas_kop'] instanceof UploadedFile) {
             $baruDoc = $this->berkasService->simpanDocx($files['berkas_kop'], $aktor, 'berkas_kop');
@@ -149,16 +214,47 @@ class WorkspaceService
             $berkasId = $baruDoc->id;
         }
 
-        $baris1 = trim((string) ($data['baris1'] ?? ($lama['baris1'] ?? 'HIMPUNAN MAHASISWA ISLAM (HMI)')));
-        $baris2 = trim((string) ($data['baris2'] ?? ($lama['baris2'] ?? 'CABANG (PERSIAPAN) KABUPATEN BEKASI')));
-        $baris3 = trim((string) ($data['baris3'] ?? ($lama['baris3'] ?? ($bidang === 'pa' ? 'BIDANG PEMBINAAN ANGGOTA (PA)' : 'BADAN PENGELOLA LATIHAN (BPL)'))));
+        $defaultB3 = match ($bidang) {
+            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA (PA)',
+            WorkspaceDokumen::UNIT_KOMISARIAT => 'PENGURUS KOMISARIAT',
+            default => 'BADAN PENGELOLA LATIHAN (BPL)',
+        };
+
+        $barisInstansi = null;
+        if (is_array($data['baris_instansi'] ?? null) && $data['baris_instansi'] !== []) {
+            $barisInstansi = [];
+            foreach ($data['baris_instansi'] as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $teks = trim((string) ($row['teks'] ?? ''));
+                if ($teks === '') {
+                    continue;
+                }
+                $warna = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($row['warna'] ?? '')) === 1 ? (string) $row['warna'] : '#141A17';
+                $barisInstansi[] = [
+                    'teks' => mb_substr($teks, 0, 180),
+                    'font' => mb_substr(trim((string) ($row['font'] ?? 'Bookman Old Style')), 0, 60) ?: 'Bookman Old Style',
+                    'ukuran' => max(9, min(26, (int) ($row['ukuran'] ?? 13))),
+                    'warna' => $warna,
+                    'bold' => ! empty($row['bold']),
+                    'italic' => ! empty($row['italic']),
+                    'underline' => ! empty($row['underline']),
+                ];
+            }
+        }
+
+        $baris1 = trim((string) ($data['baris1'] ?? ($barisInstansi[0]['teks'] ?? ($lama['baris1'] ?? 'HIMPUNAN MAHASISWA ISLAM (HMI)'))));
+        $baris2 = trim((string) ($data['baris2'] ?? ($barisInstansi[1]['teks'] ?? ($lama['baris2'] ?? 'CABANG (PERSIAPAN) KABUPATEN BEKASI'))));
+        $baris3 = trim((string) ($data['baris3'] ?? ($barisInstansi[2]['teks'] ?? ($lama['baris3'] ?? $defaultB3))));
         $alamat = trim((string) ($data['alamat'] ?? ($lama['alamat'] ?? 'Sekretariat HMI Cabang (P) Kabupaten Bekasi, Jawa Barat')));
         $kontak = trim((string) ($data['kontak'] ?? ($lama['kontak'] ?? 'Email: sekretariat@hmi-kabbekasi.or.id')));
+        $kota = trim((string) ($data['kota'] ?? ($lama['kota'] ?? 'Kabupaten Bekasi')));
+        $kodeUnit = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9.-]/', '', (string) ($data['kode_unit'] ?? ($lama['kode_unit'] ?? ($bidang === 'komisariat' ? 'KOM' : $bidang)))) ?: 'BPL', 0, 16));
 
         $kopHtmlInput = isset($data['kop_html']) ? trim((string) $data['kop_html']) : null;
         if ($kopHtmlInput !== null && $kopHtmlInput !== '') {
             $kopHtml = $this->sanitasiHtml($kopHtmlInput);
-            // Ekstrak baris teks polos sebagai ringkasan kompatibilitas untuk kartu cover & metadata
             $plainLines = array_values(array_filter(array_map(
                 static fn (string $l): string => trim(html_entity_decode(strip_tags($l), ENT_QUOTES, 'UTF-8')),
                 preg_split('/<\/(?:p|div|h[1-4]|tr|li)>|<br\s*\/?>/i', $kopHtml) ?: []
@@ -172,6 +268,23 @@ class WorkspaceService
             if (isset($plainLines[2]) && empty($data['baris3'])) {
                 $baris3 = mb_substr($plainLines[2], 0, 180);
             }
+        } elseif ($barisInstansi !== null && $barisInstansi !== []) {
+            $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+            $kopHtml = '';
+            foreach ($barisInstansi as $bi) {
+                $st = 'text-align: center; margin: 0 0 2px; font-family: \''.$e($bi['font']).'\', serif; font-size: '.$bi['ukuran'].'px; color: '.$bi['warna'].';';
+                if ($bi['bold']) {
+                    $st .= ' font-weight: bold;';
+                }
+                if ($bi['italic']) {
+                    $st .= ' font-style: italic;';
+                }
+                if ($bi['underline']) {
+                    $st .= ' text-decoration: underline;';
+                }
+                $kopHtml .= '<p style="'.$st.'">'.$e($bi['teks']).'</p>';
+            }
+            $kopHtml .= '<p style="text-align: center; margin: 2px 0 0; font-size: 9.5px; color: #526058;">'.$e($alamat).' &middot; '.$e($kontak).'</p>';
         } else {
             $kopHtml = $this->buatKopHtmlBawaan($baris1, $baris2, $baris3, $alamat, $kontak);
         }
@@ -188,8 +301,11 @@ class WorkspaceService
             'baris1' => $baris1,
             'baris2' => $baris2,
             'baris3' => $baris3,
+            'baris_instansi' => $barisInstansi ?? ($lama['baris_instansi'] ?? null),
             'alamat' => $alamat,
             'kontak' => $kontak,
+            'kota' => $kota,
+            'kode_unit' => $kodeUnit,
             'kop_html' => $kopHtml,
             'logo_berkas_id' => $logoId,
             'logo_width' => max(28, min(180, (int) ($data['logo_width'] ?? ($lama['logo_width'] ?? 58)))),
@@ -197,6 +313,10 @@ class WorkspaceService
             'logo_x' => max(-260, min(540, (int) ($data['logo_x'] ?? ($lama['logo_x'] ?? 0)))),
             'logo_y' => max(-140, min(280, (int) ($data['logo_y'] ?? ($lama['logo_y'] ?? 0)))),
             'logo_z' => ((int) ($data['logo_z'] ?? ($lama['logo_z'] ?? 10))) === 1 ? 1 : 10,
+            'logo_kanan_berkas_id' => $logoKananId,
+            'logo_kanan_width' => max(28, min(180, (int) ($data['logo_kanan_width'] ?? ($lama['logo_kanan_width'] ?? 58)))),
+            'logo_kanan_height' => max(28, min(180, (int) ($data['logo_kanan_height'] ?? ($lama['logo_kanan_height'] ?? 58)))),
+            'stempel_berkas_id' => $stempelUnitId,
             'garis_gaya' => $garisGaya,
             'garis_atas_px' => max(1, min(8, (int) ($data['garis_atas_px'] ?? ($lama['garis_atas_px'] ?? 3)))),
             'garis_bawah_px' => max(0, min(6, (int) ($data['garis_bawah_px'] ?? ($lama['garis_bawah_px'] ?? 1)))),
@@ -235,10 +355,19 @@ class WorkspaceService
     }
 
     /**
-     * Tentukan jenis Kop Surat otomatis ('pa' atau 'bpl') berdasarkan dokumen / sumbernya.
+     * Tentukan unit Kop Surat otomatis ('bpl', 'pa', atau 'komisariat') berdasarkan dokumen / sumbernya.
      */
     public function tentukanKopOtomatis(string $jenis, string $sumberTipe = WorkspaceDokumen::SUMBER_TEMPLATE, int $sumberId = 0): string
     {
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_MANDIRI && $sumberId > 0) {
+            $doc = WorkspaceDokumen::where('jenis', $jenis)
+                ->where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+                ->where('sumber_id', $sumberId)
+                ->first();
+            if ($doc) {
+                return WorkspaceDokumen::normalisasiUnit($doc->unit);
+            }
+        }
         if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
             return 'bpl';
         }
@@ -266,20 +395,27 @@ class WorkspaceService
     }
 
     /**
-     * Ambil seluruh konfigurasi Header Terkunci & Preset Footer (mendukung Kop BPL & Kop PA).
+     * Ambil seluruh konfigurasi Header Terkunci & Preset Footer (mendukung 3 Unit: BPL, Bidang PA, Komisariat).
      *
      * @return array<string, mixed>
      */
     public function headerFooter(?string $kopTipe = null): array
     {
-        $bidang = $kopTipe === 'pa' ? 'pa' : 'bpl';
-        $kopPa = $this->kopSuratBidang('pa');
-        $kopBpl = $this->kopSuratBidang('bpl');
-        $kopAktif = $bidang === 'pa' ? $kopPa : $kopBpl;
+        $bidang = WorkspaceDokumen::normalisasiUnit($kopTipe);
+        $kopPa = $this->kopSuratBidang(WorkspaceDokumen::UNIT_PA);
+        $kopBpl = $this->kopSuratBidang(WorkspaceDokumen::UNIT_BPL);
+        $kopKom = $this->kopSuratBidang(WorkspaceDokumen::UNIT_KOMISARIAT);
+        $kopAktif = match ($bidang) {
+            WorkspaceDokumen::UNIT_PA => $kopPa,
+            WorkspaceDokumen::UNIT_KOMISARIAT => $kopKom,
+            default => $kopBpl,
+        };
         $wsSaved = Pengaturan::where('kunci', self::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
 
         $bismillahId = ! empty($wsSaved['bismillah_berkas_id']) ? (int) $wsSaved['bismillah_berkas_id'] : null;
-        $stempelId = ! empty($wsSaved['stempel_berkas_id']) ? (int) $wsSaved['stempel_berkas_id'] : null;
+        $stempelId = ! empty($kopAktif['stempel_berkas_id'])
+            ? (int) $kopAktif['stempel_berkas_id']
+            : (! empty($wsSaved['stempel_berkas_id']) ? (int) $wsSaved['stempel_berkas_id'] : null);
         $ttdKetuaId = ! empty($wsSaved['ttd_ketua_berkas_id']) ? (int) $wsSaved['ttd_ketua_berkas_id'] : null;
         $ttdSekretarisId = ! empty($wsSaved['ttd_sekretaris_berkas_id']) ? (int) $wsSaved['ttd_sekretaris_berkas_id'] : null;
 
@@ -287,13 +423,16 @@ class WorkspaceService
             'kop_aktif' => $bidang,
             'kop_pa' => $kopPa,
             'kop_bpl' => $kopBpl,
+            'kop_komisariat' => $kopKom,
 
-            // Header terkunci (mengambil Kop aktif PA / BPL)
+            // Header terkunci (mengambil Kop aktif BPL / PA / Komisariat)
             'baris1' => $kopAktif['baris1'],
             'baris2' => $kopAktif['baris2'],
             'baris3' => $kopAktif['baris3'],
             'alamat' => $kopAktif['alamat'],
             'kontak' => $kopAktif['kontak'],
+            'kota' => $kopAktif['kota'] ?? 'Kabupaten Bekasi',
+            'kode_unit' => $kopAktif['kode_unit'] ?? strtoupper($bidang),
             'kop_html' => $kopAktif['kop_html'],
             'logo_berkas_id' => $kopAktif['logo_berkas_id'],
             'logo_base64' => $kopAktif['logo_base64'],
@@ -302,6 +441,10 @@ class WorkspaceService
             'logo_x' => $kopAktif['logo_x'],
             'logo_y' => $kopAktif['logo_y'],
             'logo_z' => $kopAktif['logo_z'],
+            'logo_kanan_berkas_id' => $kopAktif['logo_kanan_berkas_id'] ?? null,
+            'logo_kanan_base64' => $kopAktif['logo_kanan_base64'] ?? null,
+            'logo_kanan_width' => $kopAktif['logo_kanan_width'] ?? 58,
+            'logo_kanan_height' => $kopAktif['logo_kanan_height'] ?? 58,
             'garis_gaya' => $kopAktif['garis_gaya'],
             'garis_atas_px' => $kopAktif['garis_atas_px'],
             'garis_bawah_px' => $kopAktif['garis_bawah_px'],
@@ -362,7 +505,7 @@ class WorkspaceService
     public function simpanHeaderFooter(array $data, array $files, User $aktor): void
     {
         $lamaWs = Pengaturan::where('kunci', self::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
-        $kopBidang = (($data['kop_aktif'] ?? 'bpl') === 'pa') ? 'pa' : 'bpl';
+        $kopBidang = WorkspaceDokumen::normalisasiUnit((string) ($data['kop_aktif'] ?? 'bpl'));
 
         $prosesGambar = function (string $field, string $kunciId) use ($data, $files, $lamaWs, $aktor): ?int {
             $idLama = ! empty($lamaWs[$kunciId]) ? (int) $lamaWs[$kunciId] : null;
@@ -542,7 +685,7 @@ class WorkspaceService
                 'tanggal_hijriah' => '1448 H',
                 'tanggal_masehi' => $tglMasehi,
             ],
-            default => [ // berita_acara
+            WorkspaceDokumen::JENIS_BERITA_ACARA => [ // berita_acara
                 'judul_dokumen' => 'BERITA ACARA KEGIATAN',
                 'sub_instansi' => 'BIDANG PEMBINAAN ANGGOTA × BADAN PENGELOLA LATIHAN HMI CABANG (P) KABUPATEN BEKASI',
                 'nomor' => '-',
@@ -565,7 +708,48 @@ class WorkspaceService
                     ['nama' => 'Contoh Peserta', 'kolom2' => 'Hadir', 'kolom3' => 'Hadir', 'catatan' => '-'],
                 ],
             ],
+            default => $this->kontenBawaanRuangTulis($jenis, $tempatDefault, $tglMasehi),
         };
+    }
+
+    /**
+     * Format baku default untuk 10 jenis surat Ruang Tulis + jenis surat kustom admin.
+     *
+     * @return array<string, mixed>
+     */
+    private function kontenBawaanRuangTulis(string $jenis, string $tempatDefault, string $tglMasehi): array
+    {
+        $rt = app(WorkspaceRuangTulisService::class);
+        $def = $rt->detailJenis($jenis);
+        $hij = $rt->tanggalHijriah(now());
+        $judulBaris = is_array($def['judul_baris'] ?? null) && $def['judul_baris'] !== []
+            ? implode("\n", array_column($def['judul_baris'], 'teks'))
+            : strtoupper($def['nama'] ?? WorkspaceDokumen::labelJenis($jenis));
+        $tentangBaris = is_array($def['tentang_baris'] ?? null) && $def['tentang_baris'] !== []
+            ? implode("\n", array_column($def['tentang_baris'], 'teks'))
+            : '';
+
+        return [
+            'judul_dokumen' => $judulBaris,
+            'tentang' => $tentangBaris,
+            'nomor' => '',
+            'kode_instansi' => (string) ($def['instansi_bawaan'] ?? 'internal'),
+            'lampiran_ket' => (string) ($def['baris_lampiran'] ?? '-'),
+            'perihal' => (string) ($def['perihal_bawaan'] ?? ($def['nama'] ?? WorkspaceDokumen::labelJenis($jenis))),
+            'kepada' => (string) ($def['kepada_bawaan'] ?? ''),
+            'salam_pembuka' => (string) ($def['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
+            'salam_penutup' => (string) ($def['salam_penutup'] ?? 'Billahittaufiq Wal Hidayah'),
+            'salam_akhir' => (string) ($def['salam_akhir'] ?? "Wassalamu'alaikum Wr. Wb."),
+            'isi_teks' => (string) ($def['isi_baku'] ?? 'Tulis isi surat Anda di sini...'),
+            'tembusan' => (string) ($def['tembusan_bawaan'] ?? ''),
+            'tempat_tetap' => $tempatDefault,
+            'tanggal_iso' => now()->format('Y-m-d'),
+            'tanggal_hijriah' => $hij['teks'],
+            'tanggal_masehi' => $tglMasehi,
+            'bentuk' => (string) ($def['bentuk'] ?? 'naskah'),
+            'pakai_tentang' => (bool) ($def['pakai_tentang'] ?? false),
+            'isi_lampiran_teks' => (string) ($def['isi_lampiran'] ?? ''),
+        ];
     }
 
     /**
@@ -740,9 +924,9 @@ class WorkspaceService
         $paperKey = (string) ($layout['paper_size'] ?? 'legal');
         $orientation = ($layout['orientation'] ?? 'portrait') === 'landscape' ? 'landscape' : 'portrait';
         $paperSpec = match ($paperKey) {
-            'a4' => [0, 0, 595.28, 841.89],    // A4 (21,0 x 29,7 cm)
-            'folio' => [0, 0, 609.45, 935.43], // F4 / Folio (21,5 x 33,0 cm)
-            default => [0, 0, 612.0, 1008.0],  // Legal tepat 21,59 x 35,56 cm (8,5 x 14 in)
+            'a4' => [0, 0, 595.28, 841.89],            // A4 (21,0 x 29,7 cm)
+            'folio', 'f4' => [0, 0, 609.45, 935.43],   // F4 / Folio (21,5 x 33,0 cm)
+            default => [0, 0, 612.0, 1008.0],          // Legal tepat 21,59 x 35,56 cm (8,5 x 14 in)
         };
 
         if (! is_dir(storage_path('fonts'))) {
@@ -970,7 +1154,15 @@ class WorkspaceService
      */
     public function pastikanHtmlTerisi(string $jenis, array $konten, bool $paksaBangunUlang = false): array
     {
-        $layoutDefault = [
+        $pedomanLayout = [];
+        try {
+            $rt = app(WorkspaceRuangTulisService::class);
+            $pedomanLayout = $rt->pedomanKeLayout($rt->pedomanUntukJenis($jenis));
+        } catch (\Throwable) {
+            $pedomanLayout = [];
+        }
+
+        $layoutDefault = array_merge([
             'paper_size' => 'legal',
             'orientation' => 'portrait',
             'font_size' => 11,
@@ -984,7 +1176,7 @@ class WorkspaceService
             'gutter_pos' => 'left',
             'margin_unit' => 'mm',
             'kop_tipe' => $this->tentukanKopOtomatis($jenis),
-        ];
+        ], in_array($jenis, WorkspaceDokumen::SEMUA_JENIS, true) ? [] : $pedomanLayout);
 
         $konten['referensi'] = is_array($konten['referensi'] ?? null) ? array_values($konten['referensi']) : [];
         $konten['revisi'] = is_array($konten['revisi'] ?? null) ? array_values($konten['revisi']) : [];
@@ -1167,6 +1359,10 @@ HTML;
             return ['body_html' => $body, 'lampiran_html' => ''];
         }
 
+        if ($jenis !== WorkspaceDokumen::JENIS_BERITA_ACARA) {
+            return $this->bangunHtmlRuangTulis($jenis, $konten);
+        }
+
         // Berita Acara (Agenda / Rapat Harian / LK I)
         $judul = $esc((string) ($konten['judul_dokumen'] ?? 'BERITA ACARA KEGIATAN'));
         $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
@@ -1240,6 +1436,235 @@ HTML;
             : '';
 
         return ['body_html' => $body, 'lampiran_html' => $lampiran];
+    }
+
+    /**
+     * Bangun HTML awal untuk 10 jenis surat Ruang Tulis + jenis kustom (Surat Dinas Bersalam / Naskah Berjudul / SK / Kosong).
+     *
+     * @param  array<string, mixed>  $konten
+     * @return array{body_html: string, lampiran_html: string}
+     */
+    private function bangunHtmlRuangTulis(string $jenis, array $konten): array
+    {
+        $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $rt = app(WorkspaceRuangTulisService::class);
+        $def = $rt->detailJenis($jenis);
+        $unit = WorkspaceDokumen::normalisasiUnit((string) ($konten['layout']['kop_tipe'] ?? ($konten['unit'] ?? 'bpl')));
+        $hf = $this->headerFooter($unit);
+        $pejabatList = $rt->daftarPenandaTangan($unit);
+
+        $bentuk = (string) ($konten['bentuk'] ?? ($def['bentuk'] ?? 'naskah'));
+        $nomor = trim((string) ($konten['nomor'] ?? ''));
+        $nomorTampil = $nomor !== '' ? $esc($nomor) : '(nomor belum diambil)';
+        $perihal = $esc((string) ($konten['perihal'] ?? ($def['perihal_bawaan'] ?? '')));
+        $lampKet = $esc((string) ($konten['lampiran_ket'] ?? ($def['baris_lampiran'] ?? '-')));
+        $kepada = trim((string) ($konten['kepada'] ?? ($def['kepada_bawaan'] ?? '')));
+        $kepadaHtml = nl2br($esc($kepada));
+        $isiTeks = (string) ($konten['isi_teks'] ?? ($def['isi_baku'] ?? ''));
+        $isiHtml = $this->formatParagrafDanRincian($isiTeks);
+
+        $body = '';
+
+        if ($bentuk === 'surat_bersalam' || $bentuk === 'surat_dinas') {
+            $salamBuka = $esc((string) ($konten['salam_pembuka'] ?? ($def['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb.")));
+            $salamTutup = $esc((string) ($konten['salam_penutup'] ?? ($def['salam_penutup'] ?? 'Billahittaufiq Wal Hidayah')));
+            $salamAkhir = $esc((string) ($konten['salam_akhir'] ?? ($def['salam_akhir'] ?? "Wassalamu'alaikum Wr. Wb.")));
+
+            if ($jenis === WorkspaceDokumen::JENIS_KOSONG) {
+                $body = '<p style="text-align: justify; margin: 6px 0;">'.$esc($isiTeks ?: 'Tulis isi surat Anda di sini...').'</p>';
+            } else {
+                $body .= '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 4px 0 12px;"><tbody><tr>';
+                $body .= '<td style="width: 56%; vertical-align: top;">'
+                    .'<table class="ws-meta" style="width: 100%; border-collapse: collapse;"><tbody>'
+                    .'<tr><td style="width: 72px; padding: 1px 2px;">Nomor</td><td style="width: 12px; padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$nomorTampil.'</td></tr>'
+                    .'<tr><td style="padding: 1px 2px;">Lamp.</td><td style="padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$lampKet.'</td></tr>'
+                    .'<tr><td style="padding: 1px 2px; vertical-align: top;">Perihal</td><td style="padding: 1px 2px; vertical-align: top;">:</td><td style="padding: 1px 2px; font-weight: bold;">'.$perihal.'</td></tr>'
+                    .'</tbody></table></td>';
+                $body .= '<td style="width: 44%; vertical-align: top; padding-left: 16px;">'
+                    .'<p style="margin: 0;">Kepada Yth.</p>'
+                    .'<p style="margin: 2px 0 0; font-weight: bold;">'.$kepadaHtml.'</p>'
+                    .'</td>';
+                $body .= '</tr></tbody></table>';
+
+                if ($bentuk === 'surat_bersalam') {
+                    $body .= '<p style="font-style: italic; font-weight: bold; margin: 10px 0 8px;">'.$salamBuka.'</p>';
+                }
+                $body .= $isiHtml;
+                if ($bentuk === 'surat_bersalam') {
+                    $body .= '<p style="font-style: italic; font-weight: bold; margin: 12px 0 2px;">'.$salamTutup.'</p>';
+                    $body .= '<p style="font-style: italic; font-weight: bold; margin: 0 0 10px;">'.$salamAkhir.'</p>';
+                }
+            }
+        } else {
+            // Naskah berjudul (SK, Surat Tugas, Surat Keterangan, Pengumuman, kustom)
+            $judulLines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($konten['judul_dokumen'] ?? strtoupper(WorkspaceDokumen::labelJenis($jenis)))) ?: [])));
+            foreach ($judulLines as $idx => $jl) {
+                $ul = empty($def['pakai_tentang']) && $idx === 0 ? ' text-decoration: underline;' : '';
+                $sz = $idx === 0 ? ' font-size: 13px; letter-spacing: 1.5px;' : '';
+                $body .= '<p style="text-align: center; font-weight: bold;'.$ul.$sz.' margin: 0 0 3px;">'.$esc($jl).'</p>';
+            }
+            $body .= '<p style="text-align: center; margin: 0 0 8px;">Nomor : '.$nomorTampil.'</p>';
+
+            if (! empty($def['pakai_tentang']) || ! empty($konten['pakai_tentang'])) {
+                $tentang = trim((string) ($konten['tentang'] ?? 'PENETAPAN ...'));
+                $body .= '<p style="text-align: center; margin: 4px 0 2px;">Tentang:</p>';
+                $body .= '<p style="text-align: center; font-weight: bold; margin: 0 0 8px;">'.nl2br($esc($tentang)).'</p>';
+                $body .= '<hr style="border: 0; border-top: 1.5px solid #000000; margin: 4px 0 10px;">';
+            }
+
+            $body .= $isiHtml;
+        }
+
+        // Susun footer tanda tangan sesuai unit & pengaturan jenis surat
+        $body .= "\n".$this->buatFooterDariPengaturan($konten, $def, $hf, $pejabatList, $bentuk === 'surat_bersalam');
+
+        $tembusan = trim((string) ($konten['tembusan'] ?? ($def['tembusan_bawaan'] ?? '')));
+        if ($tembusan !== '') {
+            $body .= '<p style="margin: 12px 0 2px; font-weight: bold; text-decoration: underline;">Tembusan:</p>'
+                .'<p style="margin: 0;">'.nl2br($esc($tembusan)).'</p>';
+        }
+
+        $lampiranHtml = '';
+        if (! empty($def['pakai_lampiran']) || trim((string) ($konten['isi_lampiran_teks'] ?? '')) !== '') {
+            $kepalaLamp = (string) ($def['kepala_lampiran'] ?? 'Lampiran : {judul} Nomor: {nomor} Tentang {tentang}');
+            $kepalaLamp = strtr($kepalaLamp, [
+                '{judul}' => (string) ($konten['judul_dokumen'] ?? WorkspaceDokumen::labelJenis($jenis)),
+                '{nomor}' => $nomor !== '' ? $nomor : '...',
+                '{tentang}' => (string) ($konten['tentang'] ?? ($konten['perihal'] ?? '...')),
+                '{tanggal}' => (string) ($konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M'),
+            ]);
+            $isiLamp = trim((string) ($konten['isi_lampiran_teks'] ?? ($def['isi_lampiran'] ?? '')));
+            if ($isiLamp !== '') {
+                $lampiranHtml = '<p style="font-weight: bold; margin: 0 0 8px;">'.$esc($kepalaLamp).'</p>'
+                    .$this->formatParagrafDanRincian($isiLamp);
+            }
+        }
+
+        return ['body_html' => $body, 'lampiran_html' => $lampiranHtml];
+    }
+
+    /**
+     * Ubah teks polos dengan pola rincian (`Label : Nilai`) & paragraf menjadi HTML rapi dengan titik dua sejajar.
+     */
+    private function formatParagrafDanRincian(string $teks): string
+    {
+        $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $barisList = preg_split('/\r\n|\r|\n/', trim($teks)) ?: [];
+        $html = '';
+        $rincianBuf = [];
+
+        $flushRincian = static function () use (&$rincianBuf, &$html, $esc): void {
+            if ($rincianBuf === []) {
+                return;
+            }
+            $html .= '<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 4px 0 8px;"><tbody>';
+            foreach ($rincianBuf as [$lbl, $val]) {
+                $html .= '<tr><td style="width: 145px; font-weight: bold; vertical-align: top; padding: 2px 4px 2px 0;">'.$esc($lbl).'</td>'
+                    .'<td style="width: 14px; text-align: center; vertical-align: top; padding: 2px 0;">:</td>'
+                    .'<td style="text-align: justify; vertical-align: top; padding: 2px 0;">'.$esc($val).'</td></tr>';
+            }
+            $html .= '</tbody></table>';
+            $rincianBuf = [];
+        };
+
+        foreach ($barisList as $raw) {
+            $line = trim($raw);
+            if ($line === '') {
+                $flushRincian();
+                continue;
+            }
+            if ($line === 'MEMUTUSKAN') {
+                $flushRincian();
+                $html .= '<p style="text-align: center; font-weight: bold; letter-spacing: 2px; margin: 10px 0 6px;">MEMUTUSKAN</p>';
+                continue;
+            }
+            if (preg_match('/^([A-Za-z0-9 \/\.()-]{2,28})\s*:\s*(.*)$/', $line, $m) === 1) {
+                $rincianBuf[] = [trim($m[1]), trim($m[2])];
+                continue;
+            }
+            $flushRincian();
+            $html .= '<p style="text-align: justify; margin: 4px 0 8px;">'.$esc($line).'</p>';
+        }
+        $flushRincian();
+
+        return $html;
+    }
+
+    /**
+     * Bangun blok tanda tangan & tanggal sesuai pengaturan Jenis Surat + Penanda Tangan unit aktif.
+     *
+     * @param  array<string, mixed>  $konten
+     * @param  ?array<string, mixed>  $def
+     * @param  array<string, mixed>  $hf
+     * @param  array<int, array<string, mixed>>  $pejabatList
+     */
+    private function buatFooterDariPengaturan(array $konten, ?array $def, array $hf, array $pejabatList, bool $tanpaSalam = false): string
+    {
+        $esc = static fn (string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $byId = collect($pejabatList)->keyBy('id');
+
+        $p1 = $byId->get($konten['penanda_tangan_1_id'] ?? ($def['penanda_tangan_1_id'] ?? 'ketua')) ?? ($pejabatList[0] ?? null);
+        $p2 = $byId->get($konten['penanda_tangan_2_id'] ?? ($def['penanda_tangan_2_id'] ?? 'sekretaris')) ?? ($pejabatList[1] ?? $p1);
+
+        $ketuaNama = $esc((string) ($p1['nama'] ?? $hf['ketua_nama'] ?? 'KETUA UMUM'));
+        $ketuaJab = $esc((string) ($p1['jabatan'] ?? $hf['ketua_jabatan'] ?? 'KETUA UMUM'));
+        $sekNama = $esc((string) ($p2['nama'] ?? $hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM'));
+        $sekJab = $esc((string) ($p2['jabatan'] ?? $hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM'));
+
+        $ttdHeight = (int) ($hf['ttd_height'] ?? 62);
+        $ttdBoxHeight = $ttdHeight + 12;
+        $ttd1Id = $p1['ttd_berkas_id'] ?? ($hf['ttd_ketua_berkas_id'] ?? null);
+        $ttd2Id = $p2['ttd_berkas_id'] ?? ($hf['ttd_sekretaris_berkas_id'] ?? null);
+        $stempelId = $hf['stempel_berkas_id'] ?? null;
+
+        $pakaiTtd1 = ! empty($def['bubuhkan_ttd_1']) && $ttd1Id;
+        $pakaiTtd2 = ! empty($def['bubuhkan_ttd_2']) && $ttd2Id;
+        $pakaiStempel = ! empty($def['bubuhkan_stempel']) && $stempelId;
+
+        $imgTtd1 = $pakaiTtd1
+            ? '<img src="/workspace/aset/'.((int) $ttd1Id).'" alt="TTD 1" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_ketua_width'] ?? 130)).'px; height: auto; display: block; margin: 0;">'
+            : '<br><br><br>';
+        $imgTtd2 = $pakaiTtd2
+            ? '<img src="/workspace/aset/'.((int) $ttd2Id).'" alt="TTD 2" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_sekretaris_width'] ?? 130)).'px; height: auto; display: block; margin: 0 0 0 8px;">'
+            : '<br><br><br>';
+        $imgStempel = $pakaiStempel
+            ? '<img src="/workspace/aset/'.((int) $stempelId).'" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.((int) ($hf['stempel_width'] ?? 96)).'px; height: auto; opacity: 0.85; z-index: 1;">'
+            : '';
+
+        $tempat = $esc((string) ($konten['tempat_tetap'] ?? $hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
+        $hijriah = $esc((string) ($konten['tanggal_hijriah'] ?? '1448 H'));
+        $masehi = $esc((string) ($konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M'));
+        $pihak = $esc((string) ($def['pihak_berwenang'] ?? 'PENGURUS'));
+        $instansi = $esc((string) ($hf['baris3'] ?? $hf['penandatangan_instansi'] ?? 'HMI CABANG (P) KABUPATEN BEKASI'));
+        $gayaTanggal = (string) ($def['gaya_tanggal'] ?? 'kota');
+
+        $blokTanggal = $gayaTanggal === 'ditetapkan'
+            ? '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 0 0 10px;"><tbody>'
+                .'<tr><td style="width: 96px; padding: 1px 2px;">Ditetapkan di</td><td style="width: 12px; padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$tempat.'</td></tr>'
+                .'<tr><td style="padding: 1px 2px;">Pada Tanggal</td><td style="padding: 1px 2px;">:</td><td style="padding: 1px 2px;"><u>'.$hijriah.'</u></td></tr>'
+                .'<tr><td style="padding: 1px 2px;"></td><td style="padding: 1px 2px;"></td><td style="padding: 2px 2px 1px;">'.$masehi.'</td></tr>'
+                .'</tbody></table>'
+            : '<p style="margin: 0 0 2px;">'.$tempat.', <u>'.$hijriah.'</u></p><p style="margin: 0 0 10px;">'.$masehi.'</p>';
+
+        $salamHtml = $tanpaSalam
+            ? ''
+            : '<p style="font-style: italic; font-weight: bold; margin: 16px 0 10px;">'.$esc((string) ($hf['salam_penutup'] ?? 'Billahittaufiq wal hidayah')).'</p>';
+
+        $jumlahTtd = (int) ($def['jumlah_ttd'] ?? 2);
+        if ($jumlahTtd === 1) {
+            return $salamHtml.'<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 8px;"><tbody><tr>'
+                .'<td style="width: 48%;"></td>'
+                .'<td style="width: 52%; text-align: left; vertical-align: top;">'.$blokTanggal
+                .'<p style="font-weight: bold; margin: 4px 0 8px;">'.$pihak.'<br>'.$instansi.'</p>'
+                .'<div style="position: relative; width: 100%; padding-top: 6px;">'.$imgStempel.'<div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd1.'</div>'
+                .'<p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; margin: 4px 0 0;">'.$ketuaNama.'</p>'
+                .'<p style="position: relative; z-index: 2; font-weight: bold; margin: 0;">'.$ketuaJab.'</p></div></td></tr></tbody></table>';
+        }
+
+        return $salamHtml.'<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 4px;"><tbody><tr>'
+            .'<td style="width: 48%; text-align: left; vertical-align: bottom; padding-left: 16px;"><div style="position: relative; width: 100%; padding-top: 6px;"><div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd1.'</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">'.$ketuaNama.'</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">'.$ketuaJab.'</p></div></td>'
+            .'<td style="width: 52%; text-align: left; vertical-align: top;">'.$blokTanggal.'<p style="text-align: left; font-weight: bold; line-height: 1.35; margin: 4px 0 8px;">'.$pihak.'<br>'.$instansi.'</p><div style="position: relative; width: 100%; padding-top: 6px;">'.$imgStempel.'<div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd2.'</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">'.$sekNama.'</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">'.$sekJab.'</p></div></td>'
+            .'</tr></tbody></table>';
     }
 
     /**
