@@ -8,9 +8,9 @@
             <h1 class="text-xl font-bold text-ink-950 tracking-tight">Pengaturan Kop Surat Resmi</h1>
             <p class="text-sm text-ink-600 mt-0.5">Otomatis tersinkron sebagai <strong>Header Terkunci</strong> pada menu Workspace serta seluruh SK, Surat Mandat, dan Berita Acara.</p>
         </div>
-        <a href="{{ route('workspace.index', ['tampilan' => 'header_footer']) }}"
+        <a href="{{ route('workspace.admin', ['tab' => 'kop_surat']) }}"
            class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold shrink-0 w-fit">
-            Buka Workspace (Header &amp; Footer) &rarr;
+            Buka Admin Surat (Kop Surat) &rarr;
         </a>
     </div>
 

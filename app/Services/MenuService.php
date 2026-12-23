@@ -39,7 +39,6 @@ class MenuService
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
                 ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
-                ['label' => 'Surat masuk', 'route' => 'surat-masuk.index', 'pattern' => 'surat-masuk.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
                 ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
             ],
@@ -52,6 +51,7 @@ class MenuService
                 ['label' => 'Data instruktur', 'route' => 'instruktur.index', 'pattern' => 'instruktur.*'],
                 ['label' => 'Data kader', 'route' => 'kader.index', 'pattern' => 'kader.*'],
                 ['label' => 'Surat mandat training', 'route' => 'mandat.index', 'pattern' => 'mandat.*'],
+                ['label' => 'Surat masuk', 'route' => 'surat-masuk.index', 'pattern' => 'surat-masuk.*'],
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],
                 ['label' => 'Profil & struktur', 'route' => 'profil-bidang.index', 'pattern' => 'profil-bidang.*'],
@@ -78,7 +78,6 @@ class MenuService
             ])),
             default => array_values(array_filter([ // kader
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
-                ['label' => 'Workspace', 'route' => 'workspace.index', 'pattern' => 'workspace.index|workspace.editor*'],
                 ['label' => 'Agenda', 'route' => 'agenda.index', 'pattern' => 'agenda.*'],
                 ['label' => 'Profil & biodata', 'route' => 'profil.show', 'pattern' => 'profil.*'],
                 ['label' => 'Sertifikat', 'route' => 'sertifikat.saya', 'pattern' => 'sertifikat.saya'],

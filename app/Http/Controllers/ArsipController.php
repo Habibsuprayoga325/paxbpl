@@ -56,6 +56,7 @@ class ArsipController extends Controller
 
         if ($tab === 'lk1') {
             $pengajuanList = PengajuanLk1::with(['komisariat', 'dokumenTahap.berkas', 'sk.pdfBerkas', 'sk.docxBerkas', 'skKelulusanBerkas', 'beritaAcaraBerkas'])
+                ->where('status', '!=', PengajuanLk1::STATUS_DRAF)
                 ->orderByDesc('created_at')
                 ->get();
 
@@ -102,7 +103,7 @@ class ArsipController extends Controller
                     'sub' => 'Rapat Harian · '.$a->pembuat?->nama.' ('.$a->tanggal?->format('d/m/Y').')',
                     'tanggal' => $a->selesai_at ?? $a->updated_at,
                     'berkas' => $a->beritaAcara,
-                    'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id]),
+                    'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id, 'kembali' => route('arsip.index', ['tab' => 'rahar'], false)]),
                 ]);
             }
         } elseif ($tab === 'notulensi') {
@@ -134,7 +135,7 @@ class ArsipController extends Controller
                         'sub' => $a->labelJenis().' · '.$a->pembuat?->nama.' ('.$a->tanggal?->format('d/m/Y').')',
                         'tanggal' => $a->selesai_at ?? $a->updated_at,
                         'berkas' => $a->beritaAcara,
-                        'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id]),
+                        'workspace_url' => route('workspace.editor', ['jenis' => 'berita_acara', 'sumber' => 'agenda', 'id' => $a->id, 'kembali' => route('arsip.index', ['tab' => 'notulensi'], false)]),
                     ]);
                 }
                 if ($a->lampiran) {
@@ -149,6 +150,7 @@ class ArsipController extends Controller
             }
         } elseif ($tab === 'mandat') {
             $query = SuratMandat::with(['kader.komisariat', 'berkas'])
+                ->where('status', 'disetujui')
                 ->whereNotNull('berkas_id')
                 ->orderByDesc('diputus_at');
             if ($tahun > 0) {
@@ -168,7 +170,7 @@ class ArsipController extends Controller
                     'sub' => "{$m->penyelenggara} ({$m->tanggal_mulai?->format('d/m/Y')})",
                     'tanggal' => $m->diputus_at ?? $m->updated_at,
                     'berkas' => $m->berkas,
-                    'workspace_url' => route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id]),
+                    'workspace_url' => route('workspace.editor', ['jenis' => 'surat_mandat', 'sumber' => 'surat_mandat', 'id' => $m->id, 'kembali' => route('arsip.index', ['tab' => 'mandat'], false)]),
                 ]);
             }
         } elseif ($tab === 'riwayat') {
@@ -207,7 +209,7 @@ class ArsipController extends Controller
             ['path' => $request->url(), 'query' => $request->query()]
         );
 
-        $daftarTahun = range((int) date('Y') + 1, 2022);
+        $daftarTahun = range(2025, max(2025, (int) now()->year));
 
         return view('arsip.index', compact('peran', 'tabs', 'tab', 'q', 'tahun', 'daftarTahun', 'paginated'));
     }

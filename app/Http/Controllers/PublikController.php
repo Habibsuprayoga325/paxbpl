@@ -45,16 +45,20 @@ class PublikController extends Controller
                 ->get()
             : collect();
 
-        // Jadwal Kegiatan Publik: pelatihan LK II + agenda instruktur yang disetujui BPL (LK I tidak diulang, selesai otomatis hilang)
+        // Jadwal Kegiatan Publik: terhubung ke seluruh agenda kegiatan aktif/mendatang (Admin PA, Admin BPL, Komisariat, & Instruktur disetujui BPL; mengecualikan rapat internal)
+        $hariIni = now()->toDateString();
+        $awalBulanIni = now()->startOfMonth()->toDateString();
         $jadwalKegiatan = Agenda::with(['pemateriKader', 'pembuat'])
-            ->where('status', Agenda::STATUS_TERBIT)
-            ->where('jenis', '!=', Agenda::JENIS_LK1)
-            ->where('jenis', '!=', Agenda::JENIS_RAPAT_HARIAN)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($sub) {
-                $sub->where('jenis', Agenda::JENIS_LK2)
-                    ->orWhere('pembuat_role', User::ROLE_INSTRUKTUR);
+            ->whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI])
+            ->whereNotIn('jenis', [Agenda::JENIS_RAPAT_HARIAN, Agenda::JENIS_RAPAT_KOORDINASI])
+            ->where(function ($sub) use ($hariIni, $awalBulanIni) {
+                $sub->whereDate('tanggal', '>=', $hariIni)
+                    ->orWhere(function ($q) use ($awalBulanIni) {
+                        $q->where('status', Agenda::STATUS_TERBIT)
+                            ->whereDate('tanggal', '>=', $awalBulanIni);
+                    });
             })
+            ->orderByRaw('CASE WHEN tanggal >= ? THEN 0 ELSE 1 END ASC', [$hariIni])
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->get();

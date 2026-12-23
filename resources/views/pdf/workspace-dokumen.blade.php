@@ -1,7 +1,18 @@
 @php
     $layout = is_array($konten['layout'] ?? null) ? $konten['layout'] : [];
-    $fontSize = max(8, min(16, (int) ($layout['font_size'] ?? 11)));
+    $rtStyle = is_array($konten['rt_style'] ?? null) ? $konten['rt_style'] : [];
+    $isiStyle = is_array($rtStyle['isi'] ?? null) ? $rtStyle['isi'] : [];
+    $fontSize = round(max(8.0, min(16.0, (float) ($layout['font_size'] ?? 11))), 1);
+    $judulSize = round(max(10.0, min(20.0, (float) ($layout['judul_size'] ?? ($fontSize + 2)))), 1);
     $lineHeight = max(1.0, min(3.0, (float) ($layout['line_height'] ?? 1.5)));
+    $paraAlign = in_array((string) ($layout['align'] ?? 'justify'), ['justify', 'left'], true) ? (string) ($layout['align'] ?? 'justify') : 'justify';
+    $paraIndentCm = round(max(0.0, min(3.0, (float) ($layout['indent_cm'] ?? 0))), 2);
+    $paraBeforePt = isset($isiStyle['before']) && is_numeric($isiStyle['before']) ? max(0, min(72, (int) $isiStyle['before'])) : 0;
+    $paraGapPt = isset($isiStyle['after']) && is_numeric($isiStyle['after'])
+        ? max(0, min(72, (int) $isiStyle['after']))
+        : max(0, min(24, (int) ($layout['gap_pt'] ?? 6)));
+    $pakaiKopTampil = (isset($pakaiKop) ? (bool) $pakaiKop : true) && ! empty($hf['tampilkan_kop']);
+    $bismSizePt = max(10, min(60, (int) ($hf['bismillah_size_pt'] ?? 22)));
     $gutter = round(max(0.0, min(30.0, (float) ($layout['gutter'] ?? 0))), 1);
     $gutterPos = ($layout['gutter_pos'] ?? 'left') === 'top' ? 'top' : 'left';
     $mTop = round(max(2.0, min(60.0, (float) ($layout['margin_top'] ?? 18))) + ($gutterPos === 'top' ? $gutter : 0), 1);
@@ -32,19 +43,46 @@
     $headerColor = preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) ($hf['header_color'] ?? ''))
         ? (string) $hf['header_color']
         : '#0B3B21';
-    $logoW = max(28, min(180, (int) ($hf['logo_width'] ?? 58)));
-    $logoH = max(28, min(180, (int) ($hf['logo_height'] ?? 58)));
+    $logoLeftMeta = is_array($hf['logo_left_meta'] ?? null) ? $hf['logo_left_meta'] : [];
+    $logoRightMeta = is_array($hf['logo_right_meta'] ?? null) ? $hf['logo_right_meta'] : [];
+    $logoWrapL = (string) ($logoLeftMeta['wrap'] ?? 'inline');
+    $logoWrapR = (string) ($logoRightMeta['wrap'] ?? 'inline');
+    $logoW = ! empty($logoLeftMeta['w'])
+        ? max(12, min(380, (int) round(((float) $logoLeftMeta['w']) * 37.795)))
+        : max(28, min(180, (int) ($hf['logo_width'] ?? 58)));
+    $logoH = ! empty($logoLeftMeta['h'])
+        ? max(12, min(380, (int) round(((float) $logoLeftMeta['h']) * 37.795)))
+        : max(28, min(180, (int) ($hf['logo_height'] ?? 58)));
     $logoFit = is_array($hf['logo_fit'] ?? null) ? $hf['logo_fit'] : ['w' => $logoW, 'h' => $logoH, 'pad_x' => 0];
-    $logoX = max(-260, min(540, (int) ($hf['logo_x'] ?? 0)));
-    $logoY = max(-140, min(280, (int) ($hf['logo_y'] ?? 0)));
-    $logoZ = ((int) ($hf['logo_z'] ?? 10)) === 1 ? 1 : 10;
+    $logoX = isset($logoLeftMeta['x'])
+        ? max(-380, min(680, (int) round(((float) $logoLeftMeta['x']) * 37.795)))
+        : max(-260, min(540, (int) ($hf['logo_x'] ?? 0)));
+    $logoY = isset($logoLeftMeta['y'])
+        ? max(-300, min(380, (int) round(((float) $logoLeftMeta['y']) * 37.795)))
+        : max(-140, min(280, (int) ($hf['logo_y'] ?? 0)));
+    $logoZ = $logoWrapL === 'behind' ? 0 : (((int) ($hf['logo_z'] ?? 10)) === 1 ? 1 : 10);
 
-    $bismillahW = max(60, min(520, (int) ($hf['bismillah_width'] ?? 200)));
+    $logoRW = ! empty($logoRightMeta['w'])
+        ? max(12, min(380, (int) round(((float) $logoRightMeta['w']) * 37.795)))
+        : max(28, min(180, (int) ($hf['logo_kanan_width'] ?? 58)));
+    $logoRH = ! empty($logoRightMeta['h'])
+        ? max(12, min(380, (int) round(((float) $logoRightMeta['h']) * 37.795)))
+        : max(28, min(180, (int) ($hf['logo_kanan_height'] ?? 58)));
+    $logoRFit = is_array($hf['logo_right_fit'] ?? null) ? $hf['logo_right_fit'] : ['w' => $logoRW, 'h' => $logoRH, 'pad_x' => 0];
+    $logoRX = isset($logoRightMeta['x']) ? max(-380, min(680, (int) round(((float) $logoRightMeta['x']) * 37.795))) : 0;
+    $logoRY = isset($logoRightMeta['y']) ? max(-300, min(380, (int) round(((float) $logoRightMeta['y']) * 37.795))) : 0;
+    $logoRZ = $logoWrapR === 'behind' ? 0 : 10;
+
+    $bismShow = array_key_exists('bismillah_show', $hf) ? (bool) $hf['bismillah_show'] : ! empty($hf['tampilkan_bismillah']);
+    $bismillahW = ! empty($hf['bismillah_width_cm'])
+        ? max(60, min(560, (int) round(((float) $hf['bismillah_width_cm']) * 37.795)))
+        : max(60, min(520, (int) ($hf['bismillah_width'] ?? 200)));
     $bismillahH = max(0, min(260, (int) ($hf['bismillah_height'] ?? 0)));
     $bismillahFit = is_array($hf['bismillah_fit'] ?? null) ? $hf['bismillah_fit'] : ['w' => $bismillahW, 'h' => $bismillahH, 'pad_x' => 0];
     $bismillahX = max(-300, min(300, (int) ($hf['bismillah_x'] ?? 0)));
     $bismillahY = max(-160, min(260, (int) ($hf['bismillah_y'] ?? 0)));
     $bismillahZ = ((int) ($hf['bismillah_z'] ?? 10)) === 1 ? 1 : 10;
+    $barisInstansi = is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : [];
 
     $garisGaya = (string) ($hf['garis_gaya'] ?? 'tebal_tipis');
     $garisAtasPx = max(1, min(8, (int) ($hf['garis_atas_px'] ?? 3)));
@@ -53,8 +91,8 @@
     $garisWarna = preg_match('/^#[0-9a-fA-F]{3,6}$/', (string) ($hf['garis_warna'] ?? ''))
         ? (string) $hf['garis_warna']
         : '#000000';
-    $garisKiriPx = max(0, min(160, (int) ($hf['garis_kiri_px'] ?? 0)));
-    $garisLebarPct = max(30, min(100, (int) ($hf['garis_lebar_pct'] ?? 100)));
+    $garisKiriPx = max(0, min(450, (int) ($hf['garis_kiri_px'] ?? 0)));
+    $garisLebarPct = max(10, min(100, (int) ($hf['garis_lebar_pct'] ?? 100)));
     $kopHtml = trim((string) ($hf['kop_html'] ?? ''));
     $bodyHtml = (string) ($konten['body_html'] ?? '');
     $lampiranHtml = trim((string) ($konten['lampiran_html'] ?? ''));
@@ -108,22 +146,24 @@
             padding: 0;
         }
         .kop {
-            padding-bottom: 6px;
-            margin-bottom: 10px;
+            padding-bottom: 3px;
+            margin-bottom: 2px;
         }
         .kop table { width: 100%; border-collapse: collapse; }
         .kop table td { border: 0; padding: 0; }
-        .kop-rich { font-family: {{ $headerFontStack }}; position: relative; z-index: 5; line-height: 1.35; }
-        .kop-rich p { margin: 0 0 2px; }
+        .kop-rich { font-family: {{ $headerFontStack }}; position: relative; z-index: 5; line-height: 1.2; }
+        .kop-rich p { margin: 0 0 1.5pt; }
         .kop-title { font-family: {{ $headerFontStack }}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
         .kop-sub { font-family: {{ $headerFontStack }}; font-size: 10.5px; font-weight: bold; text-align: center; }
-        .kop-addr { font-family: {{ $headerFontStack }}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 2px; }
-        .kop-divider { margin-top: 6px; margin-left: {{ $garisKiriPx }}px; width: {{ $garisLebarPct }}%; }
+        .kop-addr { font-family: {{ $headerFontStack }}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 1.5pt; }
+        .kop-divider { margin-top: 4px; margin-left: {{ $garisKiriPx }}px; width: {{ $garisLebarPct }}%; }
         .kop-divider-top { border-top: {{ $garisAtasPx }}px solid {{ $garisWarna }}; height: 0; }
         .kop-divider-bot { border-top: {{ $garisBawahPx }}px solid {{ $garisWarna }}; margin-top: {{ $garisJarakPx }}px; height: 0; }
 
-        .bismillah { text-align: center; margin: 6px 0 10px; }
+        .bismillah { text-align: center; margin: 2pt 0 0; padding: 0; line-height: 1; }
         .bismillah img {
+            display: block;
+            margin: 0 auto;
             position: relative;
             left: {{ $bismillahX }}px;
             top: {{ $bismillahY }}px;
@@ -132,7 +172,7 @@
             height: {{ $bismillahFit['h'] > 0 ? $bismillahFit['h'].'px' : 'auto' }};
             max-width: 100%;
         }
-        .bismillah-teks { font-size: 13px; font-style: italic; font-weight: bold; color: #141A17; }
+        .bismillah-teks { font-size: {{ max(10, min(28, (int) round($bismSizePt * 0.65))) }}pt; font-style: italic; font-weight: bold; color: #141A17; line-height: 1; margin: 0; padding: 0; }
 
         .ws-rich p { margin: 4px 0 6px; }
         .ws-rich h1 { font-size: {{ $fontSize + 4 }}pt; font-weight: bold; margin: 10px 0 6px; }
@@ -171,6 +211,14 @@
         .ws-rich .ws-cover {
             text-align: center; padding: 48px 24px 36px; border: 2px double #0B3B21; margin: 8px 0 12px;
         }
+        .ws-rich blockquote.f-quote {
+            border: 0;
+            background: transparent;
+            padding: 0;
+            margin: 6pt 1cm;
+        }
+        .ws-rich .f-figure { text-align: center; margin: 6pt 0; }
+        .ws-rich .f-caption { text-align: center; font-size: 9pt; margin-top: 3pt; }
         .ws-rich img { max-width: 100%; height: auto; }
         .ws-rich table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
         .ws-rich table.ws-diktum td, .ws-rich table.ws-meta td {
@@ -179,15 +227,15 @@
             vertical-align: top;
         }
         .ws-rich table.ws-table th, .ws-rich table.ws-table td,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) td {
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th,
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) td {
             border: 1px solid #9AA8A0;
             padding: 5px 7px;
             text-align: left;
             vertical-align: top;
         }
         .ws-rich table.ws-table th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th {
+        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th {
             background: #EAEFF6;
             color: #24344B;
             font-family: 'Tahoma', DejaVu Sans, sans-serif;
@@ -203,6 +251,7 @@
             border: 0 !important; background: transparent !important; padding: 1pt 3pt 1pt 0 !important; vertical-align: top;
         }
         .ws-rich .l-meta { width: 100%; margin-bottom: 10pt; }
+        .ws-rich .l-meta-salam { table-layout: fixed; }
         .ws-rich .l-mk { width: 2.2cm; }
         .ws-rich .l-mc { width: 10pt; }
         .ws-rich .l-md { text-align: right; white-space: nowrap; }
@@ -211,19 +260,20 @@
         .ws-rich .l-salam p { font-weight: bold; font-style: italic; margin: 0; }
         .ws-rich .l-salam-buka { margin-bottom: 6pt; }
         .ws-rich .l-salam-tutup { margin-top: 6pt; }
-        .ws-rich .l-title { margin-top: 6pt; }
-        .ws-rich .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: {{ $fontSize + 2 }}pt; margin: 0; }
+        .ws-rich .l-title { margin-top: 0 !important; }
+        .ws-rich .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: {{ $judulSize }}pt; margin: 0; line-height: 1.15; }
         .ws-rich .l-title-sk p { text-decoration: none; }
-        .ws-rich .l-no { text-align: center; margin: 4pt 0 12pt; }
+        .ws-rich > .l-meta:first-child, .ws-rich > .l-meta-salam:first-child { margin-top: 0 !important; }
+        .ws-rich .l-no { text-align: center; margin: 3pt 0 10pt; }
         .ws-rich .l-tentang-k, .ws-rich .l-tentang p { text-align: center; font-weight: bold; margin: 0; }
-        .ws-rich .l-sep { border-top: 1.5pt solid #000; height: 0; margin: 6pt 0 10pt; }
-        .ws-rich .f-p { text-align: justify; margin: 0 0 6pt; }
+        .ws-rich .l-sep { border-top: 1.5pt solid #000; height: 0; margin: 5pt 0 8pt; }
+        .ws-rich .f-p { text-align: {{ $paraAlign }}; text-indent: {{ $paraIndentCm }}cm; margin: {{ $paraBeforePt }}pt 0 {{ $paraGapPt }}pt; }
         .ws-rich .f-center { text-align: center !important; text-indent: 0 !important; }
         .ws-rich .f-left { text-align: left !important; }
         .ws-rich .f-right { text-align: right !important; text-indent: 0 !important; }
         .ws-rich .f-justify { text-align: justify !important; }
         .ws-rich .f-h2 { font-weight: bold; margin: 8pt 0 5pt; }
-        .ws-rich .f-detail { margin: 0 0 6pt 1cm; }
+        .ws-rich .f-detail { width: auto; margin: 0 0 6pt 1cm; }
         .ws-rich .l-body-salam .f-detail, .ws-rich .l-body-rata .f-detail, .ws-rich .f-detail.f-kons { margin-left: 0; }
         .ws-rich .f-detail.f-kons, .ws-rich .f-kons .f-items { width: 100%; }
         .ws-rich .f-dk { white-space: nowrap; }
@@ -233,17 +283,25 @@
         .ws-rich .f-it { text-align: justify; }
         .ws-rich .f-table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }
         .ws-rich .f-table th, .ws-rich .f-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; }
-        .ws-rich .f-table th { text-align: center; font-weight: bold; background: #F4F6F9; color: #141A17; }
-        .ws-rich .l-close { width: 100%; margin-top: 14pt; page-break-inside: avoid; }
+        .ws-rich .f-table th { text-align: center; font-weight: bold; background: transparent; color: #000000; }
+        .ws-rich .l-close { width: 100%; border-collapse: collapse; margin-top: 14pt; line-height: 1.12; page-break-inside: avoid; }
+        .ws-rich .l-close td { padding: 0 !important; vertical-align: top; text-align: left; position: relative; line-height: 1.15; }
+        .ws-rich .l-close p, .ws-rich .l-close div { margin: 0; line-height: 1.15; }
+        .ws-rich .l-close-salam { table-layout: fixed; }
         .ws-rich .l-close-center .l-cr { text-align: center; }
-        .ws-rich .l-penetapan { width: 100%; margin-bottom: 6pt; }
-        .ws-rich .l-pk, .ws-rich .l-pc { width: 1%; white-space: nowrap; }
-        .ws-rich .l-py { text-align: right; white-space: nowrap; }
-        .ws-rich .l-pu { border-bottom: 1px solid #000 !important; }
-        .ws-rich .l-auth { font-weight: bold; margin: 0; }
-        .ws-rich .l-auth-wrap { margin-bottom: 3pt; }
-        .ws-rich .l-sign-gap { height: 2.2cm; position: relative; }
-        .ws-rich .l-mark { position: absolute; height: auto; }
+        .ws-rich .l-penetapan { width: auto !important; border-collapse: collapse; margin: 0 0 6pt; }
+        .ws-rich .l-penetapan td { padding: 0 3pt 1pt 0 !important; white-space: nowrap; line-height: 1.15; }
+        .ws-rich .l-penetapan td.l-pk { width: 1%; white-space: nowrap; padding-right: 4pt !important; }
+        .ws-rich .l-penetapan td.l-pc { width: 1%; white-space: nowrap; padding-right: 5pt !important; }
+        .ws-rich .l-penetapan td.l-pd { white-space: nowrap; padding-right: 12pt !important; }
+        .ws-rich .l-penetapan td.l-py { text-align: right; white-space: nowrap; padding-right: 0 !important; }
+        .ws-rich .l-penetapan td.l-pu { border-bottom: 1px solid #000 !important; padding-bottom: 1.5pt !important; }
+        .ws-rich .l-auth { font-weight: bold; margin: 0; line-height: 1.2; }
+        .ws-rich .l-auth-wrap { margin-bottom: 4pt; }
+        .ws-rich .l-sign-gap { height: 2.2cm; position: relative; display: block; overflow: visible; }
+        .ws-rich .l-mark { position: absolute; max-width: none; height: auto; }
+        .ws-rich .l-mark-stamp { z-index: 1; opacity: 0.85; }
+        .ws-rich .l-mark-sig { z-index: 2; }
         .ws-rich .l-cc { margin-top: 14pt; }
         .ws-rich .l-lamp-head { width: 100%; margin-bottom: 12pt; }
         .ws-rich .l-lk, .ws-rich .l-lc { white-space: nowrap; }
@@ -253,50 +311,117 @@
     </style>
 </head>
 <body>
-    {{-- HEADER TERKUNCI (KOP SURAT RICH-TEXT + LOGO RASIO PROPORSI ASLI + GARIS KOP & BISMILLAH) --}}
-    @if(! empty($hf['tampilkan_kop']))
-        <div class="kop">
-            <table>
-                <tr>
-                    <td style="width: {{ $logoW + 14 }}px; vertical-align: middle;">
-                        @if(! empty($hf['logo_base64']))
-                            <img src="{{ $hf['logo_base64'] }}"
-                                 style="position: relative; left: {{ $logoX }}px; top: {{ $logoY }}px; z-index: {{ $logoZ }}; margin-left: {{ $logoFit['pad_x'] }}px; width: {{ $logoFit['w'] }}px; height: {{ $logoFit['h'] }}px;">
-                        @endif
-                    </td>
-                    <td style="vertical-align: middle;">
-                        @if($kopHtml !== '')
-                            <div class="kop-rich">{!! $kopHtml !!}</div>
-                        @else
-                            <div class="kop-title">{{ $hf['baris1'] }}</div>
-                            <div class="kop-sub">{{ $hf['baris2'] }}</div>
-                            <div class="kop-sub">{{ $hf['baris3'] }}</div>
-                            <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
-                        @endif
-                    </td>
-                    <td style="width: {{ ! empty($hf['logo_kanan_base64']) ? ((int) ($hf['logo_kanan_width'] ?? 58) + 8) : min(24, $logoW) }}px; vertical-align: middle; text-align: right;">
-                        @if(! empty($hf['logo_kanan_base64']))
-                            <img src="{{ $hf['logo_kanan_base64'] }}" alt="Logo Kanan" style="width: {{ (int) ($hf['logo_kanan_width'] ?? 58) }}px; height: auto; max-height: {{ (int) ($hf['logo_kanan_height'] ?? 58) }}px;">
-                        @endif
-                    </td>
-                </tr>
-            </table>
-            @if($garisGaya !== 'tanpa')
-                <div class="kop-divider">
-                    @if($garisGaya === 'tebal_tipis')
-                        <div class="kop-divider-top"></div>
-                        @if($garisBawahPx > 0)<div class="kop-divider-bot"></div>@endif
-                    @elseif($garisGaya === 'ganda')
-                        <div style="border-top: {{ max(1, $garisAtasPx) }}px double {{ $garisWarna }}; height: 0;"></div>
-                    @else
-                        <div class="kop-divider-top"></div>
-                    @endif
-                </div>
-            @endif
-        </div>
+    {{-- HEADER TERKUNCI (KOP SURAT TERSTRUKTUR PAJAN: BARIS INSTANSI, WRAP/POSISI LOGO KIRI/KANAN, GARIS KOP & BISMILLAH) --}}
+    @if($pakaiKopTampil)
+        @php
+            $leftAbs = in_array($logoWrapL, ['front', 'behind'], true);
+            $rightAbs = in_array($logoWrapR, ['front', 'behind'], true);
+            $leftTb = $logoWrapL === 'topBottom';
+            $rightTb = $logoWrapR === 'topBottom';
+            $leftFloat = in_array($logoWrapL, ['square', 'tight', 'through'], true);
+            $rightFloat = in_array($logoWrapR, ['square', 'tight', 'through'], true);
+            $sansFonts = ['tahoma', 'arial', 'calibri', 'verdana', 'arial black', 'century gothic'];
+            $kopMarkup = function () use ($hf, $leftAbs, $rightAbs, $leftTb, $rightTb, $leftFloat, $rightFloat, $logoWrapL, $logoWrapR, $logoW, $logoX, $logoY, $logoZ, $logoFit, $logoRW, $logoRX, $logoRY, $logoRZ, $logoRFit, $barisInstansi, $kopHtml, $garisGaya, $garisBawahPx, $garisAtasPx, $garisWarna, $sansFonts) {
+                $html = '<div class="kop" style="position: relative;">';
+                if ($leftAbs && ! empty($hf['logo_base64'])) {
+                    $html .= '<img src="'.$hf['logo_base64'].'" style="position: absolute; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">';
+                }
+                if ($rightAbs && ! empty($hf['logo_kanan_base64'])) {
+                    $html .= '<img src="'.$hf['logo_kanan_base64'].'" style="position: absolute; right: '.(-$logoRX).'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">';
+                }
+                $html .= '<table><tr>';
+                if ($logoWrapL === 'inline' && ! empty($hf['logo_base64'])) {
+                    $html .= '<td style="width: '.($logoFit['w'] + 14).'px; vertical-align: middle;">'
+                        .'<img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; margin-left: '.$logoFit['pad_x'].'px; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">'
+                        .'</td>';
+                }
+                $html .= '<td style="vertical-align: middle; position: relative; z-index: 5;">';
+                if ($leftTb && ! empty($hf['logo_base64'])) {
+                    $html .= '<div style="text-align: left; margin-bottom: 4pt;"><img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;"></div>';
+                }
+                if ($rightTb && ! empty($hf['logo_kanan_base64'])) {
+                    $html .= '<div style="text-align: right; margin-bottom: 4pt;"><img src="'.$hf['logo_kanan_base64'].'" style="position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;"></div>';
+                }
+                if ($leftFloat && ! empty($hf['logo_base64'])) {
+                    $mr = $logoWrapL === 'through' ? '0' : '8px';
+                    $html .= '<img src="'.$hf['logo_base64'].'" style="float: left; position: relative; left: '.$logoX.'px; top: '.$logoY.'px; margin-right: '.$mr.'; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">';
+                }
+                if ($rightFloat && ! empty($hf['logo_kanan_base64'])) {
+                    $ml = $logoWrapR === 'through' ? '0' : '8px';
+                    $html .= '<img src="'.$hf['logo_kanan_base64'].'" style="float: right; position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; margin-left: '.$ml.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">';
+                }
+                if ($barisInstansi !== []) {
+                    $html .= '<div class="kop-rich">';
+                    foreach ($barisInstansi as $bi) {
+                        $teks = e((string) ($bi['teks'] ?? ''));
+                        if ($teks === '') {
+                            continue;
+                        }
+                        $bFont = e((string) ($bi['font'] ?? 'Bookman Old Style'));
+                        $bFallback = in_array(strtolower((string) ($bi['font'] ?? '')), $sansFonts, true)
+                            ? 'Tahoma, DejaVu Sans, sans-serif'
+                            : 'Georgia, DejaVu Serif, serif';
+                        $bSz = max(9, min(40, (int) ($bi['ukuran'] ?? 12)));
+                        $bClr = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($bi['warna'] ?? '')) === 1 ? (string) $bi['warna'] : '#141A17';
+                        $bSt = "text-align: center; margin: 0 0 1.5pt; font-family: '{$bFont}', {$bFallback}; font-size: {$bSz}pt; color: {$bClr}; line-height: 1.15;";
+                        $bSt .= (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? ' font-weight: bold;' : ' font-weight: normal;';
+                        if (! empty($bi['italic'])) {
+                            $bSt .= ' font-style: italic;';
+                        }
+                        if (! empty($bi['underline'])) {
+                            $bSt .= ' text-decoration: underline;';
+                        }
+                        $html .= '<p style="'.$bSt.'">'.$teks.'</p>';
+                    }
+                    foreach (['alamat', 'kontak'] as $metaKey) {
+                        $metaLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($hf[$metaKey] ?? '')) ?: []));
+                        foreach ($metaLines as $mlText) {
+                            $html .= '<p style="text-align: center; margin: 1.5pt 0 0; font-size: 8.5pt; color: #333333;">'.e($mlText).'</p>';
+                        }
+                    }
+                    $html .= '</div>';
+                } elseif ($kopHtml !== '') {
+                    $html .= '<div class="kop-rich">'.$kopHtml.'</div>';
+                } else {
+                    $html .= '<div class="kop-title">'.e($hf['baris1']).'</div>'
+                        .'<div class="kop-sub">'.e($hf['baris2']).'</div>'
+                        .'<div class="kop-sub">'.e($hf['baris3']).'</div>'
+                        .'<div class="kop-addr">'.e($hf['alamat']).'</div>'
+                        .'<div class="kop-addr">'.e($hf['kontak']).'</div>';
+                }
+                if ($leftFloat || $rightFloat) {
+                    $html .= '<div style="clear: both;"></div>';
+                }
+                $html .= '</td>';
+                if ($logoWrapR === 'inline' && ! empty($hf['logo_kanan_base64'])) {
+                    $html .= '<td style="width: '.($logoRFit['w'] + 14).'px; vertical-align: middle; text-align: right;">'
+                        .'<img src="'.$hf['logo_kanan_base64'].'" style="position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">'
+                        .'</td>';
+                }
+                $html .= '</tr></table>';
+                if ($garisGaya !== 'tanpa') {
+                    $html .= '<div class="kop-divider">';
+                    if ($garisGaya === 'tebal_tipis') {
+                        $html .= '<div class="kop-divider-top"></div>';
+                        if ($garisBawahPx > 0) {
+                            $html .= '<div class="kop-divider-bot"></div>';
+                        }
+                    } elseif ($garisGaya === 'ganda') {
+                        $html .= '<div style="border-top: '.max(1, $garisAtasPx).'px double '.$garisWarna.'; height: 0;"></div>';
+                    } else {
+                        $html .= '<div class="kop-divider-top"></div>';
+                    }
+                    $html .= '</div>';
+                }
+                $html .= '</div>';
+
+                return $html;
+            };
+        @endphp
+        {!! $kopMarkup() !!}
     @endif
 
-    @if(! empty($hf['tampilkan_bismillah']) && in_array($jenis, ['sk_mot', 'sk_screener', 'surat_keputusan', 'surat_mandat', 'undangan', 'permohonan', 'pemberitahuan'], true))
+    @if($bismShow)
         <div class="bismillah">
             @if(! empty($hf['bismillah_base64']))
                 <img src="{{ $hf['bismillah_base64'] }}" alt="Bismillahirrahmanirrahim">
@@ -313,42 +438,8 @@
     @if($lampiranHtml !== '')
         <div class="page-break"></div>
 
-        @if(! empty($hf['tampilkan_kop']))
-            <div class="kop">
-                <table>
-                    <tr>
-                        <td style="width: {{ $logoW + 14 }}px; vertical-align: middle;">
-                            @if(! empty($hf['logo_base64']))
-                                <img src="{{ $hf['logo_base64'] }}"
-                                     style="position: relative; left: {{ $logoX }}px; top: {{ $logoY }}px; z-index: {{ $logoZ }}; margin-left: {{ $logoFit['pad_x'] }}px; width: {{ $logoFit['w'] }}px; height: {{ $logoFit['h'] }}px;">
-                            @endif
-                        </td>
-                        <td style="vertical-align: middle;">
-                            @if($kopHtml !== '')
-                                <div class="kop-rich">{!! $kopHtml !!}</div>
-                            @else
-                                <div class="kop-title">{{ $hf['baris1'] }}</div>
-                                <div class="kop-sub">{{ $hf['baris2'] }}</div>
-                                <div class="kop-sub">{{ $hf['baris3'] }}</div>
-                                <div class="kop-addr">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
-                            @endif
-                        </td>
-                        <td style="width: {{ min(24, $logoW) }}px;"></td>
-                    </tr>
-                </table>
-                @if($garisGaya !== 'tanpa')
-                    <div class="kop-divider">
-                        @if($garisGaya === 'tebal_tipis')
-                            <div class="kop-divider-top"></div>
-                            @if($garisBawahPx > 0)<div class="kop-divider-bot"></div>@endif
-                        @elseif($garisGaya === 'ganda')
-                            <div style="border-top: {{ max(1, $garisAtasPx) }}px double {{ $garisWarna }}; height: 0;"></div>
-                        @else
-                            <div class="kop-divider-top"></div>
-                        @endif
-                    </div>
-                @endif
-            </div>
+        @if($pakaiKopTampil)
+            {!! $kopMarkup() !!}
         @endif
 
         <div class="ws-rich">{!! $lampiranHtml !!}</div>

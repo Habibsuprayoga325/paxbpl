@@ -54,7 +54,7 @@ class TugasController extends Controller
         }
 
         // Admin BPL
-        $menungguSk = PengajuanLk1::with(['komisariat', 'dokumenTahap.berkas'])
+        $menungguSk = PengajuanLk1::with(['komisariat', 'dokumenTahap.berkas', 'sk.pdfBerkas', 'sk.docxBerkas'])
             ->where('status', PengajuanLk1::STATUS_MENUNGGU_SK)
             ->orderBy('updated_at')
             ->get();

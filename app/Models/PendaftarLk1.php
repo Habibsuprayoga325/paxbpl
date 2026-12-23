@@ -17,6 +17,7 @@ class PendaftarLk1 extends Model
         'kader_id',
         'nama',
         'nim',
+        'nik',
         'jenis_kelamin',
         'hp',
         'alamat',

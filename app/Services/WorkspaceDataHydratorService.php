@@ -137,11 +137,13 @@ class WorkspaceDataHydratorService
             $hasil['pengurus'][] = $this->formatPengurus($p);
         }
 
-        // 3. Pengajuan LK I (SA/PA/BPL semua; Komisariat milik sendiri)
+        // 3. Pengajuan LK I (SA/PA/BPL non-draf; Komisariat milik sendiri)
         if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL, User::ROLE_KOMISARIAT], true)) {
             $qLk1 = PengajuanLk1::with('komisariat')->orderByDesc('updated_at');
             if ($peran === User::ROLE_KOMISARIAT) {
                 $qLk1->where('komisariat_id', (int) $user->komisariat_id);
+            } else {
+                $qLk1->where('status', '!=', PengajuanLk1::STATUS_DRAF);
             }
             foreach ($qLk1->limit(25)->get() as $lk1) {
                 $hasil['pengajuan_lk1'][] = $this->formatPengajuanLk1($lk1);
@@ -192,8 +194,8 @@ class WorkspaceDataHydratorService
             }
         }
 
-        // 6. Surat Masuk (khusus Admin PA & Super Admin sesuai Flowchart)
-        if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA], true)) {
+        // 6. Surat Masuk (khusus Admin BPL & Super Admin)
+        if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL], true)) {
             foreach (SuratMasuk::orderByDesc('created_at')->limit(25)->get() as $sr) {
                 $hasil['surat_masuk'][] = $this->formatSuratMasuk($sr);
             }
@@ -249,6 +251,9 @@ class WorkspaceDataHydratorService
             if ($peran === User::ROLE_KOMISARIAT && (int) $lk1->komisariat_id !== (int) $user->komisariat_id) {
                 abort(403, 'Anda hanya dapat menarik data LK I dari komisariat Anda sendiri.');
             }
+            if ($peran !== User::ROLE_KOMISARIAT && $lk1->status === PengajuanLk1::STATUS_DRAF) {
+                abort(403, 'Draf pengajuan LK I belum dikirim oleh Komisariat.');
+            }
 
             return $this->formatPengajuanLk1($lk1);
         }
@@ -287,8 +292,8 @@ class WorkspaceDataHydratorService
         }
 
         if ($tipe === 'surat_masuk') {
-            if (! in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA], true)) {
-                abort(403, 'Hanya Admin PA dan Super Admin yang berwenang mengakses Surat Masuk.');
+            if (! in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL], true)) {
+                abort(403, 'Hanya Admin BPL dan Super Admin yang berwenang mengakses Surat Masuk.');
             }
             $sr = SuratMasuk::find($id);
 

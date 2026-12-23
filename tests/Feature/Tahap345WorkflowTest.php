@@ -149,18 +149,22 @@ class Tahap345WorkflowTest extends TestCase
         $this->assertEquals('diverifikasi', $rw->fresh()->status);
         $this->actingAs($adminBpl)->get('/instruktur/ekspor')->assertOk();
 
-        // Surat Permohonan Publik -> Surat Masuk Admin PA
+        // Surat Permohonan Publik -> Surat Masuk Admin BPL (Admin PA dilarang 403)
         $this->post('/surat-permohonan', [
             'dari' => 'BEM Universitas Pelita Bangsa',
             'kontak' => '081200001111',
             'perihal' => 'Permohonan Delegasi Diskusi Publik',
-            'isi' => 'Mohon kesediaan pengurus bidang PA hadir sebagai narasumber.',
+            'isi' => 'Mohon kesediaan pengurus BPL hadir sebagai narasumber.',
         ])->assertRedirect();
 
         $sm = SuratMasuk::firstOrFail();
         $this->actingAs($adminPa)->post("/surat-masuk/{$sm->id}/tindaklanjuti", [
             'status' => 'ditindaklanjuti',
-            'catatan' => 'Sudah dijadwalkan delegasi Bidang PA.',
+            'catatan' => 'Coba dari PA.',
+        ])->assertForbidden();
+        $this->actingAs($adminBpl)->post("/surat-masuk/{$sm->id}/tindaklanjuti", [
+            'status' => 'ditindaklanjuti',
+            'catatan' => 'Sudah dijadwalkan delegasi BPL.',
         ])->assertRedirect();
         $this->assertEquals('ditindaklanjuti', $sm->fresh()->status);
 

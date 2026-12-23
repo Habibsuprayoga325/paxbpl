@@ -22,143 +22,144 @@
     }">
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h1 class="text-xl font-bold text-ink-950 tracking-tight">Akun &amp; Hak Akses</h1>
-                <p class="text-sm text-ink-600 mt-0.5">Kelola akun pengurus, komisariat, dan kader. Kata sandi tersimpan aman dengan bcrypt + enkripsi AES-256 khusus pemantauan Super Admin.</p>
+                <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Akun &amp; Hak Akses</h1>
+                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Kelola akun pengurus, komisariat, dan kader. Kata sandi tersimpan aman dengan bcrypt + enkripsi AES-256 khusus pemantauan Super Admin.</p>
             </div>
             <button type="button" @click="modalTambah = true"
-                    class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold transition cursor-pointer shrink-0">
+                    class="fg-btn-primary shrink-0">
                 + Buat Akun Admin
             </button>
         </div>
 
         {{-- Ringkasan Segmen Horizontal --}}
-        <div class="bg-white border border-line-200 rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-line-200 mb-5">
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Total Akun</div>
-                <div class="font-mono tabular-nums text-2xl font-semibold text-ink-950 mt-1">{{ $ringkasan['total'] }}</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Total Akun</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['total'] }}</div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Aktif</div>
-                <div class="font-mono tabular-nums text-2xl font-semibold text-hmi-700 mt-1">{{ $ringkasan['aktif'] }}</div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Aktif</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['aktif'] }}</div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Nonaktif</div>
-                <div class="font-mono tabular-nums text-2xl font-semibold text-danger-600 mt-1">{{ $ringkasan['nonaktif'] }}</div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Nonaktif</div>
+                <div class="fg-stat-value mt-2 {{ $ringkasan['nonaktif'] > 0 ? 'text-danger-700' : '' }}">{{ $ringkasan['nonaktif'] }}</div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Belum Ganti Sandi Awal</div>
-                <div class="font-mono tabular-nums text-2xl font-semibold text-gold-700 mt-1">{{ $ringkasan['belum_ganti_sandi'] }}</div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Belum Ganti Sandi Awal</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['belum_ganti_sandi'] }}</div>
             </div>
         </div>
 
         {{-- Filter --}}
-        <form method="GET" action="{{ route('akun.index') }}" class="bg-white rounded-lg border border-line-200 p-4 mb-5 grid sm:grid-cols-12 gap-3 items-center">
-            <div class="sm:col-span-5">
-                <input type="text" name="q" value="{{ $q }}" placeholder="Cari nama, username, atau email..."
-                       class="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-hmi-700 outline-none">
+        <form method="GET" action="{{ route('akun.index') }}" class="fg-card p-4 mb-5 grid grid-cols-2 sm:grid-cols-12 gap-3 items-center">
+            <div class="col-span-2 sm:col-span-5">
+                <input aria-label="Cari nama, username, atau email" type="text" name="q" value="{{ $q }}" placeholder="Cari nama, username, atau email..."
+                       class="fg-input">
             </div>
             <div class="sm:col-span-3">
-                <select name="role" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-hmi-700 outline-none">
+                <select aria-label="Peran" name="role" class="fg-input">
                     <option value="">Semua Peran</option>
-                    @foreach(['super_admin' => 'Super Admin', 'admin_pa' => 'Admin PA', 'admin_bpl' => 'Admin BPL', 'komisariat' => 'Komisariat', 'kader' => 'Kader'] as $k => $lbl)
+                    @foreach(['super_admin' => 'Super Admin', 'admin_pa' => 'Admin PA', 'admin_bpl' => 'Admin BPL', 'komisariat' => 'Komisariat', 'instruktur' => 'Instruktur', 'kader' => 'Kader'] as $k => $lbl)
                         <option value="{{ $k }}" @selected($role === $k)>{{ $lbl }}</option>
                     @endforeach
                 </select>
             </div>
             <div class="sm:col-span-2">
-                <select name="status" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm focus:border-hmi-700 outline-none">
+                <select aria-label="Status" name="status" class="fg-input">
                     <option value="">Semua Status</option>
                     <option value="aktif" @selected($status === 'aktif')>Aktif</option>
                     <option value="nonaktif" @selected($status === 'nonaktif')>Nonaktif</option>
                 </select>
             </div>
-            <div class="sm:col-span-2 flex gap-2">
-                <button type="submit" class="flex-1 px-3 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">Filter</button>
+            <div class="col-span-2 sm:col-span-2 flex gap-2">
+                <button type="submit" class="fg-btn-primary flex-1">Filter</button>
                 @if($q !== '' || $role !== '' || $status !== '')
-                    <a href="{{ route('akun.index') }}" class="px-3 py-2 rounded-md border border-line-300 text-xs font-semibold text-ink-600 flex items-center">Reset</a>
+                    <a href="{{ route('akun.index') }}" class="fg-btn-secondary">Reset</a>
                 @endif
             </div>
         </form>
 
         {{-- Tabel Akun --}}
-        <div class="bg-white rounded-lg border border-line-200 overflow-hidden">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-canvas border-b border-line-200 text-xs uppercase tracking-wider text-ink-600">
+        <div class="fg-card p-3 sm:p-4">
+            <div class="fg-table-wrap">
+                <table class="fg-table bertumpuk">
+                    <thead>
                         <tr>
-                            <th class="px-4 py-3 font-semibold">Nama &amp; Username</th>
-                            <th class="px-4 py-3 font-semibold">Peran</th>
-                            <th class="px-4 py-3 font-semibold">Kata Sandi Aktif</th>
-                            <th class="px-4 py-3 font-semibold">Status</th>
-                            <th class="px-4 py-3 font-semibold">Login Terakhir</th>
-                            <th class="px-4 py-3 font-semibold text-right">Tindakan</th>
+                            <th scope="col">Nama &amp; Username</th>
+                            <th scope="col">Peran</th>
+                            <th scope="col">Kata Sandi Aktif</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Login Terakhir</th>
+                            <th scope="col" class="text-right">Tindakan</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-line-200">
+                    <tbody>
                         @forelse($akunList as $u)
                             @php($sandiAktif = $u->lihatSandi())
-                            <tr class="hover:bg-canvas/70">
-                                <td class="px-4 py-3">
+                            <tr>
+                                <td>
                                     <div class="font-semibold text-ink-950">{{ $u->nama }}</div>
-                                    <div class="text-xs text-ink-500 font-mono">
+                                    <div class="text-[13px] text-ink-500 tabular-nums">
                                         {{ $u->username }}
                                         @if($u->email) &middot; {{ $u->email }} @endif
                                         @php($waTampil = $u->no_hp ?: $u->kader?->hp)
                                         @if($waTampil) &middot; WA: {{ $waTampil }} @endif
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 whitespace-nowrap">
-                                    <span class="inline-block px-2 py-0.5 rounded border border-hmi-200 bg-hmi-100 text-hmi-900 text-xs font-medium">
+                                <td data-label="Peran" class="whitespace-nowrap"><div class="flex flex-wrap justify-end sm:flex-col sm:items-start sm:justify-start gap-1">
+                                    <span class="fg-status berhasil">
                                         {{ \App\Models\User::labelPeran($u->role) }}
                                     </span>
                                     @if($u->bisaInstruktur())
-                                        <span class="inline-block px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-xs font-medium ml-1">
+                                        <span class="fg-status khusus">
                                             Instruktur
                                         </span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3 whitespace-nowrap" x-data="{ tampil: false }">
+                                    @endif</div></td>
+                                <td data-label="Kata Sandi Aktif" class="sm:whitespace-nowrap" x-data="{ tampil: false }"><div>
                                     @if($sandiAktif !== null)
-                                        <div class="inline-flex items-center gap-1.5">
-                                            <span class="font-mono text-xs px-2 py-0.5 rounded border border-line-200 bg-canvas text-ink-900"
+                                        <div class="inline-flex flex-wrap justify-end items-center gap-1.5">
+                                            <span class="fg-status"
                                                   x-text="tampil ? @js($sandiAktif) : '••••••••'"></span>
                                             <button type="button" @click="tampil = !tampil"
-                                                    class="px-2 py-0.5 rounded border border-line-300 bg-white hover:bg-canvas text-[11px] font-semibold text-ink-700 cursor-pointer"
+                                                    class="fg-btn-secondary fg-btn-sm"
                                                     x-text="tampil ? 'Sembunyi' : 'Lihat'"></button>
                                             <button type="button" @click="salinTeks(@js($sandiAktif), $el)"
-                                                    class="px-2 py-0.5 rounded border border-line-300 bg-white hover:bg-canvas text-[11px] font-semibold text-hmi-800 cursor-pointer">
+                                                    class="fg-btn-secondary text-hmi-800 fg-btn-sm">
                                                 Salin
                                             </button>
                                         </div>
                                     @else
                                         <span class="text-xs text-ink-500 italic">Belum tercatat (ubah / reset)</span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3 space-y-1">
+                                    @endif</div></td>
+                                <td data-label="Status"><div class="space-y-1">
                                     <div>
                                         @if($u->aktif)
-                                            <span class="inline-block px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-xs font-medium">Aktif</span>
+                                            <span class="fg-status berhasil">Aktif</span>
                                         @else
-                                            <span class="inline-block px-2 py-0.5 rounded border border-danger-200 bg-danger-50 text-danger-700 text-xs font-medium">Nonaktif</span>
+                                            <span class="fg-status bahaya">Nonaktif</span>
                                         @endif
                                     </div>
                                     @if($u->wajib_ganti_sandi)
-                                        <div class="text-[11px] text-gold-700">Belum ganti sandi awal</div>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3 font-mono text-xs text-ink-600 whitespace-nowrap">
-                                    {{ $u->last_login_at ? $u->last_login_at->format('d/m/Y H:i').' WIB' : 'Belum pernah' }}
-                                </td>
-                                <td class="px-4 py-3 text-right">
-                                    <div class="inline-flex flex-wrap justify-end gap-1.5">
+                                        <div class="text-xs text-peach-700">Belum ganti sandi awal</div>
+                                    @endif</div></td>
+                                <td data-label="Login Terakhir" class="whitespace-nowrap tabular-nums"><div>
+                                    @if($u->last_login_at)
+                                        {{ $u->last_login_at->format('d/m/Y') }}<br class="max-sm:hidden">
+                                        {{ $u->last_login_at->format('H:i') }} WIB
+                                    @else
+                                        Belum pernah
+                                    @endif</div></td>
+                                <td class="sm:text-right">
+                                    <div class="inline-flex flex-wrap lg:flex-nowrap items-center sm:justify-end gap-1.5 [&_button]:whitespace-nowrap">
                                         <button type="button"
                                                 @click="bukaEdit({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: @js($u->email ?? ''), no_hp: @js($u->no_hp ?: ($u->kader?->hp ?? '')), role: @js($u->role), sandi: @js($sandiAktif ?? '') })"
-                                                class="px-2.5 py-1 rounded border border-line-300 hover:bg-canvas text-xs font-semibold text-ink-800 cursor-pointer">
+                                                class="fg-btn-secondary fg-btn-sm">
                                             Ubah
                                         </button>
                                         <button type="button"
                                                 @click="bukaReset({ id: {{ $u->id }}, nama: @js($u->nama), username: @js($u->username), email: '', role: @js($u->role), sandi: '' })"
-                                                class="px-2.5 py-1 rounded border border-gold-200 bg-gold-50 hover:bg-gold-100 text-xs font-semibold text-gold-700 cursor-pointer">
+                                                class="fg-btn-secondary fg-btn-sm">
                                             Reset Sandi
                                         </button>
                                         @if((int) $u->id !== (int) auth()->id())
@@ -169,8 +170,7 @@
                                                   data-konfirmasi-jenis="{{ $u->aktif ? 'bahaya' : 'utama' }}">
                                                 @csrf
                                                 <button type="submit"
-                                                        class="px-2.5 py-1 rounded text-xs font-semibold cursor-pointer
-                                                        {{ $u->aktif ? 'border border-danger-200 text-danger-700 hover:bg-danger-50' : 'bg-hmi-700 text-white hover:bg-hmi-800' }}">
+                                                        class="fg-btn-sm {{ $u->aktif ? 'fg-btn-secondary text-danger-700' : 'fg-btn-primary' }}">
                                                     {{ $u->aktif ? 'Nonaktifkan' : 'Aktifkan' }}
                                                 </button>
                                             </form>
@@ -180,7 +180,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-4 py-8 text-center text-ink-500">Tidak ada akun yang cocok dengan filter.</td>
+                                <td colspan="6" class="text-center">Tidak ada akun yang cocok dengan filter.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -192,66 +192,66 @@
         </div>
 
         {{-- Modal Buat Akun Admin --}}
-        <div x-show="modalTambah" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60">
-            <div @click.outside="modalTambah = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6">
-                <h2 class="text-lg font-bold text-ink-950">Buat Akun Admin Baru</h2>
-                <p class="text-xs text-ink-500 mt-1">Akun Komisariat dibuat otomatis saat menambah Komisariat di Master Data; akun Kader dibuat otomatis oleh Admin PA.</p>
+        <div x-show="modalTambah" x-cloak class="fg-modal" @keydown.escape.window="modalTambah = false">
+            <div @click.outside="modalTambah = false" class="fg-modal-box block overflow-y-auto p-5 sm:p-6 max-w-md" role="dialog" aria-modal="true" aria-label="Buat Akun Admin Baru">
+                <h2 class="text-lg font-semibold text-ink-950">Buat Akun Admin Baru</h2>
+                <p class="text-[13px] text-ink-500 mt-1">Akun Komisariat dibuat otomatis saat menambah Komisariat di Master Data; akun Kader dibuat otomatis oleh Admin PA.</p>
 
                 <form method="POST" action="{{ route('akun.store') }}" class="mt-4 space-y-3.5">
                     @csrf
                     <input type="hidden" name="_form" value="tambah_akun">
                     @if(old('_form') === 'tambah_akun' && $errors->any())
-                        <div class="rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3 py-2 text-xs space-y-0.5">
+                        <div class="fg-alert block bahaya space-y-0.5">
                             @foreach($errors->all() as $err)
                                 <div>- {{ $err }}</div>
                             @endforeach
                         </div>
                     @endif
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Nama Lengkap *</label>
-                        <input name="nama" type="text" required value="{{ old('_form') === 'tambah_akun' ? old('nama') : '' }}"
-                               class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="akun-nama" class="fg-label">Nama Lengkap *</label>
+                        <input id="akun-nama" name="nama" type="text" required value="{{ old('_form') === 'tambah_akun' ? old('nama') : '' }}"
+                               class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Username * (minimal 3 karakter)</label>
-                        <input name="username" type="text" required value="{{ old('_form') === 'tambah_akun' ? old('username') : '' }}"
-                               placeholder="contoh: admin.pa2" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                        <label for="akun-username" class="fg-label">Username * (minimal 3 karakter)</label>
+                        <input id="akun-username" name="username" type="text" required value="{{ old('_form') === 'tambah_akun' ? old('username') : '' }}"
+                               placeholder="contoh: admin.pa2" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Email (Opsional)</label>
-                        <input name="email" type="email" value="{{ old('_form') === 'tambah_akun' ? old('email') : '' }}"
-                               class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="akun-email" class="fg-label">Email (Opsional)</label>
+                        <input id="akun-email" name="email" type="email" value="{{ old('_form') === 'tambah_akun' ? old('email') : '' }}"
+                               class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">No. WhatsApp (Opsional, untuk notifikasi WA otomatis)</label>
-                        <input name="no_hp" type="text" value="{{ old('_form') === 'tambah_akun' ? old('no_hp') : '' }}"
-                               placeholder="0812xxxxxxxx" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                        <label for="akun-no_hp" class="fg-label">No. WhatsApp (Opsional, untuk notifikasi WA otomatis)</label>
+                        <input id="akun-no_hp" name="no_hp" type="text" value="{{ old('_form') === 'tambah_akun' ? old('no_hp') : '' }}"
+                               placeholder="0812xxxxxxxx" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Peran *</label>
-                        <select name="role" required class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="akun-role" class="fg-label">Peran *</label>
+                        <select id="akun-role" name="role" required class="fg-input">
                             <option value="admin_pa" @selected(old('role') === 'admin_pa')>Admin PA</option>
                             <option value="admin_bpl" @selected(old('role') === 'admin_bpl')>Admin BPL</option>
                             <option value="super_admin" @selected(old('role') === 'super_admin')>Super Admin</option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Kata Sandi Sementara (Kosongkan agar dibuat acak otomatis)</label>
-                        <input name="password_manual" type="text" placeholder="Min. 8 karakter kombinasi huruf & angka"
-                               class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                        <label for="akun-password_manual" class="fg-label">Kata Sandi Sementara (Kosongkan agar dibuat acak otomatis)</label>
+                        <input id="akun-password_manual" name="password_manual" type="text" placeholder="Min. 8 karakter kombinasi huruf & angka"
+                               class="fg-input">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalTambah = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Akun</button>
+                        <button type="button" @click="modalTambah = false" class="fg-btn-secondary">Batal</button>
+                        <button type="submit" class="fg-btn-primary">Simpan Akun</button>
                     </div>
                 </form>
             </div>
         </div>
 
         {{-- Modal Edit Akun (Nama, Email, Peran, Lihat & Ubah Kata Sandi) --}}
-        <div x-show="modalEdit" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto">
-            <div @click.outside="modalEdit = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6 my-8">
-                <h2 class="text-lg font-bold text-ink-950">Ubah Akun <span class="font-mono text-hmi-800" x-text="terpilih.username"></span></h2>
+        <div x-show="modalEdit" x-cloak class="fg-modal" @keydown.escape.window="modalEdit = false">
+            <div @click.outside="modalEdit = false" class="fg-modal-box block overflow-y-auto p-5 sm:p-6 max-w-md" role="dialog" aria-modal="true" aria-label="Ubah Akun">
+                <h2 class="text-lg font-semibold text-ink-950">Ubah Akun <span class="tabular-nums text-hmi-800" x-text="terpilih.username"></span></h2>
                 <form method="POST" :action="'/akun/' + terpilih.id" class="mt-4 space-y-3.5">
                     @csrf
                     @method('PUT')
@@ -261,7 +261,7 @@
                     <input type="hidden" name="_edit_sandi" :value="terpilih.sandi">
 
                     @if(old('_form') === 'edit_akun' && $errors->any())
-                        <div class="rounded-md bg-danger-50 border border-danger-200 text-danger-700 px-3 py-2 text-xs space-y-0.5">
+                        <div class="fg-alert block bahaya space-y-0.5">
                             @foreach($errors->all() as $err)
                                 <div>- {{ $err }}</div>
                             @endforeach
@@ -269,21 +269,21 @@
                     @endif
 
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Nama</label>
-                        <input name="nama" type="text" required x-model="terpilih.nama" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="akun-nama-2" class="fg-label">Nama</label>
+                        <input id="akun-nama-2" name="nama" type="text" required x-model="terpilih.nama" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Email</label>
-                        <input name="email" type="email" x-model="terpilih.email" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="akun-email-2" class="fg-label">Email</label>
+                        <input id="akun-email-2" name="email" type="email" x-model="terpilih.email" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">No. WhatsApp (Notifikasi WA Otomatis)</label>
-                        <input name="no_hp" type="text" x-model="terpilih.no_hp" placeholder="0812xxxxxxxx" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                        <label for="akun-no_hp-2" class="fg-label">No. WhatsApp (Notifikasi WA Otomatis)</label>
+                        <input id="akun-no_hp-2" name="no_hp" type="text" x-model="terpilih.no_hp" placeholder="0812xxxxxxxx" class="fg-input">
                     </div>
                     <template x-if="['super_admin', 'admin_pa', 'admin_bpl'].includes(terpilih.role)">
                         <div>
-                            <label class="block text-xs font-semibold text-ink-800 mb-1">Peran Admin</label>
-                            <select name="role" x-model="terpilih.role" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                            <label for="akun-role-2" class="fg-label">Peran Admin</label>
+                            <select id="akun-role-2" name="role" x-model="terpilih.role" class="fg-input">
                                 <option value="super_admin">Super Admin</option>
                                 <option value="admin_pa">Admin PA</option>
                                 <option value="admin_bpl">Admin BPL</option>
@@ -292,57 +292,57 @@
                     </template>
 
                     {{-- Panel Kata Sandi Saat Ini + Ubah Kata Sandi Langsung --}}
-                    <div class="p-3.5 rounded-md bg-canvas border border-line-200 space-y-2.5">
+                    <div class="p-3.5 rounded-xl bg-canvas border border-line-200 space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-semibold text-ink-700">Kata Sandi Aktif Saat Ini</span>
                             <div class="flex items-center gap-1.5" x-show="terpilih.sandi">
                                 <button type="button" @click="tampilSandiEdit = !tampilSandiEdit"
-                                        class="px-2 py-0.5 rounded border border-line-300 bg-white text-[11px] font-semibold text-ink-700 cursor-pointer"
+                                        class="fg-btn-secondary fg-btn-sm"
                                         x-text="tampilSandiEdit ? 'Sembunyi' : 'Lihat'"></button>
                                 <button type="button" @click="salinTeks(terpilih.sandi, $el)"
-                                        class="px-2 py-0.5 rounded border border-line-300 bg-white text-[11px] font-semibold text-hmi-800 cursor-pointer">
+                                        class="fg-btn-secondary text-hmi-800 fg-btn-sm">
                                     Salin
                                 </button>
                             </div>
                         </div>
-                        <div class="font-mono text-xs px-2.5 py-1.5 rounded bg-white border border-line-200 text-ink-900"
+                        <div class="tabular-nums text-xs px-2.5 py-1.5 rounded-lg bg-white border border-line-200 text-ink-900"
                              x-text="terpilih.sandi ? (tampilSandiEdit ? terpilih.sandi : '••••••••••••') : 'Belum tercatat — isi kata sandi baru di bawah'"></div>
 
                         <div class="pt-1">
-                            <label class="block text-xs font-semibold text-ink-800 mb-1">Ubah Kata Sandi (Opsional)</label>
-                            <input name="password_baru" type="text" placeholder="Kosongkan jika tidak mengubah (min. 8 huruf & angka)"
-                                   class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm font-mono">
+                            <label for="akun-password_baru" class="fg-label">Ubah Kata Sandi (Opsional)</label>
+                            <input id="akun-password_baru" name="password_baru" type="text" placeholder="Kosongkan jika tidak mengubah (min. 8 huruf & angka)"
+                                   class="fg-input">
                         </div>
                         <label class="flex items-center gap-2 text-xs text-ink-600 cursor-pointer">
-                            <input type="checkbox" name="wajib_ganti_sandi" value="1" class="rounded">
+                            <input type="checkbox" name="wajib_ganti_sandi" value="1" class="w-4 h-4 shrink-0 accent-hmi-700">
                             <span>Wajibkan pengguna mengganti sandi saat login berikutnya</span>
                         </label>
                     </div>
 
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalEdit = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+                        <button type="button" @click="modalEdit = false" class="fg-btn-secondary">Batal</button>
+                        <button type="submit" class="fg-btn-primary">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>
         </div>
 
         {{-- Modal Reset Sandi --}}
-        <div x-show="modalReset" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60">
-            <div @click.outside="modalReset = false" class="bg-white rounded-lg border border-line-300 max-w-md w-full p-6">
-                <h2 class="text-lg font-bold text-ink-950">Reset Kata Sandi</h2>
-                <p class="text-xs text-ink-600 mt-1">
-                    Reset kata sandi untuk <strong x-text="terpilih.nama"></strong> (<span class="font-mono" x-text="terpilih.username"></span>). Seluruh sesi login aktif akun ini akan langsung diputus.
+        <div x-show="modalReset" x-cloak class="fg-modal" @keydown.escape.window="modalReset = false">
+            <div @click.outside="modalReset = false" class="fg-modal-box block overflow-y-auto p-5 sm:p-6 max-w-md" role="dialog" aria-modal="true" aria-label="Reset Kata Sandi">
+                <h2 class="text-lg font-semibold text-ink-950">Reset Kata Sandi</h2>
+                <p class="text-[13px] text-ink-600 mt-1">
+                    Reset kata sandi untuk <strong x-text="terpilih.nama"></strong> (<span class="tabular-nums" x-text="terpilih.username"></span>). Seluruh sesi login aktif akun ini akan langsung diputus.
                 </p>
                 <form method="POST" :action="'/akun/' + terpilih.id + '/reset-sandi'" class="mt-4 space-y-3.5">
                     @csrf
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Sandi Sementara Manual (Kosongkan untuk acak aman)</label>
-                        <input name="password_manual" type="text" placeholder="Min. 8 karakter kombinasi huruf & angka" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                        <label for="akun-password_manual-2" class="fg-label">Sandi Sementara Manual (Kosongkan untuk acak aman)</label>
+                        <input id="akun-password_manual-2" name="password_manual" type="text" placeholder="Min. 8 karakter kombinasi huruf & angka" class="fg-input">
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalReset = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Reset Sekarang</button>
+                        <button type="button" @click="modalReset = false" class="fg-btn-secondary">Batal</button>
+                        <button type="submit" class="fg-btn-primary">Reset Sekarang</button>
                     </div>
                 </form>
             </div>

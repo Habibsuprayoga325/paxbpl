@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Agenda;
 use App\Models\DokumenTahap;
 use App\Models\Kader;
+use App\Models\Komisariat;
 use App\Models\PengajuanLk1;
 use App\Models\RiwayatPengelolaan;
 use App\Models\RiwayatTahap;
 use App\Models\Sertifikat;
 use App\Models\SkLk1;
 use App\Models\User;
+use App\Models\WorkspaceDokumen;
 use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\DokumenGeneratorService;
@@ -42,7 +44,7 @@ class PengajuanLk1Controller extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $tab = in_array($request->query('tab'), ['pengajuan', 'arsip'], true)
+        $tab = in_array($request->query('tab'), ['pengajuan', 'delegasi', 'arsip'], true)
             ? (string) $request->query('tab')
             : 'pengajuan';
 
@@ -74,11 +76,93 @@ class PengajuanLk1Controller extends Controller
                 ->get()
             : collect();
 
-        return view('lk1.index', compact('tab', 'pengajuanList', 'aktif', 'menungguSertifikat'));
+        // Daftar seluruh kader aktif sebagai pilihan dropdown "File List Mentor" pada tahap Pendukung Rakor 2
+        $kaderMentorList = Kader::with(['komisariat', 'sertifikat'])
+            ->where('status', 'aktif')
+            ->orderBy('nama')
+            ->get();
+
+        // Surat "Pengajuan Delegasi" dari komisariat lain yang dikirim khusus ke seluruh Komisariat
+        $delegasiMasuk = DokumenTahap::with(['pengajuan.komisariat', 'berkas'])
+            ->where('jenis', 'pengajuan_delegasi')
+            ->whereNotNull('berkas_id')
+            ->whereHas('pengajuan', fn ($q) => $q
+                ->where('komisariat_id', '!=', (int) $user->komisariat_id)
+                ->whereNotIn('status', [PengajuanLk1::STATUS_DRAF, PengajuanLk1::STATUS_DITOLAK]))
+            ->orderByDesc('updated_at')
+            ->get();
+
+        return view('lk1.index', compact('tab', 'pengajuanList', 'aktif', 'menungguSertifikat', 'kaderMentorList', 'delegasiMasuk'));
     }
 
     /**
-     * C1a: Komisariat mengajukan LK I baru atau mengirim ulang revisi ajuan (3 dokumen PDF).
+     * Buat draf Pengajuan LK I agar Komisariat dapat menulis 3 dokumen awal langsung di Workspace (tanpa unggah PDF manual).
+     */
+    public function mulaiDraf(Request $request): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        if (! $user->komisariat_id) {
+            abort(403, 'Akun komisariat Anda belum terhubung dengan data komisariat.');
+        }
+
+        $aktif = PengajuanLk1::where('komisariat_id', $user->komisariat_id)
+            ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
+            ->first();
+
+        if ($aktif && $aktif->status !== PengajuanLk1::STATUS_DRAF) {
+            return redirect()->route('lk1.index')->with('galat', 'Komisariat Anda sudah memiliki pengajuan LK I yang sedang berjalan.');
+        }
+
+        if (! $aktif) {
+            $aktif = PengajuanLk1::create([
+                'komisariat_id' => $user->komisariat_id,
+                'status' => PengajuanLk1::STATUS_DRAF,
+                'data' => [],
+            ]);
+            $this->catatRiwayat($aktif, 'Membuka draf pengajuan LK I', 'Dokumen disusun di Workspace', $user);
+        }
+
+        return redirect()->route('lk1.index')->with('sukses', 'Draf pengajuan LK I siap. Silakan tulis ketiga dokumen langsung di Workspace lalu kirim ke Admin PA.');
+    }
+
+    /**
+     * Batalkan draf pengajuan LK I yang belum dikirim ke Admin PA (beserta dokumen Workspace/PDF drafnya).
+     */
+    public function batalDraf(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+        if ($pengajuan->status !== PengajuanLk1::STATUS_DRAF) {
+            return redirect()->route('lk1.index')->with('galat', 'Hanya draf pengajuan LK I yang belum dikirim yang dapat dibatalkan.');
+        }
+
+        $pengajuan->load('dokumenTahap.berkas');
+        $berkasUntukHapus = $pengajuan->dokumenTahap->pluck('berkas')->filter()->values();
+        $slotIds = array_map(
+            static fn (string $slot): int => WorkspaceDokumen::encodeSlotLk1((int) $pengajuan->id, $slot),
+            array_keys(WorkspaceDokumen::SLOT_DOKUMEN_LK1)
+        );
+
+        DB::transaction(function () use ($pengajuan, $slotIds): void {
+            WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_DOKUMEN_LK1)
+                ->whereIn('sumber_id', $slotIds)
+                ->delete();
+            $pengajuan->dokumenTahap()->delete();
+            $pengajuan->riwayat()->delete();
+            $pengajuan->delete();
+        });
+
+        foreach ($berkasUntukHapus as $berkas) {
+            $this->berkasService->hapusJikaTidakDipakai($berkas);
+        }
+
+        $this->audit->catat($request, 'Membatalkan draf pengajuan LK I', $request->user()->komisariat?->nama);
+
+        return redirect()->route('lk1.index')->with('sukses', 'Draf pengajuan LK I berhasil dibatalkan.');
+    }
+
+    /**
+     * Tahap 1 (Ajuan Awal): Surat Pemberitahuan Cabang, Berita Acara Pengenalan HMI, Berita Acara Rapat Harian LK I.
      */
     public function storeAjuan(Request $request): RedirectResponse
     {
@@ -88,61 +172,84 @@ class PengajuanLk1Controller extends Controller
 
         $request->validate([
             'pengajuan_id' => ['nullable', 'integer'],
-            'catatan_ajuan' => ['nullable', 'string', 'max:500'],
-            'surat_pengajuan' => ['required', 'file', "max:{$maxKb}"],
-            'proposal_lk1' => ['required', 'file', "max:{$maxKb}"],
-            'susunan_panitia' => ['required', 'file', "max:{$maxKb}"],
-        ], [
-            'surat_pengajuan.required' => 'Surat pengajuan LK I (PDF) wajib diunggah.',
-            'proposal_lk1.required' => 'Proposal kegiatan LK I (PDF) wajib diunggah.',
-            'susunan_panitia.required' => 'SK / susunan panitia (PDF) wajib diunggah.',
+            'surat_pengajuan' => ['nullable', 'file', "max:{$maxKb}"],
+            'ba_pengenalan_hmi' => ['nullable', 'file', "max:{$maxKb}"],
+            'ba_rapat_harian_lk1' => ['nullable', 'file', "max:{$maxKb}"],
         ]);
 
         $pengajuan = null;
         if ($request->filled('pengajuan_id')) {
-            $pengajuan = PengajuanLk1::where('id', $request->integer('pengajuan_id'))
+            $pengajuan = PengajuanLk1::with('dokumenTahap')->where('id', $request->integer('pengajuan_id'))
                 ->where('komisariat_id', $user->komisariat_id)
-                ->where('status', PengajuanLk1::STATUS_REVISI_AJUAN)
+                ->whereIn('status', [PengajuanLk1::STATUS_DRAF, PengajuanLk1::STATUS_REVISI_AJUAN])
                 ->firstOrFail();
         } else {
-            $masihAktif = PengajuanLk1::where('komisariat_id', $user->komisariat_id)
+            $aktif = PengajuanLk1::with('dokumenTahap')->where('komisariat_id', $user->komisariat_id)
                 ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
-                ->exists();
-            if ($masihAktif) {
-                return back()->with('galat', 'Komisariat Anda masih memiliki pengajuan LK I yang sedang berjalan.');
+                ->first();
+            if ($aktif) {
+                if ($aktif->status === PengajuanLk1::STATUS_DRAF) {
+                    $pengajuan = $aktif;
+                } else {
+                    return back()->with('galat', 'Komisariat Anda masih memiliki pengajuan LK I yang sedang berjalan.');
+                }
             }
         }
 
-        $b1 = $this->berkasService->simpanPdf($request->file('surat_pengajuan'), $user, 'surat_pengajuan');
-        $b2 = $this->berkasService->simpanPdf($request->file('proposal_lk1'), $user, 'proposal_lk1');
-        $b3 = $this->berkasService->simpanPdf($request->file('susunan_panitia'), $user, 'susunan_panitia');
+        $slotWajib = [
+            'surat_pengajuan' => 'Surat Pemberitahuan Cabang',
+            'ba_pengenalan_hmi' => 'Berita Acara Pengenalan HMI',
+            'ba_rapat_harian_lk1' => 'Berita Acara Rapat Harian LK I',
+        ];
+        // Cek kelengkapan semua slot sebelum menyimpan berkas baru agar tidak meninggalkan orphan file
+        $kurang = [];
+        foreach ($slotWajib as $slot => $label) {
+            $sudahAda = $pengajuan && $pengajuan->dokumenTahap->first(fn ($d) => $d->jenis === $slot && $d->berkas_id);
+            if (! $request->hasFile($slot) && ! $sudahAda) {
+                $kurang[] = $label;
+            }
+        }
+        if ($kurang !== []) {
+            return back()->withErrors([
+                'dokumen' => 'Lengkapi di Workspace terlebih dahulu: '.implode(', ', $kurang).'.',
+            ])->withInput();
+        }
 
-        $pengajuan = DB::transaction(function () use ($pengajuan, $user, $request, $b1, $b2, $b3) {
+        $berkasBaru = [];
+        try {
+            foreach ($slotWajib as $slot => $label) {
+                if ($request->hasFile($slot)) {
+                    $berkasBaru[$slot] = $this->berkasService->simpanPdf($request->file($slot), $user, $slot);
+                }
+            }
+        } catch (\Throwable $e) {
+            foreach ($berkasBaru as $b) {
+                $this->berkasService->hapusJikaTidakDipakai($b);
+            }
+            throw $e;
+        }
+
+        $berkasLamaUntukHapus = [];
+        $pengajuan = DB::transaction(function () use ($pengajuan, $user, $berkasBaru, &$berkasLamaUntukHapus) {
             if (! $pengajuan) {
                 $pengajuan = PengajuanLk1::create([
                     'komisariat_id' => $user->komisariat_id,
                     'status' => PengajuanLk1::STATUS_AJUAN,
-                    'data' => ['catatan_ajuan' => trim((string) $request->input('catatan_ajuan', ''))],
+                    'data' => [],
                 ]);
             } else {
-                $data = $pengajuan->data ?? [];
-                $data['catatan_ajuan'] = trim((string) $request->input('catatan_ajuan', ''));
                 $pengajuan->update([
                     'status' => PengajuanLk1::STATUS_AJUAN,
-                    'data' => $data,
                 ]);
             }
 
-            foreach ([
-                'surat_pengajuan' => $b1,
-                'proposal_lk1' => $b2,
-                'susunan_panitia' => $b3,
-            ] as $jenis => $berkas) {
-                $lama = $pengajuan->dokumenTahap()->where('tahap', 1)->where('jenis', $jenis)->first();
+            foreach ($berkasBaru as $jenis => $berkas) {
+                $lama = $pengajuan->dokumenTahap()->where('jenis', $jenis)->first();
                 if ($lama) {
-                    $berkasLama = $lama->berkas;
-                    $lama->update(['berkas_id' => $berkas->id]);
-                    $this->berkasService->hapus($berkasLama);
+                    if ($lama->berkas) {
+                        $berkasLamaUntukHapus[] = $lama->berkas;
+                    }
+                    $lama->update(['tahap' => 1, 'berkas_id' => $berkas->id]);
                 } else {
                     DokumenTahap::create([
                         'pengajuan_id' => $pengajuan->id,
@@ -153,19 +260,137 @@ class PengajuanLk1Controller extends Controller
                 }
             }
 
-            $this->catatRiwayat($pengajuan, 'Mengirim pengajuan LK I (3 dokumen)', $request->input('catatan_ajuan'), $user);
+            $this->catatRiwayat($pengajuan, 'Mengirim pengajuan awal LK I (3 dokumen)', null, $user);
 
             return $pengajuan;
         });
 
+        foreach ($berkasLamaUntukHapus as $bLama) {
+            $this->berkasService->hapusJikaTidakDipakai($bLama);
+        }
+
         $this->notifikasi->kirimKePeran(
             User::ROLE_ADMIN_PA,
-            "Pengajuan LK I baru dari {$user->komisariat?->nama} menunggu verifikasi di menu Tugas.",
+            "Pengajuan awal LK I baru dari {$user->komisariat?->nama} menunggu verifikasi di menu Tugas.",
             '/tugas'
         );
-        $this->audit->catat($request, 'Mengajukan LK I', $user->komisariat?->nama);
+        $this->audit->catat($request, 'Mengajukan LK I (Tahap 1)', $user->komisariat?->nama);
 
-        return redirect()->route('lk1.index')->with('sukses', 'Pengajuan LK I (3 dokumen) berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Pengajuan awal LK I (3 dokumen) berhasil dikirim ke Admin PA.');
+    }
+
+    /**
+     * Tahap 2 (Pendukung Rakor 1):
+     * - Proposal Kegiatan LK I (khusus unggah PDF)
+     * - Susunan Panitia LK I (Workspace)
+     * - Pengajuan Delegasi (Workspace -> khusus berkas ini dikirimkan ke SELURUH Komisariat aktif)
+     * - Permohonan SK SC/OC (Workspace)
+     */
+    public function simpanPendukungRakor1(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+        if (! in_array($pengajuan->status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR1], true)) {
+            return back()->with('galat', 'Tahap saat ini bukan pengisian dokumen Pendukung Rakor 1.');
+        }
+
+        $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
+        $request->validate([
+            'proposal_lk1' => ['nullable', 'file', "max:{$maxKb}"],
+            'susunan_panitia' => ['nullable', 'file', "max:{$maxKb}"],
+            'pengajuan_delegasi' => ['nullable', 'file', "max:{$maxKb}"],
+            'permohonan_sk_sc_oc' => ['nullable', 'file', "max:{$maxKb}"],
+        ]);
+
+        $pengajuan->loadMissing(['dokumenTahap.berkas', 'komisariat']);
+        $slotWajib = [
+            'proposal_lk1' => 'Proposal Kegiatan LK I (Unggah PDF)',
+            'susunan_panitia' => 'Susunan Panitia LK I',
+            'pengajuan_delegasi' => 'Pengajuan Delegasi',
+            'permohonan_sk_sc_oc' => 'Permohonan SK SC/OC',
+        ];
+        $kurang = [];
+        foreach ($slotWajib as $slot => $label) {
+            $sudahAda = $pengajuan->dokumenTahap->first(fn ($d) => $d->jenis === $slot && $d->berkas_id);
+            if (! $request->hasFile($slot) && ! $sudahAda) {
+                $kurang[] = $label;
+            }
+        }
+        if ($kurang !== []) {
+            return back()->withErrors([
+                'dokumen' => 'Lengkapi berkas Pendukung Rakor 1 terlebih dahulu: '.implode(', ', $kurang).'.',
+            ])->withInput();
+        }
+
+        $berkasBaru = [];
+        try {
+            foreach ($slotWajib as $slot => $label) {
+                if ($request->hasFile($slot)) {
+                    $berkasBaru[$slot] = $this->berkasService->simpanPdf($request->file($slot), $request->user(), $slot);
+                }
+            }
+        } catch (\Throwable $e) {
+            foreach ($berkasBaru as $b) {
+                $this->berkasService->hapusJikaTidakDipakai($b);
+            }
+            throw $e;
+        }
+
+        $berkasLamaUntukHapus = [];
+        DB::transaction(function () use ($pengajuan, $berkasBaru, $request, &$berkasLamaUntukHapus): void {
+            $meta = $pengajuan->data ?? [];
+            $meta['delegasi_terkirim_at'] = now()->toDateTimeString();
+            $pengajuan->update([
+                'status' => PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR1,
+                'data' => $meta,
+            ]);
+
+            foreach ($berkasBaru as $jenis => $berkas) {
+                $lama = $pengajuan->dokumenTahap()->where('jenis', $jenis)->first();
+                if ($lama) {
+                    if ($lama->berkas) {
+                        $berkasLamaUntukHapus[] = $lama->berkas;
+                    }
+                    $lama->update(['tahap' => 2, 'berkas_id' => $berkas->id]);
+                } else {
+                    DokumenTahap::create([
+                        'pengajuan_id' => $pengajuan->id,
+                        'tahap' => 2,
+                        'jenis' => $jenis,
+                        'berkas_id' => $berkas->id,
+                    ]);
+                }
+            }
+
+            $this->catatRiwayat($pengajuan, 'Mengirim dokumen Pendukung Rakor 1 (4 dokumen; Pengajuan Delegasi diteruskan ke seluruh Komisariat)', null, $request->user());
+        });
+
+        foreach ($berkasLamaUntukHapus as $bLama) {
+            $this->berkasService->hapusJikaTidakDipakai($bLama);
+        }
+
+        $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
+        // 1. Berkas Pendukung Rakor 1 (Proposal, Susunan Panitia, Permohonan SK SC/OC) dikirim ke Admin PA
+        $this->notifikasi->kirimKePeran(
+            User::ROLE_ADMIN_PA,
+            "Dokumen Pendukung Rakor 1 LK I dari {$namaKom} menunggu verifikasi di menu Tugas.",
+            '/tugas'
+        );
+
+        // 2. KHUSUS Pengajuan Delegasi dikirimkan ke seluruh Komisariat aktif (selain pengaju)
+        $komLainIds = Komisariat::where('aktif', true)
+            ->where('id', '!=', (int) $pengajuan->komisariat_id)
+            ->pluck('id');
+        foreach ($komLainIds as $kid) {
+            $this->notifikasi->kirimKeKomisariat(
+                (int) $kid,
+                "Surat Pengajuan Delegasi LK I dari {$namaKom} telah diterima. Buka tab Pengajuan Delegasi pada menu Pengajuan LK I untuk melihat surat.",
+                '/pengajuan-lk1?tab=delegasi'
+            );
+        }
+
+        $this->audit->catat($request, 'Mengirim Pendukung Rakor 1 LK I', "{$namaKom} (Pengajuan Delegasi dikirim ke {$komLainIds->count()} komisariat)");
+
+        return redirect()->route('lk1.index')->with('sukses', 'Dokumen Pendukung Rakor 1 dikirim ke Admin PA, dan surat Pengajuan Delegasi telah diteruskan ke seluruh Komisariat.');
     }
 
     /**
@@ -253,180 +478,291 @@ class PengajuanLk1Controller extends Controller
         }
 
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
+        $ubahAgenda = $rakorKe === 2 && $request->boolean('ubah_agenda');
         $rules = [
-            'dokumen_hasil' => ['required', 'file', "max:{$maxKb}"],
+            'dokumen_hasil' => ['nullable', 'file', "max:{$maxKb}"],
         ];
-        if ($rakorKe === 1) {
+        if ($rakorKe === 1 || $ubahAgenda) {
             $rules['tanggal_mulai'] = ['required', 'date'];
             $rules['tanggal_selesai'] = ['required', 'date', 'after_or_equal:tanggal_mulai'];
             $rules['tempat'] = ['required', 'string', 'max:200'];
         }
         $val = $request->validate($rules);
 
-        $berkas = $this->berkasService->simpanPdf($request->file('dokumen_hasil'), $request->user(), 'dokumen_hasil');
+        $tahap = $rakorKe === 1 ? 3 : 5;
+        $jenis = "hasil_rakor{$rakorKe}";
+        $berkas = null;
+        if ($request->hasFile('dokumen_hasil')) {
+            $berkas = $this->berkasService->simpanPdf($request->file('dokumen_hasil'), $request->user(), 'dokumen_hasil');
+        } elseif (! $pengajuan->dokumenTahap()->where('jenis', $jenis)->whereNotNull('berkas_id')->exists()) {
+            return back()->withErrors([
+                'dokumen_hasil' => "Susun Berita Acara Rakor {$rakorKe} terlebih dahulu di Workspace (klik \"Tulis di Workspace\" → \"Simpan & Lampirkan\").",
+            ])->withInput();
+        }
 
-        DB::transaction(function () use ($pengajuan, $rakorKe, $val, $berkas, $request) {
+        $bLamaUntukHapus = null;
+        DB::transaction(function () use ($pengajuan, $rakorKe, $tahap, $jenis, $val, $ubahAgenda, $berkas, $request, &$bLamaUntukHapus) {
             $update = [
                 'status' => $rakorKe === 1 ? PengajuanLk1::STATUS_TINJAU_HASIL_RAKOR1 : PengajuanLk1::STATUS_TINJAU_HASIL_RAKOR2,
             ];
-            if ($rakorKe === 1) {
+            $meta = $pengajuan->data ?? [];
+            if ($rakorKe === 1 || $ubahAgenda) {
                 $update['tanggal_mulai'] = $val['tanggal_mulai'];
                 $update['tanggal_selesai'] = $val['tanggal_selesai'];
                 $update['tempat'] = trim($val['tempat']);
             }
+            if ($rakorKe === 2) {
+                $meta['rakor2_ubah_agenda'] = $ubahAgenda;
+                $update['data'] = $meta;
+            }
             $pengajuan->update($update);
 
-            $tahap = $rakorKe === 1 ? 2 : 4;
-            $jenis = "hasil_rakor{$rakorKe}";
-            $lama = $pengajuan->dokumenTahap()->where('tahap', $tahap)->where('jenis', $jenis)->first();
-            if ($lama) {
-                $bLama = $lama->berkas;
-                $lama->update(['berkas_id' => $berkas->id]);
-                $this->berkasService->hapus($bLama);
-            } else {
-                DokumenTahap::create([
-                    'pengajuan_id' => $pengajuan->id,
-                    'tahap' => $tahap,
-                    'jenis' => $jenis,
-                    'berkas_id' => $berkas->id,
-                ]);
-            }
-
-            $this->catatRiwayat($pengajuan, "Mengunggah dokumen hasil Rakor {$rakorKe}", null, $request->user());
-        });
-
-        $this->notifikasi->kirimKePeran(
-            User::ROLE_ADMIN_PA,
-            "Dokumen hasil Rakor {$rakorKe} dari {$pengajuan->komisariat?->nama} menunggu verifikasi di menu Tugas.",
-            '/tugas'
-        );
-
-        return redirect()->route('lk1.index')->with('sukses', "Dokumen hasil Rakor {$rakorKe} berhasil diunggah ke Admin PA.");
-    }
-
-    /**
-     * C3a: Komisariat mengisi fiksasi peserta + 4 dokumen pendukung Rakor II.
-     */
-    public function simpanPendukungRakor2(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
-    {
-        $this->pastikanMilikKomisariat($request, $pengajuan);
-        if (! in_array($pengajuan->status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2], true)) {
-            return back()->with('galat', 'Tahap saat ini bukan pengisian data pendukung Rakor II.');
-        }
-
-        $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
-        $val = $request->validate([
-            'fiksasi_peserta' => ['required', 'integer', 'min:1', 'max:500'],
-            'surat_pemberitahuan_pa' => ['required', 'file', "max:{$maxKb}"],
-            'konsep_lk1' => ['required', 'file', "max:{$maxKb}"],
-            'surat_permohonan_mot' => ['required', 'file', "max:{$maxKb}"],
-            'surat_permohonan_screener' => ['required', 'file', "max:{$maxKb}"],
-        ]);
-
-        $dokumen = [
-            'surat_pemberitahuan_pa' => $this->berkasService->simpanPdf($request->file('surat_pemberitahuan_pa'), $request->user(), 'surat_pemberitahuan_pa'),
-            'konsep_lk1' => $this->berkasService->simpanPdf($request->file('konsep_lk1'), $request->user(), 'konsep_lk1'),
-            'surat_permohonan_mot' => $this->berkasService->simpanPdf($request->file('surat_permohonan_mot'), $request->user(), 'surat_permohonan_mot'),
-            'surat_permohonan_screener' => $this->berkasService->simpanPdf($request->file('surat_permohonan_screener'), $request->user(), 'surat_permohonan_screener'),
-        ];
-
-        DB::transaction(function () use ($pengajuan, $val, $dokumen, $request) {
-            $meta = $pengajuan->data ?? [];
-            $meta['fiksasi_peserta'] = (int) $val['fiksasi_peserta'];
-            $pengajuan->update([
-                'status' => PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR2,
-                'data' => $meta,
-            ]);
-
-            foreach ($dokumen as $jenis => $berkas) {
-                $lama = $pengajuan->dokumenTahap()->where('tahap', 3)->where('jenis', $jenis)->first();
+            if ($berkas) {
+                $lama = $pengajuan->dokumenTahap()->where('jenis', $jenis)->first();
                 if ($lama) {
-                    $bLama = $lama->berkas;
-                    $lama->update(['berkas_id' => $berkas->id]);
-                    $this->berkasService->hapus($bLama);
+                    $bLamaUntukHapus = $lama->berkas;
+                    $lama->update(['tahap' => $tahap, 'berkas_id' => $berkas->id]);
                 } else {
                     DokumenTahap::create([
                         'pengajuan_id' => $pengajuan->id,
-                        'tahap' => 3,
+                        'tahap' => $tahap,
                         'jenis' => $jenis,
                         'berkas_id' => $berkas->id,
                     ]);
                 }
             }
 
-            $this->catatRiwayat($pengajuan, 'Mengirim data pendukung Rakor II (4 dokumen)', 'Fiksasi peserta: '.$val['fiksasi_peserta'].' orang', $request->user());
+            $ketRiwayat = $ubahAgenda
+                ? "Jadwal pelaksanaan diperbarui ke {$val['tanggal_mulai']} s.d. {$val['tanggal_selesai']} ({$val['tempat']})"
+                : null;
+            $this->catatRiwayat($pengajuan, "Mengirim Berita Acara Rakor {$rakorKe}", $ketRiwayat, $request->user());
         });
+
+        // Jika Rakor 2 mengubah tanggal/tempat pelaksanaan LK I, sinkronkan otomatis ke Kalender Agenda & Halaman Publik
+        if ($ubahAgenda) {
+            $this->sinkronAgendaLk1($pengajuan->fresh('komisariat'), $request->user());
+        }
+
+        if ($bLamaUntukHapus) {
+            $this->berkasService->hapusJikaTidakDipakai($bLamaUntukHapus);
+        }
 
         $this->notifikasi->kirimKePeran(
             User::ROLE_ADMIN_PA,
-            "Data pendukung Rakor II ({$val['fiksasi_peserta']} peserta) dari {$pengajuan->komisariat?->nama} menunggu verifikasi di menu Tugas.",
+            "Berita Acara Rakor {$rakorKe} dari {$pengajuan->komisariat?->nama}".($ubahAgenda ? ' (disertai perubahan jadwal LK I)' : '').' menunggu verifikasi di menu Tugas.',
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', 'Data pendukung Rakor II berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', "Berita Acara Rakor {$rakorKe} berhasil dikirim ke Admin PA.".($ubahAgenda ? ' Jadwal pelaksanaan LK I di kalender telah diperbarui.' : ''));
     }
 
     /**
-     * C5b: Komisariat mengirim Laporan Pelaksanaan LK I (catatan, kendala, saran + 1 dokumen PDF).
+     * Tahap 4 (Pendukung Rakor 2): fiksasi peserta + File List Mentor (dropdown dari Kader) + 3 dokumen Workspace
+     * (Surat pemberitahuan ke Bidang PA dihapus).
+     */
+    public function simpanPendukungRakor2(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+        if (! in_array($pengajuan->status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2], true)) {
+            return back()->with('galat', 'Tahap saat ini bukan pengisian data Pendukung Rakor 2.');
+        }
+
+        $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
+        $val = $request->validate([
+            'fiksasi_peserta' => ['required', 'integer', 'min:1', 'max:500'],
+            'mentor_ids' => ['nullable', 'array'],
+            'mentor_ids.*' => ['integer', 'exists:kader,id'],
+            'konsep_lk1' => ['nullable', 'file', "max:{$maxKb}"],
+            'surat_permohonan_mot' => ['nullable', 'file', "max:{$maxKb}"],
+            'surat_permohonan_screener' => ['nullable', 'file', "max:{$maxKb}"],
+        ], [
+            'fiksasi_peserta.required' => 'Jumlah peserta LK I yang sudah pasti wajib diisi.',
+            'fiksasi_peserta.integer' => 'Jumlah peserta LK I harus berupa angka bulat.',
+            'fiksasi_peserta.min' => 'Jumlah peserta LK I minimal 1 orang.',
+            'fiksasi_peserta.max' => 'Jumlah peserta LK I maksimal 500 orang.',
+        ]);
+
+        $mentorIds = array_values(array_unique(array_filter(array_map('intval', (array) ($val['mentor_ids'] ?? [])))));
+        if ($mentorIds === [] && ! empty($pengajuan->data['mentor_ids'])) {
+            $mentorIds = array_values(array_unique(array_filter(array_map('intval', (array) $pengajuan->data['mentor_ids']))));
+        }
+
+        $slotRakor2 = [
+            'konsep_lk1' => 'Konsep Pelaksanaan LK I',
+            'surat_permohonan_mot' => 'Surat Permohonan MoT',
+            'surat_permohonan_screener' => 'Surat Permohonan Screener',
+        ];
+        $pengajuan->loadMissing('dokumenTahap');
+        $kurang = [];
+        foreach ($slotRakor2 as $slot => $label) {
+            $sudahAda = $pengajuan->dokumenTahap->first(fn ($d) => $d->jenis === $slot && $d->berkas_id);
+            if (! $request->hasFile($slot) && ! $sudahAda) {
+                $kurang[] = $label;
+            }
+        }
+        if ($kurang !== []) {
+            return back()->withErrors([
+                'dokumen' => 'Lengkapi di Workspace terlebih dahulu: '.implode(', ', $kurang).'.',
+            ])->withInput();
+        }
+
+        $dokumen = [];
+        try {
+            foreach ($slotRakor2 as $slot => $label) {
+                if ($request->hasFile($slot)) {
+                    $dokumen[$slot] = $this->berkasService->simpanPdf($request->file($slot), $request->user(), $slot);
+                }
+            }
+
+            // Susun data & PDF File List Mentor dari kader terpilih (dropdown)
+            $mentorList = [];
+            if ($mentorIds !== []) {
+                $kaderMentors = Kader::with(['komisariat', 'sertifikat'])
+                    ->whereIn('id', $mentorIds)
+                    ->orderBy('nama')
+                    ->get();
+                foreach ($kaderMentors as $km) {
+                    $jenjang = $km->jenjangUnik();
+                    $mentorList[] = [
+                        'id' => $km->id,
+                        'nama' => $km->nama,
+                        'komisariat' => $km->komisariat?->namaSingkat() ?? '-',
+                        'jenjang' => $jenjang !== [] ? implode(', ', $jenjang) : 'Kader',
+                        'hp' => $km->hp ?: '-',
+                    ];
+                }
+                $dokumen['daftar_mentor'] = $this->generator->buatDaftarMentorLk1($pengajuan, $mentorList, $request->user());
+            }
+        } catch (\Throwable $e) {
+            foreach ($dokumen as $b) {
+                $this->berkasService->hapusJikaTidakDipakai($b);
+            }
+            throw $e;
+        }
+
+        $berkasLamaUntukHapus = [];
+        DB::transaction(function () use ($pengajuan, $val, $mentorIds, $mentorList, $dokumen, $request, &$berkasLamaUntukHapus) {
+            $meta = $pengajuan->data ?? [];
+            $meta['fiksasi_peserta'] = (int) $val['fiksasi_peserta'];
+            if ($mentorIds !== []) {
+                $meta['mentor_ids'] = $mentorIds;
+                $meta['mentor_list'] = $mentorList;
+            }
+            $pengajuan->update([
+                'status' => PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR2,
+                'data' => $meta,
+            ]);
+
+            foreach ($dokumen as $jenis => $berkas) {
+                $lama = $pengajuan->dokumenTahap()->where('jenis', $jenis)->first();
+                if ($lama) {
+                    if ($lama->berkas) {
+                        $berkasLamaUntukHapus[] = $lama->berkas;
+                    }
+                    $lama->update(['tahap' => 4, 'berkas_id' => $berkas->id]);
+                } else {
+                    DokumenTahap::create([
+                        'pengajuan_id' => $pengajuan->id,
+                        'tahap' => 4,
+                        'jenis' => $jenis,
+                        'berkas_id' => $berkas->id,
+                    ]);
+                }
+            }
+
+            $ketMentor = count($mentorList) > 0 ? ' · Mentor: '.count($mentorList).' orang' : '';
+            $this->catatRiwayat($pengajuan, 'Mengirim data Pendukung Rakor 2', 'Fiksasi peserta: '.$val['fiksasi_peserta'].' orang'.$ketMentor, $request->user());
+        });
+
+        foreach ($berkasLamaUntukHapus as $bLama) {
+            $this->berkasService->hapusJikaTidakDipakai($bLama);
+        }
+
+        $this->notifikasi->kirimKePeran(
+            User::ROLE_ADMIN_PA,
+            "Data Pendukung Rakor 2 ({$val['fiksasi_peserta']} peserta) dari {$pengajuan->komisariat?->nama} menunggu verifikasi di menu Tugas.",
+            '/tugas'
+        );
+
+        return redirect()->route('lk1.index')->with('sukses', 'Data Pendukung Rakor 2 berhasil dikirim ke Admin PA.');
+    }
+
+    /**
+     * Tahap 8: Komisariat mengirim Berita Acara Pelaksanaan LK I (baru terbuka setelah seluruh 4 syarat penyelesaian terpenuhi).
      */
     public function simpanLaporan(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
     {
         $this->pastikanMilikKomisariat($request, $pengajuan);
         if (! in_array($pengajuan->status, [PengajuanLk1::STATUS_BERJALAN, PengajuanLk1::STATUS_REVISI_LAPORAN], true)) {
-            return back()->with('galat', 'Laporan pelaksanaan hanya dapat dikirim saat LK I berjalan atau revisi laporan.');
+            return back()->with('galat', 'Berita Acara Pelaksanaan LK I hanya dapat dikirim saat LK I berjalan atau revisi akhir.');
         }
 
-        if ($pengajuan->penilaian()->doesntExist()) {
-            return back()->with('galat', 'Laporan pelaksanaan belum dapat dikirim karena belum ada peserta LK I yang diterima. Verifikasi pendaftar atau tambahkan peserta manual di menu Pendaftar LK I terlebih dahulu.');
+        if (! $pengajuan->semuaSyaratPenyelesaianTerpenuhi()) {
+            return back()->with('galat', 'Berita Acara Pelaksanaan LK I baru dapat dikirim setelah seluruh 4 syarat penyelesaian LK I (peserta terverifikasi, kunci nilai MoT, SK Kelulusan, dan sertifikat seluruh peserta lulus) terpenuhi.');
         }
 
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
         $val = $request->validate([
-            'catatan_pelaksanaan' => ['required', 'string', 'min:30'],
-            'kendala' => ['required', 'string', 'min:20'],
-            'saran' => ['required', 'string', 'min:20'],
-            'dokumen_laporan' => ['required', 'file', "max:{$maxKb}"],
+            'catatan_pelaksanaan' => ['nullable', 'string', 'max:5000'],
+            'kendala' => ['nullable', 'string', 'max:5000'],
+            'saran' => ['nullable', 'string', 'max:5000'],
+            'dokumen_laporan' => ['nullable', 'file', "max:{$maxKb}"],
         ]);
 
-        $berkas = $this->berkasService->simpanPdf($request->file('dokumen_laporan'), $request->user(), 'dokumen_laporan');
+        $berkas = null;
+        if ($request->hasFile('dokumen_laporan')) {
+            $berkas = $this->berkasService->simpanPdf($request->file('dokumen_laporan'), $request->user(), 'dokumen_laporan');
+        } elseif (! $pengajuan->dokumenTahap()->where('jenis', 'laporan_pelaksanaan')->whereNotNull('berkas_id')->exists()) {
+            return back()->withErrors([
+                'dokumen_laporan' => 'Susun Berita Acara Pelaksanaan LK I terlebih dahulu di Workspace (klik "Tulis di Workspace" → "Simpan & Lampirkan").',
+            ])->withInput();
+        }
 
-        DB::transaction(function () use ($pengajuan, $val, $berkas, $request) {
+        $bLamaUntukHapus = null;
+        DB::transaction(function () use ($pengajuan, $val, $berkas, $request, &$bLamaUntukHapus) {
             $meta = $pengajuan->data ?? [];
-            $meta['laporan'] = [
-                'catatan_pelaksanaan' => trim($val['catatan_pelaksanaan']),
-                'kendala' => trim($val['kendala']),
-                'saran' => trim($val['saran']),
-            ];
+            if (! empty($val['catatan_pelaksanaan']) || ! empty($val['kendala']) || ! empty($val['saran'])) {
+                $meta['laporan'] = [
+                    'catatan_pelaksanaan' => trim((string) ($val['catatan_pelaksanaan'] ?? '')),
+                    'kendala' => trim((string) ($val['kendala'] ?? '')),
+                    'saran' => trim((string) ($val['saran'] ?? '')),
+                ];
+            }
 
             $pengajuan->update([
                 'status' => PengajuanLk1::STATUS_TINJAU_LAPORAN,
                 'data' => $meta,
             ]);
 
-            $lama = $pengajuan->dokumenTahap()->where('tahap', 7)->where('jenis', 'laporan_pelaksanaan')->first();
-            if ($lama) {
-                $bLama = $lama->berkas;
-                $lama->update(['berkas_id' => $berkas->id]);
-                $this->berkasService->hapus($bLama);
-            } else {
-                DokumenTahap::create([
-                    'pengajuan_id' => $pengajuan->id,
-                    'tahap' => 7,
-                    'jenis' => 'laporan_pelaksanaan',
-                    'berkas_id' => $berkas->id,
-                ]);
+            if ($berkas) {
+                $lama = $pengajuan->dokumenTahap()->where('jenis', 'laporan_pelaksanaan')->first();
+                if ($lama) {
+                    $bLamaUntukHapus = $lama->berkas;
+                    $lama->update(['tahap' => 8, 'berkas_id' => $berkas->id]);
+                } else {
+                    DokumenTahap::create([
+                        'pengajuan_id' => $pengajuan->id,
+                        'tahap' => 8,
+                        'jenis' => 'laporan_pelaksanaan',
+                        'berkas_id' => $berkas->id,
+                    ]);
+                }
             }
 
-            $this->catatRiwayat($pengajuan, 'Mengirim Laporan Pelaksanaan LK I', null, $request->user());
+            $this->catatRiwayat($pengajuan, 'Mengirim Berita Acara Pelaksanaan LK I', null, $request->user());
         });
+
+        if ($bLamaUntukHapus) {
+            $this->berkasService->hapusJikaTidakDipakai($bLamaUntukHapus);
+        }
 
         $this->notifikasi->kirimKePeran(
             User::ROLE_ADMIN_PA,
-            "Laporan Pelaksanaan LK I dari {$pengajuan->komisariat?->nama} menunggu verifikasi akhir di menu Tugas.",
+            "Berita Acara Pelaksanaan LK I dari {$pengajuan->komisariat?->nama} menunggu verifikasi akhir di menu Tugas.",
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', 'Laporan Pelaksanaan LK I berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Berita Acara Pelaksanaan LK I berhasil dikirim ke Admin PA.');
     }
 
     /**
@@ -520,17 +856,29 @@ class PengajuanLk1Controller extends Controller
         switch ($pengajuan->status) {
             case PengajuanLk1::STATUS_AJUAN:
                 if ($keputusan === 'setuju') {
-                    $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_RAKOR1]);
+                    $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1]);
                     $this->catatRiwayat($pengajuan, 'Pengajuan awal LK I disetujui Admin PA', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, 'Pengajuan LK I disetujui Admin PA. Silakan isi rencana Rapat Koordinasi I.', '/pengajuan-lk1');
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Pengajuan awal LK I disetujui Admin PA. Silakan lengkapi dokumen Pendukung Rakor 1.', '/pengajuan-lk1');
                 } elseif ($keputusan === 'revisi') {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_AJUAN]);
                     $this->catatRiwayat($pengajuan, 'Pengajuan awal perlu perbaikan', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, "Pengajuan LK I memerlukan perbaikan: {$ket}", '/pengajuan-lk1');
+                    $this->notifikasi->kirimKeKomisariat($komId, "Pengajuan awal LK I memerlukan perbaikan: {$ket}", '/pengajuan-lk1');
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_DITOLAK]);
                     $this->catatRiwayat($pengajuan, 'Pengajuan LK I ditolak', $ket, $request->user());
                     $this->notifikasi->kirimKeKomisariat($komId, "Pengajuan LK I ditolak Admin PA. Alasan: {$ket}", '/pengajuan-lk1');
+                }
+                break;
+
+            case PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR1:
+                if ($keputusan === 'setuju') {
+                    $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_RAKOR1]);
+                    $this->catatRiwayat($pengajuan, 'Dokumen Pendukung Rakor 1 disetujui Admin PA', $ket, $request->user());
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Dokumen Pendukung Rakor 1 disetujui Admin PA. Silakan isi rencana Rapat Koordinasi 1.', '/pengajuan-lk1');
+                } else {
+                    $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR1]);
+                    $this->catatRiwayat($pengajuan, 'Dokumen Pendukung Rakor 1 perlu perbaikan', $ket, $request->user());
+                    $this->notifikasi->kirimKeKomisariat($komId, "Dokumen Pendukung Rakor 1 perlu perbaikan: {$ket}", '/pengajuan-lk1');
                 }
                 break;
 
@@ -646,10 +994,10 @@ class PengajuanLk1Controller extends Controller
     }
 
     /**
-     * C4d: Admin BPL menerbitkan SK MoT & SK Screener otomatis (PDF + Word .docx)
-     * sekaligus mencatat Riwayat Pengelolaan terverifikasi bagi seluruh instruktur yang ditugaskan.
+     * Siapkan draf SK MoT & SK Screener dari susunan tim terpilih, lalu buka langsung di Workspace format SK
+     * agar data lampiran susunan tim otomatis terhubung ke naskah SK.
      */
-    public function terbitkanSk(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    public function siapkanSkWorkspace(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
     {
         if ($pengajuan->status !== PengajuanLk1::STATUS_MENUNGGU_SK) {
             return back()->with('galat', 'Pengajuan ini tidak berada pada tahap penerbitan SK.');
@@ -663,6 +1011,7 @@ class PengajuanLk1Controller extends Controller
             'anggota_ids.*' => ['integer', 'exists:kader,id'],
             'screener_ids' => ['required', 'array', 'min:1'],
             'screener_ids.*' => ['integer', 'exists:kader,id'],
+            'buka_sk' => ['nullable', Rule::in(['mot', 'screener'])],
         ], [
             'koordinator_id.required' => 'Pilih 1 Koordinator MoT.',
             'screener_ids.required' => 'Pilih minimal 1 instruktur Screener.',
@@ -673,7 +1022,130 @@ class PengajuanLk1Controller extends Controller
             return back()->withInput()->withErrors(['koordinator_id' => 'Koordinator MoT harus dipilih dari instruktur BPL yang berstatus aktif.']);
         }
 
-        $anggotaIds = array_values(array_diff(array_unique(array_map('intval', $val['anggota_ids'] ?? [])), [$koordinator->id]));
+        $rawAnggotaIds = array_values(array_unique(array_map('intval', $val['anggota_ids'] ?? [])));
+        if (in_array((int) $koordinator->id, $rawAnggotaIds, true)) {
+            return back()->withInput()->withErrors(['anggota_ids' => 'Koordinator MoT tidak boleh dipilih kembali sebagai Anggota MoT.']);
+        }
+        $anggotaKader = Kader::with('akun')->whereIn('id', $rawAnggotaIds)->where('is_instruktur', true)->where('instruktur_aktif', true)->get();
+        if (count($rawAnggotaIds) > 0 && $anggotaKader->count() !== count($rawAnggotaIds)) {
+            return back()->withInput()->withErrors(['anggota_ids' => 'Seluruh Anggota MoT harus merupakan instruktur BPL yang berstatus aktif.']);
+        }
+
+        $screenerIds = array_values(array_unique(array_map('intval', $val['screener_ids'])));
+        $screenerKader = Kader::with('akun')->whereIn('id', $screenerIds)->where('is_instruktur', true)->where('instruktur_aktif', true)->get();
+        if ($screenerKader->isEmpty() || $screenerKader->count() !== count($screenerIds)) {
+            return back()->withInput()->withErrors(['screener_ids' => 'Seluruh Tim Screener harus merupakan instruktur BPL yang berstatus aktif.']);
+        }
+
+        $motData = [
+            'koordinator_id' => $koordinator->id,
+            'koordinator_nama' => $koordinator->nama,
+            'anggota_ids' => $anggotaKader->pluck('id')->all(),
+            'anggota_nama' => $anggotaKader->pluck('nama')->all(),
+        ];
+        $scrData = [
+            'screener_ids' => $screenerKader->pluck('id')->all(),
+            'screener_nama' => $screenerKader->pluck('nama')->all(),
+        ];
+
+        $skMot = SkLk1::updateOrCreate(
+            ['pengajuan_id' => $pengajuan->id, 'jenis' => 'mot'],
+            ['nomor' => trim($val['nomor_sk_mot']), 'anggota' => $motData]
+        );
+        $skScr = SkLk1::updateOrCreate(
+            ['pengajuan_id' => $pengajuan->id, 'jenis' => 'screener'],
+            ['nomor' => trim($val['nomor_sk_screener']), 'anggota' => $scrData]
+        );
+
+        // Sinkronkan lampiran susunan tim terbaru ke WorkspaceDokumen (format SK MoT & SK Screener)
+        $wsService = app(\App\Services\WorkspaceService::class);
+        foreach ([['sk' => $skMot, 'jenis' => WorkspaceDokumen::JENIS_SK_MOT, 'tipe' => 'mot', 'data' => $motData], ['sk' => $skScr, 'jenis' => WorkspaceDokumen::JENIS_SK_SCREENER, 'tipe' => 'screener', 'data' => $scrData]] as $cfg) {
+            $kontenBaru = $wsService->susunKontenSkBaru($pengajuan, $cfg['tipe'], $cfg['sk']->nomor, $cfg['data']);
+            $kontenBaru = $wsService->pastikanHtmlTerisi($cfg['jenis'], $kontenBaru, true, WorkspaceDokumen::UNIT_BPL);
+            WorkspaceDokumen::updateOrCreate(
+                [
+                    'jenis' => $cfg['jenis'],
+                    'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_LK1,
+                    'sumber_id' => $cfg['sk']->id,
+                ],
+                [
+                    'unit' => WorkspaceDokumen::UNIT_BPL,
+                    'judul' => $cfg['sk']->labelJenis().' — '.($pengajuan->komisariat?->namaSingkat() ?? $cfg['sk']->nomor),
+                    'nomor_surat' => $cfg['sk']->nomor,
+                    'tanggal_surat' => now()->toDateString(),
+                    'status_surat' => WorkspaceDokumen::STATUS_BERNOMOR,
+                    'konten' => $kontenBaru,
+                    'updated_by' => $request->user()->id,
+                    'created_by' => $request->user()->id,
+                ]
+            );
+        }
+
+        // Hasilkan PDF & DOCX awal agar sudah tersedia pratinjau langsung
+        $fileMot = $this->generator->buatSkLk1($pengajuan, 'mot', $skMot->nomor, $motData, $request->user(), $skMot->id);
+        $fileScr = $this->generator->buatSkLk1($pengajuan, 'screener', $skScr->nomor, $scrData, $request->user(), $skScr->id);
+        $skMot->update(['pdf_berkas_id' => $fileMot['pdf']->id, 'docx_berkas_id' => $fileMot['docx']->id]);
+        $skScr->update(['pdf_berkas_id' => $fileScr['pdf']->id, 'docx_berkas_id' => $fileScr['docx']->id]);
+
+        $targetBuka = (string) ($val['buka_sk'] ?? 'mot');
+        $skTarget = $targetBuka === 'screener' ? $skScr : $skMot;
+        $jenisTarget = $targetBuka === 'screener' ? WorkspaceDokumen::JENIS_SK_SCREENER : WorkspaceDokumen::JENIS_SK_MOT;
+
+        return redirect()->route('workspace.editor', [
+            'jenis' => $jenisTarget,
+            'sumber' => WorkspaceDokumen::SUMBER_SK_LK1,
+            'id' => $skTarget->id,
+            'kembali' => route('tugas.index', [], false).'#penerbitan-sk',
+        ]);
+    }
+
+    /**
+     * C4d: Admin BPL menerbitkan & mengesahkan SK MoT & SK Screener (PDF + Word .docx dari Workspace)
+     * sekaligus mencatat Riwayat Pengelolaan terverifikasi bagi seluruh instruktur yang ditugaskan.
+     */
+    public function terbitkanSk(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        if ($pengajuan->status !== PengajuanLk1::STATUS_MENUNGGU_SK) {
+            return back()->with('galat', 'Pengajuan ini tidak berada pada tahap penerbitan SK.');
+        }
+
+        $skMotLama = $pengajuan->sk()->where('jenis', 'mot')->first();
+        $skScrLama = $pengajuan->sk()->where('jenis', 'screener')->first();
+
+        // Jika BPL mengesahkan langsung dari draf Workspace yang sudah disusun sebelumnya (tanpa mengirim ulang semua input)
+        if ($request->boolean('dari_workspace') && $skMotLama && $skScrLama) {
+            $val = [
+                'nomor_sk_mot' => $skMotLama->nomor,
+                'nomor_sk_screener' => $skScrLama->nomor,
+                'koordinator_id' => (int) ($skMotLama->anggota['koordinator_id'] ?? 0),
+                'anggota_ids' => (array) ($skMotLama->anggota['anggota_ids'] ?? []),
+                'screener_ids' => (array) ($skScrLama->anggota['screener_ids'] ?? []),
+            ];
+        } else {
+            $val = $request->validate([
+                'nomor_sk_mot' => ['required', 'string', 'max:80'],
+                'nomor_sk_screener' => ['required', 'string', 'max:80'],
+                'koordinator_id' => ['required', 'integer', 'exists:kader,id'],
+                'anggota_ids' => ['nullable', 'array'],
+                'anggota_ids.*' => ['integer', 'exists:kader,id'],
+                'screener_ids' => ['required', 'array', 'min:1'],
+                'screener_ids.*' => ['integer', 'exists:kader,id'],
+            ], [
+                'koordinator_id.required' => 'Pilih 1 Koordinator MoT.',
+                'screener_ids.required' => 'Pilih minimal 1 instruktur Screener.',
+            ]);
+        }
+
+        $koordinator = Kader::with('akun')->where('is_instruktur', true)->where('instruktur_aktif', true)->find($val['koordinator_id']);
+        if (! $koordinator) {
+            return back()->withInput()->withErrors(['koordinator_id' => 'Koordinator MoT harus dipilih dari instruktur BPL yang berstatus aktif.']);
+        }
+
+        $rawAnggotaIds = array_values(array_unique(array_map('intval', $val['anggota_ids'] ?? [])));
+        if (in_array((int) $koordinator->id, $rawAnggotaIds, true)) {
+            return back()->withInput()->withErrors(['anggota_ids' => 'Koordinator MoT tidak boleh dipilih kembali sebagai Anggota MoT.']);
+        }
+        $anggotaIds = $rawAnggotaIds;
         $anggotaKader = Kader::with('akun')->whereIn('id', $anggotaIds)->where('is_instruktur', true)->where('instruktur_aktif', true)->get();
         if (count($anggotaIds) > 0 && $anggotaKader->count() !== count($anggotaIds)) {
             return back()->withInput()->withErrors(['anggota_ids' => 'Seluruh Anggota MoT harus merupakan instruktur BPL yang berstatus aktif.']);
@@ -696,8 +1168,8 @@ class PengajuanLk1Controller extends Controller
             'screener_nama' => $screenerKader->pluck('nama')->all(),
         ];
 
-        $fileMot = $this->generator->buatSkLk1($pengajuan, 'mot', trim($val['nomor_sk_mot']), $motData, $request->user());
-        $fileScr = $this->generator->buatSkLk1($pengajuan, 'screener', trim($val['nomor_sk_screener']), $scrData, $request->user());
+        $fileMot = $this->generator->buatSkLk1($pengajuan, 'mot', trim((string) $val['nomor_sk_mot']), $motData, $request->user(), $skMotLama?->id);
+        $fileScr = $this->generator->buatSkLk1($pengajuan, 'screener', trim((string) $val['nomor_sk_screener']), $scrData, $request->user(), $skScrLama?->id);
 
         DB::transaction(function () use ($pengajuan, $val, $motData, $scrData, $fileMot, $fileScr, $koordinator, $anggotaKader, $screenerKader, $request) {
             SkLk1::updateOrCreate(
@@ -794,6 +1266,10 @@ class PengajuanLk1Controller extends Controller
      */
     public function unduhZip(Request $request, PengajuanLk1 $pengajuan): BinaryFileResponse
     {
+        if ($pengajuan->status === PengajuanLk1::STATUS_DRAF) {
+            abort(404, 'Draf pengajuan LK I belum dikirim.');
+        }
+
         $tmpZip = $this->generator->buatZipArsipLk1($pengajuan);
         $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
 

@@ -10,9 +10,13 @@ class PengajuanLk1 extends Model
 {
     protected $table = 'pengajuan_lk1';
 
+    public const STATUS_DRAF = 'draf';
     public const STATUS_AJUAN = 'ajuan';
     public const STATUS_REVISI_AJUAN = 'revisi_ajuan';
     public const STATUS_DITOLAK = 'ditolak';
+    public const STATUS_ISI_PENDUKUNG_RAKOR1 = 'isi_pendukung_rakor1';
+    public const STATUS_TINJAU_PENDUKUNG_RAKOR1 = 'tinjau_pendukung_rakor1';
+    public const STATUS_REVISI_PENDUKUNG_RAKOR1 = 'revisi_pendukung_rakor1';
     public const STATUS_ISI_RAKOR1 = 'isi_rakor1';
     public const STATUS_TINJAU_RAKOR1 = 'tinjau_rakor1';
     public const STATUS_REVISI_RAKOR1 = 'revisi_rakor1';
@@ -109,28 +113,32 @@ class PengajuanLk1 extends Model
     public function labelStatus(): string
     {
         return match ($this->status) {
-            self::STATUS_AJUAN => 'Menunggu verifikasi pengajuan (Admin PA)',
+            self::STATUS_DRAF => 'Draf pengajuan — lengkapi 3 dokumen awal di Workspace',
+            self::STATUS_AJUAN => 'Menunggu verifikasi pengajuan awal (Admin PA)',
             self::STATUS_REVISI_AJUAN => 'Perbaikan pengajuan awal',
             self::STATUS_DITOLAK => 'Ditolak',
-            self::STATUS_ISI_RAKOR1 => 'Isi rencana Rakor I',
-            self::STATUS_TINJAU_RAKOR1 => 'Menunggu persetujuan rencana Rakor I (Admin PA)',
-            self::STATUS_REVISI_RAKOR1 => 'Perbaikan / jadwal pengganti Rakor I',
-            self::STATUS_RAKOR1_DISETUJUI => 'Rakor I disetujui — laporkan pelaksanaan',
-            self::STATUS_TINJAU_HASIL_RAKOR1 => 'Menunggu verifikasi hasil Rakor I (Admin PA)',
-            self::STATUS_REVISI_HASIL_RAKOR1 => 'Perbaikan dokumen hasil Rakor I',
-            self::STATUS_ISI_PENDUKUNG_RAKOR2 => 'Isi data pendukung Rakor II',
-            self::STATUS_TINJAU_PENDUKUNG_RAKOR2 => 'Menunggu verifikasi data pendukung Rakor II (Admin PA)',
-            self::STATUS_REVISI_PENDUKUNG_RAKOR2 => 'Revisi data pendukung Rakor II',
-            self::STATUS_ISI_RAKOR2 => 'Isi rencana Rakor II',
-            self::STATUS_TINJAU_RAKOR2 => 'Menunggu persetujuan rencana Rakor II (Admin PA)',
-            self::STATUS_REVISI_RAKOR2 => 'Perbaikan / jadwal pengganti Rakor II',
-            self::STATUS_RAKOR2_DISETUJUI => 'Rakor II disetujui — laporkan pelaksanaan',
-            self::STATUS_TINJAU_HASIL_RAKOR2 => 'Menunggu verifikasi hasil Rakor II (Admin PA)',
-            self::STATUS_REVISI_HASIL_RAKOR2 => 'Perbaikan dokumen hasil Rakor II',
+            self::STATUS_ISI_PENDUKUNG_RAKOR1 => 'Isi dokumen Pendukung Rakor 1',
+            self::STATUS_TINJAU_PENDUKUNG_RAKOR1 => 'Menunggu verifikasi Pendukung Rakor 1 (Admin PA)',
+            self::STATUS_REVISI_PENDUKUNG_RAKOR1 => 'Revisi dokumen Pendukung Rakor 1',
+            self::STATUS_ISI_RAKOR1 => 'Isi rencana Rakor 1',
+            self::STATUS_TINJAU_RAKOR1 => 'Menunggu persetujuan rencana Rakor 1 (Admin PA)',
+            self::STATUS_REVISI_RAKOR1 => 'Perbaikan / jadwal pengganti Rakor 1',
+            self::STATUS_RAKOR1_DISETUJUI => 'Rakor 1 disetujui — laporkan Berita Acara Rakor 1',
+            self::STATUS_TINJAU_HASIL_RAKOR1 => 'Menunggu verifikasi Berita Acara Rakor 1 (Admin PA)',
+            self::STATUS_REVISI_HASIL_RAKOR1 => 'Perbaikan Berita Acara Rakor 1',
+            self::STATUS_ISI_PENDUKUNG_RAKOR2 => 'Isi data Pendukung Rakor 2',
+            self::STATUS_TINJAU_PENDUKUNG_RAKOR2 => 'Menunggu verifikasi data Pendukung Rakor 2 (Admin PA)',
+            self::STATUS_REVISI_PENDUKUNG_RAKOR2 => 'Revisi data Pendukung Rakor 2',
+            self::STATUS_ISI_RAKOR2 => 'Isi rencana Rakor 2',
+            self::STATUS_TINJAU_RAKOR2 => 'Menunggu persetujuan rencana Rakor 2 (Admin PA)',
+            self::STATUS_REVISI_RAKOR2 => 'Perbaikan / jadwal pengganti Rakor 2',
+            self::STATUS_RAKOR2_DISETUJUI => 'Rakor 2 disetujui — laporkan Berita Acara Rakor 2',
+            self::STATUS_TINJAU_HASIL_RAKOR2 => 'Menunggu verifikasi Berita Acara Rakor 2 (Admin PA)',
+            self::STATUS_REVISI_HASIL_RAKOR2 => 'Perbaikan Berita Acara Rakor 2',
             self::STATUS_MENUNGGU_SK => 'Menunggu penerbitan SK MoT & Screener (Admin BPL)',
             self::STATUS_BERJALAN => 'Pelaksanaan LK I berlangsung',
-            self::STATUS_TINJAU_LAPORAN => 'Menunggu verifikasi laporan LK I (Admin PA)',
-            self::STATUS_REVISI_LAPORAN => 'Perbaikan laporan pelaksanaan LK I',
+            self::STATUS_TINJAU_LAPORAN => 'Menunggu verifikasi Berita Acara Pelaksanaan LK I (Admin PA)',
+            self::STATUS_REVISI_LAPORAN => 'Perbaikan Berita Acara Pelaksanaan LK I',
             self::STATUS_SELESAI => 'Selesai',
             default => ucfirst(str_replace('_', ' ', $this->status)),
         };
@@ -139,21 +147,22 @@ class PengajuanLk1 extends Model
     public function nomorTahap(): int
     {
         return match ($this->status) {
-            self::STATUS_AJUAN, self::STATUS_REVISI_AJUAN, self::STATUS_DITOLAK => 1,
+            self::STATUS_DRAF, self::STATUS_AJUAN, self::STATUS_REVISI_AJUAN, self::STATUS_DITOLAK => 1,
+            self::STATUS_ISI_PENDUKUNG_RAKOR1, self::STATUS_TINJAU_PENDUKUNG_RAKOR1, self::STATUS_REVISI_PENDUKUNG_RAKOR1 => 2,
             self::STATUS_ISI_RAKOR1, self::STATUS_TINJAU_RAKOR1, self::STATUS_REVISI_RAKOR1,
-            self::STATUS_RAKOR1_DISETUJUI, self::STATUS_TINJAU_HASIL_RAKOR1, self::STATUS_REVISI_HASIL_RAKOR1 => 2,
-            self::STATUS_ISI_PENDUKUNG_RAKOR2, self::STATUS_TINJAU_PENDUKUNG_RAKOR2, self::STATUS_REVISI_PENDUKUNG_RAKOR2 => 3,
+            self::STATUS_RAKOR1_DISETUJUI, self::STATUS_TINJAU_HASIL_RAKOR1, self::STATUS_REVISI_HASIL_RAKOR1 => 3,
+            self::STATUS_ISI_PENDUKUNG_RAKOR2, self::STATUS_TINJAU_PENDUKUNG_RAKOR2, self::STATUS_REVISI_PENDUKUNG_RAKOR2 => 4,
             self::STATUS_ISI_RAKOR2, self::STATUS_TINJAU_RAKOR2, self::STATUS_REVISI_RAKOR2,
-            self::STATUS_RAKOR2_DISETUJUI, self::STATUS_TINJAU_HASIL_RAKOR2, self::STATUS_REVISI_HASIL_RAKOR2 => 4,
-            self::STATUS_MENUNGGU_SK => 5,
-            self::STATUS_BERJALAN => 6,
-            self::STATUS_TINJAU_LAPORAN, self::STATUS_REVISI_LAPORAN, self::STATUS_SELESAI => 7,
+            self::STATUS_RAKOR2_DISETUJUI, self::STATUS_TINJAU_HASIL_RAKOR2, self::STATUS_REVISI_HASIL_RAKOR2 => 5,
+            self::STATUS_MENUNGGU_SK => 6,
+            self::STATUS_BERJALAN => 7,
+            self::STATUS_TINJAU_LAPORAN, self::STATUS_REVISI_LAPORAN, self::STATUS_SELESAI => 8,
             default => 1,
         };
     }
 
     /**
-     * Pendaftaran peserta LK I publik terbuka otomatis sejak Hasil Rakor I disetujui
+     * Pendaftaran peserta LK I publik terbuka otomatis sejak Berita Acara Rakor 1 disetujui
      * hingga tanggal mulai LK I (termasuk hari mulai).
      */
     public function pendaftaranTerbuka(): bool
@@ -183,6 +192,7 @@ class PengajuanLk1 extends Model
     {
         return [
             self::STATUS_AJUAN,
+            self::STATUS_TINJAU_PENDUKUNG_RAKOR1,
             self::STATUS_TINJAU_RAKOR1,
             self::STATUS_TINJAU_HASIL_RAKOR1,
             self::STATUS_TINJAU_PENDUKUNG_RAKOR2,
@@ -190,6 +200,14 @@ class PengajuanLk1 extends Model
             self::STATUS_TINJAU_HASIL_RAKOR2,
             self::STATUS_TINJAU_LAPORAN,
         ];
+    }
+
+    public function semuaSyaratPenyelesaianTerpenuhi(): bool
+    {
+        return $this->penilaian()->exists()
+            && $this->penilaian_dikunci_at !== null
+            && $this->sk_kelulusan_berkas_id !== null
+            && $this->semuaPesertaLulusBersertifikat();
     }
 
     public function aksesMotAktif(): bool

@@ -32,6 +32,7 @@ class PendaftarLk1Controller extends Controller
         $val = $request->validate([
             'pengajuan_id' => ['required', 'integer', 'exists:pengajuan_lk1,id'],
             'nama' => ['required', 'string', 'max:150'],
+            'nik' => ['required', 'digits:16'],
             'nim' => ['required', 'string', 'max:50', 'regex:/^[0-9A-Za-z.\-\/]+$/'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'hp' => ['required', 'string', 'max:30'],
@@ -40,6 +41,9 @@ class PendaftarLk1Controller extends Controller
             'fakultas' => ['required', 'string', 'max:150'],
             'kampus' => ['required', 'string', 'max:150'],
             'semester' => ['required', 'integer', 'min:1', 'max:14'],
+        ], [
+            'nik.required' => 'NIK wajib diisi (16 digit sesuai KTP).',
+            'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
         ]);
 
         $pengajuan = PengajuanLk1::with('komisariat')->findOrFail($val['pengajuan_id']);
@@ -47,11 +51,16 @@ class PendaftarLk1Controller extends Controller
             return back()->with('galat_publik', 'Maaf, pendaftaran untuk agenda LK I ini sudah ditutup.');
         }
 
+        $nimTrim = trim($val['nim']);
+        $nikTrim = trim($val['nik']);
         $duplikat = PendaftarLk1::where('pengajuan_id', $pengajuan->id)
-            ->where('nim', trim($val['nim']))
+            ->where(function ($sub) use ($nimTrim, $nikTrim) {
+                $sub->whereRaw('LOWER(nim) = ?', [mb_strtolower($nimTrim)])
+                    ->orWhere('nik', $nikTrim);
+            })
             ->exists();
         if ($duplikat) {
-            return back()->withInput()->with('galat_publik', 'NIM tersebut sudah terdaftar pada agenda LK I ini. Gunakan fitur Cek Status Pendaftaran.');
+            return back()->withInput()->with('galat_publik', 'NIM atau NIK tersebut sudah terdaftar pada agenda LK I ini. Gunakan fitur Cek Status Pendaftaran.');
         }
 
         $nomor = 'LK1-'.now()->format('Y').'-'.str_pad((string) ($pengajuan->id), 2, '0', STR_PAD_LEFT).'-'.strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
@@ -61,7 +70,8 @@ class PendaftarLk1Controller extends Controller
             'pengajuan_id' => $pengajuan->id,
             'komisariat_id' => $pengajuan->komisariat_id,
             'nama' => trim($val['nama']),
-            'nim' => trim($val['nim']),
+            'nik' => $nikTrim,
+            'nim' => $nimTrim,
             'jenis_kelamin' => $val['jenis_kelamin'],
             'hp' => trim($val['hp']),
             'alamat' => trim($val['alamat']),
@@ -91,8 +101,14 @@ class PendaftarLk1Controller extends Controller
         $user = $request->user();
         $status = (string) $request->query('status', '');
 
+        $komId = (int) $user->komisariat_id;
+        $scopeKomisariat = function ($q) use ($komId): void {
+            $q->where('komisariat_id', $komId)
+                ->orWhereHas('pengajuan', fn ($p) => $p->where('komisariat_id', $komId));
+        };
+
         $query = PendaftarLk1::with('pengajuan')
-            ->where('komisariat_id', $user->komisariat_id)
+            ->where($scopeKomisariat)
             ->orderByRaw("CASE status WHEN 'menunggu' THEN 1 WHEN 'diterima' THEN 2 ELSE 3 END")
             ->orderByDesc('created_at');
 
@@ -102,9 +118,9 @@ class PendaftarLk1Controller extends Controller
 
         $pendaftarList = $query->paginate(20)->withQueryString();
         $ringkasan = [
-            'menunggu' => PendaftarLk1::where('komisariat_id', $user->komisariat_id)->where('status', 'menunggu')->count(),
-            'diterima' => PendaftarLk1::where('komisariat_id', $user->komisariat_id)->where('status', 'diterima')->count(),
-            'ditolak' => PendaftarLk1::where('komisariat_id', $user->komisariat_id)->where('status', 'ditolak')->count(),
+            'menunggu' => PendaftarLk1::where($scopeKomisariat)->where('status', 'menunggu')->count(),
+            'diterima' => PendaftarLk1::where($scopeKomisariat)->where('status', 'diterima')->count(),
+            'ditolak' => PendaftarLk1::where($scopeKomisariat)->where('status', 'ditolak')->count(),
         ];
 
         $pengajuanAktif = PengajuanLk1::where('komisariat_id', $user->komisariat_id)
@@ -147,12 +163,13 @@ class PendaftarLk1Controller extends Controller
             ->latest()
             ->first();
 
-        if (! $pengajuan || $pengajuan->nomorTahap() < 3) {
-            return back()->with('galat', 'Pendaftaran peserta baru dapat dilakukan setelah Hasil Rakor I disetujui Admin PA.');
+        if (! $pengajuan || $pengajuan->nomorTahap() < 4) {
+            return back()->with('galat', 'Pendaftaran peserta baru dapat dilakukan setelah Berita Acara Rakor I disetujui Admin PA.');
         }
 
         $val = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
+            'nik' => ['nullable', 'digits:16'],
             'nim' => ['required', 'string', 'max:50', 'regex:/^[0-9A-Za-z.\-\/]+$/'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'hp' => ['required', 'string', 'max:30'],
@@ -162,22 +179,29 @@ class PendaftarLk1Controller extends Controller
             'kampus' => ['required', 'string', 'max:150'],
             'semester' => ['required', 'integer', 'min:1', 'max:14'],
             'status_awal' => ['nullable', Rule::in(['menunggu', 'diterima'])],
+        ], [
+            'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
         ]);
 
         $nim = trim($val['nim']);
-        if (PendaftarLk1::where('pengajuan_id', $pengajuan->id)->where('nim', $nim)->exists()) {
+        $nik = ! empty($val['nik']) ? trim((string) $val['nik']) : null;
+        if (PendaftarLk1::where('pengajuan_id', $pengajuan->id)->whereRaw('LOWER(nim) = ?', [mb_strtolower($nim)])->exists()) {
             return back()->withInput()->withErrors(['nim' => 'NIM tersebut sudah terdaftar pada pengajuan LK I aktif ini.']);
+        }
+        if ($nik && PendaftarLk1::where('pengajuan_id', $pengajuan->id)->where('nik', $nik)->exists()) {
+            return back()->withInput()->withErrors(['nik' => 'NIK tersebut sudah terdaftar pada pengajuan LK I aktif ini.']);
         }
 
         $statusAwal = $val['status_awal'] ?? 'diterima';
         $nomor = 'LK1-'.now()->format('Y').'-'.str_pad((string) $pengajuan->id, 2, '0', STR_PAD_LEFT).'-'.strtoupper(substr(bin2hex(random_bytes(3)), 0, 5));
 
-        $pendaftar = DB::transaction(function () use ($pengajuan, $user, $val, $nim, $statusAwal, $nomor) {
+        $pendaftar = DB::transaction(function () use ($pengajuan, $user, $val, $nim, $nik, $statusAwal, $nomor) {
             $pd = PendaftarLk1::create([
                 'nomor' => $nomor,
                 'pengajuan_id' => $pengajuan->id,
                 'komisariat_id' => $user->komisariat_id,
                 'nama' => trim($val['nama']),
+                'nik' => $nik,
                 'nim' => $nim,
                 'jenis_kelamin' => $val['jenis_kelamin'],
                 'hp' => trim($val['hp']),
@@ -222,6 +246,10 @@ class PendaftarLk1Controller extends Controller
     {
         if ((int) $pendaftar->komisariat_id !== (int) $request->user()->komisariat_id) {
             abort(403);
+        }
+
+        if ($pendaftar->status !== 'menunggu') {
+            return back()->with('galat', 'Pendaftar ini sudah diverifikasi ('.($pendaftar->status === 'diterima' ? 'Diterima' : 'Ditolak').') dan statusnya sudah final.');
         }
 
         $val = $request->validate([

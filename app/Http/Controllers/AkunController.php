@@ -44,7 +44,12 @@ class AkunController extends Controller
             });
         }
 
-        if ($role !== '' && in_array($role, [
+        if ($role === User::ROLE_INSTRUKTUR) {
+            $query->where(function ($sub) {
+                $sub->where('role', User::ROLE_INSTRUKTUR)
+                    ->orWhereHas('kader', fn ($k) => $k->where('is_instruktur', true));
+            });
+        } elseif ($role !== '' && in_array($role, [
             User::ROLE_SUPER_ADMIN,
             User::ROLE_ADMIN_PA,
             User::ROLE_ADMIN_BPL,

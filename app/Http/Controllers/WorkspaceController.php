@@ -4,13 +4,18 @@ namespace App\Http\Controllers;
 
 use App\Models\Agenda;
 use App\Models\Berkas;
+use App\Models\DokumenTahap;
+use App\Models\Komisariat;
 use App\Models\PengajuanLk1;
+use App\Models\Sertifikat;
 use App\Models\SkLk1;
 use App\Models\SuratMandat;
+use App\Models\SuratMasuk;
 use App\Models\User;
 use App\Models\WorkspaceDokumen;
 use App\Services\AuditService;
 use App\Services\BerkasService;
+use App\Services\NotifikasiService;
 use App\Services\WorkspaceDataHydratorService;
 use App\Services\WorkspaceRuangTulisService;
 use App\Services\WorkspaceService;
@@ -70,13 +75,14 @@ class WorkspaceController extends Controller
         private WorkspaceDataHydratorService $hydrator,
         private BerkasService $berkasService,
         private AuditService $audit,
+        private NotifikasiService $notifikasi,
     ) {}
 
     // =========================================================================
     // 1. WORKSPACE (DASHBOARD BUKU AGENDA — TERPISAH DARI MENU ADMIN SURAT)
     // =========================================================================
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -91,20 +97,22 @@ class WorkspaceController extends Controller
         }
 
         $bolehAdminWs = $this->bolehAdminWorkspace($peran);
+        $bolehPilihUnit = $this->bolehPilihSemuaUnit($peran);
         $bolehAdminSurat = $this->bolehAdminSurat($peran);
         $tampilan = 'dashboard';
 
         $unitDefault = $this->unitDefaultUntukPeran($peran);
         $unitReq = (string) ($request->query('unit') ?: $request->query('kop') ?: $unitDefault);
-        $unitAktif = $bolehAdminWs
+        $unitAktif = $bolehPilihUnit
             ? WorkspaceDokumen::normalisasiUnit($unitReq)
             : $unitDefault;
+        $komisariatId = $this->komisariatIdKonteks($user, $peran);
 
-        $hf = $this->workspace->headerFooter($unitAktif);
+        $hf = $this->workspace->headerFooter($unitAktif, $komisariatId);
         $pedoman = $this->rt->pedomanFormat();
         $daftarJenis = $this->rt->daftarJenisSurat();
-        $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif);
-        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif);
+        $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif, $komisariatId);
+        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif, $komisariatId);
         $hijriahHariIni = $this->rt->tanggalHijriah(now(), (int) ($penomoran['koreksi_hijriah'] ?? 0));
         $tanggalMasehiHariIni = now()->translatedFormat('l, d F Y');
 
@@ -225,6 +233,7 @@ class WorkspaceController extends Controller
             'tampilan',
             'peran',
             'bolehAdminWs',
+            'bolehPilihUnit',
             'bolehAdminSurat',
             'unitAktif',
             'hf',
@@ -257,7 +266,7 @@ class WorkspaceController extends Controller
     // 1B. ADMIN SURAT (MENU TERPISAH DARI WORKSPACE — RBAC KETAT PER PERAN & UNIT)
     // =========================================================================
 
-    public function admin(Request $request): View
+    public function admin(Request $request): View|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -268,7 +277,12 @@ class WorkspaceController extends Controller
         }
 
         $bolehAdminPenuh = $this->bolehAdminWorkspace($peran);
-        $tabDiizinkan = $bolehAdminPenuh ? self::TAB_ADMIN_PENUH : self::TAB_ADMIN_UNIT;
+        $bolehKeamananData = $peran === User::ROLE_SUPER_ADMIN;
+        $tabDiizinkan = $bolehKeamananData
+            ? self::TAB_ADMIN_PENUH
+            : ($bolehAdminPenuh
+                ? array_values(array_diff(self::TAB_ADMIN_PENUH, ['keamanan']))
+                : self::TAB_ADMIN_UNIT);
         $tabDefault = $bolehAdminPenuh ? 'pedoman' : 'kop_surat';
         $tabReq = (string) ($request->query('tab') ?: $request->input('tab') ?: $request->query('tampilan') ?: $tabDefault);
 
@@ -276,17 +290,22 @@ class WorkspaceController extends Controller
             $tabReq = $tabDefault;
         }
         if (! in_array($tabReq, $tabDiizinkan, true)) {
-            abort(403, 'Komisariat hanya dapat mengelola Kop Surat, Penanda Tangan, Penomoran, & Header untuk unit Komisariat.');
+            $pesanTolak = $tabReq === 'keamanan'
+                ? 'Fitur Keamanan & Data hanya dapat diakses oleh Super Admin.'
+                : 'Komisariat hanya dapat mengelola Kop Surat, Penanda Tangan, Penomoran, & Header untuk unit Komisariat.';
+            abort(403, $pesanTolak);
         }
 
         $tampilan = $tabReq;
+        $bolehPilihUnit = $this->bolehPilihSemuaUnit($peran);
         $unitDefault = $this->unitDefaultUntukPeran($peran);
         $unitReq = (string) ($request->query('unit') ?: $request->query('kop') ?: $unitDefault);
-        $unitAktif = $bolehAdminPenuh
+        $unitAktif = $bolehPilihUnit
             ? WorkspaceDokumen::normalisasiUnit($unitReq)
-            : WorkspaceDokumen::UNIT_KOMISARIAT;
+            : $unitDefault;
+        $komisariatId = $this->komisariatIdKonteks($user, $peran);
 
-        $hf = $this->workspace->headerFooter($unitAktif);
+        $hf = $this->workspace->headerFooter($unitAktif, $komisariatId);
         $kopBpl = $hf['kop_bpl'];
         $kopPa = $hf['kop_pa'];
         $kopKom = $hf['kop_komisariat'];
@@ -294,14 +313,14 @@ class WorkspaceController extends Controller
         $bolehAdminWs = $bolehAdminPenuh;
 
         if ($tampilan === 'header_footer') {
-            return view('workspace.header-footer', compact('hf', 'kopPa', 'kopBpl', 'kopKom', 'kopAktif', 'peran', 'bolehAdminWs'));
+            return redirect()->route('workspace.admin', ['tab' => 'kop_surat', 'unit' => $unitAktif, 'kop' => $unitAktif]);
         }
 
         $pedoman = $this->rt->pedomanFormat();
         $daftarJenis = $this->rt->daftarJenisSurat();
-        $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif);
+        $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif, $komisariatId);
         $kandidatPejabat = $this->hydrator->kandidatPenandaTangan($unitAktif, $user, $peran);
-        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif);
+        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif, $komisariatId);
         $hijriahHariIni = $this->rt->tanggalHijriah(now(), (int) ($penomoran['koreksi_hijriah'] ?? 0));
         $tanggalMasehiHariIni = now()->translatedFormat('l, d F Y');
 
@@ -339,7 +358,7 @@ class WorkspaceController extends Controller
             });
         }
 
-        $pengaturanJson = $tampilan === 'keamanan' && $bolehAdminPenuh
+        $pengaturanJson = $tampilan === 'keamanan' && $bolehKeamananData
             ? json_encode($this->rt->eksporSemuaPengaturan($this->workspace), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
             : '';
 
@@ -351,6 +370,8 @@ class WorkspaceController extends Controller
             'peran',
             'bolehAdminWs',
             'bolehAdminPenuh',
+            'bolehKeamananData',
+            'bolehPilihUnit',
             'tabDiizinkan',
             'unitAktif',
             'kopAktif',
@@ -430,16 +451,17 @@ class WorkspaceController extends Controller
             abort(404, 'Jenis surat tidak ditemukan.');
         }
 
-        $unit = $bolehAdminWs
+        $unit = $this->bolehPilihSemuaUnit($peran)
             ? WorkspaceDokumen::normalisasiUnit($val['unit'] ?? $this->unitDefaultUntukPeran($peran))
             : $this->unitDefaultUntukPeran($peran);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran);
 
         $def = $this->rt->detailJenis($jenis);
-        $penomoran = $this->rt->konfigurasiPenomoran($unit);
+        $penomoran = $this->rt->konfigurasiPenomoran($unit, $komisariatId);
         $tgl = ! empty($val['tanggal']) ? Carbon::parse($val['tanggal']) : now();
         $hij = $this->rt->tanggalHijriah($tgl, (int) ($penomoran['koreksi_hijriah'] ?? 0));
-        $hfUnit = $this->workspace->headerFooter($unit);
-        $pejabat = $this->rt->daftarPenandaTangan($unit);
+        $hfUnit = $this->workspace->headerFooter($unit, $komisariatId);
+        $pejabat = $this->rt->daftarPenandaTangan($unit, $komisariatId);
         $pedoman = $this->rt->pedomanUntukJenis($jenis);
 
         // Tarik otomatis profil akun yang login + data sumber lintas modul jika dipilih
@@ -462,7 +484,7 @@ class WorkspaceController extends Controller
         $perihalAuto = $perihalInput !== '' ? $perihalInput : trim((string) ($dataTerpilih['perihal_saran'] ?? ($def['perihal_bawaan'] ?? '')));
         if ($perihalAuto !== '') {
             $konten['perihal'] = $perihalAuto;
-            if (! empty($def['pakai_tentang']) || in_array($jenis, [WorkspaceDokumen::JENIS_SURAT_KEPUTUSAN, WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
+            if (! empty($def['pakai_tentang']) || in_array($jenis, [WorkspaceDokumen::JENIS_SURAT_KEPUTUSAN, WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER, WorkspaceDokumen::JENIS_SK_KELULUSAN], true)) {
                 $konten['tentang'] = $perihalAuto;
             }
         }
@@ -525,6 +547,7 @@ class WorkspaceController extends Controller
             'jenis' => $doc->jenis,
             'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
             'id' => $doc->sumber_id,
+            'kembali' => route('workspace.index', ['unit' => $unit], false),
         ]);
     }
 
@@ -595,7 +618,7 @@ class WorkspaceController extends Controller
         $user = $request->user();
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
         $bolehAdminWs = $this->bolehAdminWorkspace($peran);
-        $unitAktif = $bolehAdminWs
+        $unitAktif = $this->bolehPilihSemuaUnit($peran)
             ? WorkspaceDokumen::normalisasiUnit((string) $request->query('unit', $this->unitDefaultUntukPeran($peran)))
             : $this->unitDefaultUntukPeran($peran);
 
@@ -644,10 +667,11 @@ class WorkspaceController extends Controller
             'tanggal' => ['nullable', 'date'],
         ]);
 
-        $unit = $this->bolehAdminWorkspace($peran)
+        $unit = $this->bolehPilihSemuaUnit($peran)
             ? WorkspaceDokumen::normalisasiUnit($val['unit'] ?? $this->unitDefaultUntukPeran($peran))
             : $this->unitDefaultUntukPeran($peran);
-        $kop = $this->workspace->kopSuratBidang($unit);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran);
+        $kop = $this->workspace->kopSuratBidang($unit, $komisariatId);
         $tgl = ! empty($val['tanggal']) ? Carbon::parse($val['tanggal']) : now();
 
         $hasil = $this->rt->ambilNomorBerikutnya(
@@ -656,7 +680,8 @@ class WorkspaceController extends Controller
             (string) ($val['instansi'] ?? 'internal'),
             $tgl,
             $user,
-            $kop['kode_unit'] ?? null
+            $kop['kode_unit'] ?? null,
+            $komisariatId
         );
 
         $this->audit->catat($request, 'Mengambil nomor surat otomatis Workspace', "{$hasil['nomor']} (unit {$unit})");
@@ -864,8 +889,9 @@ class WorkspaceController extends Controller
         ]);
 
         $this->pastikanBolehKelolaUnit($peran, $val['unit']);
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
 
-        $saved = $this->rt->simpanPenandaTangan($val['unit'], $val, $request->file('ttd'), $request->user());
+        $saved = $this->rt->simpanPenandaTangan($val['unit'], $val, $request->file('ttd'), $request->user(), $komId);
         $this->audit->catat($request, 'Menyimpan Penanda Tangan Workspace ('.strtoupper($val['unit']).')', $saved['nama']);
 
         return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $val['unit'], 'pejabat' => $saved['id']])
@@ -877,7 +903,8 @@ class WorkspaceController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
         $unit = WorkspaceDokumen::normalisasiUnit((string) $request->input('unit', 'bpl'));
         $this->pastikanBolehKelolaUnit($peran, $unit);
-        $this->rt->naikkanUrutanPenandaTangan($unit, $id, $request->user());
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $this->rt->naikkanUrutanPenandaTangan($unit, $id, $request->user(), $komId);
 
         return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit]);
     }
@@ -887,7 +914,8 @@ class WorkspaceController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
         $unit = WorkspaceDokumen::normalisasiUnit((string) $request->input('unit', 'bpl'));
         $this->pastikanBolehKelolaUnit($peran, $unit);
-        $this->rt->hapusPenandaTangan($unit, $id, $request->user());
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $this->rt->hapusPenandaTangan($unit, $id, $request->user(), $komId);
 
         return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
             ->with('sukses', 'Pejabat penanda tangan berhasil dihapus.');
@@ -909,8 +937,9 @@ class WorkspaceController extends Controller
         ]);
         $this->pastikanBolehKelolaUnit($peran, $val['unit']);
         $val['tampilkan_hijriah'] = $request->boolean('tampilkan_hijriah');
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
 
-        $this->rt->simpanPolaPenomoran($val['unit'], $val, $request->user());
+        $this->rt->simpanPolaPenomoran($val['unit'], $val, $request->user(), $komId);
         $this->audit->catat($request, 'Memperbarui Pola Penomoran Workspace ('.strtoupper($val['unit']).')', $val['pola_umum']);
 
         return redirect()->route('workspace.admin', ['tab' => 'penomoran', 'unit' => $val['unit']])
@@ -925,8 +954,9 @@ class WorkspaceController extends Controller
             'counters' => ['required', 'array'],
         ]);
         $this->pastikanBolehKelolaUnit($peran, $val['unit']);
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
 
-        $this->rt->simpanNomorTerakhir($val['unit'], $val['counters'], $request->user());
+        $this->rt->simpanNomorTerakhir($val['unit'], $val['counters'], $request->user(), $komId);
         $this->audit->catat($request, 'Memperbarui Nomor Terakhir Workspace ('.strtoupper($val['unit']).')', json_encode($val['counters']));
 
         return redirect()->route('workspace.admin', ['tab' => 'penomoran', 'unit' => $val['unit']])
@@ -935,6 +965,9 @@ class WorkspaceController extends Controller
 
     public function eksporPengaturan(Request $request): Response
     {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()?->role ?? '');
+        abort_if($peran !== User::ROLE_SUPER_ADMIN, 403, 'Tab Keamanan & Data hanya dapat diakses oleh Super Admin.');
+
         $json = json_encode($this->rt->eksporSemuaPengaturan($this->workspace), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
         $nama = 'Pengaturan_Workspace_'.now()->format('Ymd_His').'.json';
         $this->audit->catat($request, 'Mengekspor pengaturan Workspace JSON', $nama);
@@ -948,6 +981,9 @@ class WorkspaceController extends Controller
 
     public function imporPengaturan(Request $request): RedirectResponse
     {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()?->role ?? '');
+        abort_if($peran !== User::ROLE_SUPER_ADMIN, 403, 'Tab Keamanan & Data hanya dapat diakses oleh Super Admin.');
+
         $raw = '';
         if ($request->hasFile('berkas_json')) {
             $request->validate(['berkas_json' => ['file', 'max:2048']]);
@@ -971,6 +1007,9 @@ class WorkspaceController extends Controller
 
     public function resetPengaturan(Request $request): RedirectResponse
     {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()?->role ?? '');
+        abort_if($peran !== User::ROLE_SUPER_ADMIN, 403, 'Tab Keamanan & Data hanya dapat diakses oleh Super Admin.');
+
         $this->rt->resetSemuaPengaturan($request->user());
         $this->audit->catat($request, 'Mengembalikan pengaturan Workspace ke bawaan', 'Pedoman, Jenis Surat, Penanda Tangan, Penomoran');
 
@@ -1005,6 +1044,21 @@ class WorkspaceController extends Controller
             'logo_height' => ['nullable', 'integer', 'min:28', 'max:180'],
             'logo_kanan_width' => ['nullable', 'integer', 'min:28', 'max:180'],
             'logo_kanan_height' => ['nullable', 'integer', 'min:28', 'max:180'],
+            'logo_left_meta_json' => ['nullable', 'string', 'max:2000'],
+            'logo_right_meta_json' => ['nullable', 'string', 'max:2000'],
+            'bismillah_show' => ['nullable', 'boolean'],
+            'bismillah_size_pt' => ['nullable', 'integer', 'min:10', 'max:60'],
+            'bismillah_width_cm' => ['nullable', 'numeric', 'min:1.5', 'max:16'],
+            'bismillah' => ['nullable', 'file', "max:{$maxKb}"],
+            'hapus_bismillah' => ['nullable', 'boolean'],
+            'stempel_transparent_data' => ['nullable', 'string', 'max:4000000'],
+            'garis_gaya' => ['nullable', 'in:tebal_tipis,ganda,tunggal,tanpa'],
+            'garis_atas_px' => ['nullable', 'integer', 'min:1', 'max:8'],
+            'garis_bawah_px' => ['nullable', 'integer', 'min:0', 'max:6'],
+            'garis_jarak_px' => ['nullable', 'integer', 'min:1', 'max:8'],
+            'garis_warna' => ['nullable', 'string', 'max:20'],
+            'garis_kiri_px' => ['nullable', 'integer', 'min:0', 'max:450'],
+            'garis_lebar_pct' => ['nullable', 'integer', 'min:10', 'max:100'],
             'berkas_kop' => ['nullable', 'file', "max:{$maxKb}"],
         ]);
 
@@ -1016,13 +1070,41 @@ class WorkspaceController extends Controller
                 $val['baris_instansi'] = $decodedBaris;
             }
         }
+        if ($request->has('bismillah_show')) {
+            $val['bismillah_show'] = $request->boolean('bismillah_show');
+        } else {
+            unset($val['bismillah_show']);
+        }
 
-        $this->workspace->simpanKopSuratBidang($bidang, $val, [
-            'logo' => $request->file('logo'),
-            'logo_kanan' => $request->file('logo_kanan'),
-            'stempel_unit' => $request->file('stempel_unit'),
-            'berkas_kop' => $request->file('berkas_kop'),
-        ], $request->user());
+        $stempelFile = $request->file('stempel_unit');
+        $tmpStempelPath = null;
+        $stempelData = (string) ($val['stempel_transparent_data'] ?? '');
+        if ($stempelData !== '' && preg_match('/^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/', $stempelData, $mSt) === 1 && empty($val['hapus_stempel_unit'])) {
+            $bin = base64_decode($mSt[1], true);
+            if ($bin !== false && strlen($bin) > 64) {
+                $tmpPath = tempnam(sys_get_temp_dir(), 'stempel_');
+                if ($tmpPath !== false) {
+                    file_put_contents($tmpPath, $bin);
+                    $tmpStempelPath = $tmpPath;
+                    $stempelFile = new \Illuminate\Http\UploadedFile($tmpPath, 'stempel-transparan.png', 'image/png', null, true);
+                }
+            }
+        }
+
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        try {
+            $this->workspace->simpanKopSuratBidang($bidang, $val, [
+                'logo' => $request->file('logo'),
+                'logo_kanan' => $request->file('logo_kanan'),
+                'stempel_unit' => $stempelFile,
+                'bismillah' => $request->file('bismillah'),
+                'berkas_kop' => $request->file('berkas_kop'),
+            ], $request->user(), $komId);
+        } finally {
+            if ($tmpStempelPath !== null && is_file($tmpStempelPath)) {
+                @unlink($tmpStempelPath);
+            }
+        }
 
         $this->audit->catat($request, 'Memperbarui Kop Surat '.WorkspaceDokumen::labelUnit($bidang), (string) ($val['baris1'] ?? $bidang));
 
@@ -1051,8 +1133,8 @@ class WorkspaceController extends Controller
             'garis_bawah_px' => ['nullable', 'integer', 'min:0', 'max:6'],
             'garis_jarak_px' => ['nullable', 'integer', 'min:1', 'max:8'],
             'garis_warna' => ['nullable', 'string', 'max:20'],
-            'garis_kiri_px' => ['nullable', 'integer', 'min:0', 'max:160'],
-            'garis_lebar_pct' => ['nullable', 'integer', 'min:30', 'max:100'],
+            'garis_kiri_px' => ['nullable', 'integer', 'min:0', 'max:450'],
+            'garis_lebar_pct' => ['nullable', 'integer', 'min:10', 'max:100'],
             'tampilkan_kop' => ['nullable', 'boolean'],
             'tampilkan_bismillah' => ['nullable', 'boolean'],
             'salam_penutup' => ['required', 'string', 'max:120'],
@@ -1124,8 +1206,8 @@ class WorkspaceController extends Controller
             ]);
         }
 
-        return redirect()->route('workspace.admin', ['tab' => 'header_footer', 'kop' => $kopAktif])
-            ->with('sukses', 'Header Terkunci & Preset Footer berhasil disimpan.');
+        return redirect()->route('workspace.admin', ['tab' => 'kop_surat', 'unit' => $kopAktif, 'kop' => $kopAktif])
+            ->with('sukses', 'Pengaturan Kop Surat & Footer berhasil disimpan.');
     }
 
     public function unggahGambar(Request $request): JsonResponse
@@ -1179,29 +1261,50 @@ class WorkspaceController extends Controller
         $judulDok = $muatan['judul'];
         $record = $muatan['record'];
 
-        $kopOtomatis = $record?->unit
-            ? WorkspaceDokumen::normalisasiUnit($record->unit)
-            : $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
-        $kopTipe = in_array($konten['layout']['kop_tipe'] ?? '', WorkspaceDokumen::SEMUA_UNIT, true)
-            ? (string) $konten['layout']['kop_tipe']
-            : $kopOtomatis;
+        $sumberTerintegrasi = in_array($sumberTipe, [
+            WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+            WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
+            WorkspaceDokumen::SUMBER_SURAT_MANDAT,
+            WorkspaceDokumen::SUMBER_SURAT_MASUK,
+            WorkspaceDokumen::SUMBER_SK_LK1,
+            WorkspaceDokumen::SUMBER_AGENDA,
+            WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
+        ], true);
+        if ($sumberTerintegrasi) {
+            $kopTipe = $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
+        } elseif (! $this->bolehPilihSemuaUnit($peran)) {
+            $kopTipe = $this->unitDefaultUntukPeran($peran);
+        } else {
+            $kopOtomatis = $record?->unit
+                ? WorkspaceDokumen::normalisasiUnit($record->unit)
+                : $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
+            $kopTipe = $record === null
+                ? $kopOtomatis
+                : (in_array($konten['layout']['kop_tipe'] ?? '', WorkspaceDokumen::SEMUA_UNIT, true)
+                    ? (string) $konten['layout']['kop_tipe']
+                    : $kopOtomatis);
+        }
         $konten['layout']['kop_tipe'] = $kopTipe;
 
-        $hf = $this->workspace->headerFooter($kopTipe);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
+        $hf = $this->workspace->headerFooter($kopTipe, $komisariatId);
         $daftarSumber = $this->daftarSumberUntukJenis($peran, $jenis, $user);
-        $urlKembali = $this->urlKembali($peran, $sumberTipe, $kopTipe);
+        $kembaliInfo = $this->resolveUrlKembali($request, $peran, $sumberTipe, $kopTipe, $sumberId);
+        $urlKembali = $kembaliInfo['url'];
+        $labelKembali = $kembaliInfo['label'];
 
         $bolehEditKanvas = true;
         $bolehAturHeader = $this->bolehAdminWorkspace($peran);
-        $footerPresetHtml = $this->workspace->buatFooterEditableHtml($konten);
+        $footerPresetHtml = $this->workspace->buatFooterEditableHtml($konten, $kopTipe);
         $namaPengguna = (string) ($user->nama ?: $user->username);
 
         // Data Ruang Tulis untuk modal Data Surat, Pengaturan Format, Ambil Nomor, & Checklist
         $pedomanCfg = $this->rt->pedomanFormat();
         $pedomanJenis = $this->rt->pedomanUntukJenis($jenis);
         $jenisDef = $this->rt->detailJenis($jenis);
-        $pejabatUnit = $this->rt->daftarPenandaTangan($kopTipe);
-        $penomoranUnit = $this->rt->konfigurasiPenomoran($kopTipe);
+        $pejabatUnit = $this->rt->daftarPenandaTangan($kopTipe, $komisariatId);
+        $penomoranUnit = $this->rt->konfigurasiPenomoran($kopTipe, $komisariatId);
         $formatTerkunci = (bool) $pedomanCfg['kunci_format'] && ! $bolehAturHeader;
         $contohNomor = $this->rt->formatNomor(
             $kopTipe,
@@ -1209,7 +1312,8 @@ class WorkspaceController extends Controller
             ((int) ($penomoranUnit['nomor_terakhir'][$jenisDef['kode'] ?? WorkspaceDokumen::kodeJenis($jenis)] ?? 0)) + 1,
             (string) ($konten['kode_instansi'] ?? ($jenisDef['instansi_bawaan'] ?? 'internal')),
             now(),
-            $hf['kode_unit'] ?? null
+            $hf['kode_unit'] ?? null,
+            $komisariatId
         );
         $hijriahSekarang = $this->rt->tanggalHijriah(now(), (int) ($penomoranUnit['koreksi_hijriah'] ?? 0));
 
@@ -1237,7 +1341,10 @@ class WorkspaceController extends Controller
             $formatTerkunci,
             $sumberDataSistem,
             $profilPembuat,
-            $urlKembali
+            $urlKembali,
+            $peran,
+            $user,
+            $komisariatId
         );
 
         return view('workspace.editor', compact(
@@ -1255,6 +1362,7 @@ class WorkspaceController extends Controller
             'record',
             'daftarSumber',
             'urlKembali',
+            'labelKembali',
             'footerPresetHtml',
             'pedomanCfg',
             'pedomanJenis',
@@ -1281,9 +1389,9 @@ class WorkspaceController extends Controller
         $sumberTipe = (string) $request->input('sumber_tipe', WorkspaceDokumen::SUMBER_TEMPLATE);
         $sumberId = (int) $request->input('sumber_id', 0);
 
-        $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user);
+        $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user, true);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
         $judul = trim((string) $request->input('judul_workspace', WorkspaceDokumen::labelJenis($jenis)));
 
         $unit = WorkspaceDokumen::normalisasiUnit((string) ($konten['layout']['kop_tipe'] ?? $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId)));
@@ -1302,7 +1410,8 @@ class WorkspaceController extends Controller
             ->where('sumber_id', $sumberId)
             ->first();
 
-        $pejabat = $this->rt->daftarPenandaTangan($unit);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
+        $pejabat = $this->rt->daftarPenandaTangan($unit, $komisariatId);
         $penandaNama = trim((string) ($konten['penanda_tangan_nama'] ?? ($existing?->penanda_tangan ?? ($pejabat[0]['nama'] ?? ''))));
 
         WorkspaceDokumen::updateOrCreate(
@@ -1324,11 +1433,33 @@ class WorkspaceController extends Controller
             ]
         );
 
-        $this->sinkronPdfSumberNyata($jenis, $sumberTipe, $sumberId, $konten, $user);
+        $lampirkan = $request->boolean('lampirkan');
+        $terbitkanMandat = $request->boolean('terbitkan_mandat');
+        $paksaSinkronPdf = $lampirkan || $terbitkanMandat || ! $request->expectsJson();
+        $berkasTersinkron = $this->sinkronPdfSumberNyata($jenis, $sumberTipe, $sumberId, $konten, $user, $peran, $paksaSinkronPdf, $terbitkanMandat, $komisariatId);
 
-        if (! $request->expectsJson()) {
-            $this->audit->catat($request, 'Menyimpan dokumen Workspace', WorkspaceDokumen::labelJenis($jenis)." ({$sumberTipe}#{$sumberId}) — {$judul}");
+        if (! $request->expectsJson() || $lampirkan || $terbitkanMandat) {
+            $aksi = $terbitkanMandat
+                ? 'Menerbitkan Surat Mandat dari Workspace'
+                : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT && $lampirkan
+                    ? 'Menyimpan Draft Surat Mandat PDF dari Workspace'
+                    : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $lampirkan
+                        ? 'Menyimpan Surat Balasan PDF dari Workspace'
+                        : ($lampirkan ? 'Melampirkan dokumen PDF dari Workspace' : 'Menyimpan dokumen Workspace')));
+            $this->audit->catat($request, $aksi, WorkspaceDokumen::labelJenis($jenis)." ({$sumberTipe}#{$sumberId}) — {$judul}");
         }
+
+        $redirectUrl = ($lampirkan || $terbitkanMandat)
+            ? $this->resolveUrlKembali($request, $peran, $sumberTipe, $unit, $sumberId)['url']
+            : null;
+
+        $pesanSukses = $terbitkanMandat
+            ? 'Surat Mandat berhasil disimpan, di-PDF-kan, dan diterbitkan ke Kader.'
+            : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT && $lampirkan
+                ? 'Draft Surat Mandat berhasil disimpan sebagai PDF. Silakan tinjau lalu klik "Kirim Surat Mandat" pada halaman sebelumnya.'
+                : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $lampirkan
+                    ? 'Surat balasan PDF berhasil disimpan dan ditautkan ke Surat Masuk. Silakan klik "Verifikasi & Kirim Balasan" untuk mengirim ke pengirim.'
+                    : ($lampirkan ? 'Dokumen berhasil disimpan sebagai PDF dan dilampirkan ke alur terkait.' : 'Perubahan tersimpan.')));
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -1336,7 +1467,14 @@ class WorkspaceController extends Controller
                 'saved_at' => now()->format('H:i:s'),
                 'body_html' => $konten['body_html'] ?? '',
                 'lampiran_html' => $konten['lampiran_html'] ?? '',
+                'berkas_id' => $berkasTersinkron?->id,
+                'redirect_url' => $redirectUrl,
+                'pesan' => $pesanSukses,
             ]);
+        }
+
+        if ($redirectUrl) {
+            return redirect()->to($redirectUrl)->with('sukses', $pesanSukses);
         }
 
         return redirect()->route('workspace.editor', [
@@ -1361,8 +1499,9 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
-        $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
+        $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, null, $komisariatId);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.pdf';
         $this->audit->catat($request, 'Mengekspor PDF dari Workspace', $namaFile);
@@ -1389,9 +1528,10 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
         $kopTipe = WorkspaceDokumen::normalisasiUnit((string) ($konten['layout']['kop_tipe'] ?? 'bpl'));
-        $hf = $this->workspace->headerFooter($kopTipe);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
+        $hf = $this->workspace->headerFooter($kopTipe, $komisariatId);
         $docxBytes = $this->rt->bangunDocxBytes($jenis, $konten, $hf);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.docx';
@@ -1419,7 +1559,7 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
         $csv = $this->workspace->buatCsv($jenis, $konten);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.csv';
@@ -1447,9 +1587,10 @@ class WorkspaceController extends Controller
 
         $this->otorisasiAkses($peran, $jenis, $sumberTipe, $sumberId, $user);
 
-        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran);
+        $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
         $kopTipe = WorkspaceDokumen::normalisasiUnit((string) ($konten['layout']['kop_tipe'] ?? 'bpl'));
-        $hf = $this->workspace->headerFooter($kopTipe);
+        $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
+        $hf = $this->workspace->headerFooter($kopTipe, $komisariatId);
         $txt = $this->rt->buatTeksPolos($konten, $hf);
 
         $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.txt';
@@ -1471,6 +1612,11 @@ class WorkspaceController extends Controller
         return in_array($peran, self::PERAN_ADMIN_WS, true);
     }
 
+    private function bolehPilihSemuaUnit(string $peran): bool
+    {
+        return $peran === User::ROLE_SUPER_ADMIN;
+    }
+
     private function bolehAdminSurat(string $peran): bool
     {
         return in_array($peran, self::PERAN_ADMIN_SURAT, true);
@@ -1478,14 +1624,45 @@ class WorkspaceController extends Controller
 
     private function pastikanBolehKelolaUnit(string $peran, string $unit): void
     {
-        if ($this->bolehAdminWorkspace($peran)) {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        if ($peran === User::ROLE_SUPER_ADMIN) {
             return;
         }
-        if ($peran === User::ROLE_KOMISARIAT && WorkspaceDokumen::normalisasiUnit($unit) === WorkspaceDokumen::UNIT_KOMISARIAT) {
+        if ($peran === User::ROLE_ADMIN_PA && $unit === WorkspaceDokumen::UNIT_PA) {
+            return;
+        }
+        if ($peran === User::ROLE_ADMIN_BPL && $unit === WorkspaceDokumen::UNIT_BPL) {
+            return;
+        }
+        if ($peran === User::ROLE_KOMISARIAT && $unit === WorkspaceDokumen::UNIT_KOMISARIAT) {
             return;
         }
 
         abort(403, 'Anda hanya berwenang mengelola pengaturan surat untuk unit Anda sendiri.');
+    }
+
+    private function komisariatIdKonteks(?User $user, string $peran, string $sumberTipe = '', int $sumberId = 0): ?int
+    {
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1 && $sumberId > 0) {
+            $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            if ($slotInfo) {
+                $komId = PengajuanLk1::whereKey($slotInfo['pengajuan_id'])->value('komisariat_id');
+                if ($komId) {
+                    return (int) $komId;
+                }
+            }
+        }
+        if (in_array($sumberTipe, [WorkspaceDokumen::SUMBER_AGENDA, WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN], true) && $sumberId > 0) {
+            $ag = Agenda::with('pembuat')->find($sumberId);
+            if ($ag && $ag->pembuat_role === User::ROLE_KOMISARIAT && $ag->pembuat?->komisariat_id) {
+                return (int) $ag->pembuat->komisariat_id;
+            }
+        }
+        if ($peran === User::ROLE_KOMISARIAT && $user?->komisariat_id) {
+            return (int) $user->komisariat_id;
+        }
+
+        return null;
     }
 
     /**
@@ -1520,12 +1697,15 @@ class WorkspaceController extends Controller
         bool $formatTerkunci,
         array $sumberDataSistem,
         array $profilPembuat,
-        string $urlKembali
+        string $urlKembali,
+        string $peran = User::ROLE_SUPER_ADMIN,
+        ?User $user = null,
+        ?int $komisariatId = null
     ): array {
         $bentuk = (string) ($jenisDef['bentuk'] ?? (in_array($jenis, [WorkspaceDokumen::JENIS_UNDANGAN, WorkspaceDokumen::JENIS_PERMOHONAN, WorkspaceDokumen::JENIS_PEMBERITAHUAN], true) ? 'surat_bersalam' : 'naskah'));
         $isNaskah = $bentuk === 'naskah';
         $isSalam = $bentuk === 'surat_bersalam';
-        $pakaiTentang = (bool) ($jenisDef['pakai_tentang'] ?? in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER, WorkspaceDokumen::JENIS_SURAT_KEPUTUSAN], true));
+        $pakaiTentang = (bool) ($jenisDef['pakai_tentang'] ?? in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER, WorkspaceDokumen::JENIS_SK_KELULUSAN, WorkspaceDokumen::JENIS_SURAT_KEPUTUSAN], true));
 
         $layout = is_array($konten['layout'] ?? null) ? $konten['layout'] : [];
         $fontMap = [
@@ -1546,11 +1726,11 @@ class WorkspaceController extends Controller
             'font' => $fontName,
             'font_code' => (string) ($layout['font_family'] ?? $pedomanJenis['font_family'] ?? 'tahoma'),
             'size' => (float) ($layout['font_size'] ?? $pedomanJenis['font_size'] ?? 11),
-            'chapterSize' => (float) ($pedomanJenis['judul_size'] ?? 13),
+            'chapterSize' => (float) ($layout['judul_size'] ?? $pedomanJenis['judul_size'] ?? 13),
             'line' => (float) ($layout['line_height'] ?? $pedomanJenis['line_height'] ?? 1.15),
-            'align' => (string) ($pedomanJenis['align'] ?? 'justify'),
-            'indent' => (float) ($pedomanJenis['indent_cm'] ?? 0),
-            'gap' => (int) ($pedomanJenis['gap_pt'] ?? 6),
+            'align' => (string) ($layout['align'] ?? $pedomanJenis['align'] ?? 'justify'),
+            'indent' => (float) ($layout['indent_cm'] ?? $pedomanJenis['indent_cm'] ?? 0),
+            'gap' => (int) ($layout['gap_pt'] ?? $pedomanJenis['gap_pt'] ?? 6),
             'paper' => $paperCode,
             'top' => round(((float) ($layout['margin_top'] ?? ($pedomanJenis['margin_top_cm'] ?? 1.8) * 10)) / 10, 2),
             'right' => round(((float) ($layout['margin_right'] ?? ($pedomanJenis['margin_right_cm'] ?? 2.0) * 10)) / 10, 2),
@@ -1558,20 +1738,24 @@ class WorkspaceController extends Controller
             'left' => round(((float) ($layout['margin_left'] ?? ($pedomanJenis['margin_left_cm'] ?? 2.0) * 10)) / 10, 2),
         ];
 
-        // Cari penanda tangan 1 & 2 berdasarkan konfigurasi jenis surat
+        // Cari penanda tangan 1 & 2 berdasarkan konfigurasi jenis surat (pakai URL /workspace/aset/{id} agar konten_json ringan)
         $pejabatById = collect($pejabatUnit)->keyBy('id');
         $p1 = $pejabatById->get((string) ($jenisDef['penanda_tangan_1_id'] ?? 'ketua')) ?? ($pejabatUnit[0] ?? [
             'nama' => (string) ($hf['ketua_nama'] ?? 'KETUA UMUM'),
             'jabatan' => (string) ($hf['ketua_jabatan'] ?? 'KETUA UMUM'),
+            'ttd_berkas_id' => $hf['ttd_ketua_berkas_id'] ?? null,
             'ttd_base64' => $hf['ttd_ketua_base64'] ?? null,
         ]);
         $p2 = $pejabatById->get((string) ($jenisDef['penanda_tangan_2_id'] ?? 'sekretaris')) ?? ($pejabatUnit[1] ?? [
             'nama' => (string) ($hf['sekretaris_nama'] ?? 'SEKRETARIS UMUM'),
             'jabatan' => (string) ($hf['sekretaris_jabatan'] ?? 'SEKRETARIS UMUM'),
+            'ttd_berkas_id' => $hf['ttd_sekretaris_berkas_id'] ?? null,
             'ttd_base64' => $hf['ttd_sekretaris_base64'] ?? null,
         ]);
 
-        $stempelImg = $hf['stempel_base64'] ?? null;
+        $p1Img = ! empty($p1['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p1['ttd_berkas_id']) : ($p1['ttd_base64'] ?? null);
+        $p2Img = ! empty($p2['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p2['ttd_berkas_id']) : ($p2['ttd_base64'] ?? null);
+        $stempelImg = ! empty($hf['stempel_berkas_id']) ? '/workspace/aset/'.((int) $hf['stempel_berkas_id']) : ($hf['stempel_base64'] ?? null);
         $marksSaved = is_array($konten['rt_marks'] ?? null) ? $konten['rt_marks'] : [];
         $marks = [
             'sig1' => array_merge(['on' => (bool) ($jenisDef['bubuhkan_ttd_1'] ?? true), 'x' => 0.3, 'y' => 0, 'w' => 3.8], is_array($marksSaved['sig1'] ?? null) ? $marksSaved['sig1'] : []),
@@ -1594,9 +1778,10 @@ class WorkspaceController extends Controller
 
         $pihakTeks = trim((string) ($jenisDef['pihak_berwenang'] ?? ''));
         if ($pihakTeks === '' || strtoupper($pihakTeks) === 'PENGURUS') {
+            $komObjAuth = ($kopTipe === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
             $pihakTeks = match ($kopTipe) {
                 WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
-                WorkspaceDokumen::UNIT_KOMISARIAT => "PENGURUS KOMISARIAT\nHMI CABANG (P) KABUPATEN BEKASI",
+                WorkspaceDokumen::UNIT_KOMISARIAT => ($komObjAuth ? strtoupper('PENGURUS '.$komObjAuth->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
                 default => (string) ($hf['penandatangan_instansi'] ?? "PENGURUS BADAN PENGELOLA LATIHAN (BPL)\nHMI CABANG (P) KABUPATEN BEKASI"),
             };
         }
@@ -1644,14 +1829,119 @@ class WorkspaceController extends Controller
         $kopRows = array_map(static fn (array $b): array => [
             'text' => (string) ($b['teks'] ?? ''),
             'font' => (string) ($b['font'] ?? 'Bookman Old Style'),
-            'size' => round(((float) ($b['ukuran'] ?? 13)) * 0.78, 1),
+            'size' => (float) ($b['ukuran'] ?? 13),
             'color' => (string) ($b['warna'] ?? '#000000'),
             'bold' => (bool) ($b['bold'] ?? true),
             'italic' => (bool) ($b['italic'] ?? false),
             'underline' => (bool) ($b['underline'] ?? false),
         ], is_array($kopUnit['baris_instansi'] ?? null) ? $kopUnit['baris_instansi'] : []);
 
+        $workflowAction = null;
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1 && $sumberId > 0) {
+            $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            $pengLk1 = $slotInfo ? PengajuanLk1::find($slotInfo['pengajuan_id']) : null;
+            if ($slotInfo && $pengLk1 && $peran === User::ROLE_KOMISARIAT && $user
+                && (int) $pengLk1->komisariat_id === (int) $user->komisariat_id
+                && $this->tahapLk1BolehDiedit((int) $slotInfo['tahap'], $pengLk1->status)) {
+                $workflowAction = [
+                    'mode' => 'lampirkan',
+                    'label' => 'Simpan & Lampirkan',
+                    'hint' => 'Menyimpan dokumen sebagai PDF resmi untuk '.($slotInfo['label'] ?? 'Pengajuan LK I').' lalu kembali ke halaman Pengajuan LK I.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN && $sumberId > 0) {
+            $pengSk = PengajuanLk1::with('sk')->find($sumberId);
+            if ($pengSk && $peran === User::ROLE_INSTRUKTUR && $user
+                && $pengSk->peranInstrukturMot((int) $user->kader_id) === 'koordinator'
+                && $pengSk->aksesMotAktif()
+                && $pengSk->penilaian_dikunci_at !== null) {
+                $workflowAction = [
+                    'mode' => 'lampirkan',
+                    'label' => 'Simpan & Lampirkan SK',
+                    'hint' => 'Menghasilkan PDF SK Kelulusan LK I dan menautkannya otomatis ke seluruh peserta lulus & Arsip Dokumen.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN && $sumberId > 0) {
+            $agCek = Agenda::find($sumberId);
+            if ($agCek && ! in_array($agCek->status, [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK], true)) {
+                $workflowAction = [
+                    'mode' => 'lampirkan',
+                    'label' => 'Simpan & Lampirkan',
+                    'hint' => 'Menghasilkan PDF lampiran/TOR agenda lalu kembali ke daftar Agenda.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT && $sumberId > 0) {
+            $mandatCek = SuratMandat::find($sumberId);
+            $bolehPutusMandat = $mandatCek && $mandatCek->status === 'menunggu' && (
+                ($peran === User::ROLE_ADMIN_BPL && $mandatCek->adalahWewenangBpl())
+                || ($peran === User::ROLE_ADMIN_PA && ! $mandatCek->adalahWewenangBpl())
+            );
+            if ($bolehPutusMandat) {
+                $workflowAction = [
+                    'mode' => 'simpan_mandat',
+                    'label' => 'Simpan Draft Mandat',
+                    'hint' => 'Menyimpan PDF Surat Mandat ke draf lalu kembali ke halaman sebelumnya untuk meninjau & mengirim ke Kader.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $sumberId > 0) {
+            $suratCek = SuratMasuk::find($sumberId);
+            if ($suratCek && in_array($peran, [User::ROLE_ADMIN_BPL, User::ROLE_SUPER_ADMIN], true)) {
+                $workflowAction = [
+                    'mode' => 'simpan_balasan',
+                    'label' => 'Simpan Balasan & Kembali',
+                    'hint' => 'Menyimpan PDF Surat Balasan ke Surat Masuk lalu kembali ke halaman Surat Masuk untuk mengirim ke Email/WA pengirim.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_SK_LK1 && $sumberId > 0) {
+            $skCek = SkLk1::find($sumberId);
+            if ($skCek && in_array($peran, [User::ROLE_ADMIN_BPL, User::ROLE_SUPER_ADMIN], true)) {
+                $workflowAction = [
+                    'mode' => 'lampirkan',
+                    'label' => 'Simpan SK & Kembali',
+                    'hint' => 'Menyimpan naskah SK resmi (PDF & Word) dan kembali ke halaman Tugas BPL.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
+        }
+
+        $rtStyle = is_array($konten['rt_style'] ?? null) ? $konten['rt_style'] : [];
+        if (empty($rtStyle['isi'])) {
+            $isiDef = [];
+            if (isset($jenisDef['spasi_sebelum_pt']) && (int) $jenisDef['spasi_sebelum_pt'] > 0) {
+                $isiDef['before'] = (int) $jenisDef['spasi_sebelum_pt'];
+            }
+            if (isset($jenisDef['spasi_sesudah_pt']) && (int) $jenisDef['spasi_sesudah_pt'] !== 6) {
+                $isiDef['after'] = (int) $jenisDef['spasi_sesudah_pt'];
+            }
+            if ($isiDef !== []) {
+                $rtStyle['isi'] = $isiDef;
+            }
+        }
+        $judulStyle = array_values(array_map(static fn (array $r): array => [
+            'size' => (float) ($r['ukuran'] ?? 0),
+            'color' => (string) ($r['warna'] ?? '#000000'),
+            'bold' => ! array_key_exists('bold', $r) || ! empty($r['bold']),
+            'italic' => ! empty($r['italic']),
+            'underline' => ! empty($r['underline']),
+        ], is_array($jenisDef['judul_baris'] ?? null) ? $jenisDef['judul_baris'] : []));
+        $tentangStyle = array_values(array_map(static fn (array $r): array => [
+            'size' => (float) ($r['ukuran'] ?? 0),
+            'color' => (string) ($r['warna'] ?? '#000000'),
+            'bold' => ! array_key_exists('bold', $r) || ! empty($r['bold']),
+            'italic' => ! empty($r['italic']),
+            'underline' => ! empty($r['underline']),
+        ], is_array($jenisDef['tentang_baris'] ?? null) ? $jenisDef['tentang_baris'] : []));
+
+        $logoLeftMeta = is_array($kopUnit['logo_left_meta'] ?? null) ? $kopUnit['logo_left_meta'] : [];
+        $logoRightMeta = is_array($kopUnit['logo_right_meta'] ?? null) ? $kopUnit['logo_right_meta'] : [];
+
         return [
+            'workflowAction' => $workflowAction,
             'doc' => [
                 'jenis' => $jenis,
                 'type' => $jenis,
@@ -1669,6 +1959,8 @@ class WorkspaceController extends Controller
                 'perihal' => $perihalAwal,
                 'kepada' => (string) ($konten['kepada'] ?? ($jenisDef['kepada_bawaan'] ?? '')),
                 'judul' => implode("\n", $judulLines),
+                'judulStyle' => $judulStyle,
+                'tentangStyle' => $tentangStyle,
                 'layout' => $isNaskah ? 'naskah' : 'surat',
                 'salam' => $isSalam,
                 'salamBuka' => (string) ($jenisDef['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
@@ -1693,16 +1985,16 @@ class WorkspaceController extends Controller
                 'ttd' => [
                     'nama' => (string) ($p1['nama'] ?? ''),
                     'jabatan' => (string) ($p1['jabatan'] ?? ''),
-                    'img' => $p1['ttd_base64'] ?? null,
+                    'img' => $p1Img,
                 ],
                 'ttd2' => [
                     'nama' => (string) ($p2['nama'] ?? ''),
                     'jabatan' => (string) ($p2['jabatan'] ?? ''),
-                    'img' => $p2['ttd_base64'] ?? null,
+                    'img' => $p2Img,
                 ],
                 'stampImg' => $stempelImg,
                 'marks' => $marks,
-                'style' => is_array($konten['rt_style'] ?? null) ? $konten['rt_style'] : [],
+                'style' => $rtStyle,
                 'images' => is_array($konten['rt_images'] ?? null) ? $konten['rt_images'] : [],
                 'body' => $bodyText,
                 'format' => $formatDoc,
@@ -1721,19 +2013,23 @@ class WorkspaceController extends Controller
                     'unit' => (string) ($kopUnit['kode_unit'] ?? strtoupper($kopTipe)),
                     'logoLeft' => ! empty($kopUnit['logo_base64']) ? [
                         'data' => $kopUnit['logo_base64'],
-                        'w' => round(((int) ($kopUnit['logo_width'] ?? 58)) / 37.795, 2),
-                        'h' => round(((int) ($kopUnit['logo_height'] ?? 58)) / 37.795, 2),
-                        'x' => round(((int) ($kopUnit['logo_x'] ?? 0)) / 37.795, 2),
-                        'y' => round(((int) ($kopUnit['logo_y'] ?? 0)) / 37.795, 2),
-                        'wrap' => 'inline',
+                        'w' => (float) ($logoLeftMeta['w'] ?? round(((int) ($kopUnit['logo_width'] ?? 58)) / 37.795, 2)),
+                        'h' => (float) ($logoLeftMeta['h'] ?? 0),
+                        'x' => (float) ($logoLeftMeta['x'] ?? round(((int) ($kopUnit['logo_x'] ?? 0)) / 37.795, 2)),
+                        'y' => (float) ($logoLeftMeta['y'] ?? round(((int) ($kopUnit['logo_y'] ?? 0)) / 37.795, 2)),
+                        'wrap' => (string) ($logoLeftMeta['wrap'] ?? 'inline'),
+                        'lock' => (bool) ($logoLeftMeta['lock'] ?? true),
+                        'crop' => is_array($logoLeftMeta['crop'] ?? null) ? $logoLeftMeta['crop'] : ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0],
                     ] : null,
                     'logoRight' => ! empty($kopUnit['logo_kanan_base64']) ? [
                         'data' => $kopUnit['logo_kanan_base64'],
-                        'w' => round(((int) ($kopUnit['logo_kanan_width'] ?? 58)) / 37.795, 2),
-                        'h' => round(((int) ($kopUnit['logo_kanan_height'] ?? 58)) / 37.795, 2),
-                        'x' => 0,
-                        'y' => 0,
-                        'wrap' => 'inline',
+                        'w' => (float) ($logoRightMeta['w'] ?? round(((int) ($kopUnit['logo_kanan_width'] ?? 58)) / 37.795, 2)),
+                        'h' => (float) ($logoRightMeta['h'] ?? 0),
+                        'x' => (float) ($logoRightMeta['x'] ?? 0),
+                        'y' => (float) ($logoRightMeta['y'] ?? 0),
+                        'wrap' => (string) ($logoRightMeta['wrap'] ?? 'inline'),
+                        'lock' => (bool) ($logoRightMeta['lock'] ?? true),
+                        'crop' => is_array($logoRightMeta['crop'] ?? null) ? $logoRightMeta['crop'] : ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0],
                     ] : null,
                     'garis' => [
                         'gaya' => (string) ($kopUnit['garis_gaya'] ?? $hf['garis_gaya'] ?? 'tebal_tipis'),
@@ -1745,10 +2041,10 @@ class WorkspaceController extends Controller
                         'lebar' => (int) ($kopUnit['garis_lebar_pct'] ?? $hf['garis_lebar_pct'] ?? 100),
                     ],
                     'bismillah' => [
-                        'show' => (bool) ($hf['tampilkan_bismillah'] ?? true),
-                        'size' => 20,
-                        'data' => $hf['bismillah_base64'] ?? null,
-                        'w' => round(((int) ($hf['bismillah_width'] ?? 200)) / 37.795, 2),
+                        'show' => array_key_exists('bismillah_show', $kopUnit) ? (bool) $kopUnit['bismillah_show'] : (bool) ($hf['tampilkan_bismillah'] ?? true),
+                        'size' => (int) ($kopUnit['bismillah_size_pt'] ?? ($hf['bismillah_size_pt'] ?? 22)),
+                        'data' => $kopUnit['bismillah_base64'] ?? ($hf['bismillah_base64'] ?? null),
+                        'w' => (float) ($kopUnit['bismillah_width_cm'] ?? round(((int) ($hf['bismillah_width'] ?? 200)) / 37.795, 2)),
                     ],
                 ],
                 'numbering' => [
@@ -1767,10 +2063,10 @@ class WorkspaceController extends Controller
                         'gap' => (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2),
                     ],
                     'spacing' => [
-                        'bismKop' => (int) ($jenisDef['jarak_naskah']['bismillah'] ?? 6),
-                        'judulBism' => (int) ($jenisDef['jarak_naskah']['judul'] ?? 6),
-                        'nomorJudul' => (int) ($jenisDef['jarak_naskah']['nomor'] ?? 6),
-                        'tentangNomor' => (int) ($jenisDef['jarak_naskah']['tentang'] ?? 8),
+                        'bismKop' => (int) ($jenisDef['jarak_naskah']['bismillah'] ?? 2),
+                        'judulBism' => (int) ($jenisDef['jarak_naskah']['judul'] ?? 0),
+                        'nomorJudul' => (int) ($jenisDef['jarak_naskah']['nomor'] ?? 4),
+                        'tentangNomor' => (int) ($jenisDef['jarak_naskah']['tentang'] ?? 6),
                         'garisTentang' => (int) ($jenisDef['jarak_naskah']['garis'] ?? 6),
                         'isiGaris' => (int) ($jenisDef['jarak_naskah']['isi'] ?? 6),
                         'isiNomor' => 14,
@@ -1802,18 +2098,122 @@ class WorkspaceController extends Controller
         };
     }
 
-    private function otorisasiAkses(string $peran, string $jenis, string $sumberTipe, int $sumberId, ?User $user = null): void
+    private function tahapLk1BolehDiedit(int $tahap, string $status): bool
+    {
+        return match ($tahap) {
+            1 => in_array($status, [PengajuanLk1::STATUS_DRAF, PengajuanLk1::STATUS_REVISI_AJUAN], true),
+            2 => in_array($status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR1], true),
+            3 => in_array($status, [PengajuanLk1::STATUS_RAKOR1_DISETUJUI, PengajuanLk1::STATUS_REVISI_HASIL_RAKOR1], true),
+            4 => in_array($status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2], true),
+            5 => in_array($status, [PengajuanLk1::STATUS_RAKOR2_DISETUJUI, PengajuanLk1::STATUS_REVISI_HASIL_RAKOR2], true),
+            8 => in_array($status, [PengajuanLk1::STATUS_BERJALAN, PengajuanLk1::STATUS_REVISI_LAPORAN], true),
+            default => false,
+        };
+    }
+
+    private function otorisasiAkses(string $peran, string $jenis, string $sumberTipe, int $sumberId, ?User $user = null, bool $untukTulis = false): void
     {
         $sumberValid = [
             WorkspaceDokumen::SUMBER_TEMPLATE,
             WorkspaceDokumen::SUMBER_MANDIRI,
             WorkspaceDokumen::SUMBER_SK_LK1,
             WorkspaceDokumen::SUMBER_SURAT_MANDAT,
+            WorkspaceDokumen::SUMBER_SURAT_MASUK,
             WorkspaceDokumen::SUMBER_AGENDA,
             WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
+            WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+            WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
         ];
         if (! in_array($sumberTipe, $sumberValid, true)) {
             abort(404);
+        }
+
+        if ($peran === User::ROLE_KADER) {
+            abort(403, 'Menu Workspace tidak tersedia untuk peran Kader.');
+        }
+
+        // Balasan Surat Masuk (khusus Admin BPL & Super Admin)
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $sumberId > 0) {
+            SuratMasuk::findOrFail($sumberId);
+            if (in_array($peran, [User::ROLE_ADMIN_BPL, User::ROLE_SUPER_ADMIN], true)) {
+                return;
+            }
+            abort(403, 'Hanya Admin BPL atau Super Admin yang berwenang menyusun surat balasan untuk Surat Masuk.');
+        }
+
+        // Dokumen tahapan LK I (tulis khusus Komisariat pemilik saat tahap terbuka; baca untuk Admin PA/BPL/SA non-draf)
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
+            $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            if (! $slotInfo || $slotInfo['jenis'] !== $jenis) {
+                abort(404);
+            }
+            if ($slotInfo['slot'] === 'proposal_lk1') {
+                abort(403, 'Proposal Kegiatan LK I hanya diunggah dalam format PDF pada tahap Pendukung Rakor 1 (tidak melalui Workspace).');
+            }
+            $pengajuan = PengajuanLk1::findOrFail($slotInfo['pengajuan_id']);
+            if ($peran === User::ROLE_KOMISARIAT && $user && (int) $pengajuan->komisariat_id === (int) $user->komisariat_id) {
+                if ($slotInfo['slot'] === 'laporan_pelaksanaan' && ! $pengajuan->semuaSyaratPenyelesaianTerpenuhi()) {
+                    abort(403, 'Berita Acara Pelaksanaan LK I baru dapat diakses setelah seluruh 4 syarat penyelesaian LK I terpenuhi.');
+                }
+                if ($untukTulis && ! $this->tahapLk1BolehDiedit((int) $slotInfo['tahap'], $pengajuan->status)) {
+                    abort(403, 'Dokumen pada tahap ini sedang ditinjau atau sudah selesai sehingga tidak dapat diubah.');
+                }
+
+                return;
+            }
+            if (! $untukTulis && $pengajuan->status !== PengajuanLk1::STATUS_DRAF
+                && in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return;
+            }
+            abort(403, 'Anda tidak berwenang mengakses atau mengubah dokumen pengajuan LK I ini.');
+        }
+
+        // SK Kelulusan LK I (tulis khusus Koordinator MoT aktif setelah penilaian dikunci; baca untuk Admin/SA)
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN && $sumberId > 0) {
+            if ($jenis !== WorkspaceDokumen::JENIS_SK_KELULUSAN) {
+                abort(404);
+            }
+            $pengajuan = PengajuanLk1::with('sk')->findOrFail($sumberId);
+            if ($peran === User::ROLE_INSTRUKTUR && $user && $pengajuan->peranInstrukturMot((int) $user->kader_id) === 'koordinator') {
+                if (! $pengajuan->aksesMotAktif()) {
+                    abort(403, 'Akses MoT untuk pelaksanaan LK I ini sudah tidak aktif.');
+                }
+                if ($pengajuan->penilaian_dikunci_at === null) {
+                    abort(403, 'Kunci penilaian & kelulusan peserta terlebih dahulu sebelum menyusun SK Kelulusan LK I.');
+                }
+
+                return;
+            }
+            if (! $untukTulis && in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL, User::ROLE_ADMIN_PA], true)) {
+                return;
+            }
+            abort(403, 'Hanya Koordinator MoT yang berwenang menyusun atau melampirkan SK Kelulusan LK I.');
+        }
+
+        // Lampiran Agenda (pembuat agenda, pemateri aktif, Admin PA/BPL sesuai bidang rapat harian, SA)
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN && $sumberId > 0) {
+            $agenda = Agenda::findOrFail($sumberId);
+            if ($untukTulis && in_array($agenda->status, [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK], true)) {
+                abort(403, 'Lampiran agenda yang sudah selesai, dibatalkan, atau ditolak tidak dapat diubah.');
+            }
+            if ($peran === User::ROLE_SUPER_ADMIN) {
+                return;
+            }
+            if (in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                if ($agenda->jenis === Agenda::JENIS_RAPAT_HARIAN && $agenda->pembuat_role !== $peran) {
+                    abort(403, 'Rapat Harian bersifat internal bidang terkait.');
+                }
+
+                return;
+            }
+            if ($user && (int) $agenda->pembuat_id === $user->id) {
+                return;
+            }
+            if ($peran === User::ROLE_INSTRUKTUR && $user && $user->kader_id && (int) $agenda->pemateri_kader_id === (int) $user->kader_id) {
+                return;
+            }
+            abort(403, 'Anda tidak berwenang mengubah lampiran agenda ini.');
         }
 
         if ($peran === User::ROLE_SUPER_ADMIN) {
@@ -1862,6 +2262,13 @@ class WorkspaceController extends Controller
             }
             if ($jenis === WorkspaceDokumen::JENIS_BERITA_ACARA
                 && in_array($sumberTipe, [WorkspaceDokumen::SUMBER_AGENDA, WorkspaceDokumen::SUMBER_PENGAJUAN_LK1], true)) {
+                if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA) {
+                    $agCek = Agenda::findOrFail($sumberId);
+                    if ($agCek->jenis === Agenda::JENIS_RAPAT_HARIAN && $agCek->pembuat_role !== User::ROLE_ADMIN_BPL) {
+                        abort(403, 'Rapat Harian bersifat internal bidang terkait.');
+                    }
+                }
+
                 return;
             }
 
@@ -1877,6 +2284,13 @@ class WorkspaceController extends Controller
             }
             if ($jenis === WorkspaceDokumen::JENIS_BERITA_ACARA
                 && in_array($sumberTipe, [WorkspaceDokumen::SUMBER_AGENDA, WorkspaceDokumen::SUMBER_PENGAJUAN_LK1], true)) {
+                if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA) {
+                    $agCek = Agenda::findOrFail($sumberId);
+                    if ($agCek->jenis === Agenda::JENIS_RAPAT_HARIAN && $agCek->pembuat_role !== User::ROLE_ADMIN_PA) {
+                        abort(403, 'Rapat Harian bersifat internal bidang terkait.');
+                    }
+                }
+
                 return;
             }
 
@@ -1901,9 +2315,11 @@ class WorkspaceController extends Controller
     private function kumpulkanBukuAgenda(User $user, string $peran, string $unitAktif, bool $bolehAdminWs)
     {
         $items = collect();
-        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif);
+        $komId = $this->komisariatIdKonteks($user, $peran);
+        $penomoran = $this->rt->konfigurasiPenomoran($unitAktif, $komId);
         $koreksi = (int) ($penomoran['koreksi_hijriah'] ?? 0);
         $jenisMap = collect($this->rt->daftarJenisSurat())->keyBy('id');
+        $kembaliBukuAgenda = route('workspace.index', ['unit' => $unitAktif], false);
 
         // 1. Surat Mandiri Workspace (unit aktif)
         $qMandiri = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
@@ -1942,6 +2358,7 @@ class WorkspaceController extends Controller
                     'jenis' => $doc->jenis,
                     'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
                     'id' => $doc->sumber_id,
+                    'kembali' => $kembaliBukuAgenda,
                 ]),
             ]);
         }
@@ -1972,6 +2389,7 @@ class WorkspaceController extends Controller
                         'jenis' => $wsJenis,
                         'sumber' => WorkspaceDokumen::SUMBER_SK_LK1,
                         'id' => $sk->id,
+                        'kembali' => $kembaliBukuAgenda,
                     ]),
                 ]);
             }
@@ -1999,6 +2417,7 @@ class WorkspaceController extends Controller
                         'jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA,
                         'sumber' => WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
                         'id' => $p->id,
+                        'kembali' => $kembaliBukuAgenda,
                     ]),
                 ]);
             }
@@ -2040,6 +2459,7 @@ class WorkspaceController extends Controller
                         'jenis' => WorkspaceDokumen::JENIS_SURAT_MANDAT,
                         'sumber' => WorkspaceDokumen::SUMBER_SURAT_MANDAT,
                         'id' => $m->id,
+                        'kembali' => $kembaliBukuAgenda,
                     ]),
                 ]);
             }
@@ -2076,6 +2496,7 @@ class WorkspaceController extends Controller
                         'jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA,
                         'sumber' => WorkspaceDokumen::SUMBER_AGENDA,
                         'id' => $a->id,
+                        'kembali' => $kembaliBukuAgenda,
                     ]),
                 ]);
             }
@@ -2087,10 +2508,15 @@ class WorkspaceController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function ekstrakKontenDariRequest(Request $request, string $jenis, string $peran = User::ROLE_SUPER_ADMIN): array
-    {
+    private function ekstrakKontenDariRequest(
+        Request $request,
+        string $jenis,
+        string $peran = User::ROLE_SUPER_ADMIN,
+        string $sumberTipe = WorkspaceDokumen::SUMBER_TEMPLATE,
+        int $sumberId = 0
+    ): array {
         $val = $request->validate([
-            'konten_json' => ['required', 'string', 'max:400000'],
+            'konten_json' => ['required', 'string', 'max:1200000'],
         ]);
 
         $decoded = json_decode($val['konten_json'], true);
@@ -2103,34 +2529,37 @@ class WorkspaceController extends Controller
 
         foreach ($bawaan as $kunci => $nilaiDefault) {
             if ($kunci === 'lampiran_rows') {
-                $rawRows = is_array($decoded['lampiran_rows'] ?? null) ? $decoded['lampiran_rows'] : [];
-                $bersih = [];
-                foreach (array_slice($rawRows, 0, 200) as $row) {
-                    if (! is_array($row)) {
-                        continue;
+                continue;
+            }
+            $hasil[$kunci] = mb_substr(trim((string) ($decoded[$kunci] ?? $nilaiDefault)), 0, 4000);
+        }
+
+        if (array_key_exists('lampiran_rows', $bawaan) || is_array($decoded['lampiran_rows'] ?? null)) {
+            $rawRows = is_array($decoded['lampiran_rows'] ?? null) ? $decoded['lampiran_rows'] : [];
+            $bersih = [];
+            foreach (array_slice($rawRows, 0, 200) as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
+                    $nama = trim((string) ($row['nama'] ?? ''));
+                    $peranRow = trim((string) ($row['peran'] ?? ''));
+                    if ($nama !== '' || $peranRow !== '') {
+                        $bersih[] = ['nama' => mb_substr($nama, 0, 180), 'peran' => mb_substr($peranRow, 0, 120)];
                     }
-                    if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
-                        $nama = trim((string) ($row['nama'] ?? ''));
-                        $peranRow = trim((string) ($row['peran'] ?? ''));
-                        if ($nama !== '' || $peranRow !== '') {
-                            $bersih[] = ['nama' => mb_substr($nama, 0, 180), 'peran' => mb_substr($peranRow, 0, 120)];
-                        }
-                    } else {
-                        $nama = trim((string) ($row['nama'] ?? ''));
-                        if ($nama !== '') {
-                            $bersih[] = [
-                                'nama' => mb_substr($nama, 0, 180),
-                                'kolom2' => mb_substr(trim((string) ($row['kolom2'] ?? '')), 0, 120),
-                                'kolom3' => mb_substr(trim((string) ($row['kolom3'] ?? '')), 0, 120),
-                                'catatan' => mb_substr(trim((string) ($row['catatan'] ?? '')), 0, 400),
-                            ];
-                        }
+                } else {
+                    $nama = trim((string) ($row['nama'] ?? ''));
+                    if ($nama !== '') {
+                        $bersih[] = [
+                            'nama' => mb_substr($nama, 0, 180),
+                            'kolom2' => mb_substr(trim((string) ($row['kolom2'] ?? '')), 0, 120),
+                            'kolom3' => mb_substr(trim((string) ($row['kolom3'] ?? '')), 0, 120),
+                            'catatan' => mb_substr(trim((string) ($row['catatan'] ?? '')), 0, 400),
+                        ];
                     }
                 }
-                $hasil['lampiran_rows'] = $bersih;
-            } else {
-                $hasil[$kunci] = mb_substr(trim((string) ($decoded[$kunci] ?? $nilaiDefault)), 0, 4000);
             }
+            $hasil['lampiran_rows'] = $bersih;
         }
 
         // Metadata & struktur teks polos Ruang Tulis
@@ -2222,16 +2651,48 @@ class WorkspaceController extends Controller
         $rawUnit = (string) ($rawLayout['margin_unit'] ?? 'mm');
         $marginUnit = in_array($rawUnit, ['mm', 'cm', 'in'], true) ? $rawUnit : 'mm';
         $rawKop = (string) ($rawLayout['kop_tipe'] ?? '');
-        $kopTipe = in_array($rawKop, WorkspaceDokumen::SEMUA_UNIT, true)
-            ? $rawKop
-            : $this->workspace->tentukanKopOtomatis($jenis);
+        $sumberTerkunciKop = in_array($sumberTipe, [
+            WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+            WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
+            WorkspaceDokumen::SUMBER_SURAT_MANDAT,
+            WorkspaceDokumen::SUMBER_SK_LK1,
+            WorkspaceDokumen::SUMBER_AGENDA,
+            WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
+        ], true);
+        if ($sumberTerkunciKop) {
+            $kopTipe = $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
+        } elseif (! $this->bolehPilihSemuaUnit($peran)) {
+            $kopTipe = $this->unitDefaultUntukPeran($peran);
+        } else {
+            $kopTipe = in_array($rawKop, WorkspaceDokumen::SEMUA_UNIT, true)
+                ? $rawKop
+                : $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId);
+        }
 
-        $hasil['layout'] = [
+        $judulSize = isset($rawLayout['judul_size']) && is_numeric($rawLayout['judul_size'])
+            ? max(10.0, min(20.0, round((float) $rawLayout['judul_size'], 1)))
+            : null;
+        $align = in_array((string) ($rawLayout['align'] ?? ''), ['justify', 'left'], true)
+            ? (string) $rawLayout['align']
+            : null;
+        $indentCm = isset($rawLayout['indent_cm']) && is_numeric($rawLayout['indent_cm'])
+            ? max(0.0, min(3.0, round((float) $rawLayout['indent_cm'], 2)))
+            : null;
+        $gapPt = isset($rawLayout['gap_pt']) && is_numeric($rawLayout['gap_pt'])
+            ? max(0, min(24, (int) $rawLayout['gap_pt']))
+            : null;
+
+        $hasil['layout'] = array_filter([
             'paper_size' => $paperSize,
             'orientation' => $orientation,
             'font_size' => $fontSize,
+            'judul_size' => $judulSize,
             'line_height' => $lineHeight,
             'font_family' => $fontFamily,
+            'align' => $align,
+            'indent_cm' => $indentCm,
+            'gap_pt' => $gapPt,
             'margin_top' => max(2.0, min(60.0, round((float) ($rawLayout['margin_top'] ?? 18), 1))),
             'margin_right' => max(2.0, min(60.0, round((float) ($rawLayout['margin_right'] ?? 20), 1))),
             'margin_bottom' => max(2.0, min(60.0, round((float) ($rawLayout['margin_bottom'] ?? 18), 1))),
@@ -2240,7 +2701,7 @@ class WorkspaceController extends Controller
             'gutter_pos' => $gutterPos,
             'margin_unit' => $marginUnit,
             'kop_tipe' => $kopTipe,
-        ];
+        ], static fn ($v) => $v !== null);
 
         // Terapkan Kunci Format server-side jika Admin mengaktifkan "Kunci format untuk semua pengguna" dan user non-admin
         $pedomanCfg = $this->rt->pedomanFormat();
@@ -2302,50 +2763,248 @@ class WorkspaceController extends Controller
             $hasil['lampiran_html'] = $this->workspace->sanitasiHtml((string) $decoded['lampiran_html']);
         }
 
-        return $this->workspace->pastikanHtmlTerisi($jenis, $hasil);
+        return $this->workspace->pastikanHtmlTerisi($jenis, $hasil, false, $kopTipe);
     }
 
     /**
      * @param  array<string, mixed>  $konten
      */
-    private function sinkronPdfSumberNyata(string $jenis, string $sumberTipe, int $sumberId, array $konten, User $user): void
-    {
-        if ($sumberId <= 0) {
-            return;
+    private function sinkronPdfSumberNyata(
+        string $jenis,
+        string $sumberTipe,
+        int $sumberId,
+        array $konten,
+        User $user,
+        string $peran,
+        bool $paksaLampirkan = false,
+        bool $terbitkanMandat = false,
+        ?int $komisariatId = null
+    ): ?Berkas {
+        if ($sumberId <= 0 || ! $paksaLampirkan) {
+            return null;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
+            $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            if (! $slotInfo) {
+                return null;
+            }
+            $pengajuan = PengajuanLk1::with('komisariat')->find($slotInfo['pengajuan_id']);
+            if (! $pengajuan) {
+                return null;
+            }
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_KOMISARIAT, (int) $pengajuan->komisariat_id);
+            $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
+            $namaFile = $slotInfo['slot']."_{$slugKom}_".now()->format('Ymd_His').'.pdf';
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $namaFile, 'application/pdf', 'pdf', $user);
+
+            $berkasLama = null;
+            DB::transaction(function () use ($pengajuan, $slotInfo, $baru, &$berkasLama): void {
+                $terkunci = PengajuanLk1::whereKey($pengajuan->id)->lockForUpdate()->first();
+                if (! $terkunci) {
+                    return;
+                }
+                $lama = $terkunci->dokumenTahap()->where('jenis', $slotInfo['slot'])->first();
+                if ($lama) {
+                    $berkasLama = $lama->berkas;
+                    $lama->update(['tahap' => $slotInfo['tahap'], 'berkas_id' => $baru->id]);
+                } else {
+                    DokumenTahap::create([
+                        'pengajuan_id' => $terkunci->id,
+                        'tahap' => $slotInfo['tahap'],
+                        'jenis' => $slotInfo['slot'],
+                        'berkas_id' => $baru->id,
+                    ]);
+                }
+            });
+            if ($berkasLama && $berkasLama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($berkasLama);
+            }
+
+            return $baru;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN) {
+            $pengajuan = PengajuanLk1::with('komisariat')->find($sumberId);
+            if (! $pengajuan || $pengajuan->penilaian_dikunci_at === null) {
+                return null;
+            }
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
+            $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
+            $lama = $pengajuan->skKelulusanBerkas;
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "SK_Kelulusan_LK1_{$slugKom}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+
+            DB::transaction(function () use ($pengajuan, $baru): void {
+                $pengajuan->update(['sk_kelulusan_berkas_id' => $baru->id]);
+                $kaderIds = $pengajuan->penilaian()->where('lulus', true)->whereNotNull('kader_id')->pluck('kader_id');
+                Sertifikat::whereIn('kader_id', $kaderIds)
+                    ->where('jenjang', 'LK I')
+                    ->where('status', 'sk_kelulusan')
+                    ->update(['berkas_id' => $baru->id]);
+            });
+            if ($lama && $lama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
+            $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_PA, "Koordinator MoT telah menerbitkan SK Kelulusan LK I {$namaKom} lewat Workspace. Tersedia di Arsip Dokumen.", '/arsip');
+            $this->notifikasi->kirimKeKomisariat($pengajuan->komisariat_id, 'SK Kelulusan LK I telah diterbitkan Koordinator MoT. Silakan unggah Sertifikat LK I bagi seluruh kader lulus dan kirim Laporan Pelaksanaan.', '/pengajuan-lk1');
+
+            return $baru;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN) {
+            $agenda = Agenda::find($sumberId);
+            if (! $agenda) {
+                return null;
+            }
+            $kopUnit = match ($agenda->pembuat_role) {
+                User::ROLE_ADMIN_PA => WorkspaceDokumen::UNIT_PA,
+                User::ROLE_KOMISARIAT => WorkspaceDokumen::UNIT_KOMISARIAT,
+                default => WorkspaceDokumen::UNIT_BPL,
+            };
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit, $komisariatId);
+            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));
+            $lama = $agenda->lampiran;
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Lampiran_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $agenda->update(['lampiran_berkas_id' => $baru->id]);
+            if ($lama && $lama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            return $baru;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK) {
+            $surat = SuratMasuk::find($sumberId);
+            if (! $surat) {
+                return null;
+            }
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
+            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr((string) ($surat->perihal ?: $surat->dari), 0, 40));
+            $lama = $surat->berkasBalasan;
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Surat_Balasan_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $surat->update(['berkas_balasan_id' => $baru->id]);
+            if ($lama && $lama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            return $baru;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT) {
+            $mandat = SuratMandat::with('kader.akun')->find($sumberId);
+            if (! $mandat || $mandat->status === 'ditolak') {
+                return null;
+            }
+            $bolehPutus = ($peran === User::ROLE_ADMIN_BPL && $mandat->adalahWewenangBpl())
+                || ($peran === User::ROLE_ADMIN_PA && ! $mandat->adalahWewenangBpl());
+            if ($terbitkanMandat && ! $bolehPutus) {
+                abort(403, 'Anda tidak berwenang menyetujui dan menerbitkan Surat Mandat ini.');
+            }
+            if (! $paksaLampirkan && ! $terbitkanMandat && ! $mandat->berkas_id) {
+                return null;
+            }
+            $kopUnit = $mandat->adalahWewenangBpl() ? WorkspaceDokumen::UNIT_BPL : WorkspaceDokumen::UNIT_PA;
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit);
+            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $mandat->kader?->nama ?? 'Kader');
+            $lama = $mandat->berkas;
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Surat_Mandat_{$mandat->jenjang}_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+
+            $baruDisetujui = $terbitkanMandat && $mandat->status === 'menunggu';
+            $update = ['berkas_id' => $baru->id];
+            if ($baruDisetujui) {
+                $update['status'] = 'disetujui';
+                $update['alasan_tolak'] = null;
+                $update['diputus_oleh'] = $user->id;
+                $update['diputus_at'] = now();
+            }
+            $mandat->update($update);
+
+            if ($lama && $lama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            if ($baruDisetujui && $mandat->kader?->akun) {
+                $this->notifikasi->kirimKeUser(
+                    $mandat->kader->akun->id,
+                    "Permohonan Surat Mandat {$mandat->labelJenjang()} ({$mandat->penyelenggara}) disetujui dan diterbitkan melalui Workspace. File PDF siap diunduh.",
+                    '/surat-mandat'
+                );
+            }
+
+            return $baru;
         }
 
         if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_LK1) {
             $sk = SkLk1::with('pengajuan.komisariat')->find($sumberId);
             if ($sk) {
-                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten);
+                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
                 $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $sk->pengajuan?->komisariat?->namaSingkat() ?? 'Komisariat');
                 $prefix = $sk->jenis === 'mot' ? 'SK_MoT' : 'SK_Screener';
                 $lama = $sk->pdfBerkas;
+                $lamaDocx = $sk->docxBerkas;
                 $baru = $this->berkasService->simpanDariKonten($pdfBytes, "{$prefix}_{$slugKom}_".now()->format('Ymd').'.pdf', 'application/pdf', 'pdf', $user);
-                $sk->update(['nomor' => $konten['nomor'] ?: $sk->nomor, 'pdf_berkas_id' => $baru->id]);
-                $this->berkasService->hapusJikaTidakDipakai($lama);
+
+                $updateSk = ['nomor' => ! empty($konten['nomor']) ? (string) $konten['nomor'] : $sk->nomor, 'pdf_berkas_id' => $baru->id];
+                try {
+                    $hfBpl = $this->workspace->headerFooter(WorkspaceDokumen::UNIT_BPL);
+                    $docxBytes = $this->rt->bangunDocxBytes($jenis, $konten, $hfBpl, $this->workspace);
+                    $baruDocx = $this->berkasService->simpanDariKonten($docxBytes, "{$prefix}_{$slugKom}_".now()->format('Ymd').'.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx', $user);
+                    $updateSk['docx_berkas_id'] = $baruDocx->id;
+                } catch (\Throwable) {
+                    // PDF tetap tersimpan
+                }
+
+                $sk->update($updateSk);
+                if ($lama && $lama->id !== $baru->id) {
+                    $this->berkasService->hapusJikaTidakDipakai($lama);
+                }
+                if ($lamaDocx && isset($updateSk['docx_berkas_id']) && $lamaDocx->id !== $updateSk['docx_berkas_id']) {
+                    $this->berkasService->hapusJikaTidakDipakai($lamaDocx);
+                }
+
+                return $baru;
             }
         } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA) {
-            $agenda = Agenda::find($sumberId);
-            if ($agenda && $agenda->berita_acara_berkas_id) {
-                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten);
+            $agenda = Agenda::with('pembuat')->find($sumberId);
+            if ($agenda) {
+                $kopUnit = match ($agenda->pembuat_role) {
+                    User::ROLE_ADMIN_PA => WorkspaceDokumen::UNIT_PA,
+                    User::ROLE_KOMISARIAT => WorkspaceDokumen::UNIT_KOMISARIAT,
+                    default => WorkspaceDokumen::UNIT_BPL,
+                };
+                $komAgenda = $kopUnit === WorkspaceDokumen::UNIT_KOMISARIAT
+                    ? ($agenda->pembuat?->komisariat_id ? (int) $agenda->pembuat->komisariat_id : $komisariatId)
+                    : null;
+                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit, $komAgenda);
                 $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));
                 $lama = $agenda->beritaAcara;
-                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_{$slug}_".now()->format('Ymd').'.pdf', 'application/pdf', 'pdf', $user);
+                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
                 $agenda->update(['berita_acara_berkas_id' => $baru->id]);
-                $this->berkasService->hapusJikaTidakDipakai($lama);
+                if ($lama && $lama->id !== $baru->id) {
+                    $this->berkasService->hapusJikaTidakDipakai($lama);
+                }
+
+                return $baru;
             }
         } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_PENGAJUAN_LK1) {
             $pengajuan = PengajuanLk1::with('komisariat')->find($sumberId);
-            if ($pengajuan && $pengajuan->berita_acara_berkas_id) {
-                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten);
+            if ($pengajuan) {
+                $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_PA);
                 $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
                 $lama = $pengajuan->beritaAcaraBerkas;
-                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_LK1_{$slug}_".now()->format('Ymd').'.pdf', 'application/pdf', 'pdf', $user);
+                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_LK1_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
                 $pengajuan->update(['berita_acara_berkas_id' => $baru->id]);
-                $this->berkasService->hapusJikaTidakDipakai($lama);
+                if ($lama && $lama->id !== $baru->id) {
+                    $this->berkasService->hapusJikaTidakDipakai($lama);
+                }
+
+                return $baru;
             }
         }
+
+        return null;
     }
 
     /**
@@ -2424,17 +3083,110 @@ class WorkspaceController extends Controller
         return $items;
     }
 
-    private function urlKembali(string $peran, string $sumberTipe, string $unit = 'bpl'): string
+    /**
+     * Tentukan URL & label tombol kembali secara kontekstual (mengikuti halaman asal ?kembali=..., Referer aman, atau fallback peran).
+     *
+     * @return array{url: string, label: string}
+     */
+    private function resolveUrlKembali(Request $request, string $peran, string $sumberTipe, string $unit = 'bpl', int $sumberId = 0): array
     {
+        $kandidat = trim((string) ($request->query('kembali') ?: $request->input('kembali', '')));
+        if ($kandidat === '') {
+            $ref = (string) $request->headers->get('referer', '');
+            if ($ref !== '') {
+                $parsed = parse_url($ref);
+                $refHost = (string) ($parsed['host'] ?? '');
+                if ($refHost === '' || strcasecmp($refHost, (string) $request->getHost()) === 0) {
+                    $path = (string) ($parsed['path'] ?? '');
+                    $qs = isset($parsed['query']) && $parsed['query'] !== '' ? '?'.$parsed['query'] : '';
+                    if ($path !== '' && ! str_starts_with($path, '/workspace/editor')) {
+                        $kandidat = $path.$qs;
+                    }
+                }
+            }
+        }
+
+        if ($kandidat !== '' && str_starts_with($kandidat, '/') && ! str_starts_with($kandidat, '//') && ! str_starts_with($kandidat, '/workspace/editor')) {
+            return [
+                'url' => $kandidat,
+                'label' => $this->labelUntukUrlKembali($kandidat),
+            ];
+        }
+
+        $fallbackUrl = $this->urlKembali($peran, $sumberTipe, $unit, $sumberId);
+
+        return [
+            'url' => $fallbackUrl,
+            'label' => $this->labelUntukUrlKembali((string) (parse_url($fallbackUrl, PHP_URL_PATH) ?: '/workspace')),
+        ];
+    }
+
+    private function labelUntukUrlKembali(string $path): string
+    {
+        $clean = (string) (parse_url($path, PHP_URL_PATH) ?: $path);
+
+        return match (true) {
+            str_starts_with($clean, '/surat-mandat') => 'Surat Mandat',
+            str_starts_with($clean, '/surat-masuk') => 'Surat Masuk',
+            str_starts_with($clean, '/tugas') => 'Tugas',
+            str_starts_with($clean, '/agenda') => 'Agenda',
+            str_starts_with($clean, '/pengajuan-lk1') => 'Pengajuan LK I',
+            str_starts_with($clean, '/peserta-lk1') => 'Penilaian MoT',
+            str_starts_with($clean, '/arsip') => 'Arsip',
+            str_starts_with($clean, '/workspace') => 'Workspace',
+            default => 'Kembali',
+        };
+    }
+
+    private function urlKembali(string $peran, string $sumberTipe, string $unit = 'bpl', int $sumberId = 0): string
+    {
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
+            return match ($peran) {
+                User::ROLE_KOMISARIAT => route('lk1.index'),
+                User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL => route('tugas.index'),
+                default => route('arsip.index'),
+            };
+        }
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN) {
+            if ($peran === User::ROLE_INSTRUKTUR) {
+                $sid = $sumberId > 0 ? $sumberId : (int) (request()->query('id') ?: request()->input('sumber_id', 0));
+
+                return $sid > 0 ? route('peserta-lk1.index', ['pengajuan_id' => $sid]) : route('peserta-lk1.index');
+            }
+
+            return route('arsip.index');
+        }
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN) {
+            return $peran === User::ROLE_SUPER_ADMIN
+                ? route('workspace.index', ['tampilan' => 'dashboard', 'unit' => $unit])
+                : route('agenda.index');
+        }
         if ($sumberTipe === WorkspaceDokumen::SUMBER_MANDIRI || $sumberTipe === WorkspaceDokumen::SUMBER_TEMPLATE) {
             return route('workspace.index', ['tampilan' => 'dashboard', 'unit' => $unit]);
+        }
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK) {
+            return $peran === User::ROLE_ADMIN_BPL
+                ? route('surat-masuk.index')
+                : route('workspace.index', ['tampilan' => 'dashboard', 'unit' => $unit]);
+        }
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SK_LK1) {
+            return $peran === User::ROLE_ADMIN_BPL
+                ? route('tugas.index')
+                : route('arsip.index', ['tab' => 'lk1']);
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MANDAT) {
+            return match ($peran) {
+                User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL => route('tugas.index'),
+                User::ROLE_SUPER_ADMIN => route('arsip.index'),
+                default => route('mandat.index'),
+            };
         }
         if ($peran === User::ROLE_SUPER_ADMIN) {
             return route('workspace.index', ['tampilan' => 'dashboard', 'unit' => $unit]);
         }
 
         return match ($sumberTipe) {
-            WorkspaceDokumen::SUMBER_SURAT_MANDAT => route('mandat.index'),
             WorkspaceDokumen::SUMBER_AGENDA => route('agenda.index'),
             default => route('workspace.index', ['tampilan' => 'dashboard', 'unit' => $unit]),
         };

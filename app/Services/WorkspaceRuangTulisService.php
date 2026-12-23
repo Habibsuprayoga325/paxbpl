@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Berkas;
+use App\Models\Komisariat;
 use App\Models\Pengaturan;
 use App\Models\Pengurus;
 use App\Models\User;
@@ -441,10 +442,10 @@ class WorkspaceRuangTulisService
     public function jenisSuratBawaan(): array
     {
         $defaultJarak = [
-            'bismillah' => 6,
-            'judul' => 6,
-            'nomor' => 6,
-            'tentang' => 8,
+            'bismillah' => 2,
+            'judul' => 0,
+            'nomor' => 4,
+            'tentang' => 6,
             'garis' => 6,
             'isi' => 6,
         ];
@@ -488,7 +489,7 @@ class WorkspaceRuangTulisService
             'gaya_tanggal' => 'kota', // kota | ditetapkan
             'jarak_naskah' => $defaultJarak,
             'pakai_lampiran' => false,
-            'kepala_lampiran' => 'Lampiran : {judul} Nomor: {nomor} Tentang {tentang}',
+            'kepala_lampiran' => '{judul} Nomor: {nomor} Tentang {tentang}',
             'tebal_kepala' => true,
             'baris_lampiran' => '-',
             'isi_lampiran' => '',
@@ -656,6 +657,86 @@ class WorkspaceRuangTulisService
                     ['teks' => 'PENGESAHAN SUSUNAN TIM SCREENER LATIHAN KADER I (LK I)', 'ukuran' => 11, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
                 ],
             ]),
+            $buat([
+                'id' => WorkspaceDokumen::JENIS_SK_KELULUSAN,
+                'nama' => 'SK Kelulusan (LK I)',
+                'kode' => 'SK',
+                'keterangan' => 'Penetapan kelulusan peserta LK I oleh MoT',
+                'bentuk' => 'naskah',
+                'pedoman_id' => 'keputusan',
+                'pakai_tentang' => true,
+                'gaya_tanggal' => 'ditetapkan',
+                'pakai_lampiran' => true,
+                'baris_lampiran' => '1 (satu) lampiran',
+                'sistem_inti' => true,
+                'judul_baris' => [
+                    ['teks' => 'SURAT KEPUTUSAN', 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'tentang_baris' => [
+                    ['teks' => 'PENETAPAN KELULUSAN PESERTA LATIHAN KADER I (LK I)', 'ukuran' => 11, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'isi_baku' => "Dengan senantiasa mengharap rahmat dan ridho Allah SWT, Master of Training (MoT) LK I, setelah:\n\nMenimbang : Bahwa seluruh rangkaian kegiatan dan evaluasi peserta telah selesai dilaksanakan.\nMengingat : 1. Anggaran Dasar dan Anggaran Rumah Tangga HMI.\n2. Pedoman Perkaderan HMI.\nMemperhatikan : Hasil rapat evaluasi Tim Master of Training (MoT).\n\nMEMUTUSKAN\n\nMenetapkan : 1. Mengesahkan daftar kelulusan peserta sebagaimana terlampir.\n2. Keputusan ini berlaku sejak tanggal ditetapkan.",
+            ]),
+            $buat([
+                'id' => WorkspaceDokumen::JENIS_LK1_PROPOSAL,
+                'nama' => 'Proposal LK I',
+                'kode' => 'PROP',
+                'keterangan' => 'Template proposal kegiatan Latihan Kader I',
+                'bentuk' => 'naskah',
+                'pedoman_id' => 'umum',
+                'sistem_inti' => true,
+                'judul_baris' => [
+                    ['teks' => 'PROPOSAL KEGIATAN', 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                    ['teks' => 'LATIHAN KADER I (BASIC TRAINING)', 'ukuran' => 12, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'isi_baku' => "## A. Latar Belakang\nTuliskan latar belakang pelaksanaan Latihan Kader I.\n\n## B. Nama & Tema Kegiatan\nNama Kegiatan : Latihan Kader I (Basic Training)\nTema : ....\nTanggal : ....\nTempat : ....\n\n## C. Penutup\nDemikian proposal ini disusun sebagai acuan pelaksanaan kegiatan.",
+            ]),
+            $buat([
+                'id' => WorkspaceDokumen::JENIS_LK1_PANITIA,
+                'nama' => 'Susunan Panitia LK I',
+                'kode' => 'PAN',
+                'keterangan' => 'Template SK / susunan panitia LK I',
+                'bentuk' => 'naskah',
+                'pedoman_id' => 'keputusan',
+                'pakai_tentang' => true,
+                'gaya_tanggal' => 'ditetapkan',
+                'sistem_inti' => true,
+                'judul_baris' => [
+                    ['teks' => 'SUSUNAN KEPANITIAAN', 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'tentang_baris' => [
+                    ['teks' => 'SUSUNAN KEPANITIAAN LATIHAN KADER I (LK I)', 'ukuran' => 11, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'isi_baku' => "Ketua SC : ....\nKetua Panitia : ....\nSekretaris Panitia : ....\nBendahara Panitia : ....\nDivisi Acara : ....",
+            ]),
+            $buat([
+                'id' => WorkspaceDokumen::JENIS_LK1_KONSEP,
+                'nama' => 'Konsep Pelaksanaan LK I',
+                'kode' => 'KNS',
+                'keterangan' => 'Template konsep & rundown LK I',
+                'bentuk' => 'naskah',
+                'pedoman_id' => 'umum',
+                'sistem_inti' => true,
+                'judul_baris' => [
+                    ['teks' => 'KONSEP PELAKSANAAN', 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                    ['teks' => 'LATIHAN KADER I (LK I)', 'ukuran' => 12, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'isi_baku' => "## A. Konsep Kurikulum\nUraikan pendekatan materi dan metode pembelajaran LK I.\n\n## B. Jadwal & Rundown\nHari ke-1 : ....\nHari ke-2 : ....\nHari ke-3 : ....",
+            ]),
+            $buat([
+                'id' => WorkspaceDokumen::JENIS_LK1_LAPORAN,
+                'nama' => 'Laporan Pelaksanaan LK I',
+                'kode' => 'LPJ',
+                'keterangan' => 'Template laporan akhir pelaksanaan LK I',
+                'bentuk' => 'naskah',
+                'pedoman_id' => 'umum',
+                'sistem_inti' => true,
+                'judul_baris' => [
+                    ['teks' => 'LAPORAN PELAKSANAAN', 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                    ['teks' => 'LATIHAN KADER I (LK I)', 'ukuran' => 12, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+                ],
+                'isi_baku' => "## A. Ringkasan Pelaksanaan\nUraikan jalannya kegiatan Latihan Kader I secara menyeluruh.\n\n## B. Kendala & Evaluasi\n1. ....\n\n## C. Saran & Rekomendasi\n1. ....",
+            ]),
         ];
     }
 
@@ -677,7 +758,7 @@ class WorkspaceRuangTulisService
             }
         }
         foreach ($this->jenisSuratBawaan() as $bawaan) {
-            if (! empty($bawaan['sistem_inti']) && ! isset($byId[$bawaan['id']])) {
+            if (($this->adalahJenisInti($bawaan['id']) || ! empty($bawaan['sistem_inti'])) && ! isset($byId[$bawaan['id']])) {
                 $byId[$bawaan['id']] = $bawaan;
             }
         }
@@ -730,9 +811,11 @@ class WorkspaceRuangTulisService
             'instansi_bawaan' => ($j['instansi_bawaan'] ?? 'internal') === 'eksternal' ? 'eksternal' : 'internal',
             'pedoman_id' => (string) ($j['pedoman_id'] ?? 'umum'),
             'pakai_tentang' => (bool) ($j['pakai_tentang'] ?? false),
-            'sistem_inti' => in_array($id, WorkspaceDokumen::SEMUA_JENIS, true),
+            'sistem_inti' => $this->adalahJenisInti($id),
             'judul_baris' => is_array($j['judul_baris'] ?? null) ? array_values($j['judul_baris']) : [],
             'tentang_baris' => is_array($j['tentang_baris'] ?? null) ? array_values($j['tentang_baris']) : [],
+            'pihak_berwenang_baris' => is_array($j['pihak_berwenang_baris'] ?? null) ? array_values($j['pihak_berwenang_baris']) : [],
+            'lampiran_baris' => is_array($j['lampiran_baris'] ?? null) ? array_values($j['lampiran_baris']) : [],
             'perihal_bawaan' => (string) ($j['perihal_bawaan'] ?? ''),
             'kepada_bawaan' => (string) ($j['kepada_bawaan'] ?? ''),
             'salam_pembuka' => (string) ($j['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
@@ -765,7 +848,7 @@ class WorkspaceRuangTulisService
                 'isi' => max(0, min(36, (int) ($jarak['isi'] ?? 6))),
             ],
             'pakai_lampiran' => (bool) ($j['pakai_lampiran'] ?? false),
-            'kepala_lampiran' => (string) ($j['kepala_lampiran'] ?? 'Lampiran : {judul} Nomor: {nomor} Tentang {tentang}'),
+            'kepala_lampiran' => (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', (string) ($j['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}')),
             'tebal_kepala' => array_key_exists('tebal_kepala', $j) ? (bool) $j['tebal_kepala'] : true,
             'baris_lampiran' => (string) ($j['baris_lampiran'] ?? '-'),
             'isi_lampiran' => (string) ($j['isi_lampiran'] ?? ''),
@@ -798,10 +881,23 @@ class WorkspaceRuangTulisService
         return $item;
     }
 
+    private function adalahJenisInti(string $id): bool
+    {
+        return in_array($id, array_merge(WorkspaceDokumen::SEMUA_JENIS, [
+            WorkspaceDokumen::JENIS_UNDANGAN,
+            WorkspaceDokumen::JENIS_PERMOHONAN,
+            WorkspaceDokumen::JENIS_PEMBERITAHUAN,
+            WorkspaceDokumen::JENIS_LK1_PROPOSAL,
+            WorkspaceDokumen::JENIS_LK1_PANITIA,
+            WorkspaceDokumen::JENIS_LK1_KONSEP,
+            WorkspaceDokumen::JENIS_LK1_LAPORAN,
+        ]), true);
+    }
+
     public function hapusJenisSurat(string $id, User $aktor): bool
     {
-        if (in_array($id, WorkspaceDokumen::SEMUA_JENIS, true)) {
-            return false; // 4 jenis inti sistem tidak boleh dihapus
+        if ($this->adalahJenisInti($id)) {
+            return false; // Jenis inti terhubung alur sistem (LK I / Mandat / Agenda) tidak boleh dihapus
         }
         $daftar = $this->daftarJenisSurat();
         $baru = array_values(array_filter($daftar, static fn (array $j): bool => $j['id'] !== $id));
@@ -825,20 +921,34 @@ class WorkspaceRuangTulisService
     // 4. PENANDA TANGAN PER UNIT (BPL, BIDANG PA, KOMISARIAT)
     // =========================================================================
 
+    private function kunciUnit(string $unit, ?int $komisariatId = null): string
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+
+        return ($unit === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId && $komisariatId > 0)
+            ? WorkspaceDokumen::UNIT_KOMISARIAT.'_'.$komisariatId
+            : $unit;
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function daftarPenandaTangan(string $unit = 'bpl'): array
+    public function daftarPenandaTangan(string $unit = 'bpl', ?int $komisariatId = null): array
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
-        $list = $semua[$unit] ?? null;
+        $list = $semua[$unitKey] ?? null;
+        if ((! is_array($list) || $list === []) && $unitKey !== $unit && is_array($semua[$unit] ?? null) && $semua[$unit] !== []) {
+            $list = $semua[$unit];
+        }
 
         if (! is_array($list) || $list === []) {
             $hf = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
+            $komObj = ($unit === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
             $labelUnit = match ($unit) {
                 WorkspaceDokumen::UNIT_PA => 'Bidang PA',
-                WorkspaceDokumen::UNIT_KOMISARIAT => 'Komisariat',
+                WorkspaceDokumen::UNIT_KOMISARIAT => $komObj ? $komObj->namaSingkat() : 'Komisariat',
                 default => 'BPL',
             };
 
@@ -901,9 +1011,10 @@ class WorkspaceRuangTulisService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function simpanPenandaTangan(string $unit, array $data, ?UploadedFile $fileTtd, User $aktor): array
+    public function simpanPenandaTangan(string $unit, array $data, ?UploadedFile $fileTtd, User $aktor, ?int $komisariatId = null): array
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
         $list = array_map(
             static fn (array $p): array => [
@@ -912,7 +1023,7 @@ class WorkspaceRuangTulisService
                 'jabatan' => $p['jabatan'],
                 'ttd_berkas_id' => $p['ttd_berkas_id'],
             ],
-            $this->daftarPenandaTangan($unit)
+            $this->daftarPenandaTangan($unit, $komisariatId)
         );
 
         $id = preg_replace('/[^a-z0-9_-]/', '', strtolower((string) ($data['id'] ?? ''))) ?: 'pejabat_'.Str::lower(Str::random(6));
@@ -954,17 +1065,18 @@ class WorkspaceRuangTulisService
             $list[] = $record;
         }
 
-        $semua[$unit] = array_values($list);
+        $semua[$unitKey] = array_values($list);
         $this->tulisPengaturan(self::KUNCI_PENANDA_TANGAN, $semua, $aktor);
 
         return array_merge($record, ['ttd_base64' => $this->berkasKeDataUri($ttdId)]);
     }
 
-    public function hapusPenandaTangan(string $unit, string $id, User $aktor): bool
+    public function hapusPenandaTangan(string $unit, string $id, User $aktor, ?int $komisariatId = null): bool
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
-        $list = $this->daftarPenandaTangan($unit);
+        $list = $this->daftarPenandaTangan($unit, $komisariatId);
         $baru = [];
         $dihapus = false;
 
@@ -985,15 +1097,16 @@ class WorkspaceRuangTulisService
             return false;
         }
 
-        $semua[$unit] = $baru;
+        $semua[$unitKey] = $baru;
         $this->tulisPengaturan(self::KUNCI_PENANDA_TANGAN, $semua, $aktor);
 
         return true;
     }
 
-    public function naikkanUrutanPenandaTangan(string $unit, string $id, User $aktor): void
+    public function naikkanUrutanPenandaTangan(string $unit, string $id, User $aktor, ?int $komisariatId = null): void
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
         $list = array_map(
             static fn (array $p): array => [
@@ -1002,7 +1115,7 @@ class WorkspaceRuangTulisService
                 'jabatan' => $p['jabatan'],
                 'ttd_berkas_id' => $p['ttd_berkas_id'],
             ],
-            $this->daftarPenandaTangan($unit)
+            $this->daftarPenandaTangan($unit, $komisariatId)
         );
 
         foreach ($list as $i => $p) {
@@ -1014,7 +1127,7 @@ class WorkspaceRuangTulisService
             }
         }
 
-        $semua[$unit] = array_values($list);
+        $semua[$unitKey] = array_values($list);
         $this->tulisPengaturan(self::KUNCI_PENANDA_TANGAN, $semua, $aktor);
     }
 
@@ -1025,11 +1138,14 @@ class WorkspaceRuangTulisService
     /**
      * @return array<string, mixed>
      */
-    public function konfigurasiPenomoran(string $unit = 'bpl'): array
+    public function konfigurasiPenomoran(string $unit = 'bpl', ?int $komisariatId = null): array
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
-        $cfg = is_array($semua[$unit] ?? null) ? $semua[$unit] : [];
+        $cfg = is_array($semua[$unitKey] ?? null)
+            ? $semua[$unitKey]
+            : (is_array($semua[$unit] ?? null) ? $semua[$unit] : []);
 
         $koreksi = max(-2, min(2, (int) ($cfg['koreksi_hijriah'] ?? 0)));
         $reset = ($cfg['reset_tahunan'] ?? 'hijriah') === 'masehi' ? 'masehi' : 'hijriah';
@@ -1040,8 +1156,11 @@ class WorkspaceRuangTulisService
             WorkspaceDokumen::JENIS_SURAT_KEPUTUSAN => '{urut}/{kode}/{instansi}/{bulan}/{tahun}',
             WorkspaceDokumen::JENIS_SK_MOT => '{urut}/KPTS/{instansi}/{bulan}/{tahun}',
             WorkspaceDokumen::JENIS_SK_SCREENER => '{urut}/KPTS/{instansi}/{bulan}/{tahun}',
+            WorkspaceDokumen::JENIS_SK_KELULUSAN => '{urut}/KPTS/{instansi}/{bulan}/{tahun}',
         ];
-        $polaKhusus = array_merge($polaKhususBawaan, is_array($cfg['pola_khusus'] ?? null) ? $cfg['pola_khusus'] : []);
+        $polaKhusus = array_key_exists('pola_khusus', $cfg) && is_array($cfg['pola_khusus'])
+            ? $cfg['pola_khusus']
+            : $polaKhususBawaan;
 
         $counterTahunan = is_array($cfg['counters'][$tahunAktif] ?? null) ? $cfg['counters'][$tahunAktif] : [];
 
@@ -1065,11 +1184,12 @@ class WorkspaceRuangTulisService
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function simpanPolaPenomoran(string $unit, array $data, User $aktor): array
+    public function simpanPolaPenomoran(string $unit, array $data, User $aktor, ?int $komisariatId = null): array
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
-        $lama = $this->konfigurasiPenomoran($unit);
+        $lama = $this->konfigurasiPenomoran($unit, $komisariatId);
 
         $polaKhusus = is_array($data['pola_khusus'] ?? null) ? $data['pola_khusus'] : $lama['pola_khusus'];
         $polaKhususBersih = [];
@@ -1080,7 +1200,7 @@ class WorkspaceRuangTulisService
             }
         }
 
-        $semua[$unit] = [
+        $semua[$unitKey] = [
             'pola_umum' => mb_substr(trim((string) ($data['pola_umum'] ?? $lama['pola_umum'])), 0, 120) ?: '{urut}/{instansi}/{kode}/{bulan}/{tahun}',
             'digit' => max(2, min(5, (int) ($data['digit'] ?? $lama['digit']))),
             'kode_internal' => mb_substr(trim((string) ($data['kode_internal'] ?? $lama['kode_internal'])), 0, 12) ?: 'A',
@@ -1094,17 +1214,18 @@ class WorkspaceRuangTulisService
 
         $this->tulisPengaturan(self::KUNCI_PENOMORAN, $semua, $aktor);
 
-        return $this->konfigurasiPenomoran($unit);
+        return $this->konfigurasiPenomoran($unit, $komisariatId);
     }
 
     /**
      * @param  array<string, mixed>  $counters
      */
-    public function simpanNomorTerakhir(string $unit, array $counters, User $aktor): array
+    public function simpanNomorTerakhir(string $unit, array $counters, User $aktor, ?int $komisariatId = null): array
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
-        $lama = $this->konfigurasiPenomoran($unit);
+        $lama = $this->konfigurasiPenomoran($unit, $komisariatId);
         $tahun = $lama['tahun_aktif'];
 
         $bersih = [];
@@ -1118,7 +1239,7 @@ class WorkspaceRuangTulisService
         $allCounters = $lama['counters'];
         $allCounters[$tahun] = array_merge($allCounters[$tahun] ?? [], $bersih);
 
-        $semua[$unit] = [
+        $semua[$unitKey] = [
             'pola_umum' => $lama['pola_umum'],
             'digit' => $lama['digit'],
             'kode_internal' => $lama['kode_internal'],
@@ -1132,7 +1253,7 @@ class WorkspaceRuangTulisService
 
         $this->tulisPengaturan(self::KUNCI_PENOMORAN, $semua, $aktor);
 
-        return $this->konfigurasiPenomoran($unit);
+        return $this->konfigurasiPenomoran($unit, $komisariatId);
     }
 
     public function formatNomor(
@@ -1141,9 +1262,10 @@ class WorkspaceRuangTulisService
         int $urut,
         string $instansi = 'internal',
         ?CarbonInterface $tgl = null,
-        ?string $kodeUnit = null
+        ?string $kodeUnit = null,
+        ?int $komisariatId = null
     ): string {
-        $cfg = $this->konfigurasiPenomoran($unit);
+        $cfg = $this->konfigurasiPenomoran($unit, $komisariatId);
         $jenis = $this->detailJenis($jenisId);
         $kode = $jenis['kode'] ?? WorkspaceDokumen::kodeJenis($jenisId);
         $pola = ! empty($cfg['pola_khusus'][$jenisId]) ? (string) $cfg['pola_khusus'][$jenisId] : $cfg['pola_umum'];
@@ -1162,6 +1284,7 @@ class WorkspaceRuangTulisService
             '{bulan}' => $hij['bulan_romawi'],
             '{blnH}' => str_pad((string) $hij['bulan'], 2, '0', STR_PAD_LEFT),
             '{tahun}' => (string) $hij['tahun'],
+            '{tahunH}' => (string) $hij['tahun'],
             '{bulanM}' => self::BULAN_ROMAWI[(int) $dt->month] ?? 'I',
             '{bln}' => $dt->format('m'),
             '{tahunM}' => (string) $dt->year,
@@ -1181,15 +1304,17 @@ class WorkspaceRuangTulisService
         string $instansi = 'internal',
         ?CarbonInterface $tgl = null,
         ?User $aktor = null,
-        ?string $kodeUnit = null
+        ?string $kodeUnit = null,
+        ?int $komisariatId = null
     ): array {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
         $dt = $tgl ? Carbon::parse($tgl) : now();
 
-        return DB::transaction(function () use ($unit, $jenisId, $instansi, $dt, $aktor, $kodeUnit): array {
+        return DB::transaction(function () use ($unit, $unitKey, $komisariatId, $jenisId, $instansi, $dt, $aktor, $kodeUnit): array {
             $row = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->lockForUpdate()->first();
             $semua = is_array($row?->nilai) ? $row->nilai : [];
-            $cfg = $this->konfigurasiPenomoran($unit);
+            $cfg = $this->konfigurasiPenomoran($unit, $komisariatId);
             $jenis = $this->detailJenis($jenisId);
             $kode = $jenis['kode'] ?? WorkspaceDokumen::kodeJenis($jenisId);
             $hij = $this->tanggalHijriah($dt, $cfg['koreksi_hijriah']);
@@ -1199,7 +1324,7 @@ class WorkspaceRuangTulisService
             $urutBaru = ((int) ($counters[$tahunKey][$kode] ?? 0)) + 1;
             $counters[$tahunKey][$kode] = $urutBaru;
 
-            $semua[$unit] = [
+            $semua[$unitKey] = [
                 'pola_umum' => $cfg['pola_umum'],
                 'digit' => $cfg['digit'],
                 'kode_internal' => $cfg['kode_internal'],
@@ -1216,7 +1341,7 @@ class WorkspaceRuangTulisService
                 ['nilai' => $semua, 'updated_by' => $aktor?->id]
             );
 
-            $nomor = $this->formatNomor($unit, $jenisId, $urutBaru, $instansi, $dt, $kodeUnit);
+            $nomor = $this->formatNomor($unit, $jenisId, $urutBaru, $instansi, $dt, $kodeUnit, $komisariatId);
 
             return [
                 'nomor' => $nomor,
@@ -1254,9 +1379,9 @@ class WorkspaceRuangTulisService
                 'komisariat' => array_map(fn ($p) => ['id' => $p['id'], 'nama' => $p['nama'], 'jabatan' => $p['jabatan']], $this->daftarPenandaTangan('komisariat')),
             ],
             'kop_surat' => [
-                'bpl' => collect($ws->kopSuratBidang('bpl'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64'])->all(),
-                'pa' => collect($ws->kopSuratBidang('pa'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64'])->all(),
-                'komisariat' => collect($ws->kopSuratBidang('komisariat'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64'])->all(),
+                'bpl' => collect($ws->kopSuratBidang('bpl'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64', 'bismillah_base64'])->all(),
+                'pa' => collect($ws->kopSuratBidang('pa'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64', 'bismillah_base64'])->all(),
+                'komisariat' => collect($ws->kopSuratBidang('komisariat'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64', 'bismillah_base64'])->all(),
             ],
         ];
     }
@@ -1372,11 +1497,11 @@ class WorkspaceRuangTulisService
         $paper = strtolower((string) ($layout['paper_size'] ?? 'legal'));
         $isLandscape = ($layout['orientation'] ?? 'portrait') === 'landscape';
 
-        // Ukuran halaman dalam twips (1 inch = 1440 twips, 1 mm = 56.6929 twips)
+        // Ukuran halaman dalam twips (1 inch = 1440 twips, 1 mm = 56.6929 twips, 1 cm = 566.93 twips = 360000 EMU)
         [$wTw, $hTw] = match ($paper) {
-            'a4' => [11906, 16838],     // 21.0 x 29.7 cm
+            'a4' => [11906, 16838],          // 21.0 x 29.7 cm
             'f4', 'folio' => [12190, 18711], // 21.5 x 33.0 cm
-            default => [12240, 20160],  // Legal 8.5 x 14 in (21.59 x 35.56 cm)
+            default => [12240, 20160],       // Legal 8.5 x 14 in (21.59 x 35.56 cm)
         };
         if ($isLandscape) {
             [$wTw, $hTw] = [$hTw, $wTw];
@@ -1387,6 +1512,7 @@ class WorkspaceRuangTulisService
         $mRight = $mmToTw((float) ($layout['margin_right'] ?? 20));
         $mBottom = $mmToTw((float) ($layout['margin_bottom'] ?? 18));
         $mLeft = $mmToTw((float) ($layout['margin_left'] ?? 20));
+        $contentWTw = max(5000, $wTw - $mLeft - $mRight);
 
         $fontMap = [
             'bookman' => 'Bookman Old Style',
@@ -1395,51 +1521,192 @@ class WorkspaceRuangTulisService
             'times' => 'Times New Roman',
             'arial' => 'Arial',
             'calibri' => 'Calibri',
-            'sans' => 'Calibri',
+            'sans' => 'Tahoma',
         ];
-        $fontName = $fontMap[(string) ($layout['font_family'] ?? 'tahoma')] ?? 'Tahoma';
+        $fontName = $fontMap[(string) ($layout['font_family'] ?? 'bookman')] ?? 'Bookman Old Style';
         $fontHalfPt = (int) round(((float) ($layout['font_size'] ?? 11)) * 2);
+        $judulHalfPt = (int) round(((float) ($layout['judul_size'] ?? (((float) ($layout['font_size'] ?? 11)) + 2))) * 2);
         $lineSpacing = (int) round(((float) ($layout['line_height'] ?? 1.15)) * 240);
 
         $esc = static fn (string $s): string => htmlspecialchars($s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $hexColor = static function (?string $c): string {
+            $c = ltrim(trim((string) $c), '#');
+
+            return preg_match('/^[0-9a-fA-F]{6}$/', $c) ? strtoupper($c) : '000000';
+        };
+
+        $media = [];
+        $docPrId = 1;
+        $wsService = app(WorkspaceService::class);
+
+        $ctx = [
+            'fontName' => $fontName,
+            'fontHalfPt' => $fontHalfPt,
+            'judulHalfPt' => $judulHalfPt,
+            'lineSpacing' => $lineSpacing,
+            'contentWTw' => $contentWTw,
+        ];
 
         $bodyXml = '';
+        $jenisDef = $this->detailJenis($jenis);
+        $pakaiKop = array_key_exists('pakai_kop', $konten)
+            ? (bool) $konten['pakai_kop']
+            : ($jenisDef && array_key_exists('pakai_kop', $jenisDef) ? (bool) $jenisDef['pakai_kop'] : true);
 
-        // Kop Surat di awal dokumen
-        if (! empty($hf['tampilkan_kop'])) {
-            $barisKop = array_values(array_filter([
-                trim((string) ($hf['baris1'] ?? '')),
-                trim((string) ($hf['baris2'] ?? '')),
-                trim((string) ($hf['baris3'] ?? '')),
-            ]));
-            foreach ($barisKop as $idx => $b) {
-                $sz = $idx === 0 ? 28 : ($idx === 1 ? 24 : 22);
-                $bodyXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>'
-                    .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:b/><w:sz w:val="'.$sz.'"/></w:rPr>'
-                    .'<w:t xml:space="preserve">'.$esc($b).'</w:t></w:r></w:p>';
+        // 1. KOP SURAT LENGKAP (LOGO KIRI + TEKS INSTANSI + LOGO KANAN + GARIS KOP PRESISI)
+        if ($pakaiKop && ! empty($hf['tampilkan_kop'])) {
+            $leftMeta = is_array($hf['logo_left_meta'] ?? null) ? $hf['logo_left_meta'] : [];
+            $rightMeta = is_array($hf['logo_right_meta'] ?? null) ? $hf['logo_right_meta'] : [];
+
+            $logoLeftUri = (string) ($hf['logo_base64'] ?? '');
+            if ($logoLeftUri !== '' && is_array($leftMeta['crop'] ?? null)) {
+                $logoLeftUri = $wsService->pangkasGambarDataUri($logoLeftUri, $leftMeta['crop']);
             }
-            $alamatKontak = trim(implode(' · ', array_filter([
-                trim((string) ($hf['alamat'] ?? '')),
-                trim((string) ($hf['kontak'] ?? '')),
-            ])));
-            if ($alamatKontak !== '') {
-                $bodyXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:pBdr><w:bottom w:val="double" w:sz="12" w:space="4" w:color="000000"/></w:pBdr><w:spacing w:after="160" w:line="240" w:lineRule="auto"/></w:pPr>'
-                    .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:sz w:val="18"/></w:rPr>'
-                    .'<w:t xml:space="preserve">'.$esc($alamatKontak).'</w:t></w:r></w:p>';
+            $logoRightUri = (string) ($hf['logo_kanan_base64'] ?? '');
+            if ($logoRightUri !== '' && is_array($rightMeta['crop'] ?? null)) {
+                $logoRightUri = $wsService->pangkasGambarDataUri($logoRightUri, $rightMeta['crop']);
+            }
+
+            $logoL = $logoLeftUri !== '' ? $this->tambahMediaDocx($logoLeftUri, $media) : null;
+            $logoR = $logoRightUri !== '' ? $this->tambahMediaDocx($logoRightUri, $media) : null;
+
+            $logoLWcm = ! empty($leftMeta['w']) ? max(0.5, min(5.5, (float) $leftMeta['w'])) : max(0.8, min(4.5, ((float) ($hf['logo_width'] ?? 58)) / 37.795));
+            $logoLHcm = ! empty($leftMeta['h']) ? max(0.5, min(5.5, (float) $leftMeta['h'])) : 0.0;
+            $logoRWcm = ! empty($rightMeta['w']) ? max(0.5, min(5.5, (float) $rightMeta['w'])) : max(0.8, min(4.5, ((float) ($hf['logo_kanan_width'] ?? 58)) / 37.795));
+            $logoRHcm = ! empty($rightMeta['h']) ? max(0.5, min(5.5, (float) $rightMeta['h'])) : 0.0;
+
+            $textCellXml = '';
+            $barisInstansi = is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : [];
+            if ($barisInstansi !== []) {
+                foreach ($barisInstansi as $bi) {
+                    $teks = trim((string) ($bi['teks'] ?? ''));
+                    if ($teks === '') {
+                        continue;
+                    }
+                    $bFont = trim((string) ($bi['font'] ?? $fontName)) ?: $fontName;
+                    $sz = max(16, min(80, (int) round(((float) ($bi['ukuran'] ?? 12)) * 2)));
+                    $bColor = $hexColor($bi['warna'] ?? '#000000');
+                    $bBold = (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? '<w:b/>' : '';
+                    $bItal = ! empty($bi['italic']) ? '<w:i/>' : '';
+                    $bUnd = ! empty($bi['underline']) ? '<w:u w:val="single"/>' : '';
+                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="15" w:line="240" w:lineRule="auto"/></w:pPr>'
+                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($bFont).'" w:hAnsi="'.$esc($bFont).'"/>'.$bBold.$bItal.$bUnd.'<w:color w:val="'.$bColor.'"/><w:sz w:val="'.$sz.'"/></w:rPr>'
+                        .'<w:t xml:space="preserve">'.$esc($teks).'</w:t></w:r></w:p>';
+                }
+            } else {
+                $barisKop = array_values(array_filter([
+                    trim((string) ($hf['baris1'] ?? '')),
+                    trim((string) ($hf['baris2'] ?? '')),
+                    trim((string) ($hf['baris3'] ?? '')),
+                ]));
+                foreach ($barisKop as $idx => $b) {
+                    $sz = $idx === 0 ? 28 : ($idx === 1 ? 24 : 22);
+                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="15" w:line="240" w:lineRule="auto"/></w:pPr>'
+                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:b/><w:sz w:val="'.$sz.'"/></w:rPr>'
+                        .'<w:t xml:space="preserve">'.$esc($b).'</w:t></w:r></w:p>';
+                }
+            }
+            foreach ([trim((string) ($hf['alamat'] ?? '')), trim((string) ($hf['kontak'] ?? ''))] as $subBaris) {
+                if ($subBaris !== '') {
+                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="10" w:after="10" w:line="220" w:lineRule="auto"/></w:pPr>'
+                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:color w:val="333333"/><w:sz w:val="17"/></w:rPr>'
+                        .'<w:t xml:space="preserve">'.$esc($subBaris).'</w:t></w:r></w:p>';
+                }
+            }
+            if ($textCellXml === '') {
+                $textCellXml = '<w:p/>';
+            }
+
+            $logoLTw = $logoL ? max(900, min(3200, (int) round($logoLWcm * 566.93) + 180)) : 0;
+            $logoRTw = $logoR ? max(900, min(3200, (int) round($logoRWcm * 566.93) + 180)) : 0;
+            $textWTw = max(3500, $contentWTw - $logoLTw - $logoRTw);
+
+            $kopGrid = '';
+            $kopCells = '';
+            if ($logoL) {
+                $kopGrid .= '<w:gridCol w:w="'.$logoLTw.'"/>';
+                [$cx, $cy] = $this->hitungEmuGambar($logoL['pxW'], $logoL['pxH'], $logoLWcm, $logoLHcm);
+                $draw = $this->xmlGambarInline($logoL['rId'], $cx, $cy, 'Logo Kiri', $docPrId);
+                $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$logoLTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
+                    .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>'
+                    .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+            }
+            $kopGrid .= '<w:gridCol w:w="'.$textWTw.'"/>';
+            $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$textWTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
+                .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tcMar></w:tcPr>'
+                .$textCellXml.'</w:tc>';
+            if ($logoR) {
+                $kopGrid .= '<w:gridCol w:w="'.$logoRTw.'"/>';
+                [$cx, $cy] = $this->hitungEmuGambar($logoR['pxW'], $logoR['pxH'], $logoRWcm, $logoRHcm);
+                $draw = $this->xmlGambarInline($logoR['rId'], $cx, $cy, 'Logo Kanan', $docPrId);
+                $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$logoRTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
+                    .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar></w:tcPr>'
+                    .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+            }
+
+            $noBdr = '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>';
+            $bodyXml .= '<w:tbl><w:tblPr><w:tblW w:w="'.$contentWTw.'" w:type="dxa"/><w:tblLayout w:type="fixed"/>'.$noBdr.'</w:tblPr>'
+                .'<w:tblGrid>'.$kopGrid.'</w:tblGrid><w:tr>'.$kopCells.'</w:tr></w:tbl>';
+
+            // Garis pembatas kop sesuai gaya, warna, posisi kiri & panjang garis
+            $gaya = (string) ($hf['garis_gaya'] ?? 'tebal_tipis');
+            if ($gaya !== 'tanpa') {
+                $bdrVal = match ($gaya) {
+                    'ganda' => 'double',
+                    'tunggal' => 'single',
+                    default => 'thickThinSmallGap',
+                };
+                $gColor = $hexColor($hf['garis_warna'] ?? '#000000');
+                $gSz = max(6, min(36, ((int) ($hf['garis_atas_px'] ?? 3)) * 6));
+                $kiriPx = max(0, min(450, (int) ($hf['garis_kiri_px'] ?? 0)));
+                $lebarPct = max(10, min(100, (int) ($hf['garis_lebar_pct'] ?? 100)));
+                $indLeft = (int) round($kiriPx * 15);
+                $lineW = (int) round($contentWTw * ($lebarPct / 100));
+                $indRight = max(0, $contentWTw - $indLeft - $lineW);
+                $indXml = ($indLeft > 0 || $indRight > 0) ? '<w:ind w:left="'.$indLeft.'" w:right="'.$indRight.'"/>' : '';
+                $bodyXml .= '<w:p><w:pPr>'.$indXml
+                    .'<w:pBdr><w:bottom w:val="'.$bdrVal.'" w:sz="'.$gSz.'" w:space="1" w:color="'.$gColor.'"/></w:pBdr>'
+                    .'<w:spacing w:before="40" w:after="40" w:line="40" w:lineRule="exact"/></w:pPr></w:p>';
             }
         }
 
-        if (! empty($hf['tampilkan_bismillah'])) {
-            $bodyXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="120"/></w:pPr>'
-                .'<w:r><w:rPr><w:sz w:val="26"/></w:rPr><w:t>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</w:t></w:r></w:p>';
+        // 2. LAFAZ BISMILLAH (GAMBAR KALIGRAFI TERPANGKAS RAPAT ATAU TEKS ARAB RTL)
+        $bismShow = array_key_exists('bismillah_show', $hf)
+            ? (bool) $hf['bismillah_show']
+            : ! empty($hf['tampilkan_bismillah']);
+        if ($bismShow) {
+            $bismUri = (string) ($hf['bismillah_base64'] ?? '');
+            if ($bismUri !== '') {
+                $bismUri = $wsService->pangkasTransparanVertikal($bismUri);
+            }
+            $bismMedia = $bismUri !== '' ? $this->tambahMediaDocx($bismUri, $media) : null;
+            if ($bismMedia) {
+                $bismWcm = ! empty($hf['bismillah_width_cm'])
+                    ? max(1.5, min(14.0, (float) $hf['bismillah_width_cm']))
+                    : max(1.5, min(12.0, ((float) ($hf['bismillah_width'] ?? 200)) / 37.795));
+                [$cx, $cy] = $this->hitungEmuGambar($bismMedia['pxW'], $bismMedia['pxH'], $bismWcm, 0.0);
+                $draw = $this->xmlGambarInline($bismMedia['rId'], $cx, $cy, 'Bismillah', $docPrId);
+                $bodyXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="30" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr><w:r>'.$draw.'</w:r></w:p>';
+            } else {
+                $bismSz = max(20, min(64, (int) round(((float) ($hf['bismillah_size_pt'] ?? 22)) * 1.4)));
+                $bodyXml .= '<w:p><w:pPr><w:bidi/><w:jc w:val="center"/><w:spacing w:before="30" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>'
+                    .'<w:r><w:rPr><w:rFonts w:ascii="Traditional Arabic" w:hAnsi="Traditional Arabic" w:cs="Traditional Arabic"/><w:rtl/><w:sz w:val="'.$bismSz.'"/><w:szCs w:val="'.$bismSz.'"/></w:rPr>'
+                    .'<w:t>بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</w:t></w:r></w:p>';
+            }
         }
 
-        $bodyXml .= $this->htmlKeWordXml((string) ($konten['body_html'] ?? ''), $fontName, $fontHalfPt, $lineSpacing);
+        // 3. ISI DOKUMEN + PENUTUP + TANGGAL HIJRIAH/MASEHI + TTD + STEMPEL
+        $bodyXml .= $this->htmlKeWordXml((string) ($konten['body_html'] ?? ''), $ctx, $media, $docPrId, $contentWTw);
 
+        // 4. LAMPIRAN (JIKA ADA)
         $lampHtml = trim((string) ($konten['lampiran_html'] ?? ''));
         if ($lampHtml !== '') {
             $bodyXml .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
-            $bodyXml .= $this->htmlKeWordXml($lampHtml, $fontName, $fontHalfPt, $lineSpacing);
+            $bodyXml .= $this->htmlKeWordXml($lampHtml, $ctx, $media, $docPrId, $contentWTw);
+        }
+
+        if ($bodyXml === '') {
+            $bodyXml = '<w:p/>';
         }
 
         $orientAttr = $isLandscape ? ' w:orient="landscape"' : '';
@@ -1449,7 +1716,11 @@ class WorkspaceRuangTulisService
             .'</w:sectPr>';
 
         $documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            .'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            .'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+            .' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+            .' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"'
+            .' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
+            .' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
             .'<w:body>'.$bodyXml.$sectPr.'</w:body></w:document>';
 
         $stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -1457,13 +1728,17 @@ class WorkspaceRuangTulisService
             .'<w:docDefaults><w:rPrDefault><w:rPr>'
             .'<w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'" w:cs="'.$esc($fontName).'"/>'
             .'<w:sz w:val="'.$fontHalfPt.'"/><w:szCs w:val="'.$fontHalfPt.'"/>'
-            .'</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+            .'</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
             .'</w:styles>';
 
         $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Default Extension="png" ContentType="image/png"/>'
+            .'<Default Extension="jpg" ContentType="image/jpeg"/>'
+            .'<Default Extension="jpeg" ContentType="image/jpeg"/>'
+            .'<Default Extension="gif" ContentType="image/gif"/>'
             .'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
             .'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
             .'</Types>';
@@ -1473,9 +1748,14 @@ class WorkspaceRuangTulisService
             .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
             .'</Relationships>';
 
+        $extraRels = '';
+        foreach ($media as $m) {
+            $extraRels .= '<Relationship Id="'.$m['rId'].'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/'.$m['filename'].'"/>';
+        }
         $docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            .$extraRels
             .'</Relationships>';
 
         $tmpPath = tempnam(sys_get_temp_dir(), 'ws_docx_');
@@ -1486,6 +1766,9 @@ class WorkspaceRuangTulisService
         $zip->addFromString('word/_rels/document.xml.rels', $docRels);
         $zip->addFromString('word/document.xml', $documentXml);
         $zip->addFromString('word/styles.xml', $stylesXml);
+        foreach ($media as $m) {
+            $zip->addFromString('word/media/'.$m['filename'], $m['bytes']);
+        }
         $zip->close();
 
         $bytes = (string) file_get_contents($tmpPath);
@@ -1494,7 +1777,162 @@ class WorkspaceRuangTulisService
         return $bytes;
     }
 
-    private function htmlKeWordXml(string $html, string $fontName, int $fontHalfPt, int $lineSpacing): string
+    /**
+     * Daftarkan gambar (data URI atau /workspace/aset/{id}) ke paket media Word (.docx).
+     *
+     * @param  array<int, array{rId: string, filename: string, bytes: string, pxW: int, pxH: int}>  $media
+     * @return ?array{rId: string, filename: string, bytes: string, pxW: int, pxH: int}
+     */
+    private function tambahMediaDocx(?string $src, array &$media): ?array
+    {
+        $src = trim((string) $src);
+        if ($src === '') {
+            return null;
+        }
+
+        $raw = null;
+        $ext = 'png';
+
+        if (preg_match('/^data:image\/([a-z0-9+.\-]+);base64,(.+)$/i', $src, $m) === 1) {
+            $decoded = base64_decode($m[2], true);
+            if ($decoded !== false && $decoded !== '') {
+                $raw = $decoded;
+                $mimeSub = strtolower($m[1]);
+                $ext = match ($mimeSub) {
+                    'jpeg', 'jpg' => 'jpg',
+                    'gif' => 'gif',
+                    'webp' => 'webp',
+                    default => 'png',
+                };
+            }
+        } elseif (preg_match('#^/workspace/aset/(\d+)$#', $src, $m) === 1) {
+            $berkas = Berkas::find((int) $m[1]);
+            if ($berkas && Storage::disk($berkas->disk)->exists($berkas->path)) {
+                $raw = (string) Storage::disk($berkas->disk)->get($berkas->path);
+                $mime = strtolower((string) $berkas->mime);
+                $ext = str_contains($mime, 'jpeg') || str_contains($mime, 'jpg')
+                    ? 'jpg'
+                    : (str_contains($mime, 'webp') ? 'webp' : (str_contains($mime, 'gif') ? 'gif' : 'png'));
+            }
+        }
+
+        if ($raw === null || strlen($raw) < 32) {
+            return null;
+        }
+
+        // Konversi WebP ke PNG agar 100% kompatibel di semua versi Microsoft Word
+        if ($ext === 'webp' && function_exists('imagecreatefromstring')) {
+            $im = @imagecreatefromstring($raw);
+            if ($im !== false) {
+                imagealphablending($im, false);
+                imagesavealpha($im, true);
+                ob_start();
+                imagepng($im);
+                $pngData = ob_get_clean();
+                imagedestroy($im);
+                if (is_string($pngData) && $pngData !== '') {
+                    $raw = $pngData;
+                    $ext = 'png';
+                }
+            }
+        }
+
+        $info = @getimagesizefromstring($raw);
+        $pxW = is_array($info) && ! empty($info[0]) ? (int) $info[0] : 200;
+        $pxH = is_array($info) && ! empty($info[1]) ? (int) $info[1] : 200;
+
+        $idx = count($media) + 1;
+        $rId = 'rId'.($idx + 1); // rId1 dipakai styles.xml
+        $item = [
+            'rId' => $rId,
+            'filename' => "image{$idx}.{$ext}",
+            'bytes' => $raw,
+            'pxW' => max(1, $pxW),
+            'pxH' => max(1, $pxH),
+        ];
+        $media[] = $item;
+
+        return $item;
+    }
+
+    /**
+     * Hitung ukuran EMU gambar (1 cm = 360000 EMU) menjaga rasio aspek alami agar tidak gepeng.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function hitungEmuGambar(int $pxW, int $pxH, float $wCm, float $hCm = 0.0): array
+    {
+        $ratio = $pxH > 0 ? ($pxW / $pxH) : 1.0;
+        $w = max(0.3, $wCm);
+        $h = $hCm > 0.0 ? max(0.3, $hCm) : ($w / max(0.05, $ratio));
+
+        return [(int) round($w * 360000), (int) round($h * 360000)];
+    }
+
+    private function xmlGambarInline(string $rId, int $cx, int $cy, string $name, int &$docPrId): string
+    {
+        $id = $docPrId++;
+        $escName = htmlspecialchars($name, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
+        return '<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+            .'<wp:extent cx="'.$cx.'" cy="'.$cy.'"/>'
+            .'<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+            .'<wp:docPr id="'.$id.'" name="'.$escName.'"/>'
+            .'<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            .'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            .'<pic:pic><pic:nvPicPr><pic:cNvPr id="'.$id.'" name="'.$escName.'"/><pic:cNvPicPr/></pic:nvPicPr>'
+            .'<pic:blipFill><a:blip r:embed="'.$rId.'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            .'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.$cx.'" cy="'.$cy.'"/></a:xfrm>'
+            .'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+            .'</a:graphicData></a:graphic></wp:inline></w:drawing>';
+    }
+
+    private function xmlGambarAnchor(string $rId, int $cx, int $cy, int $offX, int $offY, bool $behindDoc, string $name, int &$docPrId): string
+    {
+        $id = $docPrId++;
+        $escName = htmlspecialchars($name, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $relH = $behindDoc ? (251658240 + $id) : (251659264 + $id);
+        $behind = $behindDoc ? '1' : '0';
+
+        return '<w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="'.$relH.'" behindDoc="'.$behind.'" locked="0" layoutInCell="1" allowOverlap="1">'
+            .'<wp:simplePos x="0" y="0"/>'
+            .'<wp:positionH relativeFrom="column"><wp:posOffset>'.$offX.'</wp:posOffset></wp:positionH>'
+            .'<wp:positionV relativeFrom="paragraph"><wp:posOffset>'.$offY.'</wp:posOffset></wp:positionV>'
+            .'<wp:extent cx="'.$cx.'" cy="'.$cy.'"/>'
+            .'<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+            .'<wp:wrapNone/>'
+            .'<wp:docPr id="'.$id.'" name="'.$escName.'"/>'
+            .'<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+            .'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+            .'<pic:pic><pic:nvPicPr><pic:cNvPr id="'.$id.'" name="'.$escName.'"/><pic:cNvPicPr/></pic:nvPicPr>'
+            .'<pic:blipFill><a:blip r:embed="'.$rId.'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+            .'<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.$cx.'" cy="'.$cy.'"/></a:xfrm>'
+            .'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+            .'</a:graphicData></a:graphic></wp:anchor></w:drawing>';
+    }
+
+    private function parseCssCm(string $style, string $prop, float $default): float
+    {
+        if (preg_match('/(?:^|;)\s*'.preg_quote($prop, '/').'\s*:\s*([\-+]?\d+(?:\.\d+)?)\s*(cm|mm|px|pt)?/i', $style, $m) === 1) {
+            $v = (float) $m[1];
+            $u = strtolower($m[2] ?? 'cm');
+
+            return match ($u) {
+                'mm' => $v / 10.0,
+                'px' => $v / 37.795,
+                'pt' => $v * 0.03528,
+                default => $v,
+            };
+        }
+
+        return $default;
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     * @param  array<int, array<string, mixed>>  $media
+     */
+    private function htmlKeWordXml(string $html, array $ctx, array &$media, int &$docPrId, int $availWTw): string
     {
         if (trim($html) === '') {
             return '';
@@ -1510,12 +1948,21 @@ class WorkspaceRuangTulisService
             return '';
         }
 
-        return $this->konversiBlokKeWordXml($root, $fontName, $fontHalfPt, $lineSpacing);
+        return $this->konversiBlokKeWordXml($root, $ctx, $media, $docPrId, $availWTw);
     }
 
-    private function konversiBlokKeWordXml(DOMNode $parent, string $fontName, int $fontHalfPt, int $lineSpacing): string
+    /**
+     * @param  array<string, mixed>  $ctx
+     * @param  array<int, array<string, mixed>>  $media
+     */
+    private function konversiBlokKeWordXml(DOMNode $parent, array $ctx, array &$media, int &$docPrId, int $availWTw): string
     {
+        $fontName = (string) $ctx['fontName'];
+        $fontHalfPt = (int) $ctx['fontHalfPt'];
+        $judulHalfPt = (int) ($ctx['judulHalfPt'] ?? ($fontHalfPt + 4));
+        $lineSpacing = (int) $ctx['lineSpacing'];
         $out = '';
+
         foreach ($parent->childNodes as $child) {
             if ($child->nodeType === XML_TEXT_NODE) {
                 $t = trim($child->nodeValue ?? '');
@@ -1529,17 +1976,78 @@ class WorkspaceRuangTulisService
             }
             $tag = strtolower($child->tagName);
             $style = strtolower($child->getAttribute('style'));
+            $cls = ' '.strtolower($child->getAttribute('class')).' ';
+            $parentCls = $parent instanceof DOMElement ? ' '.strtolower($parent->getAttribute('class')).' ' : ' ';
+
             $align = 'left';
-            if (str_contains($style, 'text-align: center') || str_contains($style, 'text-align:center')) {
+            if (str_contains($style, 'text-align: center') || str_contains($style, 'text-align:center')
+                || str_contains($cls, ' f-center ') || str_contains($cls, ' l-no ') || str_contains($cls, ' l-tentang-k ')
+                || str_contains($cls, ' f-caption ') || str_contains($parentCls, ' l-title ') || str_contains($parentCls, ' l-tentang ')) {
                 $align = 'center';
-            } elseif (str_contains($style, 'text-align: right') || str_contains($style, 'text-align:right')) {
+            } elseif (str_contains($style, 'text-align: right') || str_contains($style, 'text-align:right') || str_contains($cls, ' f-right ')) {
                 $align = 'right';
-            } elseif (str_contains($style, 'text-align: justify') || str_contains($style, 'text-align:justify')) {
+            } elseif (str_contains($style, 'text-align: justify') || str_contains($style, 'text-align:justify') || str_contains($cls, ' f-justify ') || str_contains($cls, ' f-p ')) {
                 $align = 'both';
             }
 
             if ($tag === 'table') {
-                $out .= $this->tabelKeWordXml($child, $fontName, $fontHalfPt, $lineSpacing);
+                $out .= $this->tabelKeWordXml($child, $ctx, $media, $docPrId, $availWTw);
+            } elseif ($tag === 'div' && str_contains($cls, ' l-sign-gap ')) {
+                $gapCm = max(0.8, min(5.0, $this->parseCssCm($style, 'height', 2.2)));
+                $gapTw = (int) round($gapCm * 566.93);
+                $drawRuns = '';
+                foreach ($child->getElementsByTagName('img') as $imgEl) {
+                    $imgSrc = $imgEl->getAttribute('src');
+                    $imgCls = ' '.strtolower($imgEl->getAttribute('class')).' ';
+                    $imgStyle = strtolower($imgEl->getAttribute('style'));
+                    $mItem = $this->tambahMediaDocx($imgSrc, $media);
+                    if (! $mItem) {
+                        continue;
+                    }
+                    $imgAlt = strtolower($imgEl->getAttribute('alt'));
+                    $isStamp = str_contains($imgCls, ' l-mark-stamp ') || str_contains($imgCls, 'stempel') || str_contains($imgAlt, 'stempel');
+                    $wCm = max(0.8, min(7.0, $this->parseCssCm($imgStyle, 'width', $isStamp ? 2.8 : 3.4)));
+                    $xCm = $this->parseCssCm($imgStyle, 'left', $isStamp ? -1.1 : 0.2);
+                    $yCm = $this->parseCssCm($imgStyle, 'top', $isStamp ? -0.15 : 0.0);
+                    [$cx, $cy] = $this->hitungEmuGambar($mItem['pxW'], $mItem['pxH'], $wCm, 0.0);
+                    $drawRuns .= '<w:r>'.$this->xmlGambarAnchor(
+                        $mItem['rId'],
+                        $cx,
+                        $cy,
+                        (int) round($xCm * 360000),
+                        (int) round($yCm * 360000),
+                        $isStamp,
+                        $isStamp ? 'Stempel' : 'Tanda Tangan',
+                        $docPrId
+                    ).'</w:r>';
+                }
+                $out .= '<w:p><w:pPr><w:spacing w:before="0" w:after="'.$gapTw.'" w:line="240" w:lineRule="auto"/></w:pPr>'.$drawRuns.'</w:p>';
+            } elseif ($tag === 'div' && str_contains($cls, ' f-figure ')) {
+                foreach ($child->getElementsByTagName('img') as $imgEl) {
+                    $mItem = $this->tambahMediaDocx($imgEl->getAttribute('src'), $media);
+                    if ($mItem) {
+                        $maxWcm = min(14.0, ($availWTw / 566.93) * 0.85);
+                        $wCm = min($maxWcm, max(2.0, $mItem['pxW'] / 37.795));
+                        [$cx, $cy] = $this->hitungEmuGambar($mItem['pxW'], $mItem['pxH'], $wCm, 0.0);
+                        $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="40"/></w:pPr><w:r>'
+                            .$this->xmlGambarInline($mItem['rId'], $cx, $cy, 'Gambar', $docPrId).'</w:r></w:p>';
+                    }
+                }
+                foreach ($child->getElementsByTagName('p') as $capP) {
+                    $capRuns = $this->inlineKeWordRuns($capP, $fontName, max(16, $fontHalfPt - 4), ['bold' => false, 'italic' => true, 'underline' => false]);
+                    $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="80"/></w:pPr>'.$capRuns.'</w:p>';
+                }
+            } elseif ($tag === 'div' && str_contains($cls, ' l-sep ')) {
+                $out .= '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="40" w:after="80" w:line="40" w:lineRule="exact"/></w:pPr></w:p>';
+            } elseif ($tag === 'img') {
+                $mItem = $this->tambahMediaDocx($child->getAttribute('src'), $media);
+                if ($mItem) {
+                    $maxWcm = min(14.0, ($availWTw / 566.93) * 0.85);
+                    $wCm = min($maxWcm, max(1.5, $this->parseCssCm($style, 'width', $mItem['pxW'] / 37.795)));
+                    [$cx, $cy] = $this->hitungEmuGambar($mItem['pxW'], $mItem['pxH'], $wCm, 0.0);
+                    $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="40" w:after="60"/></w:pPr><w:r>'
+                        .$this->xmlGambarInline($mItem['rId'], $cx, $cy, 'Gambar', $docPrId).'</w:r></w:p>';
+                }
             } elseif (in_array($tag, ['ol', 'ul'], true)) {
                 $idx = 1;
                 foreach ($child->childNodes as $li) {
@@ -1552,56 +2060,219 @@ class WorkspaceRuangTulisService
                 }
             } elseif ($tag === 'hr') {
                 $out .= '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="8" w:space="1" w:color="000000"/></w:pBdr></w:pPr></w:p>';
-            } elseif ($tag === 'div' && str_contains($child->getAttribute('class'), 'ws-pagebreak')) {
+            } elseif ($tag === 'div' && (str_contains($cls, ' ws-pagebreak ') || str_contains($cls, ' page-break '))) {
                 $out .= '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
             } elseif (in_array($tag, ['p', 'h1', 'h2', 'h3', 'h4', 'blockquote'], true)) {
-                $runs = $this->inlineKeWordRuns($child, $fontName, $fontHalfPt, [
-                    'bold' => in_array($tag, ['h1', 'h2', 'h3', 'h4'], true) || str_contains($style, 'font-weight: bold') || str_contains($style, 'font-weight:bold') || str_contains($style, '700'),
-                    'italic' => str_contains($style, 'font-style: italic') || str_contains($style, 'font-style:italic'),
-                    'underline' => str_contains($style, 'underline'),
+                $isTitle = str_contains($parentCls, ' l-title ');
+                $isSkTitle = str_contains($parentCls, ' l-title-sk ');
+                $isAuth = str_contains($cls, ' l-auth ');
+                $isSalam = str_contains($parentCls, ' l-salam ');
+                $isH2 = str_contains($cls, ' f-h2 ') || in_array($tag, ['h1', 'h2', 'h3', 'h4'], true);
+                $isTentang = str_contains($cls, ' l-tentang-k ') || str_contains($parentCls, ' l-tentang ');
+                $szUse = $isTitle ? $judulHalfPt : $fontHalfPt;
+
+                $runs = $this->inlineKeWordRuns($child, $fontName, $szUse, [
+                    'bold' => $isTitle || $isAuth || $isSalam || $isH2 || $isTentang || str_contains($style, 'font-weight: bold') || str_contains($style, 'font-weight:bold') || str_contains($style, '700'),
+                    'italic' => $isSalam || str_contains($style, 'font-style: italic') || str_contains($style, 'font-style:italic'),
+                    'underline' => ($isTitle && ! $isSkTitle) || str_contains($style, 'underline'),
                 ]);
                 $indentXml = $tag === 'blockquote' ? '<w:ind w:left="540"/>' : '';
-                $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indentXml.'<w:spacing w:after="100" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p>';
+                $beforeTw = $isH2 ? 120 : ($isTitle ? 20 : 0);
+                $afterTw = ($isTitle || $isAuth || $isTentang) ? 20 : (str_contains($cls, ' l-no ') ? 140 : 80);
+                $lsUse = ($isTitle || $isAuth) ? 240 : $lineSpacing;
+                $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indentXml.'<w:spacing w:before="'.$beforeTw.'" w:after="'.$afterTw.'" w:line="'.$lsUse.'" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p>';
             } else {
-                $out .= $this->konversiBlokKeWordXml($child, $fontName, $fontHalfPt, $lineSpacing);
+                $out .= $this->konversiBlokKeWordXml($child, $ctx, $media, $docPrId, $availWTw);
             }
         }
 
         return $out;
     }
 
-    private function tabelKeWordXml(DOMElement $table, string $fontName, int $fontHalfPt, int $lineSpacing): string
+    /**
+     * Ambil baris <tr> langsung milik sebuah <table> (tidak menembus tabel bersarang seperti .l-penetapan di dalam .l-close).
+     *
+     * @return array<int, DOMElement>
+     */
+    private function ambilBarisLangsungTabel(DOMElement $table): array
     {
-        $kelas = strtolower($table->getAttribute('class'));
-        $bordered = str_contains($kelas, 'ws-table');
-        $bdrXml = $bordered
-            ? '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="888888"/><w:left w:val="single" w:sz="4" w:color="888888"/><w:bottom w:val="single" w:sz="4" w:color="888888"/><w:right w:val="single" w:sz="4" w:color="888888"/><w:insideH w:val="single" w:sz="4" w:color="888888"/><w:insideV w:val="single" w:sz="4" w:color="888888"/></w:tblBorders>'
-            : '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>';
-
-        $rowsXml = '';
-        foreach ($table->getElementsByTagName('tr') as $tr) {
-            if ($tr->parentNode?->parentNode !== $table && $tr->parentNode !== $table) {
+        $trs = [];
+        foreach ($table->childNodes as $ch) {
+            if (! $ch instanceof DOMElement) {
                 continue;
             }
+            $t = strtolower($ch->tagName);
+            if ($t === 'tr') {
+                $trs[] = $ch;
+            } elseif (in_array($t, ['thead', 'tbody', 'tfoot'], true)) {
+                foreach ($ch->childNodes as $sub) {
+                    if ($sub instanceof DOMElement && strtolower($sub->tagName) === 'tr') {
+                        $trs[] = $sub;
+                    }
+                }
+            }
+        }
+
+        return $trs;
+    }
+
+    /**
+     * @param  array<string, mixed>  $ctx
+     * @param  array<int, array<string, mixed>>  $media
+     */
+    private function tabelKeWordXml(DOMElement $table, array $ctx, array &$media, int &$docPrId, int $availWTw): string
+    {
+        $fontName = (string) $ctx['fontName'];
+        $fontHalfPt = (int) $ctx['fontHalfPt'];
+        $lineSpacing = (int) $ctx['lineSpacing'];
+
+        $kelas = ' '.strtolower($table->getAttribute('class')).' ';
+        $isClose = str_contains($kelas, ' l-close ');
+        $isPenetapan = str_contains($kelas, ' l-penetapan ');
+        $isDetail = str_contains($kelas, ' f-detail ');
+        $isMeta = str_contains($kelas, ' l-meta ');
+        $isItems = str_contains($kelas, ' f-items ');
+        $bordered = str_contains($kelas, ' ws-table ') || str_contains($kelas, ' f-table ');
+
+        $bdrXml = $bordered
+            ? '<w:tblBorders><w:top w:val="single" w:sz="4" w:color="444444"/><w:left w:val="single" w:sz="4" w:color="444444"/><w:bottom w:val="single" w:sz="4" w:color="444444"/><w:right w:val="single" w:sz="4" w:color="444444"/><w:insideH w:val="single" w:sz="4" w:color="444444"/><w:insideV w:val="single" w:sz="4" w:color="444444"/></w:tblBorders>'
+            : '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>';
+
+        $trs = $this->ambilBarisLangsungTabel($table);
+        if ($trs === []) {
+            return '';
+        }
+
+        // Hitung jumlah kolom & lebar kolom proporsional sesuai jenis tabel
+        $maxCols = 1;
+        foreach ($trs as $tr) {
+            $cnt = 0;
+            foreach ($tr->childNodes as $c) {
+                if ($c instanceof DOMElement && in_array(strtolower($c->tagName), ['td', 'th'], true)) {
+                    $cnt += max(1, (int) ($c->getAttribute('colspan') ?: 1));
+                }
+            }
+            $maxCols = max($maxCols, $cnt);
+        }
+
+        $colWidths = [];
+        if ($isClose && $maxCols === 2) {
+            $leftCm = 9.0;
+            foreach ($table->childNodes as $ch) {
+                if ($ch instanceof DOMElement && strtolower($ch->tagName) === 'colgroup') {
+                    $firstCol = $ch->getElementsByTagName('col')->item(0);
+                    if ($firstCol) {
+                        $leftCm = $this->parseCssCm(strtolower($firstCol->getAttribute('style')), 'width', 9.0);
+                    }
+                }
+            }
+            $leftTw = max(2800, min($availWTw - 3200, (int) round($leftCm * 566.93)));
+            $colWidths = [$leftTw, max(3000, $availWTw - $leftTw)];
+        } elseif ($isDetail && $maxCols === 3) {
+            $c1 = min(3200, max(2100, (int) round($availWTw * 0.27)));
+            $c2 = 220;
+            $colWidths = [$c1, $c2, max(2000, $availWTw - $c1 - $c2)];
+        } elseif ($isMeta && $maxCols >= 3) {
+            if ($maxCols === 4) {
+                $colWidths = [1250, 200, max(2000, $availWTw - 4050), 2600];
+            } else {
+                $colWidths = [1250, 200, max(2000, $availWTw - 1450)];
+            }
+        } elseif ($isItems && $maxCols === 2) {
+            $colWidths = [340, max(1500, $availWTw - 340)];
+        } elseif (! $isPenetapan) {
+            $each = (int) floor($availWTw / $maxCols);
+            for ($i = 0; $i < $maxCols; $i++) {
+                $colWidths[] = $each;
+            }
+        }
+
+        $rowsXml = '';
+        foreach ($trs as $tr) {
             $cellsXml = '';
+            $colIdx = 0;
             foreach ($tr->childNodes as $cell) {
                 if (! $cell instanceof DOMElement || ! in_array(strtolower($cell->tagName), ['td', 'th'], true)) {
                     continue;
                 }
                 $isTh = strtolower($cell->tagName) === 'th';
                 $cStyle = strtolower($cell->getAttribute('style'));
-                $align = str_contains($cStyle, 'center') ? 'center' : (str_contains($cStyle, 'right') ? 'right' : (str_contains($cStyle, 'justify') ? 'both' : 'left'));
-                $runs = $this->inlineKeWordRuns($cell, $fontName, $fontHalfPt, [
-                    'bold' => $isTh || str_contains($cStyle, 'bold') || str_contains($cStyle, '700'),
-                    'italic' => str_contains($cStyle, 'italic'),
-                    'underline' => str_contains($cStyle, 'underline'),
-                ]);
-                $shade = $isTh && $bordered ? '<w:shd w:val="clear" w:color="auto" w:fill="EFEAE8"/>' : '';
-                $cellsXml .= '<w:tc><w:tcPr>'.$shade.'<w:tcMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar></w:tcPr>'
-                    .'<w:p><w:pPr><w:jc w:val="'.$align.'"/><w:spacing w:after="40" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p></w:tc>';
+                $cCls = ' '.strtolower($cell->getAttribute('class')).' ';
+                $colspan = max(1, (int) ($cell->getAttribute('colspan') ?: 1));
+
+                $cellWTw = 0;
+                if ($colWidths !== []) {
+                    for ($k = 0; $k < $colspan; $k++) {
+                        $cellWTw += $colWidths[$colIdx + $k] ?? (int) floor($availWTw / $maxCols);
+                    }
+                }
+                $colIdx += $colspan;
+
+                $align = 'left';
+                if ($isTh || str_contains($cStyle, 'center')) {
+                    $align = 'center';
+                } elseif (str_contains($cStyle, 'right') || str_contains($cCls, ' l-py ') || str_contains($cCls, ' l-md ')) {
+                    $align = 'right';
+                } elseif (str_contains($cStyle, 'justify') || str_contains($cCls, ' f-dv ') || str_contains($cCls, ' f-it ')) {
+                    $align = 'both';
+                }
+
+                $tcPr = '';
+                if ($cellWTw > 0) {
+                    $tcPr .= '<w:tcW w:w="'.$cellWTw.'" w:type="dxa"/>';
+                }
+                if ($colspan > 1) {
+                    $tcPr .= '<w:gridSpan w:val="'.$colspan.'"/>';
+                }
+                if ($isTh && $bordered) {
+                    $tcPr .= '<w:shd w:val="clear" w:color="auto" w:fill="EFEAE8"/>';
+                }
+                // Garis pemisah Hijriah / Masehi pada .l-penetapan td.l-pu
+                if (str_contains($cCls, ' l-pu ')) {
+                    $tcPr .= '<w:tcBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders>';
+                }
+                if ($isPenetapan) {
+                    $padR = str_contains($cCls, ' l-py ') ? 0 : (str_contains($cCls, ' l-pd ') ? 180 : 80);
+                    $tcPr .= '<w:tcMar><w:top w:w="15" w:type="dxa"/><w:bottom w:w="25" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="'.$padR.'" w:type="dxa"/></w:tcMar>';
+                } elseif ($isClose) {
+                    $tcPr .= '<w:tcMar><w:top w:w="10" w:type="dxa"/><w:bottom w:w="10" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tcMar>';
+                } elseif ($bordered) {
+                    $tcPr .= '<w:tcMar><w:top w:w="60" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tcMar>';
+                } else {
+                    $tcPr .= '<w:tcMar><w:top w:w="20" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="50" w:type="dxa"/></w:tcMar>';
+                }
+
+                // Cek apakah sel berisi blok anak (tabel bersarang, div, paragraf, daftar, gambar)
+                $hasBlocks = false;
+                foreach ($cell->childNodes as $ch) {
+                    if ($ch instanceof DOMElement && in_array(strtolower($ch->tagName), ['table', 'p', 'div', 'ul', 'ol', 'blockquote', 'hr', 'img'], true)) {
+                        $hasBlocks = true;
+                        break;
+                    }
+                }
+
+                if ($hasBlocks) {
+                    $innerW = $cellWTw > 0 ? $cellWTw : $availWTw;
+                    $cellContent = $this->konversiBlokKeWordXml($cell, $ctx, $media, $docPrId, $innerW);
+                    if ($cellContent === '' || ! str_ends_with(rtrim($cellContent), '</w:p>')) {
+                        $cellContent .= '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
+                    }
+                } else {
+                    $runs = $this->inlineKeWordRuns($cell, $fontName, $fontHalfPt, [
+                        'bold' => $isTh || str_contains($cStyle, 'bold') || str_contains($cStyle, '700'),
+                        'italic' => str_contains($cStyle, 'italic'),
+                        'underline' => str_contains($cStyle, 'underline'),
+                    ]);
+                    $lsCell = ($isPenetapan || $isClose) ? 240 : $lineSpacing;
+                    $afterCell = ($isPenetapan || $isClose) ? 20 : 40;
+                    $cellContent = '<w:p><w:pPr><w:jc w:val="'.$align.'"/><w:spacing w:before="0" w:after="'.$afterCell.'" w:line="'.$lsCell.'" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p>';
+                }
+
+                $cellsXml .= '<w:tc><w:tcPr>'.$tcPr.'</w:tcPr>'.$cellContent.'</w:tc>';
             }
             if ($cellsXml !== '') {
-                $rowsXml .= '<w:tr>'.$cellsXml.'</w:tr>';
+                $trPr = $isClose ? '<w:trPr><w:cantSplit/></w:trPr>' : '';
+                $rowsXml .= '<w:tr>'.$trPr.$cellsXml.'</w:tr>';
             }
         }
 
@@ -1609,11 +2280,25 @@ class WorkspaceRuangTulisService
             return '';
         }
 
-        return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>'.$bdrXml.'</w:tblPr>'.$rowsXml.'</w:tbl>';
+        if ($isPenetapan) {
+            return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'.$bdrXml.'</w:tblPr>'.$rowsXml.'</w:tbl>';
+        }
+
+        $gridXml = '';
+        foreach ($colWidths as $cw) {
+            $gridXml .= '<w:gridCol w:w="'.$cw.'"/>';
+        }
+        $tblWXml = '<w:tblW w:w="'.$availWTw.'" w:type="dxa"/><w:tblLayout w:type="fixed"/>';
+        $tblInd = ($isDetail && ! str_contains($kelas, ' f-kons ')) ? '<w:tblInd w:w="400" w:type="dxa"/>' : '';
+        $preGap = $isClose ? '<w:p><w:pPr><w:spacing w:before="140" w:after="0" w:line="40" w:lineRule="exact"/></w:pPr></w:p>' : '';
+
+        return $preGap.'<w:tbl><w:tblPr>'.$tblWXml.$tblInd.$bdrXml.'</w:tblPr>'
+            .($gridXml !== '' ? '<w:tblGrid>'.$gridXml.'</w:tblGrid>' : '')
+            .$rowsXml.'</w:tbl>';
     }
 
     /**
-     * @param  array{bold: bool, italic: bool, underline: bool}  $fmt
+     * @param  array{bold: bool, italic: bool, underline: bool, color?: string, sz?: int}  $fmt
      */
     private function inlineKeWordRuns(DOMNode $node, string $fontName, int $fontHalfPt, array $fmt): string
     {
@@ -1626,8 +2311,11 @@ class WorkspaceRuangTulisService
                 if ($text === '') {
                     continue;
                 }
+                $sz = (int) ($fmt['sz'] ?? $fontHalfPt);
+                $colorXml = ! empty($fmt['color']) ? '<w:color w:val="'.$fmt['color'].'"/>' : '';
                 $rPr = '<w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/>'
-                    .'<w:sz w:val="'.$fontHalfPt.'"/>'
+                    .'<w:sz w:val="'.$sz.'"/>'
+                    .$colorXml
                     .($fmt['bold'] ? '<w:b/>' : '')
                     .($fmt['italic'] ? '<w:i/>' : '')
                     .($fmt['underline'] ? '<w:u w:val="single"/>' : '');
@@ -1646,7 +2334,15 @@ class WorkspaceRuangTulisService
                     'bold' => $fmt['bold'] || in_array($tag, ['strong', 'b'], true) || str_contains($st, 'bold') || str_contains($st, '700'),
                     'italic' => $fmt['italic'] || in_array($tag, ['em', 'i'], true) || str_contains($st, 'italic'),
                     'underline' => $fmt['underline'] || $tag === 'u' || str_contains($st, 'underline'),
+                    'color' => $fmt['color'] ?? null,
+                    'sz' => $fmt['sz'] ?? $fontHalfPt,
                 ];
+                if (preg_match('/color\s*:\s*#([0-9a-f]{6})/i', $st, $mc) === 1) {
+                    $subFmt['color'] = strtoupper($mc[1]);
+                }
+                if (preg_match('/font-size\s*:\s*(\d+(?:\.\d+)?)\s*pt/i', $st, $ms) === 1) {
+                    $subFmt['sz'] = max(12, min(144, (int) round(((float) $ms[1]) * 2)));
+                }
                 $out .= $this->inlineKeWordRuns($child, $fontName, $fontHalfPt, $subFmt);
                 if (in_array($tag, ['p', 'div'], true)) {
                     $out .= '<w:r><w:br/></w:r>';
@@ -1676,7 +2372,7 @@ class WorkspaceRuangTulisService
             .($italic ? '<w:i/>' : '')
             .($underline ? '<w:u w:val="single"/>' : '');
 
-        return '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$ind.'<w:spacing w:after="100" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr>'
+        return '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$ind.'<w:spacing w:after="80" w:line="'.$lineSpacing.'" w:lineRule="auto"/></w:pPr>'
             .'<w:r><w:rPr>'.$rPr.'</w:rPr><w:t xml:space="preserve">'.$esc($teks).'</w:t></w:r></w:p>';
     }
 
@@ -1690,13 +2386,19 @@ class WorkspaceRuangTulisService
     {
         $bagian = [];
         if (! empty($hf['tampilkan_kop'])) {
-            $kop = array_filter([
-                trim((string) ($hf['baris1'] ?? '')),
-                trim((string) ($hf['baris2'] ?? '')),
-                trim((string) ($hf['baris3'] ?? '')),
-                trim((string) ($hf['alamat'] ?? '')),
-                trim((string) ($hf['kontak'] ?? '')),
-            ]);
+            $barisInstansi = is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : [];
+            $kop = $barisInstansi !== []
+                ? array_values(array_filter(array_map(static fn (array $b): string => trim((string) ($b['teks'] ?? '')), $barisInstansi)))
+                : array_values(array_filter([
+                    trim((string) ($hf['baris1'] ?? '')),
+                    trim((string) ($hf['baris2'] ?? '')),
+                    trim((string) ($hf['baris3'] ?? '')),
+                ]));
+            foreach (['alamat', 'kontak'] as $mf) {
+                if (trim((string) ($hf[$mf] ?? '')) !== '') {
+                    $kop[] = trim((string) $hf[$mf]);
+                }
+            }
             $bagian[] = implode("\n", $kop)."\n".str_repeat('=', 60);
         }
 
@@ -1771,20 +2473,31 @@ class WorkspaceRuangTulisService
             }
             $rincian = [];
             foreach ([
-                'Nama Lengkap' => 'nama_kader',
-                'NIM' => 'nim',
-                'Komisariat' => 'komisariat',
-                'Jenjang Pelatihan' => 'jenjang',
-                'Penyelenggara' => 'penyelenggara',
-                'Tanggal Pelaksanaan' => 'tanggal_pelaksanaan',
-            ] as $lbl => $k) {
-                $val = trim((string) ($konten[$k] ?? ''));
+                'Nama Lengkap' => ['nama_kader'],
+                'Asal Kampus / NIM' => ['nim', 'kampus'],
+                'Komisariat' => ['komisariat'],
+                'Jenjang Pelatihan' => ['jenjang'],
+                'Penyelenggara' => ['penyelenggara'],
+                'Tanggal Pelaksanaan' => ['tanggal_pelaksanaan', 'tanggal_kegiatan'],
+            ] as $lbl => $keys) {
+                $val = '';
+                foreach ($keys as $k) {
+                    $c = trim((string) ($konten[$k] ?? ''));
+                    if ($c !== '') {
+                        $val = $c;
+                        break;
+                    }
+                }
                 if ($val !== '') {
                     $rincian[] = "{$lbl} : {$val}";
                 }
             }
             if ($rincian !== []) {
                 $blok[] = implode("\n", $rincian);
+            }
+            $isiMandat = trim((string) ($konten['isi_mandat'] ?? ''));
+            if ($isiMandat !== '') {
+                $blok[] = $isiMandat;
             }
             $penutup = trim((string) ($konten['penutup'] ?? ''));
             if ($penutup !== '') {
@@ -1798,13 +2511,23 @@ class WorkspaceRuangTulisService
             $blok = [];
             $rincian = [];
             foreach ([
-                'Jenis Kegiatan' => 'jenis_kegiatan',
-                'Nama Kegiatan' => 'nama_kegiatan',
-                'Hari/Tanggal & Waktu' => 'hari_tanggal',
-                'Tempat' => 'tempat',
-                'Penyelenggara' => 'penyelenggara',
-            ] as $lbl => $k) {
-                $val = trim((string) ($konten[$k] ?? ''));
+                'Jenis Kegiatan' => ['jenis_kegiatan'],
+                'Nama Kegiatan' => ['nama_kegiatan'],
+                'Hari/Tanggal & Waktu' => ['hari_tanggal', 'tanggal_waktu'],
+                'Tempat' => ['tempat'],
+                'Penyelenggara' => ['penyelenggara'],
+                'Pemateri / Pimpinan' => ['pemateri_pimpinan'],
+                'Notulis' => ['notulis'],
+                'Peserta / Hadir Lainnya' => ['hadir_lainnya'],
+            ] as $lbl => $keys) {
+                $val = '';
+                foreach ($keys as $k) {
+                    $c = trim((string) ($konten[$k] ?? ''));
+                    if ($c !== '') {
+                        $val = $c;
+                        break;
+                    }
+                }
                 if ($val !== '') {
                     $rincian[] = "{$lbl} : {$val}";
                 }
@@ -1823,6 +2546,10 @@ class WorkspaceRuangTulisService
             }
 
             return implode("\n\n", $blok);
+        }
+
+        if (isset($konten['isi_teks']) && trim((string) $konten['isi_teks']) !== '') {
+            return (string) $konten['isi_teks'];
         }
 
         if ($jenisDef && trim((string) ($jenisDef['isi_baku'] ?? '')) !== '') {
@@ -1867,6 +2594,16 @@ class WorkspaceRuangTulisService
                     $nm = str_replace('|', '/', trim((string) ($r['nama'] ?? '....')) ?: '....');
                     $pr = str_replace('|', '/', trim((string) ($r['peran'] ?? '....')) ?: '....');
                     $tbl[] = '| '.($i + 1).'. | '.$nm.' | '.$pr.' |';
+                }
+                $out[] = implode("\n", $tbl);
+            } elseif ($jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN) {
+                $tbl = ["[tabel | lebar: 8,32,20,20,20]", '| No | Nama | NIM | Nilai & Status | Rekomendasi |'];
+                foreach ($rows as $i => $r) {
+                    $nm = str_replace('|', '/', trim((string) ($r['nama'] ?? '....')) ?: '....');
+                    $k2 = str_replace('|', '/', trim((string) ($r['kolom2'] ?? '-')) ?: '-');
+                    $k3 = str_replace('|', '/', trim((string) ($r['kolom3'] ?? '-')) ?: '-');
+                    $ct = str_replace('|', '/', trim((string) ($r['catatan'] ?? '-')) ?: '-');
+                    $tbl[] = '| '.($i + 1).'. | '.$nm.' | '.$k2.' | '.$k3.' | '.$ct.' |';
                 }
                 $out[] = implode("\n", $tbl);
             } else {

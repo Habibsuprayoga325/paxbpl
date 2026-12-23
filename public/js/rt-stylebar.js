@@ -106,8 +106,23 @@ window.RTStyleBar = (() => {
       draw(kind);
       pop.hidden = false;
       const r = btn.getBoundingClientRect(), rr = root.getBoundingClientRect();
-      pop.style.left = Math.max(-140, Math.min(r.left - rr.left, rr.width - pop.offsetWidth)) + 'px';
-      pop.style.top = (r.bottom - rr.top + 6) + 'px';
+      const pw = pop.offsetWidth || 280, ph = pop.offsetHeight || 220;
+      const spaceRight = window.innerWidth - r.left;
+      if (spaceRight < pw + 16) {
+        pop.style.left = 'auto';
+        pop.style.right = '0px';
+      } else {
+        pop.style.right = 'auto';
+        pop.style.left = Math.max(-140, Math.min(r.left - rr.left, rr.width - pw)) + 'px';
+      }
+      const spaceBelow = window.innerHeight - r.bottom;
+      if (spaceBelow < ph + 16 && r.top > ph + 16) {
+        pop.style.top = 'auto';
+        pop.style.bottom = (rr.bottom - r.top + 6) + 'px';
+      } else {
+        pop.style.bottom = 'auto';
+        pop.style.top = (r.bottom - rr.top + 6) + 'px';
+      }
     }
 
     root.addEventListener('mousedown', e => { if (e.target.closest('button[data-sb]')) e.preventDefault(); });

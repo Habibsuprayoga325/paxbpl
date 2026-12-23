@@ -36,16 +36,21 @@ class DokumenTahap extends Model
     public function labelJenis(): string
     {
         return match ($this->jenis) {
-            'surat_pengajuan' => 'Surat Pengajuan LK I',
+            'surat_pengajuan' => 'Surat Pemberitahuan Cabang',
+            'ba_pengenalan_hmi' => 'Berita Acara Pengenalan HMI',
+            'ba_rapat_harian_lk1' => 'Berita Acara Rapat Harian LK I',
             'proposal_lk1' => 'Proposal Kegiatan LK I',
-            'susunan_panitia' => 'SK / Susunan Panitia',
-            'hasil_rakor1' => 'Dokumen Hasil Rakor I',
+            'susunan_panitia' => 'Susunan Panitia LK I',
+            'pengajuan_delegasi' => 'Pengajuan Delegasi',
+            'permohonan_sk_sc_oc' => 'Permohonan SK SC/OC',
+            'hasil_rakor1' => 'Berita Acara Rakor 1',
             'surat_pemberitahuan_pa' => 'Surat Pemberitahuan ke Bidang PA',
+            'daftar_mentor' => 'Daftar Mentor LK I',
             'konsep_lk1' => 'Konsep Pelaksanaan LK I',
             'surat_permohonan_mot' => 'Surat Permohonan MoT',
             'surat_permohonan_screener' => 'Surat Permohonan Screener',
-            'hasil_rakor2' => 'Dokumen Hasil Rakor II',
-            'laporan_pelaksanaan' => 'Dokumen Laporan Pelaksanaan LK I',
+            'hasil_rakor2' => 'Berita Acara Rakor 2',
+            'laporan_pelaksanaan' => 'Berita Acara Pelaksanaan LK I',
             default => ucfirst(str_replace('_', ' ', $this->jenis)),
         };
     }

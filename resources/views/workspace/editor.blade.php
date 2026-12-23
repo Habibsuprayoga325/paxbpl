@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $judulDok }} — Workspace PA × BPL</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi.png') }}">
+    <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi-besar.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 <div class="ws">
     {{-- BILAH ATAS RUANG TULIS (1 BARIS BERSIH — PERSIS GAMBAR 2) --}}
     <header class="ws-top">
-        <a class="btn btn-ghost btn-sm" href="{{ $urlKembali }}" title="Kembali ke Workspace">&larr; Workspace</a>
+        <a class="btn btn-ghost btn-sm" href="{{ $urlKembali }}" title="Kembali ke {{ $labelKembali ?? 'halaman sebelumnya' }}">&larr; {{ $labelKembali ?? 'Workspace' }}</a>
         <span class="unit-chip" id="unitChip" title="Unit: kop surat, penanda tangan, dan penomoran surat ini">{{ \App\Models\WorkspaceDokumen::labelUnit($kopTipe) }}</span>
         <input class="ws-title" id="docTitle" value="{{ $judulDok }}" aria-label="Nama surat di daftar" title="Nama surat di daftar Buku Agenda">
         <span class="save-state" id="saveState"><i></i><span>Tersimpan</span></span>
@@ -32,8 +32,15 @@
         <button type="button" class="btn btn-sm" id="btnFocus" title="Ctrl+Shift+F">Mode Fokus</button>
         <button type="button" class="btn btn-sm" id="btnFormat" title="Huruf, ukuran, spasi, kertas & margin">Format</button>
         <button type="button" class="btn btn-sm btn-ghost" id="btnHelp" title="Panduan menulis">?</button>
+        @if(! empty($rtPayload['workflowAction']))
+            <button type="button" class="btn btn-sm btn-primary" id="btnWorkflowAction"
+                    data-wf-mode="{{ $rtPayload['workflowAction']['mode'] }}"
+                    title="{{ $rtPayload['workflowAction']['hint'] }}">
+                {{ $rtPayload['workflowAction']['label'] }}
+            </button>
+        @endif
         <div style="position:relative">
-            <button type="button" class="btn btn-sm btn-primary" id="btnExport">Ekspor &#9662;</button>
+            <button type="button" class="btn btn-sm {{ ! empty($rtPayload['workflowAction']) ? '' : 'btn-primary' }}" id="btnExport">Ekspor &#9662;</button>
             <div class="export-menu" id="exportMenu">
                 <button type="button" class="btn btn-ghost btn-sm" data-export="docx">Word (.docx)</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-export="pdf">PDF Resmi (Unduh 1:1)</button>
@@ -51,9 +58,6 @@
                 <div class="src-row">
                     <div class="bab" id="babLabel">ISI {{ strtoupper($jenisDef['nama'] ?? \App\Models\WorkspaceDokumen::labelJenis($jenis)) }}</div>
                     <div class="src-actions">
-                        <button type="button" class="tarik-chip" id="btnTarikData" title="Tarik otomatis data Kader, Pengurus, LK I, Agenda, atau Surat Masuk ke isi surat">
-                            Tarik Data
-                        </button>
                         <button type="button" class="lamp-note" id="lampNote" hidden title="Format lampiran dibakukan admin; di sini bagian bertanda .... yang diisi">
                             Isi lampiran <span class="data-badge" id="lampBadge" hidden></span>
                         </button>
@@ -88,13 +92,13 @@
                     <button type="button" data-tb="borders" title="Bingkai tabel atau gambar (borders)" aria-label="Bingkai"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="12" x2="21" y2="12" stroke-dasharray="2 3"/><line x1="12" y1="3" x2="12" y2="21" stroke-dasharray="2 3"/></svg></button>
                     <button type="button" data-tb="image" title="Sisipkan gambar" aria-label="Sisipkan gambar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></button>
                     <span class="tb-sep"></span>
-                    <button type="button" data-tb="detail" class="tb-text" title="Rincian titik dua sejajar & Tarik Data Sistem">&#8801; Rincian</button>
+                    <button type="button" data-tb="detail" class="tb-text" title="Rincian titik dua sejajar">&#8801; Rincian</button>
                     <button type="button" data-tb="phrase" class="tb-text" title="Kalimat pembuka dan penutup surat">&#10077; Kalimat baku</button>
                 </div>
             </div>
 
             <div class="editor-wrap" id="editorWrap">
-                <textarea id="editor" spellcheck="true" placeholder="Dengan hormat,&#10;&#10;Tulis isi surat di sini. Tidak perlu memikirkan kop, margin, atau letak tanda tangan.&#10;Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar, atau klik Tarik Data untuk mengisi otomatis dari sistem."></textarea>
+                <textarea id="editor" aria-label="Isi surat" spellcheck="true" placeholder="Dengan hormat,&#10;&#10;Tulis isi surat di sini. Tidak perlu memikirkan kop, margin, atau letak tanda tangan.&#10;Ketik  Nama : Budi  untuk rincian yang titik duanya sejajar."></textarea>
             </div>
 
             <div class="editor-foot">
@@ -136,7 +140,6 @@
                     <p class="sub">Isian yang berbeda tiap surat. Sifat, lampiran, tembusan, kop, penanda tangan, tanda tangan dan stempel diatur admin per jenis surat.</p>
                 </div>
                 <div style="display:flex;gap:6px">
-                    <button type="button" class="btn btn-sm" id="btnTarikDiDataSurat">Tarik Data Sistem</button>
                     <button type="button" class="btn btn-sm" data-close>Tutup</button>
                 </div>
             </div>
@@ -191,24 +194,6 @@
     </div>
 </div>
 
-{{-- MODAL TARIK DATA SISTEM (KONEKSI DATA NYATA: PROFIL SAYA, KADER, PENGURUS, LK I, AGENDA, MANDAT, SURAT MASUK) --}}
-<div class="modal-back" id="tarikModal">
-    <div class="modal tarik-modal" role="dialog" aria-labelledby="tarikTitle">
-        <div class="data-head">
-            <div>
-                <h2 id="tarikTitle">Tarik Data Otomatis dari Sistem</h2>
-                <p class="sub">Pilih data yang bersangkutan (pemohon, kader, pengurus, agenda, pengajuan LK I, atau surat masuk) untuk mengisi kolom rincian isi surat secara otomatis.</p>
-            </div>
-            <button type="button" class="btn btn-sm" data-close>Tutup</button>
-        </div>
-        <div class="tarik-tabs" id="tarikTabs"></div>
-        <div class="field" style="margin-bottom:10px">
-            <input type="search" id="tarikSearch" placeholder="Cari nama, komisariat, judul kegiatan, atau perihal...">
-        </div>
-        <div class="tarik-list" id="tarikList"></div>
-    </div>
-</div>
-
 {{-- MODAL PANDUAN MENULIS (?) — PERSIS RUANG TULIS (PERBAIKAN GAMBAR 7) --}}
 <div class="modal-back" id="helpModal">
     <div class="modal help-modal" role="dialog" aria-labelledby="helpTitle">
@@ -216,7 +201,6 @@
         <p class="sub">Tulis teks polos. Format surat (kop, letak nomor, tanggal, tujuan, tanda tangan, huruf, margin) diatur otomatis. Ubah ukuran huruf, spasi, kertas (Legal / A4 / F4), dan margin lewat tombol <b>Format</b>.</p>
         <table class="help-table">
             <tr><td>Pintasan</td><td>Ctrl+B / Ctrl+I / Ctrl+U tebal, miring, garis bawah &middot; Ctrl+Z / Ctrl+Y batal, ulang &middot; Ctrl+S simpan &middot; Ctrl+P PDF &middot; Ctrl+Shift+F mode fokus &middot; Ctrl+Shift+D Data Surat &middot; Esc tutup</td></tr>
-            <tr><td>Tarik Data Sistem</td><td>Klik <b>Tarik Data</b> atau tombol <b>&#8801; Rincian</b> untuk mengisi otomatis nama, NIM, komisariat, jadwal agenda, LK I, atau data pemohon yang sudah ada di sistem.</td></tr>
             <tr><td>Lampiran</td><td>Halaman lampiran dan isinya dibakukan admin per jenis surat (Admin Surat &rarr; Jenis Surat &rarr; Lampiran). Kepala lampiran (Nomor, Tanggal, Perihal) mengikuti data surat ini.</td></tr>
             <tr><td>Tanda tangan &amp; stempel</td><td>Dibubuhkan sesuai pengaturan admin. Seret gambarnya di pratinjau untuk memindahkan, tarik sudut kanan bawah untuk mengubah ukuran.</td></tr>
             <tr><td>Tombol <b>Data Surat</b></td><td>Nomor, tanggal, tempat, perihal, dan Kepada Yth. (Ctrl+Shift+D). Sifat, lampiran, tembusan, kop, dan penanda tangan diatur admin per jenis surat.</td></tr>

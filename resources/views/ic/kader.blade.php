@@ -4,13 +4,18 @@
 
 @section('konten')
     <div class="mb-5">
-        <h1 class="text-xl font-bold text-ink-950 tracking-tight">Internship Course</h1>
-        <p class="text-sm text-ink-600 mt-0.5">{{ $pengaturan['catatan'] ?: 'Program Persiapan Senior Course dengan 3 Instruktur Pembimbing (BTQ, Pedoman Perkaderan, dan Sindikat Pilihan).' }}</p>
+        <div class="flex items-center gap-4">
+            <img src="{{ asset('images/3d/toga.webp') }}" alt="" class="fg-gambar-kepala">
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Internship Course</h1>
+                <p class="mt-1 text-sm text-ink-600 max-w-3xl">{{ $pengaturan['catatan'] ?: 'Program Persiapan Senior Course dengan 3 Instruktur Pembimbing (BTQ, Pedoman Perkaderan, dan Sindikat Pilihan).' }}</p>
+            </div>
+        </div>
     </div>
 
     @if(! $pendaftaran)
         {{-- FORM PENDAFTARAN INTERNSHIP COURSE (MENARIK 3 INSTRUKTUR) --}}
-        <div class="max-w-2xl bg-white border border-line-200 rounded-lg p-6"
+        <div class="fg-card max-w-2xl p-4 sm:p-6"
              x-data="{
                 materiList: @js($opsiMateriSindikat),
                 materiId: '{{ old('sindikat_materi_id', '') }}',
@@ -30,8 +35,8 @@
                 }
              }"
              x-init="pilihMateri()">
-            <h2 class="text-base font-bold text-ink-950">Pendaftaran &amp; Pemilihan 3 Instruktur Pembimbing</h2>
-            <p class="text-xs text-ink-600 mt-1 leading-relaxed">
+            <h2 class="fg-card-title">Pendaftaran &amp; Pemilihan 3 Instruktur Pembimbing</h2>
+            <p class="text-[13px] text-ink-600 mt-1 leading-relaxed">
                 Pilih instruktur untuk <strong>BTQ</strong> dan <strong>Pedoman Perkaderan</strong> dari daftar yang ditetapkan BPL, serta pilih 1 materi <strong>Sindikat Pilihan / 5 Materi Wajib</strong> (instruktur pemegang spesialisasi akan otomatis ditampilkan). Setelah mendaftar, notifikasi otomatis dikirim ke ketiga instruktur Anda.
             </p>
 
@@ -43,10 +48,10 @@
                 @csrf
 
                 {{-- 1. BTQ --}}
-                <div class="p-4 rounded-md bg-canvas border border-line-200 space-y-2">
-                    <div class="text-xs font-bold uppercase tracking-wider text-hmi-900">1. Bidang BTQ (Baca Tulis Al-Qur'an)</div>
-                    <label class="block text-xs font-semibold text-ink-800">Pilih Instruktur BTQ *</label>
-                    <select name="btq_instruktur_id" required class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm">
+                <div class="p-4 rounded-xl bg-canvas border border-line-200 space-y-2">
+                    <div class="text-sm font-semibold text-hmi-900">1. Bidang BTQ (Baca Tulis Al-Qur'an)</div>
+                    <label for="ic-kader-btq_instruktur_id" class="fg-label">Pilih Instruktur BTQ *</label>
+                    <select id="ic-kader-btq_instruktur_id" name="btq_instruktur_id" required class="fg-input">
                         <option value="">-- Pilih Instruktur BTQ --</option>
                         @foreach($opsiBtq as $ins)
                             <option value="{{ $ins->id }}" @selected(old('btq_instruktur_id') == $ins->id)>
@@ -60,10 +65,10 @@
                 </div>
 
                 {{-- 2. Pedoman Perkaderan --}}
-                <div class="p-4 rounded-md bg-canvas border border-line-200 space-y-2">
-                    <div class="text-xs font-bold uppercase tracking-wider text-hmi-900">2. Bidang Pedoman Perkaderan</div>
-                    <label class="block text-xs font-semibold text-ink-800">Pilih Instruktur Pedoman Perkaderan *</label>
-                    <select name="pedoman_instruktur_id" required class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm">
+                <div class="p-4 rounded-xl bg-canvas border border-line-200 space-y-2">
+                    <div class="text-sm font-semibold text-hmi-900">2. Bidang Pedoman Perkaderan</div>
+                    <label for="ic-kader-pedoman_instruktur_id" class="fg-label">Pilih Instruktur Pedoman Perkaderan *</label>
+                    <select id="ic-kader-pedoman_instruktur_id" name="pedoman_instruktur_id" required class="fg-input">
                         <option value="">-- Pilih Instruktur Pedoman Perkaderan --</option>
                         @foreach($opsiPedoman as $ins)
                             <option value="{{ $ins->id }}" @selected(old('pedoman_instruktur_id') == $ins->id)>
@@ -77,15 +82,15 @@
                 </div>
 
                 {{-- 3. Sindikat Pilihan / 5 Materi Wajib --}}
-                <div class="p-4 rounded-md bg-canvas border border-line-200 space-y-3">
-                    <div class="text-xs font-bold uppercase tracking-wider text-hmi-900">3. Bidang Sindikat Pilihan / 5 Materi Wajib</div>
+                <div class="p-4 rounded-xl bg-canvas border border-line-200 space-y-3">
+                    <div class="text-sm font-semibold text-hmi-900">3. Bidang Sindikat Pilihan / 5 Materi Wajib</div>
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Pilih Materi Sindikat / Spesialisasi *</label>
-                        <select name="sindikat_materi_id" x-model="materiId" @change="pilihMateri()" required
-                                class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm">
+                        <label for="ic-kader-sindikat_materi_id" class="fg-label">Pilih Materi Sindikat / Spesialisasi *</label>
+                        <select id="ic-kader-sindikat_materi_id" name="sindikat_materi_id" x-model="materiId" @change="pilihMateri()" required
+                                class="fg-input">
                             <option value="">-- Pilih Materi --</option>
                             <template x-for="m in materiList" :key="m.id">
-                                <option :value="m.id" x-text="m.nama"></option>
+                                <option :value="m.id" :selected="String(m.id) === String(materiId)" x-text="m.nama"></option>
                             </template>
                         </select>
                     </div>
@@ -93,7 +98,7 @@
                     {{-- Otomatis tampilkan instruktur pemegang spesialisasi --}}
                     <div x-show="materiTerpilih !== null" x-cloak>
                         <template x-if="daftarInsMateri.length === 1">
-                            <div class="rounded-md bg-hmi-50 border border-hmi-200 px-3.5 py-2.5 text-xs text-hmi-900">
+                            <div class="fg-alert block">
                                 <input type="hidden" name="sindikat_instruktur_id" :value="daftarInsMateri[0].id">
                                 Instruktur pemegang spesialisasi otomatis terpilih:
                                 <strong x-text="daftarInsMateri[0].nama + ' (Instruktur)'"></strong>
@@ -103,19 +108,19 @@
 
                         <template x-if="daftarInsMateri.length > 1">
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1">Pilih Instruktur Pemegang Spesialisasi *</label>
-                                <select name="sindikat_instruktur_id" x-model="sindikatInsId" required
-                                        class="w-full rounded-md border border-line-300 bg-white px-3 py-2 text-sm">
+                                <label for="ic-kader-sindikat_instruktur_id" class="fg-label">Pilih Instruktur Pemegang Spesialisasi *</label>
+                                <select id="ic-kader-sindikat_instruktur_id" name="sindikat_instruktur_id" x-model="sindikatInsId" required
+                                        class="fg-input">
                                     <option value="">-- Pilih Instruktur Spesialisasi --</option>
                                     <template x-for="ins in daftarInsMateri" :key="ins.id">
-                                        <option :value="ins.id" x-text="ins.nama + ' (Instruktur) — ' + ins.komisariat"></option>
+                                        <option :value="ins.id" :selected="String(ins.id) === String(sindikatInsId)" x-text="ins.nama + ' (Instruktur) — ' + ins.komisariat"></option>
                                     </template>
                                 </select>
                             </div>
                         </template>
 
                         <template x-if="daftarInsMateri.length === 0">
-                            <div class="rounded-md bg-danger-50 border border-danger-200 px-3.5 py-2.5 text-xs text-danger-700 font-semibold">
+                            <div class="fg-alert block bahaya">
                                 Belum ada instruktur aktif yang memegang spesialisasi materi ini. Silakan pilih materi lain atau hubungi Admin BPL.
                             </div>
                         </template>
@@ -124,7 +129,7 @@
 
                 <div class="pt-1 flex justify-end">
                     <button type="submit"
-                            class="px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
+                            class="fg-btn-primary">
                         Daftar &amp; Mulai Internship Course
                     </button>
                 </div>
@@ -133,30 +138,29 @@
     @else
         {{-- ================= DASHBOARD PROGRES ALA CISCO (SUDAH TERDAFTAR) ================= --}}
         @if(! $pengaturan['aktif'])
-            <div class="mb-4 rounded-md border border-gold-200 bg-gold-50 px-4 py-3 text-xs text-gold-700">
+            <div class="fg-alert block menunggu mb-4">
                 Pendaftaran baru Internship Course saat ini sedang dinonaktifkan oleh Admin BPL, namun Anda tetap dapat memantau seluruh progres karena sudah terdaftar.
             </div>
         @endif
-        <div class="bg-white border border-line-200 rounded-lg p-5 mb-6">
+        <div class="fg-card p-4 sm:p-5 mb-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <div class="text-xs font-bold uppercase tracking-wider text-ink-500">Progres Keseluruhan Internship Course</div>
+                    <div class="text-sm font-semibold text-ink-800">Progres Keseluruhan Internship Course</div>
                     <div class="mt-1 flex items-center gap-2.5">
-                        <span class="font-mono tabular-nums text-2xl font-bold text-ink-950">{{ $progres['persen'] }}%</span>
-                        <span class="px-2.5 py-0.5 rounded border text-xs font-semibold
-                            {{ $pendaftaran->status_keseluruhan === 'lulus' ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : ($pendaftaran->status_keseluruhan === 'proses' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-canvas border-line-200 text-ink-600') }}">
+                        <span class="tabular-nums text-2xl font-bold text-ink-950">{{ $progres['persen'] }}%</span>
+                        <span class="fg-status {{ $pendaftaran->status_keseluruhan === 'lulus' ? 'berhasil' : ($pendaftaran->status_keseluruhan === 'proses' ? 'menunggu' : '') }}">
                             Status Akhir: {{ \App\Models\IcPendaftaran::labelStatus($pendaftaran->status_keseluruhan) }}
                         </span>
                     </div>
                 </div>
-                <div class="text-xs text-ink-600 font-mono">
+                <div class="text-[13px] text-ink-600 tabular-nums">
                     <strong class="text-hmi-700">{{ $progres['lulus'] }}</strong> Lulus &middot;
-                    <strong class="text-gold-700">{{ $progres['proses'] }}</strong> Proses &middot;
+                    <strong class="text-peach-700">{{ $progres['proses'] }}</strong> Proses &middot;
                     <strong>{{ $progres['belum'] }}</strong> Belum (dari {{ $progres['total'] }} indikator)
                 </div>
             </div>
-            <div class="mt-3 w-full h-2 bg-canvas border border-line-200 rounded-sm overflow-hidden">
-                <div class="h-full bg-hmi-700" style="width: {{ $progres['persen'] }}%"></div>
+            <div class="fg-bar mt-3">
+                <div class="h-full rounded-full bg-hmi-700" style="width: {{ $progres['persen'] }}%"></div>
             </div>
         </div>
 
@@ -187,36 +191,35 @@
             ];
         @endphp
 
-        <div class="grid sm:grid-cols-3 gap-4 mb-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             @foreach($kartuBidang as $kode => $kb)
                 @php
                     $prB = $progres['per_bidang'][$kode];
                     $aktifTab = $bidangTab === $kode;
                 @endphp
                 <a href="{{ route('ic.kader.index', ['bidang' => $kode]) }}"
-                   class="block bg-white rounded-lg border p-4 transition {{ $aktifTab ? 'border-hmi-700 bg-hmi-50' : 'border-line-200 hover:bg-canvas' }}">
+                   class="fg-card block p-4 {{ $aktifTab ? 'border-hmi-700 ring-1 ring-hmi-700 bg-hmi-50' : 'hover:border-taupe-400' }}">
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <div class="text-xs font-bold uppercase tracking-wider text-hmi-900">{{ $kb['judul'] }}</div>
-                            <div class="text-xs text-ink-600 mt-0.5">{{ $kb['sub'] }}</div>
+                            <div class="text-sm font-semibold text-hmi-900">{{ $kb['judul'] }}</div>
+                            <div class="text-[13px] text-ink-600 mt-0.5">{{ $kb['sub'] }}</div>
                         </div>
-                        <span class="px-2 py-0.5 rounded border text-[11px] font-semibold shrink-0
-                            {{ $kb['status'] === 'lulus' ? 'bg-hmi-100 border-hmi-200 text-hmi-800' : ($kb['status'] === 'proses' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-canvas border-line-200 text-ink-600') }}">
+                        <span class="fg-status shrink-0 {{ $kb['status'] === 'lulus' ? 'berhasil' : ($kb['status'] === 'proses' ? 'menunggu' : '') }}">
                             {{ \App\Models\IcPendaftaran::labelStatus($kb['status']) }}
                         </span>
                     </div>
-                    <div class="mt-2.5 text-xs text-ink-700">
+                    <div class="mt-2.5 text-[13px] text-ink-700">
                         Instruktur: <strong class="text-ink-950">{{ $kb['ins'] }} (Instruktur)</strong>
                     </div>
-                    <div class="mt-2.5 flex items-center justify-between text-[11px] font-mono text-ink-600">
+                    <div class="mt-2.5 flex items-center justify-between text-[13px] tabular-nums text-ink-600">
                         <span>{{ $prB['lulus'] }}/{{ $prB['total'] }} indikator lulus</span>
                         <strong class="text-hmi-800">{{ $prB['persen'] }}%</strong>
                     </div>
-                    <div class="mt-1 w-full h-2 bg-canvas border border-line-200 rounded-sm overflow-hidden">
-                        <div class="h-full bg-hmi-700" style="width: {{ $prB['persen'] }}%"></div>
+                    <div class="fg-bar mt-1">
+                        <div class="h-full rounded-full bg-hmi-700" style="width: {{ $prB['persen'] }}%"></div>
                     </div>
                     @if($kb['catatan'])
-                        <div class="mt-2.5 pt-2 border-t border-line-200 text-[11px] text-ink-700">
+                        <div class="mt-2.5 pt-2 border-t border-line-200 text-[13px] text-ink-700">
                             <strong>Catatan Instruktur:</strong> {{ $kb['catatan'] }}
                         </div>
                     @endif
@@ -231,10 +234,10 @@
                     $katTotal = $items->count();
                     $katLulus = $items->filter(fn ($i) => ($nilaiMap->get($i->id)?->status ?? 'belum') === 'lulus')->count();
                 @endphp
-                <div class="bg-white border border-line-200 rounded-lg overflow-hidden">
+                <div class="fg-card overflow-hidden">
                     <div class="px-5 py-3 bg-canvas border-b border-line-200 flex items-center justify-between gap-2">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-hmi-900">{{ $kategori }}</h3>
-                        <span class="font-mono text-xs font-semibold text-ink-700">{{ $katLulus }}/{{ $katTotal }} Lulus</span>
+                        <h3 class="fg-card-title">{{ $kategori }}</h3>
+                        <span class="tabular-nums text-xs font-semibold text-ink-700">{{ $katLulus }}/{{ $katTotal }} Lulus</span>
                     </div>
                     <div class="divide-y divide-line-200">
                         @foreach($items as $ind)
@@ -246,19 +249,18 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="font-semibold text-sm text-ink-950">{{ $ind->judul }}</div>
                                     @if($ind->rincian)
-                                        <p class="text-xs text-ink-600 mt-1 leading-relaxed">{{ $ind->rincian }}</p>
+                                        <p class="text-[13px] text-ink-600 mt-1 leading-relaxed">{{ $ind->rincian }}</p>
                                     @endif
                                     @if($ind->metode_uji)
-                                        <div class="text-[11px] text-ink-500 mt-1">Metode uji: <strong class="text-ink-700">{{ $ind->metode_uji }}</strong></div>
+                                        <div class="text-[13px] text-ink-500 mt-1">Metode uji: <strong class="text-ink-700">{{ $ind->metode_uji }}</strong></div>
                                     @endif
                                     @if($pen?->catatan)
-                                        <div class="mt-2 px-3 py-1.5 rounded bg-gold-50 border border-gold-200 text-xs text-gold-700">
+                                        <div class="fg-alert block menunggu mt-2">
                                             Catatan Instruktur: {{ $pen->catatan }}
                                         </div>
                                     @endif
                                 </div>
-                                <span class="px-2.5 py-1 rounded border text-xs font-semibold shrink-0 w-fit
-                                    {{ $st === 'lulus' ? 'bg-hmi-100 border-hmi-200 text-hmi-900' : ($st === 'proses' ? 'bg-gold-100 border-gold-500 text-gold-700' : 'bg-canvas border-line-300 text-ink-600') }}">
+                                <span class="fg-status shrink-0 w-fit {{ $st === 'lulus' ? 'berhasil' : ($st === 'proses' ? 'menunggu' : '') }}">
                                     {{ \App\Models\IcPendaftaran::labelStatus($st) }}
                                 </span>
                             </div>
@@ -266,7 +268,7 @@
                     </div>
                 </div>
             @empty
-                <div class="bg-white border border-line-200 rounded-lg p-10 text-center text-sm text-ink-500">
+                <div class="fg-card fg-empty">
                     Belum ada indikator capaian yang diatur oleh Admin BPL untuk bidang ini.
                 </div>
             @endforelse

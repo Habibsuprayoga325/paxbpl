@@ -25,6 +25,7 @@
                 .replaceAll('{unit}', this.kodeUnit)
                 .replaceAll('{bulan}', this.hijBulan)
                 .replaceAll('{blnH}', this.hijBlnAngka)
+                .replaceAll('{tahunH}', this.hijTahun)
                 .replaceAll('{tahun}', this.hijTahun)
                 .replaceAll('{bulanM}', this.masBulan)
                 .replaceAll('{bln}', this.masBlnAngka)
@@ -47,7 +48,7 @@
         </div>
 
         <div class="p-3 rounded-xl bg-canvas border border-line-200 mb-3 text-xs space-y-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-ink-500">Contoh hasil</div>
+            <div class="text-xs font-semibold text-ink-600">Contoh hasil</div>
             <div><strong class="font-mono text-ink-950" x-text="renderContoh(pola, 'UND', false)"></strong> <span class="text-ink-500">(internal)</span></div>
             <div><strong class="font-mono text-ink-950" x-text="renderContoh(pola, 'UND', true)"></strong> <span class="text-ink-500">(eksternal)</span></div>
         </div>
@@ -95,7 +96,7 @@
             <span>Tampilkan tanggal Hijriah di "Pada Tanggal" (naskah berjudul)</span>
         </label>
 
-        <div class="text-[11.5px] text-ink-600 mb-3">
+        <div class="text-xs text-ink-600 mb-3">
             Hari ini: <strong>{{ now()->translatedFormat('d F Y') }}</strong> = <strong>{{ $hijriahHariIni['teks'] }}</strong>.<br>
             Token: <code>{urut}</code>, <code>{kode}</code>, <code>{instansi}</code>, <code>{unit}</code>, <code>{bulan}</code> (Romawi H), <code>{tahun}</code> (H), <code>{bulanM}</code>, <code>{tahunM}</code>.
         </div>
@@ -111,9 +112,9 @@
                             {{ $dj['nama'] }} <span class="rt-code-chip">{{ $dj['kode'] }}</span>
                         </div>
                         <div class="sm:col-span-7 space-y-0.5">
-                            <input type="text" name="pola_khusus[{{ $dj['id'] }}]" x-model="pk"
+                            <input aria-label="Ikut pola umum" type="text" name="pola_khusus[{{ $dj['id'] }}]" x-model="pk"
                                    placeholder="Ikut pola umum" class="rt-input font-mono text-xs" style="padding: 6px 9px;">
-                            <div class="text-[10.5px] font-mono text-ink-500 truncate" x-text="'Contoh: ' + renderContoh(pk || pola, '{{ $dj['kode'] }}', false)"></div>
+                            <div class="text-xs font-mono text-ink-500 truncate" x-text="'Contoh: ' + renderContoh(pk || pola, '{{ $dj['kode'] }}', false)"></div>
                         </div>
                     </div>
                 @endforeach
@@ -146,7 +147,7 @@
                         <span class="rt-code-chip">{{ $dk['kode'] }}</span>
                         <span class="text-xs font-semibold text-ink-800 ml-2">{{ $dk['nama'] }}</span>
                     </div>
-                    <input type="number" name="counters[{{ $dk['kode'] }}]" min="0" max="999999" value="{{ $valNum }}"
+                    <input aria-label="Nomor terakhir kode {{ $dk['kode'] }}" type="number" name="counters[{{ $dk['kode'] }}]" min="0" max="999999" value="{{ $valNum }}"
                            class="rt-input font-mono text-right font-bold" style="width: 96px; padding: 5px 9px;">
                 </div>
             @endforeach

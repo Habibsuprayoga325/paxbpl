@@ -49,18 +49,28 @@ class Tahap2Lk1WorkflowTest extends TestCase
         ]);
         $userIns = User::create(['username' => 'fajar.ins', 'nama' => $insKader->nama, 'role' => User::ROLE_KADER, 'password' => 'Rahasia123', 'aktif' => true, 'wajib_ganti_sandi' => false, 'kader_id' => $insKader->id]);
 
-        // C1a: Komisariat ajukan 3 dokumen PDF
+        // C1a (Tahap 1): Komisariat ajukan 3 dokumen Ajuan Awal
         $this->actingAs($userKom)->post('/pengajuan-lk1/ajuan', [
             'surat_pengajuan' => $this->pdf('surat.pdf'),
-            'proposal_lk1' => $this->pdf('proposal.pdf'),
-            'susunan_panitia' => $this->pdf('panitia.pdf'),
+            'ba_pengenalan_hmi' => $this->pdf('ba_pengenalan.pdf'),
+            'ba_rapat_harian_lk1' => $this->pdf('ba_rahar.pdf'),
         ])->assertRedirect('/pengajuan-lk1');
 
         $pengajuan = PengajuanLk1::firstOrFail();
         $this->assertEquals(PengajuanLk1::STATUS_AJUAN, $pengajuan->status);
 
-        // C1b: Admin PA setujui ajuan di Tugas
+        // C1b: Admin PA setujui ajuan di Tugas -> lanjut ke Tahap 2 (Pendukung Rakor 1)
         $this->actingAs($adminPa)->get('/tugas')->assertOk()->assertSee('KOMISARIAT HUMTEK UPB');
+        $this->actingAs($adminPa)->post("/pengajuan-lk1/{$pengajuan->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
+        $this->assertEquals(PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1, $pengajuan->fresh()->status);
+
+        // Tahap 2: Pendukung Rakor 1 (Proposal PDF-only, Susunan Panitia, Pengajuan Delegasi, Permohonan SK SC/OC)
+        $this->actingAs($userKom)->post("/pengajuan-lk1/{$pengajuan->id}/pendukung-rakor1", [
+            'proposal_lk1' => $this->pdf('proposal.pdf'),
+            'susunan_panitia' => $this->pdf('panitia.pdf'),
+            'pengajuan_delegasi' => $this->pdf('delegasi.pdf'),
+            'permohonan_sk_sc_oc' => $this->pdf('sk_sc_oc.pdf'),
+        ])->assertRedirect('/pengajuan-lk1');
         $this->actingAs($adminPa)->post("/pengajuan-lk1/{$pengajuan->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
         $this->assertEquals(PengajuanLk1::STATUS_ISI_RAKOR1, $pengajuan->fresh()->status);
 
@@ -72,7 +82,7 @@ class Tahap2Lk1WorkflowTest extends TestCase
         ])->assertRedirect('/pengajuan-lk1');
         $this->actingAs($adminPa)->post("/pengajuan-lk1/{$pengajuan->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
 
-        // C2d + C2e: Hasil Rakor I + tanggal LK I -> disetujui Admin PA -> otomatis buka pendaftaran publik
+        // C2d + C2e: Berita Acara Rakor I + tanggal LK I -> disetujui Admin PA -> otomatis buka pendaftaran publik
         $this->actingAs($userKom)->post("/pengajuan-lk1/{$pengajuan->id}/rakor/1/lapor", [
             'hasil' => 'terlaksana',
             'dokumen_hasil' => $this->pdf('hasil_r1.pdf'),
@@ -85,11 +95,12 @@ class Tahap2Lk1WorkflowTest extends TestCase
         $pengajuan->refresh();
         $this->assertTrue($pengajuan->pendaftaranTerbuka());
 
-        // C2b: Tamu daftar LK I di halaman publik & cek status pakai NIM
+        // C2b: Tamu daftar LK I di halaman publik (termasuk NIK 16 digit) & cek status pakai NIM
         $this->get('/')->assertOk()->assertSee('Daftar LK I Sekarang');
         $this->post('/daftar-lk1', [
             'pengajuan_id' => $pengajuan->id,
             'nama' => 'Calon Kader Baru',
+            'nik' => '3216011505040001',
             'nim' => '2601999',
             'jenis_kelamin' => 'L',
             'hp' => '08123456789',
@@ -101,6 +112,7 @@ class Tahap2Lk1WorkflowTest extends TestCase
         ])->assertRedirect();
 
         $pendaftar = PendaftarLk1::where('nim', '2601999')->firstOrFail();
+        $this->assertSame('3216011505040001', $pendaftar->nik);
         $this->get('/?cek_nim=2601999')->assertOk()->assertSee($pendaftar->nomor);
 
         // Komisariat verifikasi pendaftar -> Diterima -> otomatis masuk penilaian_lk1
@@ -109,10 +121,10 @@ class Tahap2Lk1WorkflowTest extends TestCase
         ])->assertRedirect();
         $penilaian = PenilaianLk1::where('pendaftar_id', $pendaftar->id)->firstOrFail();
 
-        // C3a..C4b: Pendukung Rakor II (4 dokumen) -> Rakor II -> Hasil Rakor II -> Menunggu SK BPL
+        // Tahap 4: Pendukung Rakor II (tanpa surat pemberitahuan PA + dengan daftar mentor) -> Rakor II -> Berita Acara Rakor II -> Menunggu SK BPL
         $this->actingAs($userKom)->post("/pengajuan-lk1/{$pengajuan->id}/pendukung-rakor2", [
             'fiksasi_peserta' => 25,
-            'surat_pemberitahuan_pa' => $this->pdf('pemberitahuan.pdf'),
+            'mentor_ids' => [$insKader->id],
             'konsep_lk1' => $this->pdf('konsep.pdf'),
             'surat_permohonan_mot' => $this->pdf('mot.pdf'),
             'surat_permohonan_screener' => $this->pdf('scr.pdf'),

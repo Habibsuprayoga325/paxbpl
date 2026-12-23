@@ -5,23 +5,27 @@
 @section('konten')
     <div x-data="{ pdfUrl: null, pdfJudul: '' }">
         <div class="mb-6">
-            <h1 class="text-2xl font-extrabold text-ink-950">Sertifikat Pelatihan Saya</h1>
-            <p class="text-sm text-ink-600 mt-0.5">Arsip resmi sertifikat pelatihan HMI milik Anda yang telah diverifikasi Bidang PA.</p>
+            <div class="flex items-center gap-4">
+                <img src="{{ asset('images/3d/piagam.webp') }}" alt="" class="fg-gambar-kepala">
+                <div class="min-w-0">
+                    <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Sertifikat Pelatihan Saya</h1>
+                    <p class="mt-1 text-sm text-ink-600 max-w-3xl">Arsip resmi sertifikat pelatihan HMI milik Anda yang telah diverifikasi Bidang PA.</p>
+                </div>
+            </div>
         </div>
 
-        <div class="grid md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @forelse($sertifikatList as $s)
-                <div class="bg-white rounded-2xl border border-ink-200 p-5 flex flex-col justify-between gap-4 shadow-xs">
+                <div class="fg-card p-4 sm:p-5 flex flex-col justify-between gap-4">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="px-3 py-1 rounded-xl text-xs font-extrabold
-                                {{ $s->jenjang === 'SC' ? 'bg-gold-100 text-gold-700' : 'bg-hmi-700 text-white' }}">
+                            <span class="fg-status {{ $s->jenjang === 'SC' ? 'khusus' : 'berhasil' }}">
                                 {{ $s->labelLengkap() }}
                             </span>
                             <span class="text-xs font-bold text-ink-500">Tahun {{ $s->tahun }}</span>
                         </div>
-                        <h2 class="mt-3 font-bold text-base text-ink-950">{{ $s->pelaksana }}</h2>
-                        <p class="text-xs text-ink-500 mt-1">
+                        <h2 class="fg-card-title mt-3">{{ $s->pelaksana }}</h2>
+                        <p class="text-[13px] text-ink-500 mt-1">
                             Status: <strong class="text-hmi-700">Lulus & Terverifikasi</strong>
                             @if($s->berkas)
                                 &middot; {{ $s->berkas->ukuranTerbaca() }}
@@ -29,15 +33,15 @@
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap gap-2 pt-3 border-t border-ink-200/70">
+                    <div class="flex flex-wrap gap-2 pt-3 border-t border-line-200">
                         @if($s->berkas)
                             <button type="button"
                                     @click="pdfUrl = @js(route('berkas.sertifikat', $s)); pdfJudul = @js($s->labelLengkap().' — '.$s->pelaksana)"
-                                    class="flex-1 px-3.5 py-2 rounded-xl bg-hmi-700 hover:bg-hmi-600 text-white text-xs font-bold text-center cursor-pointer">
+                                    class="fg-btn-primary flex-1">
                                 Lihat PDF
                             </button>
                             <a href="{{ route('berkas.sertifikat', [$s, 'unduh' => 1]) }}"
-                               class="px-4 py-2 rounded-xl border border-ink-200 hover:bg-hmi-50 text-ink-800 text-xs font-bold text-center">
+                               class="fg-btn-secondary">
                                 Unduh PDF
                             </a>
                         @else
@@ -46,20 +50,18 @@
                     </div>
                 </div>
             @empty
-                <div class="md:col-span-2 bg-white rounded-2xl border border-dashed border-ink-200 p-10 text-center text-sm text-ink-500">
-                    Belum ada sertifikat yang tercatat pada akun Anda. Hubungi Bidang PA Cabang bila sertifikat Anda belum masuk.
-                </div>
+                <x-ui.kosong gambar="piagam" class="fg-card md:col-span-2 sm:[&>img]:hidden">Belum ada sertifikat yang tercatat pada akun Anda. Hubungi Bidang PA Cabang bila sertifikat Anda belum masuk.</x-ui.kosong>
             @endforelse
         </div>
 
         {{-- Modal Pratinjau PDF --}}
-        <div x-show="pdfUrl !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/75">
-            <div @click.outside="pdfUrl = null" class="bg-white rounded-2xl max-w-4xl w-full h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+        <div x-show="pdfUrl !== null" x-cloak class="fg-modal" @keydown.escape.window="pdfUrl = null">
+            <div @click.outside="pdfUrl = null" class="fg-modal-box max-w-4xl h-[85vh]" role="dialog" aria-modal="true" aria-label="Pratinjau sertifikat">
                 <div class="px-5 py-3.5 bg-hmi-900 text-white flex items-center justify-between gap-3">
                     <div class="font-bold text-sm truncate" x-text="pdfJudul"></div>
-                    <div class="flex items-center gap-2">
-                        <a :href="pdfUrl + '?unduh=1'" class="px-3 py-1 rounded-lg bg-gold-500 text-ink-950 text-xs font-bold">Unduh PDF</a>
-                        <button type="button" @click="pdfUrl = null" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer">Tutup</button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a :href="pdfUrl + '?unduh=1'" class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
+                        <button type="button" @click="pdfUrl = null" class="fg-btn-secondary fg-btn-sm">Tutup</button>
                     </div>
                 </div>
                 <iframe :src="pdfUrl" class="flex-1 w-full bg-ink-200" title="Pratinjau Sertifikat"></iframe>

@@ -4,53 +4,58 @@
 
 @section('konten')
     <div class="mb-5">
-        <h1 class="text-xl font-bold text-ink-950 tracking-tight">Backup &amp; Pemulihan Data (.json)</h1>
-        <p class="text-sm text-ink-600 mt-0.5">Unduh salinan data sistem secara berkala. Untuk VPS produksi, jalankan pula script <code class="font-mono">deploy/backup-vps.sh</code> untuk backup penuh PostgreSQL &amp; file PDF.</p>
+        <div class="flex items-center gap-4">
+            <img src="{{ asset('images/3d/perisai.webp') }}" alt="" class="fg-gambar-kepala">
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Backup &amp; Pemulihan Data (.json)</h1>
+                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Unduh salinan data sistem secara berkala. Untuk VPS produksi, jalankan pula script <code class="font-mono">deploy/backup-vps.sh</code> untuk backup penuh PostgreSQL &amp; file PDF.</p>
+            </div>
+        </div>
     </div>
 
-    <div class="grid lg:grid-cols-12 gap-6 mb-6">
-        <div class="lg:col-span-6 bg-white border border-line-200 rounded-lg p-6 space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+        <div class="fg-card lg:col-span-6 p-4 sm:p-6 space-y-4">
             <div>
-                <h2 class="text-base font-bold text-ink-950">Unduh Cadangan Database (.json)</h2>
-                <p class="text-xs text-ink-600 mt-1">
+                <h2 class="fg-card-title">Unduh Cadangan Database (.json)</h2>
+                <p class="text-[13px] text-ink-600 mt-1">
                     Cadangan terakhir:
-                    <strong class="font-mono text-ink-950">{{ $infoTerakhir['waktu'] ?? 'Belum pernah dibuat' }}</strong>
+                    <strong class="tabular-nums text-ink-950">{{ $infoTerakhir['waktu'] ?? 'Belum pernah dibuat' }}</strong>
                     @if(! empty($infoTerakhir['oleh'])) oleh {{ $infoTerakhir['oleh'] }} @endif
                 </p>
             </div>
             <a href="{{ route('backup.unduh') }}"
-               class="inline-block px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold">
+               class="fg-btn-primary">
                 Unduh Cadangan (.json)
             </a>
         </div>
 
-        <div class="lg:col-span-6 bg-white border border-danger-200 rounded-lg p-6">
-            <h2 class="text-base font-bold text-ink-950">Pulihkan Data dari Cadangan JSON</h2>
-            <p class="text-xs text-ink-600 mt-1">Memulihkan seluruh 17 tabel cadangan (master data, kader, sertifikat, LK I, agenda, mandat, riwayat, surat masuk, profil, kop surat) dan menyinkronkan ulang sequence PostgreSQL.</p>
+        <div class="fg-card lg:col-span-6 border-danger-200 p-4 sm:p-6">
+            <h2 class="fg-card-title">Pulihkan Data dari Cadangan JSON</h2>
+            <p class="text-[13px] text-ink-600 mt-1">Memulihkan seluruh 17 tabel cadangan (master data, kader, sertifikat, LK I, agenda, mandat, riwayat, surat masuk, profil, kop surat) dan menyinkronkan ulang sequence PostgreSQL.</p>
             <form method="POST" action="{{ route('backup.pulihkan') }}" enctype="multipart/form-data" class="mt-4 space-y-3">
                 @csrf
                 <div>
-                    <label class="block text-xs font-semibold mb-1">Pilih File Cadangan (.json) *</label>
-                    <input name="file_backup" type="file" accept=".json,application/json" required class="w-full text-xs border border-line-300 rounded-md p-2">
+                    <label for="backup-file_backup" class="fg-label">Pilih File Cadangan (.json) *</label>
+                    <input id="backup-file_backup" name="file_backup" type="file" accept=".json,application/json" required class="fg-input">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold mb-1">Ketik <code class="font-mono font-bold text-danger-700">PULIHKAN</code> untuk konfirmasi *</label>
-                    <input name="konfirmasi" type="text" required placeholder="PULIHKAN" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm font-mono">
+                    <label for="backup-konfirmasi" class="fg-label">Ketik <code class="font-mono font-bold text-danger-700">PULIHKAN</code> untuk konfirmasi *</label>
+                    <input id="backup-konfirmasi" name="konfirmasi" type="text" required placeholder="PULIHKAN" class="fg-input">
                 </div>
-                <button type="submit" class="px-4 py-2 rounded-md bg-danger-600 hover:bg-danger-700 text-white text-xs font-semibold cursor-pointer">
+                <button type="submit" class="fg-btn-danger">
                     Jalankan Pemulihan
                 </button>
             </form>
         </div>
     </div>
 
-    <div class="bg-white border border-line-200 rounded-lg p-5">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-ink-700 mb-3">Ringkasan Jumlah Baris Database Saat Ini</h3>
+    <div class="fg-card p-4 sm:p-5">
+        <h3 class="fg-card-title mb-3">Ringkasan Jumlah Baris Database Saat Ini</h3>
         <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
             @foreach($statistik as $tbl => $cnt)
-                <div class="p-3 rounded border border-line-200 bg-canvas">
-                    <div class="text-[11px] font-mono text-ink-500 truncate">{{ $tbl }}</div>
-                    <div class="font-mono tabular-nums text-lg font-semibold text-ink-950 mt-0.5">{{ $cnt }}</div>
+                <div class="p-3 rounded-lg border border-line-200 bg-canvas">
+                    <div class="text-[13px] tabular-nums text-ink-500 truncate">{{ $tbl }}</div>
+                    <div class="tabular-nums text-lg font-semibold text-ink-950 mt-0.5">{{ $cnt }}</div>
                 </div>
             @endforeach
         </div>

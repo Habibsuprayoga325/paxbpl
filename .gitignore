@@ -3,6 +3,7 @@
 /wa-gateway/node_modules
 /wa-gateway/auth_info
 /wa-gateway/*.log
+/hasil-desain
 /storage/fonts/*
 /public/build
 /public/hot

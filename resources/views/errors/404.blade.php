@@ -3,14 +3,15 @@
 @section('judul', '404 — Halaman Tidak Ditemukan')
 
 @section('konten')
-    <div class="flex-1 flex items-center justify-center p-6">
-        <div class="max-w-md w-full bg-white rounded-2xl border border-ink-200 p-8 text-center shadow-sm">
-            <div class="mx-auto w-14 h-14 rounded-2xl bg-hmi-100 text-hmi-800 font-extrabold text-xl flex items-center justify-center">404</div>
-            <h1 class="mt-4 text-xl font-bold text-ink-950">Halaman Tidak Ditemukan</h1>
+    <div class="min-h-dvh flex items-center justify-center p-6">
+        <div class="fg-card max-w-md w-full p-8 text-center">
+            <img src="{{ asset('images/3d/kaca-pembesar.webp') }}" alt="" class="fg-gambar-kosong mx-auto">
+            <div class="text-sm font-semibold text-hmi-700">404</div>
+            <h1 class="text-2xl font-semibold tracking-tight text-ink-950 mt-4">Halaman Tidak Ditemukan</h1>
             <p class="mt-2 text-sm text-ink-600">Alamat yang Anda buka tidak tersedia atau data telah dipindahkan.</p>
             <div class="mt-6 flex justify-center">
                 <a href="{{ auth()->check() ? route('beranda') : route('publik') }}"
-                   class="px-4 py-2 rounded-xl bg-hmi-700 hover:bg-hmi-600 text-white text-sm font-semibold">
+                   class="fg-btn-primary">
                     Kembali
                 </a>
             </div>

@@ -13,11 +13,16 @@
     }">
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-                <h1 class="text-xl font-bold text-ink-950 tracking-tight">Internship Course (Persiapan Senior Course)</h1>
-                <p class="text-sm text-ink-600 mt-0.5">Kelola status fitur, daftar instruktur BTQ &amp; Pedoman Perkaderan, opsi materi Sindikat Pilihan, kurikulum indikator bertingkat, dan progres peserta.</p>
+                <div class="flex items-center gap-4">
+                    <img src="{{ asset('images/3d/toga.webp') }}" alt="" class="fg-gambar-kepala">
+                    <div class="min-w-0">
+                        <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Internship Course (Persiapan Senior Course)</h1>
+                        <p class="mt-1 text-sm text-ink-600 max-w-3xl">Kelola status fitur, daftar instruktur BTQ &amp; Pedoman Perkaderan, opsi materi Sindikat Pilihan, kurikulum indikator bertingkat, dan progres peserta.</p>
+                    </div>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <span class="px-3 py-1.5 rounded-md border text-xs font-semibold {{ $pengaturan['aktif'] ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : 'bg-danger-50 border-danger-200 text-danger-700' }}">
+                <span class="fg-status {{ $pengaturan['aktif'] ? 'berhasil' : 'bahaya' }}">
                     Status Fitur: {{ $pengaturan['aktif'] ? 'Aktif di Dashboard Kader' : 'Nonaktif' }}
                 </span>
                 <form method="POST" action="{{ route('ic.bpl.toggle') }}"
@@ -26,7 +31,7 @@
                       data-konfirmasi-tombol="{{ $pengaturan['aktif'] ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan' }}"
                       data-konfirmasi-jenis="{{ $pengaturan['aktif'] ? 'bahaya' : 'utama' }}">
                     @csrf
-                    <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer {{ $pengaturan['aktif'] ? 'border border-danger-200 bg-white text-danger-700 hover:bg-danger-50' : 'bg-hmi-700 hover:bg-hmi-800 text-white' }}">
+                    <button type="submit" class="fg-btn-sm {{ $pengaturan['aktif'] ? 'fg-btn-secondary text-danger-700' : 'fg-btn-primary' }}">
                         {{ $pengaturan['aktif'] ? 'Nonaktifkan Fitur' : 'Aktifkan Fitur' }}
                     </button>
                 </form>
@@ -34,30 +39,30 @@
         </div>
 
         {{-- Ringkasan KPI --}}
-        <div class="bg-white border border-line-200 rounded-lg grid sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-line-200 mb-6">
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Status di Dashboard Kader</div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Status di Dashboard Kader</div>
                 <div class="mt-1 text-base font-bold {{ $pengaturan['aktif'] ? 'text-hmi-700' : 'text-danger-600' }}">{{ $pengaturan['aktif'] ? 'Aktif (LK II & LK III)' : 'Dinonaktifkan' }}</div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Total Peserta Terdaftar</div>
-                <div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-ink-950">{{ $ringkasan['peserta'] }}</div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Total Peserta Terdaftar</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['peserta'] }}</div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Status Lulus / Proses</div>
-                <div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-hmi-700">{{ $ringkasan['lulus'] }} <span class="text-sm font-normal text-ink-500">/ {{ $ringkasan['proses'] }} proses</span></div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Status Lulus / Proses</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['lulus'] }} <span class="text-sm font-normal text-ink-500">/ {{ $ringkasan['proses'] }} proses</span></div>
             </div>
-            <div class="p-4">
-                <div class="text-xs text-ink-500">Total Bab / Indikator Aktif</div>
-                <div class="mt-1 font-mono tabular-nums text-2xl font-semibold text-gold-700">{{ $ringkasan['bab'] }} <span class="text-sm font-normal text-ink-500">Bab &middot; {{ $ringkasan['indikator'] }} indikator</span></div>
+            <div class="fg-card fg-stat max-sm:p-3.5">
+                <div class="fg-stat-label">Total Bab / Indikator Aktif</div>
+                <div class="fg-stat-value mt-2">{{ $ringkasan['bab'] }} <span class="text-sm font-normal text-ink-500">Bab &middot; {{ $ringkasan['indikator'] }} indikator</span></div>
             </div>
         </div>
 
         {{-- Tab Utama BPL --}}
-        <div class="flex flex-wrap gap-2 mb-6 border-b border-line-200 pb-3">
+        <div class="fg-tabs mb-6">
             @foreach(['pengaturan' => 'Pengaturan & Opsi Instruktur', 'indikator' => 'Indikator Penilaian', 'peserta' => 'Monitoring Progres Peserta ('.$ringkasan['peserta'].')'] as $k => $lbl)
                 <a href="{{ route('ic.bpl.index', ['tab' => $k]) }}"
-                   class="px-3.5 py-2 rounded-md text-xs sm:text-sm font-semibold {{ $tab === $k ? 'bg-hmi-700 text-white' : 'bg-white border border-line-300 text-ink-800 hover:bg-canvas' }}">
+                   class="fg-tab {{ $tab === $k ? 'aktif' : '' }}" @if($tab === $k) aria-current="page" @endif>
                     {{ $lbl }}
                 </a>
             @endforeach
@@ -68,95 +73,95 @@
             <form method="POST" action="{{ route('ic.bpl.pengaturan') }}" class="space-y-6">
                 @csrf
 
-                <div class="bg-white border border-line-200 rounded-lg p-5 space-y-4">
+                <div class="fg-card p-4 sm:p-5 space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
-                            <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">Aktivasi Fitur &amp; Informasi Umum</h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Bila dinonaktifkan, menu Internship Course otomatis disembunyikan dari seluruh dashboard Kader. Menu hanya tampil bagi kader yang sudah lulus <strong>LK II</strong> atau <strong>LK III</strong>.</p>
+                            <h2 class="fg-card-title">Aktivasi Fitur &amp; Informasi Umum</h2>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Bila dinonaktifkan, menu Internship Course otomatis disembunyikan dari seluruh dashboard Kader. Menu hanya tampil bagi kader yang sudah lulus <strong>LK II</strong> atau <strong>LK III</strong>.</p>
                         </div>
-                        <label class="flex items-center gap-2 px-3.5 py-2 rounded-md border border-line-300 bg-canvas text-xs font-semibold text-ink-950 cursor-pointer shrink-0">
-                            <input type="checkbox" name="aktif" value="1" @checked($pengaturan['aktif']) class="rounded">
+                        <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl border border-line-300 bg-canvas text-xs font-semibold text-ink-950 cursor-pointer shrink-0">
+                            <input type="checkbox" name="aktif" value="1" @checked($pengaturan['aktif']) class="w-4 h-4 shrink-0 accent-hmi-700">
                             <span>Aktifkan Fitur Internship Course</span>
                         </label>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-ink-800 mb-1">Deskripsi / Catatan Program (tampil di Dashboard Kader)</label>
-                        <input name="catatan" type="text" value="{{ old('catatan', $pengaturan['catatan']) }}"
+                        <label for="ic-bpl-catatan" class="fg-label">Deskripsi / Catatan Program (tampil di Dashboard Kader)</label>
+                        <input id="ic-bpl-catatan" name="catatan" type="text" value="{{ old('catatan', $pengaturan['catatan']) }}"
                                placeholder="Program Persiapan Senior Course HMI Cabang (P) Kabupaten Bekasi"
-                               class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                               class="fg-input">
                     </div>
                 </div>
 
-                <div class="grid lg:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     {{-- Opsi Instruktur BTQ --}}
-                    <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
+                    <div class="fg-card p-4 sm:p-5 space-y-3">
                         <div>
-                            <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">1. Opsi Instruktur BTQ</h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Centang instruktur aktif yang dapat dipilih kader pada bidang BTQ.</p>
+                            <h2 class="fg-card-title">1. Opsi Instruktur BTQ</h2>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Centang instruktur aktif yang dapat dipilih kader pada bidang BTQ.</p>
                         </div>
-                        <div class="divide-y divide-line-200 border border-line-200 rounded-md">
+                        <div class="divide-y divide-line-200 border border-line-200 rounded-xl">
                             @forelse($instrukturAktif as $ins)
                                 <label class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-canvas cursor-pointer">
                                     <span class="flex items-center gap-2.5 min-w-0">
                                         <input type="checkbox" name="instruktur_btq_ids[]" value="{{ $ins->id }}"
-                                               @checked(in_array($ins->id, $pengaturan['instruktur_btq_ids'], true)) class="rounded">
+                                               @checked(in_array($ins->id, $pengaturan['instruktur_btq_ids'], true)) class="w-4 h-4 shrink-0 accent-hmi-700">
                                         <span class="font-semibold text-ink-950 truncate">{{ $ins->nama }}</span>
                                     </span>
                                     <span class="text-ink-500 shrink-0">{{ $ins->komisariat?->namaSingkat() }}</span>
                                 </label>
                             @empty
-                                <div class="p-4 text-xs text-ink-500 text-center">Belum ada instruktur aktif.</div>
+                                <div class="p-4 text-[13px] text-ink-500 text-center">Belum ada instruktur aktif.</div>
                             @endforelse
                         </div>
                     </div>
 
                     {{-- Opsi Instruktur Pedoman Perkaderan --}}
-                    <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
+                    <div class="fg-card p-4 sm:p-5 space-y-3">
                         <div>
-                            <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">2. Opsi Instruktur Pedoman Perkaderan</h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Centang instruktur aktif yang dapat dipilih kader pada bidang Pedoman Perkaderan.</p>
+                            <h2 class="fg-card-title">2. Opsi Instruktur Pedoman Perkaderan</h2>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Centang instruktur aktif yang dapat dipilih kader pada bidang Pedoman Perkaderan.</p>
                         </div>
-                        <div class="divide-y divide-line-200 border border-line-200 rounded-md">
+                        <div class="divide-y divide-line-200 border border-line-200 rounded-xl">
                             @forelse($instrukturAktif as $ins)
                                 <label class="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs hover:bg-canvas cursor-pointer">
                                     <span class="flex items-center gap-2.5 min-w-0">
                                         <input type="checkbox" name="instruktur_pedoman_ids[]" value="{{ $ins->id }}"
-                                               @checked(in_array($ins->id, $pengaturan['instruktur_pedoman_ids'], true)) class="rounded">
+                                               @checked(in_array($ins->id, $pengaturan['instruktur_pedoman_ids'], true)) class="w-4 h-4 shrink-0 accent-hmi-700">
                                         <span class="font-semibold text-ink-950 truncate">{{ $ins->nama }}</span>
                                     </span>
                                     <span class="text-ink-500 shrink-0">{{ $ins->komisariat?->namaSingkat() }}</span>
                                 </label>
                             @empty
-                                <div class="p-4 text-xs text-ink-500 text-center">Belum ada instruktur aktif.</div>
+                                <div class="p-4 text-[13px] text-ink-500 text-center">Belum ada instruktur aktif.</div>
                             @endforelse
                         </div>
                     </div>
                 </div>
 
                 {{-- Opsi Materi Sindikat Pilihan / 5 Materi Wajib --}}
-                <div class="bg-white border border-line-200 rounded-lg p-5 space-y-3">
+                <div class="fg-card p-4 sm:p-5 space-y-3">
                     <div>
-                        <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">3. Opsi Materi Sindikat Pilihan / 5 Materi Wajib</h2>
-                        <p class="text-xs text-ink-600 mt-0.5">
+                        <h2 class="fg-card-title">3. Opsi Materi Sindikat Pilihan / 5 Materi Wajib</h2>
+                        <p class="text-[13px] text-ink-600 mt-0.5">
                             Saat kader memilih materi di bawah, sistem otomatis menarik instruktur aktif yang memegang spesialisasi materi tersebut (diatur di menu <a href="{{ route('instruktur.index') }}" class="text-hmi-700 font-semibold underline">Data Instruktur</a>).
                         </p>
                     </div>
-                    <div class="grid sm:grid-cols-3 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                         @foreach($semuaMateri as $m)
                             @php
                                 $pemegang = $m->instruktur->pluck('nama')->all();
                             @endphp
-                            <label class="p-3 rounded-md border border-line-200 hover:bg-canvas flex items-start gap-2.5 text-xs cursor-pointer">
+                            <label class="p-3 rounded-xl border border-line-200 hover:bg-canvas flex items-start gap-2.5 text-xs cursor-pointer">
                                 <input type="checkbox" name="materi_sindikat_ids[]" value="{{ $m->id }}"
-                                       @checked(in_array($m->id, $pengaturan['materi_sindikat_ids'], true)) class="rounded mt-0.5">
+                                       @checked(in_array($m->id, $pengaturan['materi_sindikat_ids'], true)) class="w-4 h-4 shrink-0 accent-hmi-700">
                                 <div class="min-w-0">
                                     <div class="font-semibold text-ink-950">{{ $m->nama }}</div>
-                                    <div class="text-[11px] text-ink-500 mt-0.5">
+                                    <div class="text-[13px] text-ink-500 mt-0.5">
                                         @if(count($pemegang) > 0)
                                             Pemegang: <strong class="text-hmi-800">{{ implode(', ', $pemegang) }}</strong>
                                         @else
-                                            <span class="text-gold-700">Belum ada instruktur spesialisasi</span>
+                                            <span class="text-peach-700">Belum ada instruktur spesialisasi</span>
                                         @endif
                                     </div>
                                 </div>
@@ -166,7 +171,7 @@
                 </div>
 
                 <div class="flex justify-end">
-                    <button type="submit" class="px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-sm font-semibold cursor-pointer">
+                    <button type="submit" class="fg-btn-primary">
                         Simpan Pengaturan Internship Course
                     </button>
                 </div>
@@ -237,7 +242,7 @@
             @endphp
 
             {{-- Pilih Bidang --}}
-            <div class="flex flex-wrap gap-2 mb-4">
+            <div class="fg-tabs mb-4">
                 @foreach(['btq' => 'BTQ', 'pedoman' => 'Pedoman Perkaderan', 'sindikat' => 'Sindikat Pilihan / 5 Materi Wajib'] as $kb => $lb)
                     @php
                         $infoJml = $kb === 'sindikat'
@@ -245,14 +250,14 @@
                             : ((int) ($jumlahBabPerBidang[$kb] ?? 0)).' Bab';
                     @endphp
                     <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => $kb]) }}"
-                       class="px-3.5 py-1.5 rounded-md text-xs font-semibold {{ $bidangAktif === $kb ? 'bg-hmi-700 text-white' : 'bg-white border border-line-300 text-ink-800 hover:bg-canvas' }}">
-                        {{ $lb }} <span class="font-mono text-[11px]">({{ $infoJml }})</span>
+                       class="fg-tab {{ $bidangAktif === $kb ? 'aktif' : '' }}" @if($bidangAktif === $kb) aria-current="page" @endif>
+                        {{ $lb }} <span class="tabular-nums text-xs">({{ $infoJml }})</span>
                     </a>
                 @endforeach
             </div>
 
-            {{-- Stepper Bertingkat dengan Kontras Hijau HMI Kuat untuk Tahap Aktif --}}
-            <div class="bg-white border border-line-200 rounded-lg grid {{ $isSindikat ? 'sm:grid-cols-5' : 'sm:grid-cols-4' }} divide-y sm:divide-y-0 sm:divide-x divide-line-200 overflow-hidden mb-5">
+            {{-- Stepper Bertingkat dengan Kontras Hijau untuk Tahap Aktif --}}
+            <div class="fg-card p-0 grid grid-cols-1 {{ $isSindikat ? 'lg:grid-cols-5 lg:divide-y-0 lg:divide-x' : 'md:grid-cols-4 md:divide-y-0 md:divide-x' }} divide-y divide-line-200 overflow-hidden mb-5">
                 @foreach($daftarTahap as $st)
                     @php
                         $sedang = $st['no'] === $urutanTahap;
@@ -264,34 +269,34 @@
                             ? 'text-white'
                             : ($selesai ? 'text-hmi-800' : 'text-ink-500');
                         $kelasTag = $sedang
-                            ? 'bg-hmi-900 text-white px-2 py-0.5 rounded'
-                            : ($selesai ? 'bg-white border border-hmi-200 text-hmi-800 px-2 py-0.5 rounded' : 'text-ink-500');
+                            ? 'bg-hmi-900 text-white px-2 py-0.5 rounded-full'
+                            : ($selesai ? 'bg-white border border-hmi-200 text-hmi-800 px-2 py-0.5 rounded-full' : 'text-ink-500');
                     @endphp
                     @if($st['url'])
                         <a href="{{ $st['url'] }}" class="block px-4 py-3.5 transition {{ $kelasBox }}">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="font-mono text-[11px] font-bold uppercase {{ $kelasLabel }}">
+                                <span class="tabular-nums text-xs font-semibold {{ $kelasLabel }}">
                                     Tahap {{ $st['no'] }}
                                 </span>
-                                <span class="text-[10px] font-bold uppercase tracking-wider {{ $kelasTag }}">
+                                <span class="text-xs font-semibold {{ $kelasTag }}">
                                     {{ $sedang ? 'Aktif' : ($selesai ? 'Selesai' : 'Buka') }}
                                 </span>
                             </div>
-                            <div class="text-xs font-bold mt-1.5 truncate">{{ $st['judul'] }}</div>
-                            <div class="text-[11px] mt-0.5 truncate {{ $sedang ? 'text-white' : ($selesai ? 'text-hmi-800' : 'text-ink-500') }}" @if($sedang) style="color: rgba(255,255,255,0.88);" @endif>{{ $st['sub'] }}</div>
+                            <div class="text-sm font-semibold mt-1.5 truncate">{{ $st['judul'] }}</div>
+                            <div class="text-xs mt-0.5 truncate {{ $sedang ? 'text-white/90' : ($selesai ? 'text-hmi-800' : 'text-ink-500') }}">{{ $st['sub'] }}</div>
                         </a>
                     @else
                         <div class="px-4 py-3.5 {{ $kelasBox }}">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="font-mono text-[11px] font-bold uppercase {{ $kelasLabel }}">
+                                <span class="tabular-nums text-xs font-semibold {{ $kelasLabel }}">
                                     Tahap {{ $st['no'] }}
                                 </span>
-                                <span class="text-[10px] font-bold uppercase tracking-wider {{ $kelasTag }}">
+                                <span class="text-xs font-semibold {{ $kelasTag }}">
                                     {{ $sedang ? 'Aktif' : 'Menunggu' }}
                                 </span>
                             </div>
-                            <div class="text-xs font-bold mt-1.5 truncate">{{ $st['judul'] }}</div>
-                            <div class="text-[11px] mt-0.5 truncate {{ $sedang ? 'text-white' : 'text-ink-500' }}" @if($sedang) style="color: rgba(255,255,255,0.88);" @endif>{{ $st['sub'] }}</div>
+                            <div class="text-sm font-semibold mt-1.5 truncate">{{ $st['judul'] }}</div>
+                            <div class="text-xs mt-0.5 truncate {{ $sedang ? 'text-white/90' : 'text-ink-500' }}">{{ $st['sub'] }}</div>
                         </div>
                     @endif
                 @endforeach
@@ -299,15 +304,15 @@
 
             {{-- ==================== TAHAP 1 KHUSUS SINDIKAT: PILIH 5 MATERI WAJIB / SINDIKAT ==================== --}}
             @if($tahapAktif === 'materi' && $isSindikat)
-                <div class="bg-white border border-line-200 rounded-lg overflow-hidden">
+                <div class="fg-card overflow-hidden">
                     <div class="px-5 py-4 bg-canvas border-b border-line-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                            <h2 class="text-xs font-bold uppercase tracking-wider text-hmi-900">
+                            <h2 class="fg-card-title">
                                 Tahap 1 dari 5 &mdash; Daftar 5 Materi Wajib / Sindikat Pilihan
                             </h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Pilih salah satu materi di bawah lalu klik <strong>Detail &rarr;</strong> untuk mulai membuat Bab per Bab, Pokok Bahasan, Rincian Capaian, dan Metode Uji.</p>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Pilih salah satu materi di bawah lalu klik <strong>Detail &rarr;</strong> untuk mulai membuat Bab per Bab, Pokok Bahasan, Rincian Capaian, dan Metode Uji.</p>
                         </div>
-                        <span class="font-mono text-xs font-semibold text-ink-600 shrink-0">{{ $materiSindikatList->count() }} Materi Aktif</span>
+                        <span class="tabular-nums text-xs font-semibold text-ink-600 shrink-0">{{ $materiSindikatList->count() }} Materi Aktif</span>
                     </div>
 
                     <div class="divide-y divide-line-200">
@@ -320,35 +325,35 @@
                             <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-canvas transition">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="px-2 py-0.5 rounded bg-canvas border border-line-200 font-mono text-[11px] font-semibold text-ink-600">
+                                        <span class="fg-status">
                                             Materi #{{ $idx + 1 }}
                                         </span>
                                         <span class="font-bold text-sm text-ink-950">{{ $m->nama }}</span>
-                                        <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-[10px] font-semibold">
+                                        <span class="fg-status berhasil">
                                             {{ $labelKat }}
                                         </span>
                                     </div>
-                                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-600">
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-ink-600">
                                         <span>
                                             Instruktur:
                                             @if(count($pemegang) > 0)
                                                 <strong class="text-ink-950">{{ implode(', ', $pemegang) }}</strong>
                                             @else
-                                                <span class="text-gold-700 font-semibold">Belum ditetapkan</span>
+                                                <span class="text-peach-700 font-semibold">Belum ditetapkan</span>
                                             @endif
                                         </span>
                                         <span class="text-ink-500">&middot;</span>
-                                        <span class="font-mono">{{ $rk['bab'] }} Bab &middot; {{ $rk['pokok'] }} Pokok Bahasan</span>
+                                        <span class="tabular-nums">{{ $rk['bab'] }} Bab &middot; {{ $rk['pokok'] }} Pokok Bahasan</span>
                                         @if($rk['bab'] === 0)
-                                            <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-[11px] font-semibold">
+                                            <span class="fg-status menunggu">
                                                 Belum ada Bab khusus
                                             </span>
                                         @elseif($rk['pokok'] > 0 && $rk['lengkap'] === $rk['pokok'])
-                                            <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-[11px] font-semibold">
+                                            <span class="fg-status berhasil">
                                                 Lengkap ({{ $rk['lengkap'] }}/{{ $rk['pokok'] }})
                                             </span>
                                         @else
-                                            <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-[11px] font-semibold">
+                                            <span class="fg-status khusus">
                                                 {{ $rk['lengkap'] }}/{{ $rk['pokok'] }} pokok lengkap
                                             </span>
                                         @endif
@@ -357,7 +362,7 @@
 
                                 <div class="flex items-center gap-2 shrink-0">
                                     <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat', 'materi_id' => $m->id]) }}"
-                                       class="px-3.5 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold">
+                                       class="fg-btn-primary">
                                         Detail &rarr;
                                     </a>
                                 </div>
@@ -369,7 +374,7 @@
                         @endforelse
                     </div>
 
-                    <div class="px-5 py-3 bg-canvas border-t border-line-200 text-xs text-ink-600">
+                    <div class="px-5 py-3 bg-canvas border-t border-line-200 text-[13px] text-ink-600">
                         Daftar materi mengikuti opsi aktif di tab <a href="{{ route('ic.bpl.index', ['tab' => 'pengaturan']) }}" class="text-hmi-700 font-semibold underline">Pengaturan &amp; Opsi Instruktur</a>. Materi yang belum memiliki Bab khusus sementara memakai 5 indikator standar umum hingga Admin BPL menambahkan Bab pada materi tersebut.
                     </div>
                 </div>
@@ -377,8 +382,8 @@
             {{-- ==================== TAHAP BAB (TAHAP 1 BTQ/PEDOMAN | TAHAP 2 SINDIKAT) ==================== --}}
             @elseif($tahapAktif === 'bab')
                 @if($isSindikat && $materiAktif)
-                    <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-line-200 rounded-lg px-4 py-3">
-                        <div class="text-xs text-ink-600 flex flex-wrap items-center gap-2">
+                    <div class="fg-card mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3">
+                        <div class="text-[13px] text-ink-600 flex flex-wrap items-center gap-2">
                             <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']) }}" class="text-hmi-700 font-semibold hover:underline">
                                 Daftar Materi Sindikat
                             </a>
@@ -386,17 +391,17 @@
                             <span class="font-bold text-ink-950">{{ $materiAktif->nama }}</span>
                         </div>
                         <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']) }}"
-                           class="px-3 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold w-fit">
+                           class="fg-btn-secondary fg-btn-sm w-fit">
                             &larr; Kembali ke Daftar Materi
                         </a>
                     </div>
                 @endif
 
-                <div class="grid lg:grid-cols-12 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {{-- Form Tambah Bab --}}
-                    <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit">
-                        <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">Tahap {{ 1 + $offsetTahap }}: Buat Bab Baru</h2>
-                        <p class="text-xs text-ink-600 mt-1 mb-4">
+                    <div class="fg-card lg:col-span-4 p-4 sm:p-5 h-fit">
+                        <h2 class="fg-card-title">Tahap {{ 1 + $offsetTahap }}: Buat Bab Baru</h2>
+                        <p class="text-[13px] text-ink-600 mt-1 mb-4">
                             Buat Bab per Bab terlebih dahulu untuk
                             <strong>{{ $isSindikat && $materiAktif ? $materiAktif->nama : \App\Models\IcIndikator::labelBidang($bidangAktif) }}</strong>,
                             lalu klik <strong>Detail</strong> pada Bab untuk mengisi Judul / Pokok Bahasan.
@@ -410,26 +415,26 @@
                             @endif
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1">Nama Bab *</label>
-                                <input name="nama" type="text" required value="{{ old('nama') }}"
+                                <label for="ic-bpl-nama" class="fg-label">Nama Bab *</label>
+                                <input id="ic-bpl-nama" name="nama" type="text" required value="{{ old('nama') }}"
                                        placeholder="{{ $isSindikat ? 'contoh: Bab I: Kerangka Dasar & Sejarah Materi' : 'contoh: Bagian I: Makharijul Huruf' }}"
-                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                                       class="fg-input">
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1">Urutan Bab</label>
-                                <input name="urutan" type="number" min="1" max="999" value="{{ old('urutan', $babList->count() + 1) }}"
-                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-xs font-mono">
-                                <p class="text-[11px] text-ink-500 mt-1">Bila diisi urutan yang sudah ada, Bab di posisi tersebut dan seterusnya otomatis bergeser ke bawah.</p>
+                                <label for="ic-bpl-urutan" class="fg-label">Urutan Bab</label>
+                                <input id="ic-bpl-urutan" name="urutan" type="number" min="1" max="999" value="{{ old('urutan', $babList->count() + 1) }}"
+                                       class="fg-input">
+                                <p class="text-[13px] text-ink-500 mt-1">Bila diisi urutan yang sudah ada, Bab di posisi tersebut dan seterusnya otomatis bergeser ke bawah.</p>
                             </div>
 
                             <div class="pt-1 space-y-2">
                                 <button type="submit" name="aksi" value="simpan"
-                                        class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                                        class="fg-btn-primary w-full">
                                     + Simpan Bab
                                 </button>
                                 <button type="submit" name="aksi" value="lanjut"
-                                        class="w-full py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
+                                        class="fg-btn-secondary w-full">
                                     Simpan &amp; Langsung Isi Pokok Bahasan &rarr;
                                 </button>
                             </div>
@@ -437,15 +442,15 @@
                     </div>
 
                     {{-- Daftar Bab --}}
-                    <div class="lg:col-span-8 bg-white border border-line-200 rounded-lg overflow-hidden h-fit">
+                    <div class="fg-card lg:col-span-8 overflow-hidden h-fit">
                         <div class="px-5 py-3.5 bg-canvas border-b border-line-200 flex items-center justify-between gap-2">
                             <div>
-                                <h2 class="text-xs font-bold uppercase tracking-wider text-hmi-900">
+                                <h2 class="fg-card-title">
                                     Daftar Bab &mdash; {{ $isSindikat && $materiAktif ? $materiAktif->nama : \App\Models\IcIndikator::labelBidang($bidangAktif) }}
                                 </h2>
-                                <p class="text-[11px] text-ink-500 mt-0.5">Klik <strong>Detail</strong> pada salah satu Bab untuk mengelola Judul / Pokok Bahasan di dalamnya.</p>
+                                <p class="text-[13px] text-ink-500 mt-0.5">Klik <strong>Detail</strong> pada salah satu Bab untuk mengelola Judul / Pokok Bahasan di dalamnya.</p>
                             </div>
-                            <span class="font-mono text-xs font-semibold text-ink-600 shrink-0">{{ $babList->count() }} Bab</span>
+                            <span class="tabular-nums text-xs font-semibold text-ink-600 shrink-0">{{ $babList->count() }} Bab</span>
                         </div>
 
                         <div class="divide-y divide-line-200">
@@ -458,23 +463,23 @@
                                 <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-canvas transition">
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <span class="px-2 py-0.5 rounded bg-canvas border border-line-200 font-mono text-[11px] font-semibold text-ink-600">
+                                            <span class="fg-status">
                                                 Bab #{{ $bab->urutan }}
                                             </span>
                                             <span class="font-bold text-sm text-ink-950">{{ $bab->nama }}</span>
                                         </div>
-                                        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-600">
-                                            <span class="font-mono">{{ $totPokok }} Pokok Bahasan</span>
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-ink-600">
+                                            <span class="tabular-nums">{{ $totPokok }} Pokok Bahasan</span>
                                             @if($totPokok === 0)
-                                                <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-[11px] font-semibold">
+                                                <span class="fg-status menunggu">
                                                     Belum ada pokok bahasan
                                                 </span>
                                             @elseif($belumLengkap > 0)
-                                                <span class="px-2 py-0.5 rounded border border-gold-200 bg-gold-50 text-gold-700 text-[11px] font-semibold">
+                                                <span class="fg-status menunggu">
                                                     {{ $lengkapPokok }}/{{ $totPokok }} lengkap &middot; {{ $belumLengkap }} belum selesai
                                                 </span>
                                             @else
-                                                <span class="px-2 py-0.5 rounded border border-hmi-200 bg-hmi-50 text-hmi-800 text-[11px] font-semibold">
+                                                <span class="fg-status berhasil">
                                                     Lengkap ({{ $lengkapPokok }}/{{ $totPokok }})
                                                 </span>
                                             @endif
@@ -483,12 +488,12 @@
 
                                     <div class="flex items-center gap-2 shrink-0">
                                         <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $bab->id])) }}"
-                                           class="px-3 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold">
+                                           class="fg-btn-primary fg-btn-sm">
                                             Detail &rarr;
                                         </a>
                                         <button type="button"
                                                 @click="bukaEditBab({ id: {{ $bab->id }}, nama: @js($bab->nama), urutan: {{ $bab->urutan }} })"
-                                                class="px-2.5 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
+                                                class="fg-btn-secondary fg-btn-sm">
                                             Ubah
                                         </button>
                                         <form method="POST" action="{{ route('ic.bpl.bab.destroy', $bab) }}"
@@ -498,7 +503,7 @@
                                               data-konfirmasi-jenis="bahaya">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1.5 rounded-md border border-danger-200 text-danger-700 hover:bg-danger-50 text-xs font-semibold cursor-pointer">
+                                            <button type="submit" class="fg-btn-secondary text-danger-700 fg-btn-sm">
                                                 Hapus
                                             </button>
                                         </form>
@@ -515,8 +520,8 @@
 
             {{-- ==================== TAHAP JUDUL / POKOK BAHASAN ==================== --}}
             @elseif($tahapAktif === 'pokok' && $babAktif)
-                <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-line-200 rounded-lg px-4 py-3">
-                    <div class="text-xs text-ink-600 flex flex-wrap items-center gap-2">
+                <div class="fg-card mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3">
+                    <div class="text-[13px] text-ink-600 flex flex-wrap items-center gap-2">
                         @if($isSindikat && $materiAktif)
                             <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']) }}" class="text-hmi-700 font-semibold hover:underline">
                                 Daftar Materi Sindikat
@@ -534,16 +539,16 @@
                         <span class="font-bold text-ink-950">{{ $babAktif->nama }}</span>
                     </div>
                     <a href="{{ route('ic.bpl.index', $paramBase) }}"
-                       class="px-3 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold w-fit">
+                       class="fg-btn-secondary fg-btn-sm w-fit">
                         &larr; Kembali ke Daftar Bab
                     </a>
                 </div>
 
-                <div class="grid lg:grid-cols-12 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {{-- Form Tambah Judul / Pokok Bahasan --}}
-                    <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit">
-                        <h2 class="text-sm font-bold uppercase tracking-wider text-ink-800">Tahap {{ 2 + $offsetTahap }}: Judul / Pokok Bahasan</h2>
-                        <p class="text-xs text-ink-600 mt-1 mb-4">
+                    <div class="fg-card lg:col-span-4 p-4 sm:p-5 h-fit">
+                        <h2 class="fg-card-title">Tahap {{ 2 + $offsetTahap }}: Judul / Pokok Bahasan</h2>
+                        <p class="text-[13px] text-ink-600 mt-1 mb-4">
                             Bab aktif: <strong>{{ $babAktif->nama }}</strong>. Setelah mengisi Judul / Pokok Bahasan, lanjutkan ke Tahap {{ 3 + $offsetTahap }} (Rincian &amp; Indikator Capaian).
                         </p>
 
@@ -551,26 +556,26 @@
                             @csrf
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1">Judul / Pokok Bahasan *</label>
-                                <input name="judul" type="text" required value="{{ old('judul') }}"
+                                <label for="ic-bpl-judul" class="fg-label">Judul / Pokok Bahasan *</label>
+                                <input id="ic-bpl-judul" name="judul" type="text" required value="{{ old('judul') }}"
                                        placeholder="contoh: 1. Pengertian & Pokok Bahasan Utama"
-                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                                       class="fg-input">
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1">Urutan dalam Bab</label>
-                                <input name="urutan" type="number" min="1" max="999" value="{{ old('urutan', $babAktif->indikator->count() + 1) }}"
-                                       class="w-full rounded-md border border-line-300 px-3 py-2 text-xs font-mono">
-                                <p class="text-[11px] text-ink-500 mt-1">Urutan otomatis menggeser pokok bahasan lain bila ditempatkan di posisi yang sudah terisi.</p>
+                                <label for="ic-bpl-urutan-2" class="fg-label">Urutan dalam Bab</label>
+                                <input id="ic-bpl-urutan-2" name="urutan" type="number" min="1" max="999" value="{{ old('urutan', $babAktif->indikator->count() + 1) }}"
+                                       class="fg-input">
+                                <p class="text-[13px] text-ink-500 mt-1">Urutan otomatis menggeser pokok bahasan lain bila ditempatkan di posisi yang sudah terisi.</p>
                             </div>
 
                             <div class="pt-1 space-y-2">
                                 <button type="submit" name="aksi" value="lanjut"
-                                        class="w-full py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                                        class="fg-btn-primary w-full">
                                     Simpan &amp; Lanjut ke Rincian &rarr;
                                 </button>
                                 <button type="submit" name="aksi" value="tetap"
-                                        class="w-full py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
+                                        class="fg-btn-secondary w-full">
                                     Simpan &amp; Tambah Judul Lain
                                 </button>
                             </div>
@@ -578,15 +583,15 @@
                     </div>
 
                     {{-- Daftar Pokok Bahasan dalam Bab --}}
-                    <div class="lg:col-span-8 bg-white border border-line-200 rounded-lg overflow-hidden h-fit">
+                    <div class="fg-card lg:col-span-8 overflow-hidden h-fit">
                         <div class="px-5 py-3.5 bg-canvas border-b border-line-200 flex items-center justify-between gap-2">
                             <div>
-                                <h2 class="text-xs font-bold uppercase tracking-wider text-hmi-900">
+                                <h2 class="fg-card-title">
                                     Daftar Pokok Bahasan &mdash; {{ $babAktif->nama }}
                                 </h2>
-                                <p class="text-[11px] text-ink-500 mt-0.5">Pilih pokok bahasan untuk melengkapi atau memperbarui Rincian Capaian dan Metode Uji.</p>
+                                <p class="text-[13px] text-ink-500 mt-0.5">Pilih pokok bahasan untuk melengkapi atau memperbarui Rincian Capaian dan Metode Uji.</p>
                             </div>
-                            <span class="font-mono text-xs font-semibold text-ink-600 shrink-0">{{ $babAktif->indikator->count() }} pokok</span>
+                            <span class="tabular-nums text-xs font-semibold text-ink-600 shrink-0">{{ $babAktif->indikator->count() }} pokok</span>
                         </div>
 
                         <div class="divide-y divide-line-200">
@@ -600,30 +605,30 @@
                                 <div class="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-mono text-[11px] text-ink-500">#{{ $ind->urutan }}</span>
+                                            <span class="tabular-nums text-xs text-ink-500">#{{ $ind->urutan }}</span>
                                             <span class="font-bold text-sm text-ink-950">{{ $ind->judul }}</span>
                                         </div>
 
                                         <div class="mt-2 flex flex-wrap items-center gap-2">
-                                            <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $adaRincian ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : 'bg-gold-50 border-gold-200 text-gold-700' }}">
+                                            <span class="fg-status {{ $adaRincian ? 'berhasil' : 'menunggu' }}">
                                                 Rincian: {{ $adaRincian ? 'Terisi' : 'Belum diisi' }}
                                             </span>
-                                            <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ $adaMetode ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : 'bg-gold-50 border-gold-200 text-gold-700' }}">
+                                            <span class="fg-status {{ $adaMetode ? 'berhasil' : 'menunggu' }}">
                                                 Metode Uji: {{ $adaMetode ? 'Terisi' : 'Belum diisi' }}
                                             </span>
                                         </div>
 
                                         @if($adaRincian)
-                                            <p class="text-xs text-ink-600 mt-2 leading-relaxed">{{ $ind->rincian }}</p>
+                                            <p class="text-[13px] text-ink-600 mt-2 leading-relaxed">{{ $ind->rincian }}</p>
                                         @endif
                                         @if($adaMetode)
-                                            <div class="text-[11px] text-hmi-800 mt-1">Metode uji: <strong>{{ $ind->metode_uji }}</strong></div>
+                                            <div class="text-xs text-hmi-800 mt-1">Metode uji: <strong>{{ $ind->metode_uji }}</strong></div>
                                         @endif
                                     </div>
 
                                     <div class="flex items-center gap-2 shrink-0">
                                         <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id, 'indikator_id' => $ind->id, 'tahap' => $tahapTujuan])) }}"
-                                           class="px-3 py-1.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold">
+                                           class="fg-btn-primary fg-btn-sm">
                                             {{ $labelAksi }} &rarr;
                                         </a>
                                         <button type="button"
@@ -632,7 +637,7 @@
                                                     judul: @js($ind->judul),
                                                     urutan: {{ $ind->urutan }}
                                                 })"
-                                                class="px-2.5 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold cursor-pointer">
+                                                class="fg-btn-secondary fg-btn-sm">
                                             Ubah
                                         </button>
                                         <form method="POST" action="{{ route('ic.bpl.indikator.destroy', $ind) }}"
@@ -642,7 +647,7 @@
                                               data-konfirmasi-jenis="bahaya">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1.5 rounded-md border border-danger-200 text-danger-700 hover:bg-danger-50 text-xs font-semibold cursor-pointer">
+                                            <button type="submit" class="fg-btn-secondary text-danger-700 fg-btn-sm">
                                                 Hapus
                                             </button>
                                         </form>
@@ -659,8 +664,8 @@
 
             {{-- ==================== TAHAP RINCIAN & INDIKATOR CAPAIAN ==================== --}}
             @elseif($tahapAktif === 'rincian' && $babAktif && $indikatorAktif)
-                <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-line-200 rounded-lg px-4 py-3">
-                    <div class="text-xs text-ink-600 flex flex-wrap items-center gap-2">
+                <div class="fg-card mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3">
+                    <div class="text-[13px] text-ink-600 flex flex-wrap items-center gap-2">
                         @if($isSindikat && $materiAktif)
                             <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']) }}" class="text-hmi-700 font-semibold hover:underline">
                                 Daftar Materi
@@ -682,31 +687,31 @@
                         <span class="font-bold text-ink-950">{{ $indikatorAktif->judul }}</span>
                     </div>
                     <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id])) }}"
-                       class="px-3 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold w-fit">
+                       class="fg-btn-secondary fg-btn-sm w-fit">
                         &larr; Kembali ke Pokok Bahasan
                     </a>
                 </div>
 
-                <div class="grid lg:grid-cols-12 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {{-- Ringkasan Konteks --}}
-                    <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit space-y-3 text-xs">
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-ink-600">Konteks Indikator</h2>
+                    <div class="fg-card lg:col-span-4 p-4 sm:p-5 h-fit space-y-3 text-xs">
+                        <h2 class="fg-card-title">Konteks Indikator</h2>
                         @if($isSindikat && $materiAktif)
-                            <div class="p-3 rounded-md bg-canvas border border-line-200">
-                                <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap 1 &middot; Materi Sindikat</div>
+                            <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                                <div class="text-sm font-semibold text-ink-800">Tahap 1 &middot; Materi Sindikat</div>
                                 <div class="font-bold text-ink-950 mt-0.5">{{ $materiAktif->nama }}</div>
                             </div>
                         @endif
-                        <div class="p-3 rounded-md bg-canvas border border-line-200">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap {{ 1 + $offsetTahap }} &middot; Bab</div>
+                        <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                            <div class="text-sm font-semibold text-ink-800">Tahap {{ 1 + $offsetTahap }} &middot; Bab</div>
                             <div class="font-bold text-ink-950 mt-0.5">{{ $babAktif->nama }}</div>
                         </div>
-                        <div class="p-3 rounded-md bg-canvas border border-line-200">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap {{ 2 + $offsetTahap }} &middot; Judul / Pokok Bahasan</div>
+                        <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                            <div class="text-sm font-semibold text-ink-800">Tahap {{ 2 + $offsetTahap }} &middot; Judul / Pokok Bahasan</div>
                             <div class="font-bold text-ink-950 mt-0.5">{{ $indikatorAktif->judul }}</div>
                         </div>
-                        <div class="p-3 rounded-md border {{ trim((string) $indikatorAktif->metode_uji) !== '' ? 'bg-hmi-50 border-hmi-200' : 'bg-canvas border-line-200' }}">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap {{ 4 + $offsetTahap }} &middot; Metode Uji</div>
+                        <div class="p-3 rounded-xl border {{ trim((string) $indikatorAktif->metode_uji) !== '' ? 'bg-hmi-50 border-hmi-200' : 'bg-canvas border-line-200' }}">
+                            <div class="text-sm font-semibold text-ink-800">Tahap {{ 4 + $offsetTahap }} &middot; Metode Uji</div>
                             <div class="mt-0.5 {{ trim((string) $indikatorAktif->metode_uji) !== '' ? 'font-semibold text-hmi-900' : 'text-ink-500' }}">
                                 {{ $indikatorAktif->metode_uji ?: 'Akan diisi setelah Rincian tersimpan' }}
                             </div>
@@ -714,11 +719,11 @@
                     </div>
 
                     {{-- Form Rincian & Indikator Capaian --}}
-                    <div class="lg:col-span-8 bg-white border border-line-200 rounded-lg p-6 h-fit">
+                    <div class="fg-card lg:col-span-8 p-4 sm:p-6 h-fit">
                         <div class="mb-4">
-                            <span class="px-2.5 py-0.5 rounded bg-hmi-700 text-white text-[11px] font-semibold uppercase">Tahap {{ 3 + $offsetTahap }} dari {{ $totalTahap }}</span>
-                            <h2 class="text-base font-bold text-ink-950 mt-2">Isi Rincian &amp; Indikator Capaian</h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Uraikan standar capaian konkret yang harus dikuasai peserta pada pokok bahasan <strong>{{ $indikatorAktif->judul }}</strong>. Setelah disimpan, Anda akan langsung masuk ke tahap Metode Uji.</p>
+                            <span class="fg-status berhasil">Tahap {{ 3 + $offsetTahap }} dari {{ $totalTahap }}</span>
+                            <h2 class="fg-card-title mt-2">Isi Rincian &amp; Indikator Capaian</h2>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Uraikan standar capaian konkret yang harus dikuasai peserta pada pokok bahasan <strong>{{ $indikatorAktif->judul }}</strong>. Setelah disimpan, Anda akan langsung masuk ke tahap Metode Uji.</p>
                         </div>
 
                         <form method="POST" action="{{ route('ic.bpl.indikator.rincian', $indikatorAktif) }}" class="space-y-4">
@@ -726,18 +731,18 @@
                             @method('PUT')
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1.5">Rincian &amp; Indikator Capaian *</label>
-                                <textarea name="rincian" rows="6" required
+                                <label for="ic-bpl-rincian" class="fg-label">Rincian &amp; Indikator Capaian *</label>
+                                <textarea id="ic-bpl-rincian" name="rincian" rows="6" required
                                           placeholder="Contoh: Mampu menjelaskan asal kata dan definisi terminologis, serta mempraktikkan pelafalan huruf dengan tepat..."
-                                          class="w-full rounded-md border border-line-300 px-3.5 py-2.5 text-sm leading-relaxed">{{ old('rincian', $indikatorAktif->rincian) }}</textarea>
+                                          class="fg-input">{{ old('rincian', $indikatorAktif->rincian) }}</textarea>
                             </div>
 
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-line-200">
                                 <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id])) }}"
-                                   class="px-4 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold text-center">
+                                   class="fg-btn-secondary">
                                     &larr; Kembali ke Pokok Bahasan
                                 </a>
-                                <button type="submit" class="px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                                <button type="submit" class="fg-btn-primary">
                                     Simpan &amp; Lanjut ke Metode Uji &rarr;
                                 </button>
                             </div>
@@ -747,8 +752,8 @@
 
             {{-- ==================== TAHAP AKHIR: METODE UJI ==================== --}}
             @elseif($tahapAktif === 'metode' && $babAktif && $indikatorAktif)
-                <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-line-200 rounded-lg px-4 py-3">
-                    <div class="text-xs text-ink-600 flex flex-wrap items-center gap-2">
+                <div class="fg-card mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-3">
+                    <div class="text-[13px] text-ink-600 flex flex-wrap items-center gap-2">
                         @if($isSindikat && $materiAktif)
                             <a href="{{ route('ic.bpl.index', ['tab' => 'indikator', 'bidang' => 'sindikat']) }}" class="text-hmi-700 font-semibold hover:underline">
                                 Daftar Materi
@@ -774,46 +779,46 @@
                         <span class="font-bold text-ink-950">Metode Uji</span>
                     </div>
                     <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id, 'indikator_id' => $indikatorAktif->id, 'tahap' => 'rincian'])) }}"
-                       class="px-3 py-1.5 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold w-fit">
+                       class="fg-btn-secondary fg-btn-sm w-fit">
                         &larr; Kembali ke Rincian
                     </a>
                 </div>
 
-                <div class="grid lg:grid-cols-12 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {{-- Ringkasan Tahap Sebelumnya --}}
-                    <div class="lg:col-span-4 bg-white border border-line-200 rounded-lg p-5 h-fit space-y-3 text-xs">
-                        <h2 class="text-xs font-bold uppercase tracking-wider text-ink-600">Ringkasan Tahap Sebelumnya</h2>
+                    <div class="fg-card lg:col-span-4 p-4 sm:p-5 h-fit space-y-3 text-xs">
+                        <h2 class="fg-card-title">Ringkasan Tahap Sebelumnya</h2>
                         @if($isSindikat && $materiAktif)
-                            <div class="p-3 rounded-md bg-canvas border border-line-200">
-                                <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap 1 &middot; Materi Sindikat</div>
+                            <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                                <div class="text-sm font-semibold text-ink-800">Tahap 1 &middot; Materi Sindikat</div>
                                 <div class="font-bold text-ink-950 mt-0.5">{{ $materiAktif->nama }}</div>
                             </div>
                         @endif
-                        <div class="p-3 rounded-md bg-canvas border border-line-200">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap {{ 1 + $offsetTahap }} &middot; Bab</div>
+                        <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                            <div class="text-sm font-semibold text-ink-800">Tahap {{ 1 + $offsetTahap }} &middot; Bab</div>
                             <div class="font-bold text-ink-950 mt-0.5">{{ $babAktif->nama }}</div>
                         </div>
-                        <div class="p-3 rounded-md bg-canvas border border-line-200">
-                            <div class="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Tahap {{ 2 + $offsetTahap }} &middot; Judul / Pokok Bahasan</div>
+                        <div class="p-3 rounded-xl bg-canvas border border-line-200">
+                            <div class="text-sm font-semibold text-ink-800">Tahap {{ 2 + $offsetTahap }} &middot; Judul / Pokok Bahasan</div>
                             <div class="font-bold text-ink-950 mt-0.5">{{ $indikatorAktif->judul }}</div>
                         </div>
-                        <div class="p-3 rounded-md bg-hmi-50 border border-hmi-200">
+                        <div class="p-3 rounded-xl bg-hmi-50 border border-hmi-200">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] font-semibold uppercase tracking-wider text-hmi-800">Tahap {{ 3 + $offsetTahap }} &middot; Rincian Capaian</span>
+                                <span class="text-sm font-semibold text-hmi-800">Tahap {{ 3 + $offsetTahap }} &middot; Rincian Capaian</span>
                                 <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id, 'indikator_id' => $indikatorAktif->id, 'tahap' => 'rincian'])) }}"
-                                   class="text-[11px] font-semibold text-hmi-700 underline">Ubah</a>
+                                   class="text-xs font-semibold text-hmi-700 underline">Ubah</a>
                             </div>
                             <p class="text-xs text-ink-800 mt-1.5 leading-relaxed">{{ $indikatorAktif->rincian }}</p>
                         </div>
                     </div>
 
                     {{-- Form Metode Uji --}}
-                    <div class="lg:col-span-8 bg-white border border-line-200 rounded-lg p-6 h-fit"
+                    <div class="fg-card lg:col-span-8 p-4 sm:p-6 h-fit"
                          x-data="{ metodeInput: @js(old('metode_uji', $indikatorAktif->metode_uji ?? '')) }">
                         <div class="mb-4">
-                            <span class="px-2.5 py-0.5 rounded bg-hmi-700 text-white text-[11px] font-semibold uppercase">Tahap {{ 4 + $offsetTahap }} dari {{ $totalTahap }} (Akhir)</span>
-                            <h2 class="text-base font-bold text-ink-950 mt-2">Isi Metode Uji</h2>
-                            <p class="text-xs text-ink-600 mt-0.5">Tetapkan cara instruktur menguji capaian peserta untuk pokok bahasan <strong>{{ $indikatorAktif->judul }}</strong>.</p>
+                            <span class="fg-status berhasil">Tahap {{ 4 + $offsetTahap }} dari {{ $totalTahap }} (Akhir)</span>
+                            <h2 class="fg-card-title mt-2">Isi Metode Uji</h2>
+                            <p class="text-[13px] text-ink-600 mt-0.5">Tetapkan cara instruktur menguji capaian peserta untuk pokok bahasan <strong>{{ $indikatorAktif->judul }}</strong>.</p>
                         </div>
 
                         <form method="POST" action="{{ route('ic.bpl.indikator.metode', $indikatorAktif) }}" class="space-y-4">
@@ -821,14 +826,14 @@
                             @method('PUT')
 
                             <div>
-                                <label class="block text-xs font-semibold text-ink-800 mb-1.5">Metode Uji *</label>
-                                <input name="metode_uji" type="text" required x-model="metodeInput"
+                                <label for="ic-bpl-metode_uji" class="fg-label">Metode Uji *</label>
+                                <input id="ic-bpl-metode_uji" name="metode_uji" type="text" required x-model="metodeInput"
                                        placeholder="Contoh: Tanya jawab lisan / setoran bacaan & talaqqi langsung"
-                                       class="w-full rounded-md border border-line-300 px-3.5 py-2.5 text-sm">
+                                       class="fg-input">
                             </div>
 
                             <div>
-                                <div class="text-[11px] font-semibold text-ink-500 mb-2">Pilihan cepat metode uji umum (klik untuk mengisi):</div>
+                                <div class="text-[13px] font-semibold text-ink-500 mb-2">Pilihan cepat metode uji umum (klik untuk mengisi):</div>
                                 <div class="flex flex-wrap gap-2">
                                     @foreach([
                                         'Tanya jawab lisan / tes pemahaman konsep singkat',
@@ -838,7 +843,7 @@
                                         'Simulasi micro-teaching bersama instruktur',
                                     ] as $saran)
                                         <button type="button" @click="metodeInput = @js($saran)"
-                                                class="px-2.5 py-1 rounded border border-line-300 bg-canvas hover:bg-hmi-50 hover:border-hmi-700 text-xs text-ink-800 cursor-pointer">
+                                                class="fg-btn-secondary fg-btn-sm">
                                             {{ $saran }}
                                         </button>
                                     @endforeach
@@ -847,10 +852,10 @@
 
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-line-200">
                                 <a href="{{ route('ic.bpl.index', array_merge($paramBase, ['bab_id' => $babAktif->id, 'indikator_id' => $indikatorAktif->id, 'tahap' => 'rincian'])) }}"
-                                   class="px-4 py-2 rounded-md border border-line-300 bg-white hover:bg-canvas text-ink-800 text-xs font-semibold text-center">
+                                   class="fg-btn-secondary">
                                     &larr; Kembali ke Rincian
                                 </a>
-                                <button type="submit" class="px-5 py-2.5 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                                <button type="submit" class="fg-btn-primary">
                                     Simpan Metode Uji &amp; Selesai
                                 </button>
                             </div>
@@ -861,51 +866,46 @@
 
         {{-- ================= TAB 3: MONITORING PROGRES PESERTA ================= --}}
         @else
-            <div class="bg-white border border-line-200 rounded-lg overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-canvas border-b border-line-200 text-xs uppercase tracking-wider text-ink-600">
+            <div class="fg-card p-3 sm:p-4">
+                <div class="fg-table-wrap">
+                    <table class="fg-table bertumpuk">
+                        <thead>
                             <tr>
-                                <th class="px-4 py-3 font-semibold">Kader Peserta</th>
-                                <th class="px-4 py-3 font-semibold">BTQ</th>
-                                <th class="px-4 py-3 font-semibold">Pedoman Perkaderan</th>
-                                <th class="px-4 py-3 font-semibold">Sindikat Pilihan</th>
-                                <th class="px-4 py-3 font-semibold text-right">Progres &amp; Status</th>
+                                <th scope="col">Kader Peserta</th>
+                                <th scope="col">BTQ</th>
+                                <th scope="col">Pedoman Perkaderan</th>
+                                <th scope="col">Sindikat Pilihan</th>
+                                <th scope="col" class="text-right">Progres &amp; Status</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-line-200 text-xs">
+                        <tbody>
                             @forelse($pendaftaranList as $pd)
                                 @php
                                     $pr = $progresMap[$pd->id];
                                 @endphp
                                 <tr>
-                                    <td class="px-4 py-3">
+                                    <td>
                                         <div class="font-semibold text-sm text-ink-950">{{ $pd->kader?->nama }}</div>
                                         <div class="text-ink-500">{{ $pd->kader?->komisariat?->namaSingkat() }} &middot; Daftar {{ $pd->created_at?->format('d/m/Y') }}</div>
                                     </td>
-                                    <td class="px-4 py-3">
+                                    <td data-label="BTQ"><div>
                                         <div class="font-semibold text-ink-950">{{ $pd->btqInstruktur?->nama }}</div>
-                                        <div class="font-mono text-[11px] text-ink-600">{{ $pr['per_bidang']['btq']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_btq) }}</div>
-                                    </td>
-                                    <td class="px-4 py-3">
+                                        <div class="tabular-nums text-[13px] text-ink-600">{{ $pr['per_bidang']['btq']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_btq) }}</div></div></td>
+                                    <td data-label="Pedoman Perkaderan"><div>
                                         <div class="font-semibold text-ink-950">{{ $pd->pedomanInstruktur?->nama }}</div>
-                                        <div class="font-mono text-[11px] text-ink-600">{{ $pr['per_bidang']['pedoman']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_pedoman) }}</div>
-                                    </td>
-                                    <td class="px-4 py-3">
+                                        <div class="tabular-nums text-[13px] text-ink-600">{{ $pr['per_bidang']['pedoman']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_pedoman) }}</div></div></td>
+                                    <td data-label="Sindikat Pilihan"><div>
                                         <div class="font-semibold text-hmi-800">{{ $pd->sindikatMateri?->nama }}</div>
                                         <div class="text-ink-800">{{ $pd->sindikatInstruktur?->nama }}</div>
-                                        <div class="font-mono text-[11px] text-ink-600">{{ $pr['per_bidang']['sindikat']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_sindikat) }}</div>
-                                    </td>
-                                    <td class="px-4 py-3 text-right">
-                                        <div class="font-mono font-bold text-sm text-ink-950">{{ $pr['persen'] }}%</div>
-                                        <span class="inline-block mt-1 px-2 py-0.5 rounded border text-[11px] font-semibold
-                                            {{ $pd->status_keseluruhan === 'lulus' ? 'bg-hmi-50 border-hmi-200 text-hmi-800' : ($pd->status_keseluruhan === 'proses' ? 'bg-gold-50 border-gold-200 text-gold-700' : 'bg-canvas border-line-200 text-ink-600') }}">
+                                        <div class="tabular-nums text-[13px] text-ink-600">{{ $pr['per_bidang']['sindikat']['persen'] }}% &middot; {{ \App\Models\IcPendaftaran::labelStatus($pd->status_sindikat) }}</div></div></td>
+                                    <td data-label="Progres &amp; Status" class="sm:text-right"><div>
+                                        <div class="tabular-nums font-bold text-sm text-ink-950">{{ $pr['persen'] }}%</div>
+                                        <span class="fg-status mt-1 {{ $pd->status_keseluruhan === 'lulus' ? 'berhasil' : ($pd->status_keseluruhan === 'proses' ? 'menunggu' : '') }}">
                                             {{ \App\Models\IcPendaftaran::labelStatus($pd->status_keseluruhan) }}
-                                        </span>
-                                    </td>
+                                        </span></div></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="5" class="px-4 py-8 text-center text-sm text-ink-500">Belum ada kader yang mendaftar Internship Course.</td></tr>
+                                <tr><td colspan="5" ><x-ui.kosong gambar="toga" class="sm:[&>img]:hidden">Belum ada kader yang mendaftar Internship Course.</x-ui.kosong></td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -914,48 +914,48 @@
         @endif
 
         {{-- MODAL UBAH BAB --}}
-        <div x-show="modalEditBab" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto" @click.self="modalEditBab = false">
-            <div class="bg-white rounded-lg border border-line-200 max-w-xl w-full p-6 my-8">
-                <h2 class="text-base font-bold text-ink-950">Ubah Nama &amp; Urutan Bab</h2>
+        <div x-show="modalEditBab" x-cloak class="fg-modal" @click.self="modalEditBab = false" @keydown.escape.window="modalEditBab = false">
+            <div class="fg-modal-box block overflow-y-auto max-w-xl p-5 sm:p-6" role="dialog" aria-modal="true" aria-label="Ubah Nama dan Urutan Bab">
+                <h2 class="fg-card-title">Ubah Nama &amp; Urutan Bab</h2>
                 <form method="POST" :action="'/bpl/internship-course/bab/' + editBab.id" class="mt-4 space-y-3">
                     @csrf
                     @method('PUT')
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Nama Bab *</label>
-                        <input name="nama" type="text" required x-model="editBab.nama" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="ic-bpl-nama-2" class="fg-label">Nama Bab *</label>
+                        <input id="ic-bpl-nama-2" name="nama" type="text" required x-model="editBab.nama" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Urutan Bab *</label>
-                        <input name="urutan" type="number" min="1" max="999" required x-model="editBab.urutan" class="w-full rounded-md border border-line-300 px-3 py-2 text-xs font-mono">
-                        <p class="text-[11px] text-ink-500 mt-1">Mengubah nomor urutan otomatis menggeser Bab lainnya secara berurutan tanpa nomor ganda.</p>
+                        <label for="ic-bpl-urutan-3" class="fg-label">Urutan Bab *</label>
+                        <input id="ic-bpl-urutan-3" name="urutan" type="number" min="1" max="999" required x-model="editBab.urutan" class="fg-input">
+                        <p class="text-[13px] text-ink-500 mt-1">Mengubah nomor urutan otomatis menggeser Bab lainnya secara berurutan tanpa nomor ganda.</p>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalEditBab = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+                        <button type="button" @click="modalEditBab = false" class="fg-btn-secondary">Batal</button>
+                        <button type="submit" class="fg-btn-primary">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>
         </div>
 
         {{-- MODAL UBAH JUDUL / POKOK BAHASAN --}}
-        <div x-show="modalEditPokok" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/60 overflow-y-auto" @click.self="modalEditPokok = false">
-            <div class="bg-white rounded-lg border border-line-200 max-w-xl w-full p-6 my-8">
-                <h2 class="text-base font-bold text-ink-950">Ubah Judul / Pokok Bahasan</h2>
+        <div x-show="modalEditPokok" x-cloak class="fg-modal" @click.self="modalEditPokok = false" @keydown.escape.window="modalEditPokok = false">
+            <div class="fg-modal-box block overflow-y-auto max-w-xl p-5 sm:p-6" role="dialog" aria-modal="true" aria-label="Ubah Judul atau Pokok Bahasan">
+                <h2 class="fg-card-title">Ubah Judul / Pokok Bahasan</h2>
                 <form method="POST" :action="'/bpl/internship-course/indikator/' + editPokok.id + '/pokok'" class="mt-4 space-y-3">
                     @csrf
                     @method('PUT')
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Judul / Pokok Bahasan *</label>
-                        <input name="judul" type="text" required x-model="editPokok.judul" class="w-full rounded-md border border-line-300 px-3 py-2 text-sm">
+                        <label for="ic-bpl-judul-2" class="fg-label">Judul / Pokok Bahasan *</label>
+                        <input id="ic-bpl-judul-2" name="judul" type="text" required x-model="editPokok.judul" class="fg-input">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold mb-1">Urutan dalam Bab *</label>
-                        <input name="urutan" type="number" min="1" max="999" required x-model="editPokok.urutan" class="w-full rounded-md border border-line-300 px-3 py-2 text-xs font-mono">
-                        <p class="text-[11px] text-ink-500 mt-1">Mengubah nomor urutan otomatis menggeser pokok bahasan lainnya secara berurutan.</p>
+                        <label for="ic-bpl-urutan-4" class="fg-label">Urutan dalam Bab *</label>
+                        <input id="ic-bpl-urutan-4" name="urutan" type="number" min="1" max="999" required x-model="editPokok.urutan" class="fg-input">
+                        <p class="text-[13px] text-ink-500 mt-1">Mengubah nomor urutan otomatis menggeser pokok bahasan lainnya secara berurutan.</p>
                     </div>
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="modalEditPokok = false" class="px-4 py-2 rounded-md border border-line-300 text-xs font-semibold cursor-pointer">Batal</button>
-                        <button type="submit" class="px-4 py-2 rounded-md bg-hmi-700 hover:bg-hmi-800 text-white text-xs font-semibold cursor-pointer">Simpan Perubahan</button>
+                        <button type="button" @click="modalEditPokok = false" class="fg-btn-secondary">Batal</button>
+                        <button type="submit" class="fg-btn-primary">Simpan Perubahan</button>
                     </div>
                 </form>
             </div>

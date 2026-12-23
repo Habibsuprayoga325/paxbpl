@@ -101,7 +101,15 @@ class BerkasController extends Controller
         // 1. Cek dokumen tahapan LK I / SK / Berita Acara LK I / SK Kelulusan
         $dokTahap = DokumenTahap::with('pengajuan')->where('berkas_id', $berkas->id)->first();
         if ($dokTahap) {
+            if ($dokTahap->pengajuan?->status === PengajuanLk1::STATUS_DRAF) {
+                return $peran === User::ROLE_KOMISARIAT
+                    && (int) $dokTahap->pengajuan?->komisariat_id === (int) $user->komisariat_id;
+            }
             if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+            // Khusus dokumen "Pengajuan Delegasi" (Pendukung Rakor 1): dikirim & dapat dilihat seluruh Komisariat
+            if ($peran === User::ROLE_KOMISARIAT && $dokTahap->jenis === 'pengajuan_delegasi') {
                 return true;
             }
 
@@ -165,7 +173,8 @@ class BerkasController extends Controller
             }
 
             return in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true)
-                && (int) $mandat->kader_id === (int) $user->kader_id;
+                && (int) $mandat->kader_id === (int) $user->kader_id
+                && $mandat->status === 'disetujui';
         }
 
         // 3. Riwayat Pengelolaan Instruktur (SK / Surat Tugas)
@@ -209,15 +218,30 @@ class BerkasController extends Controller
             return false;
         }
 
-        // 5. Surat Masuk
-        if (SuratMasuk::where('berkas_id', $berkas->id)->exists()) {
-            return in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_SUPER_ADMIN], true);
+        // 5. Surat Masuk (lampiran masuk & surat balasan dari Workspace — wewenang Admin BPL & Super Admin)
+        if (SuratMasuk::where('berkas_id', $berkas->id)->orWhere('berkas_balasan_id', $berkas->id)->exists()) {
+            return in_array($peran, [User::ROLE_ADMIN_BPL, User::ROLE_SUPER_ADMIN], true);
         }
 
-        // 6. Pengaturan (Template SK BPL & Kop Surat Super Admin)
-        $pengaturan = Pengaturan::whereIn('kunci', ['TEMPLATE_SK_MOT', 'TEMPLATE_SK_SCREENER', 'KOP_SURAT'])->get();
+        // 6. Pengaturan (Template SK BPL & Kop Surat per Unit / per Komisariat)
+        $kunciKop = [
+            'TEMPLATE_SK_MOT',
+            'TEMPLATE_SK_SCREENER',
+            'KOP_SURAT',
+            'KOP_SURAT_PA',
+            'KOP_SURAT_BPL',
+            'KOP_SURAT_KOMISARIAT',
+        ];
+        if ($user->komisariat_id) {
+            $kunciKop[] = 'KOP_SURAT_KOMISARIAT_'.((int) $user->komisariat_id);
+        }
+        $pengaturan = Pengaturan::whereIn('kunci', $kunciKop)->get();
         foreach ($pengaturan as $cfg) {
             if ((int) ($cfg->nilai['berkas_id'] ?? 0) === (int) $berkas->id) {
+                if (str_starts_with($cfg->kunci, 'KOP_SURAT_KOMISARIAT') && $peran === User::ROLE_KOMISARIAT) {
+                    return true;
+                }
+
                 return in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL, User::ROLE_ADMIN_PA], true);
             }
         }

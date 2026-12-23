@@ -32,22 +32,22 @@ class ExcelService
         return $s;
     }
 
-    public function unduhTemplateImporKader(): StreamedResponse
+    public function unduhTemplateImporKader(?Komisariat $komisariatDefault = null): StreamedResponse
     {
         $spreadsheet = new Spreadsheet;
         $ws = $spreadsheet->getActiveSheet();
         $ws->setTitle('Data Kader');
 
         $headers = [
-            'Nama', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan',
+            'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan',
             'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan',
         ];
         $this->tulisHeader($ws, $headers);
 
-        $komPertama = Komisariat::where('aktif', true)->orderBy('nomor')->first();
+        $komPertama = $komisariatDefault ?? Komisariat::where('aktif', true)->orderBy('nomor')->first();
         $contoh = [
-            'Dewi Lestari', '23011001', 'P', 'Cikarang Utara, Kab. Bekasi',
-            'Teknik Informatika', 'Fakultas Teknik', 'Universitas Pelita Bangsa',
+            'Dewi Lestari', '3216014502030001', '23011001', 'P', 'Cikarang Utara, Kab. Bekasi',
+            'Teknik Informatika', 'Fakultas Teknik', $komPertama?->kampus ?? 'Universitas Pelita Bangsa',
             $komPertama?->nama ?? 'KOMISARIAT HUMTEK UPB', '081234567890', '', '2023',
         ];
         foreach ($contoh as $i => $val) {
@@ -75,15 +75,16 @@ class ExcelService
             'Petunjuk Impor Data Kader — Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi',
             '1. Isi data pada sheet "Data Kader" mulai baris ke-2 (hapus baris contoh terlebih dahulu).',
             '2. Kolom wajib: Nama, NIM, Jenis Kelamin (isi L atau P), Alamat, Jurusan, Fakultas, Kampus, Komisariat.',
-            '3. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
-            '4. NIM tidak boleh ganda dengan database maupun dengan baris lain pada file ini.',
-            '5. Akun kader dibuat otomatis (username nama.depan.belakang) dengan kata sandi sementara yang wajib diganti saat login pertama.',
+            '3. Kolom NIK bersifat opsional, namun jika diisi wajib 16 digit angka (format Teks agar tidak berubah jadi notasi ilmiah) dan tidak boleh ganda.',
+            '4. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
+            '5. NIM & NIK tidak boleh ganda dengan database maupun dengan baris lain pada file ini.',
+            '6. Akun kader dibuat otomatis (username nama.depan.belakang) dengan kata sandi sementara yang wajib diganti saat login pertama.',
         ];
         foreach ($petunjuk as $idx => $teks) {
             $wsInfo->setCellValue([1, $idx + 1], $teks);
         }
         $wsInfo->getStyle('A1')->getFont()->setBold(true);
-        $wsInfo->getColumnDimension('A')->setWidth(100);
+        $wsInfo->getColumnDimension('A')->setWidth(110);
 
         $spreadsheet->setActiveSheetIndex(0);
 
@@ -95,7 +96,7 @@ class ExcelService
      *
      * @return array{siap: array<int, array<string, mixed>>, gagal: array<int, array<string, mixed>>, total: int}
      */
-    public function parseImporKader(UploadedFile $file): array
+    public function parseImporKader(UploadedFile $file, ?int $paksaKomisariatId = null): array
     {
         $spreadsheet = IOFactory::load($file->getRealPath());
         $ws = $spreadsheet->getSheetByName('Data Kader') ?? $spreadsheet->getActiveSheet();
@@ -122,10 +123,38 @@ class ExcelService
         };
 
         $komisariatList = Komisariat::where('aktif', true)->get();
+        $komisariatPaksa = $paksaKomisariatId ? $komisariatList->firstWhere('id', $paksaKomisariatId) : null;
         $normKom = fn (string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', preg_replace('/^\s*(komisariat|kom\.?)\s*/i', '', $s) ?? '') ?? ''));
+        $normTeks = fn (string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', $s) ?? ''));
 
-        $existingNim = Kader::whereNotNull('nim')->pluck('nama', 'nim')->all();
+        $existingNim = [];
+        $existingNik = [];
+        $existingEmail = [];
+        $existingNamaKom = [];
+        foreach (Kader::select(['nama', 'nik', 'nim', 'email', 'komisariat_id'])->get() as $kd) {
+            if (! empty($kd->nim)) {
+                $existingNim[mb_strtolower(trim((string) $kd->nim))] = $kd->nama;
+            }
+            if (! empty($kd->nik)) {
+                $existingNik[trim((string) $kd->nik)] = $kd->nama;
+            }
+            if (! empty($kd->email)) {
+                $existingEmail[mb_strtolower(trim((string) $kd->email))] = $kd->nama;
+            }
+            if (! empty($kd->nama) && ! empty($kd->komisariat_id)) {
+                $existingNamaKom[$normTeks((string) $kd->nama).'|'.((int) $kd->komisariat_id)] = $kd->nim ?: $kd->nama;
+            }
+        }
+        foreach (User::whereNotNull('email')->pluck('nama', 'email') as $uEmail => $uNama) {
+            $emKey = mb_strtolower(trim((string) $uEmail));
+            if ($emKey !== '' && ! isset($existingEmail[$emKey])) {
+                $existingEmail[$emKey] = (string) $uNama;
+            }
+        }
         $seenNim = [];
+        $seenNik = [];
+        $seenEmail = [];
+        $seenNamaKom = [];
 
         $siap = [];
         $gagal = [];
@@ -136,6 +165,7 @@ class ExcelService
 
             $data = [
                 'nama' => $ambil($row, ['nama', 'nama lengkap']),
+                'nik' => preg_replace('/\s+/', '', $ambil($row, ['nik', 'no ktp', 'nomor induk kependudukan'])),
                 'nim' => $ambil($row, ['nim']),
                 'jk' => $ambil($row, ['jenis kelamin', 'jk']),
                 'alamat' => $ambil($row, ['alamat']),
@@ -154,7 +184,11 @@ class ExcelService
             }
 
             $errors = [];
-            foreach (['nama' => 'Nama', 'nim' => 'NIM', 'jk' => 'Jenis Kelamin', 'alamat' => 'Alamat', 'jurusan' => 'Jurusan', 'fakultas' => 'Fakultas', 'kampus' => 'Kampus', 'komisariat' => 'Komisariat'] as $k => $lbl) {
+            $wajibKol = ['nama' => 'Nama', 'nim' => 'NIM', 'jk' => 'Jenis Kelamin', 'alamat' => 'Alamat', 'jurusan' => 'Jurusan', 'fakultas' => 'Fakultas', 'kampus' => 'Kampus'];
+            if (! $komisariatPaksa) {
+                $wajibKol['komisariat'] = 'Komisariat';
+            }
+            foreach ($wajibKol as $k => $lbl) {
                 if ($data[$k] === '') {
                     $errors[] = "Kolom {$lbl} kosong";
                 }
@@ -172,9 +206,11 @@ class ExcelService
                 }
             }
 
-            // Validasi komisariat (nama atau nomor)
+            // Validasi komisariat (nama atau nomor; jika diimpor oleh Komisariat, dikunci ke komisariatnya sendiri)
             $komObj = null;
-            if ($data['komisariat'] !== '') {
+            if ($komisariatPaksa) {
+                $komObj = $komisariatPaksa;
+            } elseif ($data['komisariat'] !== '') {
                 if (ctype_digit($data['komisariat'])) {
                     $komObj = $komisariatList->firstWhere('nomor', (int) $data['komisariat']);
                 }
@@ -187,21 +223,58 @@ class ExcelService
                 }
             }
 
-            // Validasi NIM & duplikasi
-            if ($data['nim'] !== '') {
-                if (! preg_match('/^[0-9A-Za-z.\-\/]+$/', $data['nim'])) {
-                    $errors[] = "Format NIM \"{$data['nim']}\" tidak valid (hanya huruf/angka tanpa spasi)";
-                } elseif (isset($existingNim[$data['nim']])) {
-                    $errors[] = "Data ganda: NIM {$data['nim']} sudah terdaftar atas nama {$existingNim[$data['nim']]}";
-                } elseif (isset($seenNim[$data['nim']])) {
-                    $errors[] = "Data ganda: NIM {$data['nim']} sama dengan baris {$seenNim[$data['nim']]} di file ini";
+            // Validasi NIK opsional (16 digit angka, tidak boleh ganda)
+            $nikVal = null;
+            if ($data['nik'] !== '') {
+                if (! preg_match('/^\d{16}$/', $data['nik'])) {
+                    $errors[] = "Format NIK \"{$data['nik']}\" tidak valid (harus tepat 16 digit angka)";
+                } elseif (isset($existingNik[$data['nik']])) {
+                    $errors[] = "Data ganda: NIK {$data['nik']} sudah terdaftar atas nama {$existingNik[$data['nik']]}";
+                } elseif (isset($seenNik[$data['nik']])) {
+                    $errors[] = "Data ganda: NIK {$data['nik']} sama dengan baris {$seenNik[$data['nik']]} di file ini";
                 } else {
-                    $seenNim[$data['nim']] = $barisExcel;
+                    $seenNik[$data['nik']] = $barisExcel;
+                    $nikVal = $data['nik'];
                 }
             }
 
-            if ($data['email'] !== '' && ! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
-                $errors[] = "Format email \"{$data['email']}\" tidak valid";
+            // Validasi NIM & duplikasi (case-insensitive terhadap database & baris lain dalam file)
+            if ($data['nim'] !== '') {
+                $nimKey = mb_strtolower($data['nim']);
+                if (! preg_match('/^[0-9A-Za-z.\-\/]+$/', $data['nim'])) {
+                    $errors[] = "Format NIM \"{$data['nim']}\" tidak valid (hanya huruf/angka tanpa spasi)";
+                } elseif (isset($existingNim[$nimKey])) {
+                    $errors[] = "Data ganda: NIM {$data['nim']} sudah terdaftar atas nama {$existingNim[$nimKey]}";
+                } elseif (isset($seenNim[$nimKey])) {
+                    $errors[] = "Data ganda: NIM {$data['nim']} sama dengan baris {$seenNim[$nimKey]} di file ini";
+                } else {
+                    $seenNim[$nimKey] = $barisExcel;
+                }
+            }
+
+            // Validasi duplikasi Nama + Komisariat agar kader yang sama tidak terimpor ganda
+            if ($data['nama'] !== '' && $komObj !== null) {
+                $nkKey = $normTeks($data['nama']).'|'.((int) $komObj->id);
+                if (isset($existingNamaKom[$nkKey])) {
+                    $errors[] = "Data ganda: kader \"{$data['nama']}\" di {$komObj->namaSingkat()} sudah terdaftar (NIM: {$existingNamaKom[$nkKey]})";
+                } elseif (isset($seenNamaKom[$nkKey])) {
+                    $errors[] = "Data ganda: kader \"{$data['nama']}\" di {$komObj->namaSingkat()} sama dengan baris {$seenNamaKom[$nkKey]} di file ini";
+                } else {
+                    $seenNamaKom[$nkKey] = $barisExcel;
+                }
+            }
+
+            if ($data['email'] !== '') {
+                $emKey = mb_strtolower($data['email']);
+                if (! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
+                    $errors[] = "Format email \"{$data['email']}\" tidak valid";
+                } elseif (isset($existingEmail[$emKey])) {
+                    $errors[] = "Data ganda: email {$data['email']} sudah terdaftar atas nama {$existingEmail[$emKey]}";
+                } elseif (isset($seenEmail[$emKey])) {
+                    $errors[] = "Data ganda: email {$data['email']} sama dengan baris {$seenEmail[$emKey]} di file ini";
+                } else {
+                    $seenEmail[$emKey] = $barisExcel;
+                }
             }
 
             $angkatan = null;
@@ -224,6 +297,7 @@ class ExcelService
                 $siap[] = [
                     'baris' => $barisExcel,
                     'nama' => $data['nama'],
+                    'nik' => $nikVal,
                     'nim' => $data['nim'],
                     'jenis_kelamin' => $jkVal,
                     'alamat' => $data['alamat'],
@@ -260,7 +334,7 @@ class ExcelService
 
         $jenjangList = config('pabpl.urutan_jenjang');
         $headers = array_merge(
-            ['No', 'Nama', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'Status'],
+            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Status'],
             $jenjangList
         );
 
@@ -275,6 +349,7 @@ class ExcelService
                 $kol = [
                     $idx + 1,
                     $this->amanSel($k->nama),
+                    $this->amanSel($k->nik ?? ''),
                     $this->amanSel($k->nim ?? ''),
                     $k->jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki',
                     $this->amanSel($k->alamat ?? ''),
@@ -282,6 +357,8 @@ class ExcelService
                     $this->amanSel($k->fakultas ?? ''),
                     $this->amanSel($k->kampus ?? ''),
                     $this->amanSel($k->komisariat?->nama ?? ''),
+                    $this->amanSel($k->hp ?? ''),
+                    $this->amanSel($k->email ?? ''),
                     ucfirst($k->status),
                 ];
 
@@ -320,6 +397,68 @@ class ExcelService
         $nama = 'Data_Kader_'.now()->format('Y-m-d').'.xlsx';
 
         return $this->streamXlsx($spreadsheet, $nama);
+    }
+
+    /**
+     * Ekspor data kader dalam format CSV (UTF-8 BOM agar Excel membaca karakter & NIK rapi).
+     *
+     * @param  array<int>  $komisariatIds
+     */
+    public function eksporDataKaderCsv(array $komisariatIds): StreamedResponse
+    {
+        $komisariatList = Komisariat::whereIn('id', $komisariatIds)->orderBy('nomor')->get();
+        $kaderList = Kader::with(['komisariat', 'sertifikat'])
+            ->whereIn('komisariat_id', $komisariatList->pluck('id'))
+            ->orderBy('nama')
+            ->get();
+
+        $jenjangList = config('pabpl.urutan_jenjang');
+        $headers = array_merge(
+            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Status'],
+            $jenjangList
+        );
+
+        $nama = 'Data_Kader_'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($headers, $kaderList, $jenjangList) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headers);
+            foreach ($kaderList->values() as $idx => $k) {
+                /** @var Kader $k */
+                $kol = [
+                    $idx + 1,
+                    $this->amanSel($k->nama),
+                    $this->amanSel($k->nik ?? ''),
+                    $this->amanSel($k->nim ?? ''),
+                    $k->jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki',
+                    $this->amanSel($k->alamat ?? ''),
+                    $this->amanSel($k->jurusan ?? ''),
+                    $this->amanSel($k->fakultas ?? ''),
+                    $this->amanSel($k->kampus ?? ''),
+                    $this->amanSel($k->komisariat?->nama ?? ''),
+                    $this->amanSel($k->hp ?? ''),
+                    $this->amanSel($k->email ?? ''),
+                    ucfirst($k->status),
+                ];
+
+                foreach ($jenjangList as $j) {
+                    $teks = $k->sertifikat
+                        ->where('jenjang', $j)
+                        ->map(fn ($s) => ($s->jenis_lpp ? $s->jenis_lpp.': ' : '').$s->pelaksana.' - '.$s->tahun)
+                        ->implode('; ');
+                    $kol[] = $this->amanSel($teks);
+                }
+                fputcsv($out, $kol);
+            }
+            fclose($out);
+        }, $nama, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     /**
@@ -364,34 +503,38 @@ class ExcelService
         $ws->setTitle('Penilaian LK I');
 
         $headers = [
-            'No', 'Nama', 'NIM', 'JK', 'Kampus', 'Jurusan',
-            'Afektif (50%)', 'Tugas', 'Tes', 'Hafalan', 'Psikomotorik (30%)',
-            'Total', 'Kelulusan', 'Catatan Afektif', 'Catatan Kognitif', 'Catatan Psikomotorik', 'Kesimpulan & Rekomendasi',
+            'No', 'Nama', 'NIK', 'NIM', 'JK', 'Kampus', 'Jurusan',
+            'Afektif (Skor)', 'Afektif (50%)', 'Rata Tugas', 'Tes 1', 'Tes 2', 'Kognitif (Skor)', 'Kognitif (20%)',
+            'Psikomotorik (Skor)', 'Psikomotorik (30%)', 'Nilai Total', 'Predikat', 'Kelulusan',
         ];
         $this->tulisHeader($ws, $headers);
 
         $r = 2;
         foreach ($pengajuan->penilaian->sortByDesc('total_nilai')->values() as $idx => $p) {
             $n = $p->nilai ?? [];
-            $k = $p->kualitatif ?? [];
+            $af = (float) ($n['afektif'] ?? 0);
+            $kg = (float) ($n['kognitif'] ?? round((((float) ($n['tugas'] ?? 0)) + ((float) ($n['tes'] ?? 0)) + ((float) ($n['hafalan'] ?? 0))) / 3, 2));
+            $ps = (float) ($n['psikomotorik'] ?? 0);
             $row = [
                 $idx + 1,
                 $this->amanSel($p->kader?->nama ?? $p->pendaftar?->nama ?? '-'),
+                $this->amanSel($p->kader?->nik ?? $p->pendaftar?->nik ?? ''),
                 $this->amanSel($p->kader?->nim ?? $p->pendaftar?->nim ?? '-'),
                 $this->amanSel($p->kader?->jenis_kelamin ?? $p->pendaftar?->jenis_kelamin ?? '-'),
                 $this->amanSel($p->kader?->kampus ?? $p->pendaftar?->kampus ?? '-'),
                 $this->amanSel($p->kader?->jurusan ?? $p->pendaftar?->jurusan ?? '-'),
-                (string) ($n['afektif'] ?? 0),
-                (string) ($n['tugas'] ?? 0),
-                (string) ($n['tes'] ?? 0),
-                (string) ($n['hafalan'] ?? 0),
-                (string) ($n['psikomotorik'] ?? 0),
+                number_format($af, 2),
+                number_format((float) ($n['afektif_konversi'] ?? ($af * 0.5)), 2),
+                number_format((float) ($n['kognitif_rata_tugas'] ?? ($n['tugas'] ?? 0)), 2),
+                number_format((float) ($n['kognitif_tes1'] ?? ($n['tes'] ?? 0)), 2),
+                number_format((float) ($n['kognitif_tes2'] ?? ($n['hafalan'] ?? 0)), 2),
+                number_format($kg, 2),
+                number_format((float) ($n['kognitif_konversi'] ?? ($kg * 0.2)), 2),
+                number_format($ps, 2),
+                number_format((float) ($n['psikomotorik_konversi'] ?? ($ps * 0.3)), 2),
                 number_format((float) $p->total_nilai, 2),
+                \App\Models\PenilaianLk1::predikat((float) $p->total_nilai),
                 $p->lulus ? 'LULUS' : 'TIDAK LULUS',
-                $this->amanSel($k['afektif'] ?? ''),
-                $this->amanSel($k['kognitif'] ?? ''),
-                $this->amanSel($k['psikomotorik'] ?? ''),
-                $this->amanSel($k['rekomendasi'] ?? ''),
             ];
             foreach ($row as $cIdx => $v) {
                 $ws->setCellValueExplicit([$cIdx + 1, $r], (string) $v, $cIdx === 0 ? DataType::TYPE_NUMERIC : DataType::TYPE_STRING);

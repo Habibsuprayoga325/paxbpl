@@ -15,7 +15,12 @@ window.RTFormatter = (() => {
     'Times New Roman': '"Times New Roman", Times, serif',
     'Arial': 'Arial, Helvetica, sans-serif',
     'Calibri': 'Calibri, Carlito, "Segoe UI", sans-serif',
+    'Cambria': 'Cambria, Caladea, Georgia, serif',
     'Verdana': 'Verdana, sans-serif',
+    'Arial Black': '"Arial Black", Arial, sans-serif',
+    'Century Gothic': '"Century Gothic", "URW Gothic", sans-serif',
+    'Monotype Corsiva': '"Monotype Corsiva", "URW Chancery L", cursive',
+    'Old English Text MT': '"Old English Text MT", "UnifrakturMaguntia", serif',
   };
 
   // Ukuran kertas presisi sesuai standar cetak & DomPDF (Legal 8.5 x 14 in = 21.59 x 35.56 cm)
@@ -327,53 +332,118 @@ window.RTFormatter = (() => {
     return kinds;
   }
 
-  // ---------- Kop Surat (tersinkron dengan Kop 3 Unit + Studio Header) ----------
+  // ---------- Kop Surat (paritas penuh Ruang Tulis pajan: 7 Wrap Text, Crop %, Posisi cm, Garis Kop, & Bismillah) ----------
+  const WRAP = ['inline', 'square', 'tight', 'through', 'topBottom', 'behind', 'front'];
+  function kopRows(k) {
+    if (Array.isArray(k.rows) && k.rows.length) return k.rows;
+    const ls = lines(k.lines);
+    return ls.map((text, i) => ({ text, font: '', size: i === 0 ? 14 : (i === ls.length - 1 ? 11 : 12), color: '#000000', bold: true }));
+  }
+  function logoOf(k, side) {
+    const l = side === 'left' ? (k.logoLeft || (k.logo ? { data: k.logo } : null)) : k.logoRight;
+    if (!l || !IMG_SRC_OK.test(l.data || '')) return null;
+    const c = l.crop || {}, pc = v => Math.min(45, Math.max(0, Number(v) || 0));
+    return {
+      data: l.data,
+      w: Math.min(10, Math.max(0.3, Number(l.w) || 1.8)),
+      h: Number(l.h) > 0 ? Math.min(10, Math.max(0.3, Number(l.h))) : 0,
+      x: Number(l.x) || 0,
+      y: Number(l.y) || 0,
+      wrap: WRAP.includes(l.wrap) ? l.wrap : 'inline',
+      crop: { t: pc(c.t), r: pc(c.r), b: pc(c.b), l: pc(c.l) },
+      lock: l.lock !== false,
+      ratio: Number(l.ratio) || 0,
+    };
+  }
+  function logoPic(l, side) {
+    const { t, r, b } = l.crop, lc = l.crop.l;
+    const hasCrop = !!(t || r || b || lc);
+    const visW = Math.max(0.1, 1 - (lc + r) / 100);
+    const visH = Math.max(0.1, 1 - (t + b) / 100);
+    let inner;
+    let boxH = l.h;
+    if (boxH) {
+      const iw = l.w / visW;
+      const ih = boxH / visH;
+      inner = `<img src="${l.data}" alt="Logo ${side}" draggable="false" style="width:${cm(iw)};height:${cm(ih)};margin-left:${cm(-iw * lc / 100)};margin-top:${cm(-ih * t / 100)}">`;
+    } else if (hasCrop && l.ratio > 0) {
+      const iw = l.w / visW;
+      const ih = iw / l.ratio;
+      boxH = ih * visH;
+      inner = `<img src="${l.data}" alt="Logo ${side}" draggable="false" style="width:${cm(iw)};height:${cm(ih)};margin-left:${cm(-iw * lc / 100)};margin-top:${cm(-ih * t / 100)}">`;
+    } else if (hasCrop) {
+      const iw = 100 / visW;
+      inner = `<img src="${l.data}" alt="Logo ${side}" draggable="false" style="width:${iw}%;height:auto;margin-left:${-iw * lc / 100}%;clip-path:inset(${t}% ${r}% ${b}% ${lc}%)">`;
+    } else {
+      inner = `<img src="${l.data}" alt="Logo ${side}" draggable="false" style="width:100%;height:auto">`;
+    }
+    const st = [`width:${cm(l.w)}`];
+    if (boxH) st.push(`height:${cm(boxH)}`);
+    const shape = l.wrap === 'tight' || l.wrap === 'through';
+    if (l.wrap === 'front' || l.wrap === 'behind') {
+      st.push('position:absolute', `top:${cm(l.y)}`, side === 'left' ? `left:${cm(l.x)}` : `right:${cm(-l.x)}`);
+    } else if (l.wrap === 'inline' || l.wrap === 'topBottom') {
+      st.push('position:relative', `left:${cm(l.x)}`, `top:${cm(l.y)}`);
+    } else {
+      st.push(`float:${side}`, 'position:relative', `left:${cm(l.x)}`, `top:${cm(l.y)}`,
+        side === 'left' ? `margin-right:${l.wrap === 'through' ? '0' : '0.2cm'}` : `margin-left:${l.wrap === 'through' ? '0' : '0.2cm'}`);
+      if (shape && !l.h) {
+        st.push(`shape-outside:url(${l.data})`, 'shape-image-threshold:0.5', `shape-margin:${l.wrap === 'tight' ? '0.1cm' : '0'}`);
+      }
+    }
+    return `<span class="l-kop-pic l-wrap-${l.wrap}" data-logo="${side}" style="${st.join(';')}">${inner}</span>`;
+  }
   function kop(k) {
     k = k || {};
-    const rows = Array.isArray(k.rows) ? k.rows : [];
-    const L = k.logoLeft && IMG_SRC_OK.test(k.logoLeft.data || '') ? k.logoLeft : null;
-    const R = k.logoRight && IMG_SRC_OK.test(k.logoRight.data || '') ? k.logoRight : null;
-    if (!rows.length && !k.kop_html && !L && !R) return '';
+    const rows = kopRows(k);
+    const L = logoOf(k, 'left'), R = logoOf(k, 'right');
+    if (!rows.some(r => String(r.text || '').trim()) && !k.kop_html && !L && !R) return '';
 
-    const textHtml = rows.length
+    const textHtml = rows.some(r => String(r.text || '').trim())
       ? rowsHtml(rows, 'l-kop-l', true) + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${inline(l)}</p>`).join('')
       : (k.kop_html || '');
 
-    const cellLogo = (l, side) => {
-      if (!l) return '';
-      const w = Math.max(0.8, Math.min(4.8, Number(l.w) || 1.6));
-      const h = Number(l.h) > 0 ? Math.min(4.8, Number(l.h)) : 0;
-      const x = Number(l.x) || 0, y = Number(l.y) || 0;
-      return `<td class="l-kop-logo" style="width:${cm(w + 0.25)};vertical-align:middle"><img class="l-kop-img" src="${l.data}" alt="Logo ${side}" style="width:${cm(w)};${h ? `height:${cm(h)};object-fit:contain;` : ''}position:relative;left:${cm(x)};top:${cm(y)}"></td>`;
+    const logos = [[L, 'left'], [R, 'right']].filter(x => x[0]);
+    const of = (...ws) => logos.filter(x => ws.includes(x[0].wrap));
+    const abs = of('front', 'behind').map(([l, s]) => logoPic(l, s)).join('');
+    const tb = of('topBottom').map(([l, s]) => `<div class="l-kop-tb l-kop-tb-${s}">${logoPic(l, s)}</div>`).join('');
+    const floats = of('square', 'tight', 'through').map(([l, s]) => logoPic(l, s)).join('');
+    const cell = s => {
+      const x = logos.find(([l, side]) => side === s && l.wrap === 'inline');
+      return x ? `<td class="l-kop-logo" style="width:${cm(x[0].w + 0.25)};vertical-align:middle">${logoPic(x[0], s)}</td>` : '';
     };
 
     const g = k.garis || { gaya: 'tebal_tipis', atas: 3, bawah: 1, jarak: 2, warna: '#000000', kiri: 0, lebar: 100 };
     let lineHtml = '';
     if (g.gaya !== 'tanpa') {
-      const wStyle = `margin-left:${g.kiri || 0}px;width:${g.lebar || 100}%;margin-top:4pt;margin-bottom:10pt;`;
+      const kiriPx = Math.max(0, Math.min(450, Number(g.kiri) || 0));
+      const lebarPct = Math.max(10, Math.min(100, Number(g.lebar) || 100));
+      const wStyle = `margin-left:${kiriPx}px;width:${lebarPct}%;margin-top:4pt;margin-bottom:3pt;box-sizing:border-box;`;
       if (g.gaya === 'ganda') {
-        lineHtml = `<div style="${wStyle}border-top:${Math.max(1, g.atas || 3)}px double ${g.warna || '#000'};height:0;"></div>`;
+        lineHtml = `<div class="l-kop-line" data-kop-line="1" style="${wStyle}"><div style="border-top:${Math.max(1, g.atas || 3)}px double ${g.warna || '#000'};height:0;"></div></div>`;
       } else if (g.gaya === 'tunggal') {
-        lineHtml = `<div style="${wStyle}border-top:${Math.max(1, g.atas || 2)}px solid ${g.warna || '#000'};height:0;"></div>`;
+        lineHtml = `<div class="l-kop-line" data-kop-line="1" style="${wStyle}"><div style="border-top:${Math.max(1, g.atas || 2)}px solid ${g.warna || '#000'};height:0;"></div></div>`;
       } else {
-        lineHtml = `<div style="${wStyle}"><div style="border-top:${Math.max(1, g.atas || 3)}px solid ${g.warna || '#000'};height:0;"></div>${(g.bawah || 1) > 0 ? `<div style="border-top:${g.bawah || 1}px solid ${g.warna || '#000'};margin-top:${g.jarak || 2}px;height:0;"></div>` : ''}</div>`;
+        lineHtml = `<div class="l-kop-line" data-kop-line="1" style="${wStyle}"><div style="border-top:${Math.max(1, g.atas || 3)}px solid ${g.warna || '#000'};height:0;"></div>${(g.bawah ?? 1) > 0 ? `<div style="border-top:${g.bawah || 1}px solid ${g.warna || '#000'};margin-top:${g.jarak || 2}px;height:0;"></div>` : ''}</div>`;
       }
     }
 
-    return `<div class="l-kop-wrap"><table class="l-kop"><tr>${cellLogo(L, 'kiri')}<td class="l-kop-text">${textHtml}</td>${cellLogo(R, 'kanan')}</tr></table></div>${lineHtml}`;
+    return `<div class="l-kop-wrap">${abs}<table class="l-kop"><tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${textHtml}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div>${lineHtml}`;
   }
 
-  function bismillah(k) {
-    const b = (k && k.bismillah) || { show: true, size: 20 };
+  function bismillah(k, sp) {
+    const b = (k && k.bismillah) || { show: true, size: 22 };
     if (b.show === false) return '';
+    const mtVal = sp && Number.isFinite(Number(sp.bismKop)) ? Math.max(0, Number(sp.bismKop)) : 2;
+    const mt = `margin-top:${mtVal}pt;margin-bottom:0;line-height:1;`;
     if (b.data && IMG_SRC_OK.test(b.data)) {
-      return `<p class="l-bismillah"><img src="${b.data}" alt="Bismillahirrahmanirrahim" style="width:${cm(Number(b.w) || 5.2)}"></p>`;
+      return `<p class="l-bismillah" style="${mt}"><img class="l-bism-img" src="${b.data}" alt="Bismillahirrahmanirrahim" style="width:${cm(Number(b.w) || 5.5)}"></p>`;
     }
-    return `<p class="l-bismillah" lang="ar" dir="rtl" style="font-size:${Math.min(48, Math.max(14, Number(b.size) || 20))}pt">&#xFDFD;</p>`;
+    return `<p class="l-bismillah" lang="ar" dir="rtl" style="${mt}font-size:${Math.min(60, Math.max(10, Number(b.size) || 22))}pt">&#xFDFD;</p>`;
   }
 
   const ph = (text, plain) => plain ? '…………' : `<span class="l-ph">${escapeHtml(text)}</span>`;
-  const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 3.8 }, sig2: { x: 0.3, y: 0, w: 3.8 }, stamp: { x: -1.5, y: -0.1, w: 3.4 } };
+  const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 3.6 }, sig2: { x: 0.3, y: 0, w: 3.6 }, stamp: { x: -1.1, y: -0.15, w: 2.8 } };
   const SALAM_K = 1.8, SALAM_C = 0.4;
 
   let measureCtx = null;
@@ -451,7 +521,7 @@ window.RTFormatter = (() => {
     const spl = fit && fit.place ? escapeHtml(fit.place) + ',' : (doc.tempat ? escapeHtml(doc.tempat) + ',' : '');
     const sDate = !kota ? '' : h
       ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${spl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
-          <tr><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+          <tr><td class="l-pk"></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
       : `<p class="l-sdate">${spl}${spl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
     const pen = naskah && !kota ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
@@ -474,7 +544,7 @@ window.RTFormatter = (() => {
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
     return `<table class="l-close${center ? ' l-close-center' : ''}${kota ? ' l-close-salam' : ''}"><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) => a === null
-      ? `<tr><td class="l-cr" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
+      ? `<tr><td class="l-cr" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl" style="width:${cm(rs)}">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
   }
 
   // ---------- Lampiran & Slot "...." ----------
@@ -514,7 +584,7 @@ window.RTFormatter = (() => {
     const judul = doc.layout === 'naskah' ? lines(doc.judul || doc.typeLabel).join(' ') : (doc.typeLabel || 'Surat');
     const per = doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
     const val = { judul: escapeHtml(judul), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(doc.typeLabel || 'Surat') };
-    let t = String(doc.lampiranJudul || '').trim() || `{judul} Nomor: {nomor} ${doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}'}`;
+    let t = String(doc.lampiranJudul || '').trim().replace(/^lampiran\s*:\s*/i, '') || `{judul} Nomor: {nomor} ${doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}'}`;
     const keys = Object.keys(val);
     keys.forEach((k, i) => { t = t.split(`{${k}}`).join(`\u0003${i}\u0003`); });
     return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]);
@@ -540,7 +610,7 @@ window.RTFormatter = (() => {
   function renderInnerParts(doc, S, { plain = false } = {}) {
     const parts = [];
     const naskah = doc.layout === 'naskah';
-    const SP = ((S.template || {}).spacing) || { bismKop: 6, judulBism: 6, nomorJudul: 6, tentangNomor: 8, garisTentang: 6, isiGaris: 6, isiNomor: 14 };
+    const SP = ((S.template || {}).spacing) || { bismKop: 2, judulBism: 0, nomorJudul: 4, tentangNomor: 6, garisTentang: 6, isiGaris: 6, isiNomor: 14 };
     const pt = v => `${Math.round(Number(v || 0) * 100) / 100}pt`;
     const no = doc.nomor ? escapeHtml(doc.nomor) : ph('(nomor belum diambil)', plain);
     const ks = scopeStyle((doc.style || {}).kel, false), ka = ks ? ` style="${ks}"` : '';
@@ -549,12 +619,17 @@ window.RTFormatter = (() => {
     const date = tanggal(doc.tanggal);
 
     if (naskah) {
+      const tpl = S.template || {};
+      const styled = (ls, st) => ls.map((l, i) => {
+        const r = (st || [])[Math.min(i, (st || []).length - 1)];
+        return `<p${r ? ` style="${rowStyle(r)}"` : ''}>${escapeHtml(l.toUpperCase())}</p>`;
+      }).join('');
       const judul = lines(doc.judul || doc.typeLabel || 'SURAT');
       const sty = (base, m) => ` style="${[base, m].filter(Boolean).join(';')}"`;
-      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${sty(ks, `margin-top:${pt(SP.judulBism)}`)}>${judul.map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('')}</div>`);
+      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${sty(ks, `margin-top:${pt(SP.judulBism)}`)}>${styled(judul, tpl.judulStyle || doc.judulStyle)}</div>`);
       parts.push(`<p class="l-no"${sty(ks, `margin:${pt(SP.nomorJudul)} 0 ${doc.useTentang ? 0 : pt(SP.isiNomor)}`)}>Nomor: ${no}</p>`);
       if (doc.useTentang) {
-        parts.push(`<p class="l-tentang-k"${sty(ks, `margin-top:${pt(SP.tentangNomor)}`)}>TENTANG</p><div class="l-tentang"${ka}>${lines(doc.perihal).map(l => `<p>${escapeHtml(l.toUpperCase())}</p>`).join('') || ph('POKOK KEPUTUSAN', plain)}</div>`);
+        parts.push(`<p class="l-tentang-k"${sty(ks, `margin-top:${pt(SP.tentangNomor)}`)}>TENTANG</p><div class="l-tentang"${ka}>${styled(lines(doc.perihal), tpl.tentangStyle || doc.tentangStyle) || ph('POKOK KEPUTUSAN', plain)}</div>`);
         parts.push(`<div class="l-sep" style="margin:${pt(SP.garisTentang)} 0 ${pt(SP.isiGaris)}"></div>`);
       }
     } else if (doc.salam) {
@@ -613,7 +688,7 @@ window.RTFormatter = (() => {
 
   function render(doc, S, { plain = false } = {}) {
     const kopHtml = doc.showKop !== false ? kop(S.kop) : '';
-    const bism = bismillah(S.kop);
+    const bism = bismillah(S.kop, (S.template || {}).spacing);
     const { bodyInner, lampInner } = renderInnerParts(doc, S, { plain });
     const kopBlock = kopHtml ? `<div class="l-kop-block">${kopHtml}</div>` : '';
     const ghost = kopHtml ? `<div class="l-kop-block l-kop-ghost" aria-hidden="true">${kopHtml}</div>` : '';
@@ -651,6 +726,7 @@ window.RTFormatter = (() => {
 
   return {
     escapeHtml, render, renderInnerParts, renderBody, lineKinds, lampSlots,
+    kop, kopRows, bismillah, logoOf, WRAP, rowStyle, rowsHtml, salamFit,
     MARK_DEF, markOf, gayaOpts, scopeStyle, tanggal, tanggalH, hijri, hariTanggal, todayIso, nomor,
     PAPERS, paperOf, FONT_STACK, cssVars, printCss, describe, sample,
   };

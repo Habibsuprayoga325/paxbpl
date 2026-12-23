@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Kader;
 use App\Models\Komisariat;
+use App\Models\Pengaturan;
 use App\Models\User;
 use App\Services\AkunService;
 use App\Services\AuditService;
@@ -34,6 +35,9 @@ class KaderController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
         $bolehKelola = $peran === User::ROLE_ADMIN_PA;
+        $komisariatBolehKelolaKader = Pengaturan::komisariatBolehKelolaKader();
+        $bolehTambahImpor = $bolehKelola || ($peran === User::ROLE_KOMISARIAT && $komisariatBolehKelolaKader);
+        $bolehEkspor = in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_KOMISARIAT], true);
         $bolehLihatNim = $peran !== User::ROLE_KOMISARIAT;
 
         $q = trim((string) $request->query('q', ''));
@@ -55,6 +59,7 @@ class KaderController extends Controller
             $like = '%'.mb_strtolower($q).'%';
             $query->where(function ($sub) use ($like, $bolehLihatNim) {
                 $sub->whereRaw('LOWER(nama) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(COALESCE(nik, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(kampus, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(jurusan, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(fakultas, \'\')) LIKE ?', [$like]);
@@ -87,6 +92,9 @@ class KaderController extends Controller
             'komisariatList',
             'jenjangList',
             'bolehKelola',
+            'bolehTambahImpor',
+            'bolehEkspor',
+            'komisariatBolehKelolaKader',
             'bolehLihatNim',
             'peran',
             'q',
@@ -132,6 +140,20 @@ class KaderController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT) {
+            if (! Pengaturan::komisariatBolehKelolaKader()) {
+                abort(403, 'Akses tambah data kader oleh Komisariat sedang dinonaktifkan oleh Super Admin.');
+            }
+            $request->merge([
+                'komisariat_id' => (int) $user->komisariat_id,
+                'status' => 'aktif',
+            ]);
+        }
+
         $data = $this->validasiKader($request);
 
         $hasil = DB::transaction(function () use ($request, $data) {
@@ -143,6 +165,7 @@ class KaderController extends Controller
 
             $kader = Kader::create([
                 'nama' => trim($data['nama']),
+                'nik' => ! empty($data['nik']) ? trim((string) $data['nik']) : null,
                 'nim' => trim($data['nim']),
                 'jenis_kelamin' => $data['jenis_kelamin'],
                 'tempat_lahir' => ! empty($data['tempat_lahir']) ? trim($data['tempat_lahir']) : null,
@@ -168,9 +191,13 @@ class KaderController extends Controller
         $kader = $hasil['kader'];
         $akunData = $hasil['akun'];
 
+        $pelaku = $peran === User::ROLE_KOMISARIAT
+            ? 'Komisariat '.($user->komisariat?->namaSingkat() ?? $user->nama)
+            : 'Admin Bidang PA';
+
         $this->notifikasi->kirimKePeran(
             User::ROLE_SUPER_ADMIN,
-            "Akun kader baru dibuat otomatis: {$akunData['user']->username} ({$kader->nama}).",
+            "Akun kader baru dibuat otomatis oleh {$pelaku}: {$akunData['user']->username} ({$kader->nama}).",
             '/akun'
         );
 
@@ -200,6 +227,7 @@ class KaderController extends Controller
 
             $kader->fill([
                 'nama' => trim($data['nama']),
+                'nik' => ! empty($data['nik']) ? trim((string) $data['nik']) : null,
                 'nim' => trim($data['nim']),
                 'jenis_kelamin' => $data['jenis_kelamin'],
                 'tempat_lahir' => ! empty($data['tempat_lahir']) ? trim($data['tempat_lahir']) : null,
@@ -269,13 +297,31 @@ class KaderController extends Controller
             ->with('sukses', "Data kader {$nama} beserta seluruh berkas terkait berhasil dihapus.");
     }
 
-    public function unduhTemplate(): StreamedResponse
+    public function unduhTemplate(Request $request): StreamedResponse
     {
-        return $this->excelService->unduhTemplateImporKader();
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT && ! Pengaturan::komisariatBolehKelolaKader()) {
+            abort(403, 'Akses impor data kader oleh Komisariat sedang dinonaktifkan oleh Super Admin.');
+        }
+
+        return $this->excelService->unduhTemplateImporKader(
+            $peran === User::ROLE_KOMISARIAT ? $user->komisariat : null
+        );
     }
 
     public function impor(Request $request): RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT && ! Pengaturan::komisariatBolehKelolaKader()) {
+            abort(403, 'Akses impor data kader oleh Komisariat sedang dinonaktifkan oleh Super Admin.');
+        }
+
         $maxKb = (int) config('pabpl.xlsx_max_kb', 5120);
         $request->validate([
             'file_excel' => ['required', 'file', 'mimes:xlsx,xls', "max:{$maxKb}"],
@@ -284,8 +330,10 @@ class KaderController extends Controller
             'file_excel.mimes' => 'File harus berformat Excel (.xlsx atau .xls).',
         ]);
 
+        $paksaKomisariatId = $peran === User::ROLE_KOMISARIAT ? (int) $user->komisariat_id : null;
+
         try {
-            $hasil = $this->excelService->parseImporKader($request->file('file_excel'));
+            $hasil = $this->excelService->parseImporKader($request->file('file_excel'), $paksaKomisariatId);
         } catch (\Throwable $e) {
             return back()->with('galat', 'File Excel tidak dapat dibaca. Pastikan menggunakan template resmi (.xlsx).');
         }
@@ -300,6 +348,7 @@ class KaderController extends Controller
             foreach ($hasil['siap'] as $row) {
                 $kader = Kader::create([
                     'nama' => $row['nama'],
+                    'nik' => $row['nik'],
                     'nim' => $row['nim'],
                     'jenis_kelamin' => $row['jenis_kelamin'],
                     'alamat' => $row['alamat'],
@@ -328,9 +377,12 @@ class KaderController extends Controller
         $jmlGagal = count($hasil['gagal']);
 
         if ($jmlBerhasil > 0) {
+            $pelaku = $peran === User::ROLE_KOMISARIAT
+                ? 'Komisariat '.($user->komisariat?->namaSingkat() ?? $user->nama)
+                : 'Admin PA';
             $this->notifikasi->kirimKePeran(
                 User::ROLE_SUPER_ADMIN,
-                "Impor Excel oleh Admin PA membuat {$jmlBerhasil} akun kader baru secara otomatis.",
+                "Impor Excel oleh {$pelaku} membuat {$jmlBerhasil} akun kader baru secara otomatis.",
                 '/akun'
             );
         }
@@ -351,14 +403,42 @@ class KaderController extends Controller
 
     public function ekspor(Request $request): StreamedResponse
     {
-        $ids = array_values(array_filter(array_map('intval', (array) $request->input('komisariat_ids', []))));
-        if ($ids === []) {
-            $ids = Komisariat::where('aktif', true)->orderBy('nomor')->pluck('id')->all();
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT) {
+            $ids = [(int) $user->komisariat_id];
+        } else {
+            $ids = array_values(array_filter(array_map('intval', (array) $request->input('komisariat_ids', []))));
+            if ($ids === []) {
+                $ids = Komisariat::where('aktif', true)->orderBy('nomor')->pluck('id')->all();
+            }
         }
 
         $this->audit->catat($request, 'Ekspor data kader ke Excel', 'Jumlah komisariat dipilih: '.count($ids));
 
         return $this->excelService->eksporDataKader($ids);
+    }
+
+    public function eksporCsv(Request $request): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT) {
+            $ids = [(int) $user->komisariat_id];
+        } else {
+            $ids = array_values(array_filter(array_map('intval', (array) $request->input('komisariat_ids', []))));
+            if ($ids === []) {
+                $ids = Komisariat::where('aktif', true)->orderBy('nomor')->pluck('id')->all();
+            }
+        }
+
+        $this->audit->catat($request, 'Ekspor data kader ke CSV', 'Jumlah komisariat dipilih: '.count($ids));
+
+        return $this->excelService->eksporDataKaderCsv($ids);
     }
 
     /**
@@ -370,6 +450,7 @@ class KaderController extends Controller
 
         return $request->validate([
             'nama' => ['required', 'string', 'max:150'],
+            'nik' => ['nullable', 'digits:16', Rule::unique('kader', 'nik')->ignore($ignoreId)],
             'nim' => [
                 'required',
                 'string',
@@ -391,6 +472,8 @@ class KaderController extends Controller
             'status' => ['nullable', Rule::in(['aktif', 'alumni', 'nonaktif'])],
             'foto' => ['nullable', 'file', "max:{$fotoMaxKb}"],
         ], [
+            'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
+            'nik.unique' => 'NIK ini sudah terdaftar pada kader lain.',
             'nim.unique' => 'NIM ini sudah terdaftar pada kader lain.',
             'nim.regex' => 'Format NIM hanya boleh berisi huruf, angka, titik, strip, atau garis miring tanpa spasi.',
             'jenis_kelamin.in' => 'Pilih jenis kelamin Laki-laki atau Perempuan.',

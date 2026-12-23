@@ -50,17 +50,17 @@ class WorkspaceTest extends TestCase
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
         $kaderUser = $this->buatUser(User::ROLE_KADER);
 
-        // 1. Menu Workspace & Admin Surat terpisah rapi: SA/PA/BPL/Komisariat melihat keduanya; Kader hanya Workspace
+        // 1. Menu Workspace & Admin Surat terpisah rapi: SA/PA/BPL/Komisariat melihat keduanya; Kader TIDAK melihat Workspace maupun Admin Surat
         $this->actingAs($sa)->get('/beranda')->assertOk()
             ->assertSee('Workspace')
             ->assertSee('Admin Surat')
             ->assertDontSee('<span>Kop surat</span>', false);
         $this->actingAs($pa)->get('/beranda')->assertOk()->assertSee('Workspace')->assertSee('Admin Surat');
         $this->actingAs($bpl)->get('/beranda')->assertOk()->assertSee('Workspace')->assertSee('Admin Surat')->assertDontSee('Template SK');
-        $this->actingAs($kaderUser)->get('/beranda')->assertOk()->assertSee('Workspace')->assertDontSee('Admin Surat');
+        $this->actingAs($kaderUser)->get('/beranda')->assertOk()->assertDontSee('Workspace')->assertDontSee('Admin Surat');
         $this->actingAs($bpl)->get('/template-sk')->assertNotFound();
 
-        // 2. Workspace (/workspace) khusus Buku Agenda; Admin Surat (/workspace/admin) khusus 7 tab pengaturan
+        // 2. Workspace (/workspace) khusus Buku Agenda; Admin Surat (/workspace/admin) khusus tab pengaturan (Keamanan & Data hanya Super Admin)
         $this->actingAs($sa)->get('/workspace')->assertOk()
             ->assertSee('Buku agenda')
             ->assertSee('Surat baru')
@@ -80,9 +80,9 @@ class WorkspaceTest extends TestCase
         $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=komisariat')->assertOk()
             ->assertSee('Kop Surat — Komisariat');
 
-        $this->actingAs($pa)->get('/workspace/admin?tab=pedoman')->assertOk()->assertSee('Pedoman Format');
-        $this->actingAs($bpl)->get('/workspace/admin?tab=jenis')->assertOk()->assertSee('Jenis Surat')->assertSee('rt-icon-x')->assertDontSee('return confirm');
-        $this->actingAs($kaderUser)->get('/workspace')->assertOk()->assertSee('Buku agenda')->assertDontSee('Pedoman Format');
+        $this->actingAs($pa)->get('/workspace/admin?tab=pedoman')->assertOk()->assertSee('Pedoman Format')->assertDontSee('Keamanan &amp; Data', false);
+        $this->actingAs($bpl)->get('/workspace/admin?tab=jenis')->assertOk()->assertSee('Jenis Surat')->assertSee('rt-icon-x')->assertDontSee('Keamanan &amp; Data', false)->assertDontSee('return confirm');
+        $this->actingAs($kaderUser)->get('/workspace')->assertForbidden();
         $this->actingAs($kaderUser)->get('/workspace/admin')->assertForbidden();
         $this->actingAs($kaderUser)->get('/workspace?tampilan=pedoman')->assertForbidden();
         $this->actingAs($kaderUser)->post('/workspace/kop-surat', ['bidang' => 'pa'])->assertForbidden();
@@ -131,27 +131,23 @@ class WorkspaceTest extends TestCase
         $this->assertSame(64, $kopPaSaved['logo_width']);
         $this->assertSame(60, $kopBplSaved['logo_width']);
 
-        // 3. Super Admin buka Studio Header & Footer Terkunci (kanvas rich-text bebas kotak + garis kop manual + 6-handle resize + auto-close menu)
+        // 3. Tautan lama ?tampilan=header_footer otomatis dialihkan ke tab Kop Surat Ruang Tulis (pajan) tanpa Studio Header lama
         $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
-            ->assertOk()
-            ->assertSee('workspaceHeaderFooterStudio')
-            ->assertSee('ws-kop-editor')
-            ->assertSee('hapusKotakTabelKop')
-            ->assertSee('Garis Kop')
-            ->assertSee('ws-resize-box')
-            ->assertSee('mulaiResizeAset')
-            ->assertSee('Kop BPL')
-            ->assertSee('Kop Bidang PA')
-            ->assertSee('Layout &amp; Margins', false)
-            ->assertSee('Penggaris')
-            ->assertSee('toggleDarkMode()')
-            ->assertSee('Ukuran Aset')
-            ->assertSee('Auto Save')
-            ->assertSee('Pratinjau:')
-            ->assertDontSee('border-bottom: 1px solid #141A17')
-            ->assertDontSee('1. Header Terkunci (Kop Surat &amp; Bismillah)', false);
+            ->assertRedirect(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'bpl', 'kop' => 'bpl']));
 
-        // Super Admin simpan Header rich-text (ukuran teks beda tiap baris) + Garis Kop tebal-tipis manual + ukuran gambar bebas
+        $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=bpl')
+            ->assertOk()
+            ->assertSee('Format Gambar (Wrap, Pangkas, Ukuran)')
+            ->assertSee('Wrap Text (7 mode ala Word)')
+            ->assertSee('Pangkas / Crop (%)')
+            ->assertSee('Garis pembatas kop')
+            ->assertSee('Lafaz Bismillah')
+            ->assertSee('Otomatis transparan latar putih')
+            ->assertSee('rt-formatter.js')
+            ->assertDontSee('workspaceHeaderFooterStudio')
+            ->assertDontSee('Studio Header &amp; Garis Bebas', false);
+
+        // Super Admin simpan Kop Surat & Footer terstruktur (baris instansi + logo meta wrap/crop/cm + garis kop + Bismillah)
         $this->actingAs($sa)->post('/workspace/header-footer', [
             'kop_aktif' => 'bpl',
             'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
@@ -159,7 +155,7 @@ class WorkspaceTest extends TestCase
             'baris3' => 'BADAN PENGELOLA LATIHAN',
             'alamat' => 'Jl. Sekretariat Bekasi No. 1',
             'kontak' => 'bpl@hmi-bekasi.or.id',
-            'kop_html' => '<p style="text-align:center;"><span style="font-size:16px;font-weight:bold;">BADAN PENGELOLA LATIHAN</span></p><p style="text-align:center;"><span style="font-size:14px;">(HMI) CABANG BEKASI</span></p><script>alert(1)</script>',
+            'kop_html' => '<script>alert(1)</script><p>Abai raw HTML</p>',
             'garis_gaya' => 'tebal_tipis',
             'garis_atas_px' => 4,
             'garis_bawah_px' => 1,
@@ -192,16 +188,16 @@ class WorkspaceTest extends TestCase
             'stempel' => $this->pngMinimal('stempel.png'),
             'ttd_ketua' => $this->pngMinimal('ttd_ketua.png'),
             'ttd_sekretaris' => $this->pngMinimal('ttd_sekretaris.png'),
-        ])->assertRedirect('/workspace/admin?tab=header_footer&kop=bpl');
+        ])->assertRedirect(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'bpl', 'kop' => 'bpl']));
 
         $kopSynced = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai;
         $this->assertEquals('CABANG BEKASI', $kopSynced['baris2']);
 
         $hf = app(WorkspaceService::class)->headerFooter('bpl');
         $this->assertEquals('DEVA FAHREZA', $hf['ketua_nama']);
-        $this->assertStringContainsString('font-size: 16px', (string) $hf['kop_html']);
-        $this->assertStringContainsString('font-size: 14px', (string) $hf['kop_html']);
+        $this->assertStringContainsString('BADAN PENGELOLA LATIHAN', (string) $hf['kop_html']);
         $this->assertStringNotContainsString('<script', (string) $hf['kop_html']);
+        $this->assertStringNotContainsString('Abai raw HTML', (string) $hf['kop_html']);
         $this->assertSame('tebal_tipis', $hf['garis_gaya']);
         $this->assertSame(4, $hf['garis_atas_px']);
         $this->assertSame(1, $hf['garis_bawah_px']);
@@ -248,7 +244,7 @@ class WorkspaceTest extends TestCase
                 ->assertSee('Tulis + Pratinjau')
                 ->assertSee('Data Surat')
                 ->assertSee('Mode Fokus')
-                ->assertSee('Tarik Data')
+                ->assertDontSee('Tarik Data')
                 ->assertSee('Kalimat baku')
                 ->assertSee('Panduan Menulis')
                 ->assertSee('Nama : Budi')
@@ -432,13 +428,13 @@ class WorkspaceTest extends TestCase
             ->assertSee('Cab. Aceh');
         $this->actingAs($bpl)->get("/workspace/editor/surat_mandat?sumber=surat_mandat&id={$mandatLk2->id}")->assertForbidden();
 
-        // 3. Berita Acara Agenda & LK I: PA dan BPL memakai Editor Ruang Tulis 1:1 (tanpa clutter Word); Kader 403 pada agenda orang lain!
+        // 3. Berita Acara Agenda & LK I: PA dan BPL memakai Editor Ruang Tulis 1:1 (tanpa clutter Word & tanpa tombol Tarik Data); Kader 403!
         $this->actingAs($pa)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")
             ->assertOk()
             ->assertSee('Rakor Persiapan LK I')
             ->assertSee('Data Surat')
             ->assertSee('Mode Fokus')
-            ->assertSee('Tarik Data')
+            ->assertDontSee('Tarik Data')
             ->assertSee('Panduan Menulis')
             ->assertSee('Legal (21,59')
             ->assertDontSee('STRUKTUR DOKUMEN');
@@ -447,16 +443,16 @@ class WorkspaceTest extends TestCase
             ->assertSee('KOMISARIAT PELITA BANGSA')
             ->assertSee('Data Surat')
             ->assertSee('Panduan Menulis')
-            ->assertSee('Tarik Data');
+            ->assertDontSee('Tarik Data');
         $this->actingAs($uKader)->get("/workspace/editor/berita_acara?sumber=agenda&id={$agenda->id}")->assertForbidden();
 
-        // 4. Penentuan Kop Surat otomatis: PA untuk Mandat LK II & Agenda PA; BPL untuk SK MoT, Mandat SC, & Pengajuan LK I
+        // 4. Penentuan Kop Surat otomatis: PA untuk Mandat LK II, Agenda PA, & Berita Acara Pengajuan LK I; BPL untuk SK MoT & Mandat SC
         $ws = app(WorkspaceService::class);
         $this->assertSame('bpl', $ws->tentukanKopOtomatis('sk_mot', 'sk_lk1', $skMot->id));
         $this->assertSame('pa', $ws->tentukanKopOtomatis('surat_mandat', 'surat_mandat', $mandatLk2->id));
         $this->assertSame('bpl', $ws->tentukanKopOtomatis('surat_mandat', 'surat_mandat', $mandatSc->id));
         $this->assertSame('pa', $ws->tentukanKopOtomatis('berita_acara', 'agenda', $agenda->id));
-        $this->assertSame('bpl', $ws->tentukanKopOtomatis('berita_acara', 'pengajuan_lk1', $pengajuan->id));
+        $this->assertSame('pa', $ws->tentukanKopOtomatis('berita_acara', 'pengajuan_lk1', $pengajuan->id));
     }
 
     public function test_footer_bebas_upload_gambar_drag_drop_margin_dan_rbac_edit_kanvas(): void
@@ -466,6 +462,7 @@ class WorkspaceTest extends TestCase
         $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
         $pa = $this->buatUser(User::ROLE_ADMIN_PA);
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $komUser = $this->buatUser(User::ROLE_KOMISARIAT);
         $kaderUser = $this->buatUser(User::ROLE_KADER);
 
         $kom = Komisariat::create(['nomor' => 2, 'nama' => 'KOMISARIAT AT-TAQWA', 'kampus' => 'STAI', 'aktif' => true]);
@@ -506,16 +503,17 @@ class WorkspaceTest extends TestCase
             ->assertSee('rt-editor.js')
             ->assertSee('sysConfirmModal');
 
-        // 2. Upload gambar kanvas (Drag & Drop / tombol + Gambar / + Grafik): tersedia untuk seluruh peran terkorelasi Workspace (SA, PA, BPL, & Kader)
+        // 2. Upload gambar kanvas: tersedia untuk SA, PA, BPL, Komisariat; Kader ditolak 403!
         $this->actingAs($pa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('pa.png')])->assertOk()->assertJson(['ok' => true]);
         $this->actingAs($bpl)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('bpl.png')])->assertOk()->assertJson(['ok' => true]);
-        $this->actingAs($kaderUser)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('kader.png')])->assertOk()->assertJson(['ok' => true]);
+        $this->actingAs($komUser)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('kom.png')])->assertOk()->assertJson(['ok' => true]);
+        $this->actingAs($kaderUser)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('kader.png')])->assertForbidden();
 
         // File palsu (teks menyamar sebagai PNG) harus ditolak Magic Bytes / validasi image
         $palsu = UploadedFile::fake()->createWithContent('palsu.png', 'Bukan gambar PNG sungguhan');
         $this->actingAs($sa)->postJson('/workspace/unggah-gambar', ['gambar' => $palsu])->assertUnprocessable();
 
-        // Super Admin unggah PNG valid -> 200 OK & dapat dilihat seluruh pengguna terautentikasi di Workspace
+        // Super Admin unggah PNG valid -> 200 OK & dapat dilihat peran berwenang Workspace (Kader 403)
         $up = $this->actingAs($sa)->postJson('/workspace/unggah-gambar', ['gambar' => $this->pngMinimal('bagan.png')])
             ->assertOk()
             ->assertJson(['ok' => true]);
@@ -526,7 +524,8 @@ class WorkspaceTest extends TestCase
         $this->actingAs($sa)->get($asetUrl)->assertOk();
         $this->actingAs($pa)->get($asetUrl)->assertOk();
         $this->actingAs($bpl)->get($asetUrl)->assertOk();
-        $this->actingAs($kaderUser)->get($asetUrl)->assertOk();
+        $this->actingAs($komUser)->get($asetUrl)->assertOk();
+        $this->actingAs($kaderUser)->get($asetUrl)->assertForbidden();
 
         // 3. Super Admin simpan layout kustom (Legal + Tahoma + margin), Referensi, Revisi, Rumus LaTeX, Numbering Library & posisi stempel aman
         $resSaveSa = $this->actingAs($sa)->postJson('/workspace/editor/sk_mot/simpan', [
@@ -660,13 +659,15 @@ class WorkspaceTest extends TestCase
 
         $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
 
-        // 1. Verifikasi CSS Bookman Old Style, borderless Header Studio, dan fitur geser bebas gambar tersedia
+        // 1. Verifikasi Kop Surat Ruang Tulis mendukung Bookman Old Style, drag/resize logo, & 7 wrap text (tautan lama diarahkan ke kop_surat)
         $this->actingAs($sa)->get('/workspace?tampilan=header_footer')
+            ->assertRedirect(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'bpl', 'kop' => 'bpl']));
+
+        $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=bpl')
             ->assertOk()
-            ->assertSee('bookman-font.css')
             ->assertSee('Bookman Old Style')
-            ->assertSee('border: 0 !important;', false)
-            ->assertSee('mulaiGeserAset');
+            ->assertSee('startLogoPointer')
+            ->assertSee('Format Gambar (Wrap, Pangkas, Ukuran)');
 
         $this->actingAs($sa)->get('/workspace/editor/sk_mot')
             ->assertOk()
@@ -746,24 +747,35 @@ class WorkspaceTest extends TestCase
         $pa = $this->buatUser(User::ROLE_ADMIN_PA);
         $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
         $kom = $this->buatUser(User::ROLE_KOMISARIAT);
+        $komB = $this->buatUser(User::ROLE_KOMISARIAT);
         $kaderA = $this->buatUser(User::ROLE_KADER);
-        $kaderB = $this->buatUser(User::ROLE_KADER);
 
         // 1. Pemisahan Menu Workspace & Admin Surat + RBAC per peran:
-        //    - SA, Admin PA, Admin BPL: akses penuh 7 tab Admin Surat
-        //    - Komisariat: tampil menu Admin Surat khusus unit Komisariat (kop_surat, pejabat, penomoran, header_footer -> 200),
+        //    - Super Admin: akses penuh semua tab Admin Surat termasuk Keamanan & Data
+        //    - Admin PA, Admin BPL: akses tab Pedoman, Jenis, Kop, Pejabat, Penomoran, Pengguna; 403 pada tab & rute Keamanan & Data!
+        //    - Komisariat: tampil menu Admin Surat khusus unit Komisariat (kop_surat, pejabat, penomoran -> 200),
         //      tetapi 403 pada tab global (pedoman, jenis, pengguna, keamanan) & 403 bila mencoba ubah unit BPL/PA!
-        //    - Kader: 403 pada seluruh Admin Surat!
+        //    - Kader: 403 pada seluruh Workspace & Admin Surat!
         $this->actingAs($kom)->get('/beranda')->assertOk()->assertSee('Workspace')->assertSee('Admin Surat');
-        foreach (['pedoman', 'jenis', 'kop_surat', 'pejabat', 'penomoran', 'pengguna', 'keamanan'] as $tab) {
+        foreach (['pedoman', 'jenis', 'kop_surat', 'pejabat', 'penomoran', 'pengguna'] as $tab) {
             $this->actingAs($sa)->get("/workspace/admin?tab={$tab}")->assertOk();
             $this->actingAs($bpl)->get("/workspace/admin?tab={$tab}")->assertOk();
             $this->actingAs($pa)->get("/workspace/admin?tab={$tab}")->assertOk();
             $this->actingAs($kaderA)->get("/workspace/admin?tab={$tab}")->assertForbidden();
         }
-        foreach (['kop_surat', 'pejabat', 'penomoran', 'header_footer'] as $tabKom) {
+        // Tab Keamanan & Data dan endpoint ekspor/impor/reset HANYA untuk Super Admin
+        $this->actingAs($sa)->get('/workspace/admin?tab=keamanan')->assertOk();
+        foreach ([$pa, $bpl, $kom, $kaderA] as $nonSa) {
+            $this->actingAs($nonSa)->get('/workspace/admin?tab=keamanan')->assertForbidden();
+            $this->actingAs($nonSa)->get('/workspace/pengaturan/ekspor')->assertForbidden();
+            $this->actingAs($nonSa)->post('/workspace/pengaturan/impor', ['teks_json' => '{}'])->assertForbidden();
+            $this->actingAs($nonSa)->post('/workspace/pengaturan/reset')->assertForbidden();
+        }
+        foreach (['kop_surat', 'pejabat', 'penomoran'] as $tabKom) {
             $this->actingAs($kom)->get("/workspace/admin?tab={$tabKom}")->assertOk();
         }
+        $this->actingAs($kom)->get('/workspace/admin?tab=header_footer')
+            ->assertRedirect(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'komisariat', 'kop' => 'komisariat']));
         foreach (['pedoman', 'jenis', 'pengguna', 'keamanan'] as $tabGlobal) {
             $this->actingAs($kom)->get("/workspace/admin?tab={$tabGlobal}")->assertForbidden();
         }
@@ -840,60 +852,66 @@ class WorkspaceTest extends TestCase
             'instansi' => 'internal',
         ])->assertOk()->assertJson(['ok' => true, 'urut' => 1, 'kode' => 'UND']);
 
-        // 4. Buat Surat Baru (Kader A) -> edit + ekspor Word (.docx) + PDF + Teks (.txt) + Agenda CSV + proteksi IDOR Kader B
+        // 4. Kader ditolak membuat surat; Komisariat A membuat Surat Baru -> edit + ekspor Word (.docx) + Teks (.txt) + Agenda CSV + proteksi IDOR Komisariat B
         $this->actingAs($kaderA)->post('/workspace/surat-baru', [
             'jenis' => 'undangan',
-            'perihal' => 'Undangan Diskusi Kader',
+            'perihal' => 'Dilarang Kader',
+            'tanggal' => now()->format('Y-m-d'),
+        ])->assertForbidden();
+
+        $this->actingAs($kom)->post('/workspace/surat-baru', [
+            'jenis' => 'undangan',
+            'perihal' => 'Undangan Diskusi Komisariat',
             'kepada' => "Seluruh Kader\ndi Tempat",
             'tanggal' => now()->format('Y-m-d'),
         ])->assertRedirect();
 
-        $docKader = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
-            ->where('created_by', $kaderA->id)
+        $docKom = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+            ->where('created_by', $kom->id)
             ->firstOrFail();
-        $this->assertSame('komisariat', $docKader->unit);
-        $this->assertSame('undangan', $docKader->jenis);
+        $this->assertSame('komisariat', $docKom->unit);
+        $this->assertSame('undangan', $docKom->jenis);
 
-        // Kader A boleh buka & ekspor Word (.docx) + Teks (.txt) + Agenda CSV
-        $this->actingAs($kaderA)->get("/workspace/editor/undangan?sumber=mandiri&id={$docKader->sumber_id}")
+        // Komisariat A boleh buka & ekspor Word (.docx) + Teks (.txt) + Agenda CSV
+        $this->actingAs($kom)->get("/workspace/editor/undangan?sumber=mandiri&id={$docKom->sumber_id}")
             ->assertOk()
-            ->assertSee('Undangan Diskusi Kader')
+            ->assertSee('Undangan Diskusi Komisariat')
             ->assertSee('Data Surat')
             ->assertSee('Word (.docx)');
 
-        $docxBytes = $this->actingAs($kaderA)->post('/workspace/editor/undangan/docx', [
+        $docxBytes = $this->actingAs($kom)->post('/workspace/editor/undangan/docx', [
             'sumber_tipe' => 'mandiri',
-            'sumber_id' => $docKader->sumber_id,
-            'konten_json' => json_encode($docKader->konten),
+            'sumber_id' => $docKom->sumber_id,
+            'konten_json' => json_encode($docKom->konten),
         ])->assertOk()->getContent();
         $this->assertStringStartsWith('PK', (string) $docxBytes); // Signature ZIP / OOXML valid
 
-        $txtOut = (string) $this->actingAs($kaderA)->post('/workspace/editor/undangan/txt', [
+        $txtOut = (string) $this->actingAs($kom)->post('/workspace/editor/undangan/txt', [
             'sumber_tipe' => 'mandiri',
-            'sumber_id' => $docKader->sumber_id,
-            'konten_json' => json_encode($docKader->konten),
+            'sumber_id' => $docKom->sumber_id,
+            'konten_json' => json_encode($docKom->konten),
         ])->assertOk()->getContent();
         $this->assertStringContainsString('HIMPUNAN MAHASISWA ISLAM', $txtOut);
 
-        $agendaCsv = (string) $this->actingAs($kaderA)->get('/workspace/agenda-csv')->assertOk()->getContent();
-        $this->assertStringContainsString('Undangan Diskusi Kader', $agendaCsv);
+        $agendaCsv = (string) $this->actingAs($kom)->get('/workspace/agenda-csv')->assertOk()->getContent();
+        $this->assertStringContainsString('Undangan Diskusi Komisariat', $agendaCsv);
 
-        // Proteksi IDOR: Kader B dilarang membuka atau menghapus draf milik Kader A!
-        $this->actingAs($kaderB)->get("/workspace/editor/undangan?sumber=mandiri&id={$docKader->sumber_id}")->assertForbidden();
-        $this->actingAs($kaderB)->delete("/workspace/hapus/{$docKader->id}")->assertForbidden();
+        // Proteksi IDOR: Komisariat B dilarang membuka atau menghapus draf milik Komisariat A!
+        $this->actingAs($komB)->get("/workspace/editor/undangan?sumber=mandiri&id={$docKom->sumber_id}")->assertForbidden();
+        $this->actingAs($komB)->delete("/workspace/hapus/{$docKom->id}")->assertForbidden();
 
-        // 5. Uji Kunci Format server-side: Admin aktifkan kunci format -> simpan dari Kader A tetap terkunci ke Pedoman Undangan!
+        // 5. Uji Kunci Format server-side: Admin aktifkan kunci format -> simpan dari Komisariat tetap terkunci ke Pedoman Undangan!
         $this->actingAs($bpl)->post('/workspace/pedoman/kunci', ['kunci_format' => 1])->assertRedirect();
-        $this->actingAs($kaderA)->postJson('/workspace/editor/undangan/simpan', [
+        $this->actingAs($kom)->postJson('/workspace/editor/undangan/simpan', [
             'sumber_tipe' => 'mandiri',
-            'sumber_id' => $docKader->sumber_id,
+            'sumber_id' => $docKom->sumber_id,
             'judul_workspace' => 'Undangan Terkunci',
             'konten_json' => json_encode([
                 'body_html' => '<p>Isi surat</p>',
                 'layout' => ['font_family' => 'arial', 'font_size' => 16, 'paper_size' => 'a4'],
             ]),
         ])->assertOk();
-        $docRefreshed = $docKader->fresh();
+        $docRefreshed = $docKom->fresh();
         $this->assertSame('tahoma', $docRefreshed->konten['layout']['font_family']);
         $this->assertSame('legal', $docRefreshed->konten['layout']['paper_size']);
 
@@ -947,9 +965,11 @@ class WorkspaceTest extends TestCase
             'status' => 'aktif',
         ]);
 
-        $uKaderA = $this->buatUser(User::ROLE_KADER, ['nama' => 'Habib Suprayoga', 'kader_id' => $kaderA->id]);
+        $uKaderA = $this->buatUser(User::ROLE_KADER, ['nama' => 'Kader Biasa Uji']);
+        $uInsA = $this->buatUser(User::ROLE_INSTRUKTUR, ['nama' => 'Habib Suprayoga', 'kader_id' => $kaderA->id]);
         $uKomA = $this->buatUser(User::ROLE_KOMISARIAT, ['nama' => 'Komisariat UPB', 'komisariat_id' => $komA->id]);
         $uPa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $uBpl = $this->buatUser(User::ROLE_ADMIN_BPL);
 
         $lk1A = PengajuanLk1::create([
             'komisariat_id' => $komA->id,
@@ -966,14 +986,19 @@ class WorkspaceTest extends TestCase
             'status' => 'baru',
         ]);
 
-        // 1. Kader A membuat Surat Permohonan -> data pribadi akun login (Nama, Komisariat, No. HP) otomatis tertarik ke isi surat!
+        // 1. Kader A ditolak dari Workspace (403); Instruktur A membuat Surat Permohonan -> data profil akun login otomatis terisi!
         $this->actingAs($uKaderA)->post('/workspace/surat-baru', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'tanggal' => now()->format('Y-m-d'),
+        ])->assertForbidden();
+
+        $this->actingAs($uInsA)->post('/workspace/surat-baru', [
             'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
             'tanggal' => now()->format('Y-m-d'),
         ])->assertRedirect();
 
         $docPermohonan = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_PERMOHONAN)
-            ->where('created_by', $uKaderA->id)
+            ->where('created_by', $uInsA->id)
             ->firstOrFail();
         $bodyText = (string) ($docPermohonan->konten['body_text'] ?? '');
         $this->assertStringContainsString('Nama : Habib Suprayoga', $bodyText);
@@ -993,24 +1018,31 @@ class WorkspaceTest extends TestCase
         $this->assertStringContainsString('Bumi Perkemahan Bekasi', (string) ($docLk1->konten['body_text'] ?? ''));
         $this->assertStringContainsString('KOMISARIAT PELITA BANGSA', (string) ($docLk1->konten['perihal'] ?? ''));
 
-        // 3. Admin PA menarik data Surat Masuk ke surat balasan -> pengirim & perihal otomatis terisi!
+        // 3. Admin BPL membuat surat balasan terhubung Surat Masuk -> pengirim & perihal otomatis terisi (Admin PA ditolak 403)!
         $this->actingAs($uPa)->post('/workspace/surat-baru', [
             'jenis' => WorkspaceDokumen::JENIS_PEMBERITAHUAN,
             'unit' => 'pa',
             'sumber_data_tipe' => 'surat_masuk',
             'sumber_data_id' => $suratMasuk->id,
+        ])->assertForbidden();
+
+        $this->actingAs($uBpl)->post('/workspace/surat-baru', [
+            'jenis' => WorkspaceDokumen::JENIS_PEMBERITAHUAN,
+            'unit' => 'bpl',
+            'sumber_data_tipe' => 'surat_masuk',
+            'sumber_data_id' => $suratMasuk->id,
         ])->assertRedirect();
 
         $docBalas = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_PEMBERITAHUAN)
-            ->where('created_by', $uPa->id)
+            ->where('created_by', $uBpl->id)
             ->firstOrFail();
         $this->assertStringContainsString('BEM Universitas Pelita Bangsa', (string) ($docBalas->konten['kepada'] ?? ''));
         $this->assertStringContainsString('Permohonan Delegasi Diskusi Publik', (string) ($docBalas->konten['perihal'] ?? ''));
 
         // 4. Proteksi IDOR ketat pada endpoint /workspace/sumber-data:
-        //    - Kader A dilarang menarik data Kader B atau Surat Masuk
+        //    - Kader A ditolak 403 seluruhnya dari Workspace
         //    - Komisariat A dilarang menarik data Kader B (komisariat lain) atau Surat Masuk
-        $this->actingAs($uKaderA)->getJson("/workspace/sumber-data?tipe=kader&id={$kaderA->id}")->assertOk();
+        $this->actingAs($uKaderA)->getJson("/workspace/sumber-data?tipe=kader&id={$kaderA->id}")->assertForbidden();
         $this->actingAs($uKaderA)->getJson("/workspace/sumber-data?tipe=kader&id={$kaderB->id}")->assertForbidden();
         $this->actingAs($uKaderA)->getJson("/workspace/sumber-data?tipe=surat_masuk&id={$suratMasuk->id}")->assertForbidden();
         $this->actingAs($uKomA)->getJson("/workspace/sumber-data?tipe=kader&id={$kaderB->id}")->assertForbidden();
@@ -1020,8 +1052,528 @@ class WorkspaceTest extends TestCase
         $this->assertArrayNotHasKey('NIM', (array) $resKomKader->json('data.rincian'));
         $this->assertSame('LK I, LK II', $resKomKader->json('data.rincian.Jenjang Training'));
 
-        // Halaman Buku Agenda (/workspace) berjalan mulus 200 OK dengan kader bersertifikat
-        $this->actingAs($uKaderA)->get('/workspace')->assertOk()->assertSee('Workspace');
-        $this->actingAs($uPa)->get('/workspace')->assertOk()->assertSee('Tarik Data Otomatis');
+        // Halaman Buku Agenda (/workspace): Kader 403, PA 200 tanpa fitur/box Tarik Data Otomatis
+        $this->actingAs($uKaderA)->get('/workspace')->assertForbidden();
+        $this->actingAs($uPa)->get('/workspace')->assertOk()->assertDontSee('Tarik Data Otomatis');
     }
-}
+
+    public function test_alur_dokumen_internal_langsung_dari_workspace_tanpa_unggah_pdf_manual(): void
+    {
+        Storage::fake('private_docs');
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $komModel = Komisariat::create(['nomor' => 99, 'nama' => 'Komisariat Pelita Bangsa', 'kampus' => 'Universitas Pelita Bangsa', 'aktif' => true]);
+        $kom = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $komModel->id]);
+        $kader = Kader::create([
+            'komisariat_id' => $komModel->id,
+            'nama' => 'Kader Uji Mandat',
+            'nim' => '99887766',
+            'jenis_kelamin' => 'L',
+            'kampus' => 'UPB',
+            'status' => 'aktif',
+            'is_instruktur' => true,
+            'instruktur_aktif' => true,
+        ]);
+        $kaderBiasa = Kader::create([
+            'komisariat_id' => $komModel->id,
+            'nama' => 'Kader Biasa Uji',
+            'nim' => '99887755',
+            'jenis_kelamin' => 'L',
+            'kampus' => 'UPB',
+            'status' => 'aktif',
+        ]);
+        $kaderUser = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kaderBiasa->id]);
+        $insUser = $this->buatUser(User::ROLE_INSTRUKTUR, ['kader_id' => $kader->id]);
+
+        // 1. Kop Surat Ruang Tulis menyimpan logo_left_meta (wrap/crop/cm) & Bismillah
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'komisariat',
+            'baris1' => 'HMI CABANG (P) KABUPATEN BEKASI',
+            'baris2' => 'KOMISARIAT PELITA BANGSA',
+            'baris3' => 'PENGURUS KOMISARIAT',
+            'alamat' => 'Jl. Raya Cikarang',
+            'kontak' => 'kom@hmi.test',
+            'logo_left_meta_json' => json_encode([
+                'wrap' => 'square',
+                'w' => 2.1,
+                'h' => 2.1,
+                'x' => 0.3,
+                'y' => 0.1,
+                'lock' => true,
+                'crop' => ['t' => 5, 'r' => 0, 'b' => 5, 'l' => 0],
+            ]),
+            'bismillah_show' => '1',
+            'bismillah_size_pt' => 24,
+            'bismillah_width_cm' => 6.0,
+            'garis_gaya' => 'ganda',
+            'garis_atas_px' => 3,
+        ])->assertRedirect();
+
+        $kopKom = app(WorkspaceService::class)->kopSuratBidang('komisariat');
+        $this->assertSame('square', $kopKom['logo_left_meta']['wrap']);
+        $this->assertEquals(2.1, $kopKom['logo_left_meta']['w']);
+        $this->assertEquals(5.0, $kopKom['logo_left_meta']['crop']['t']);
+        $this->assertSame(24, $kopKom['bismillah_size_pt']);
+
+        // 2. Komisariat memulai draf LK I & menulis 3 dokumen Tahap 1 langsung via Workspace (Proposal LK I diblokir 403 di Workspace karena khusus unggah PDF di Tahap 2!)
+        $this->actingAs($kom)->post('/pengajuan-lk1/mulai-draf')->assertRedirect('/pengajuan-lk1');
+        $pengajuan = PengajuanLk1::where('komisariat_id', $komModel->id)->firstOrFail();
+        $this->assertSame(PengajuanLk1::STATUS_DRAF, $pengajuan->status);
+        $this->actingAs($kom)->get('/pengajuan-lk1')->assertOk()->assertSee('Tulis di Workspace');
+
+        $encProp = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'proposal_lk1');
+        $this->actingAs($kom)->get("/workspace/editor/lk1_proposal?sumber=dokumen_lk1&id={$encProp}")->assertForbidden();
+
+        foreach (['surat_pengajuan', 'ba_pengenalan_hmi', 'ba_rapat_harian_lk1'] as $slot) {
+            $meta = WorkspaceDokumen::SLOT_DOKUMEN_LK1[$slot];
+            $encId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, $slot);
+            $this->actingAs($kom)->get("/workspace/editor/{$meta['jenis']}?sumber=dokumen_lk1&id={$encId}")
+                ->assertOk()
+                ->assertSee('Simpan &amp; Lampirkan', false);
+
+            $res = $this->actingAs($kom)->postJson("/workspace/editor/{$meta['jenis']}/simpan", [
+                'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+                'sumber_id' => $encId,
+                'judul_workspace' => $meta['label'],
+                'lampirkan' => 1,
+                'konten_json' => json_encode([
+                    'body_text' => "Dokumen resmi {$meta['label']} disusun langsung di Workspace.",
+                    'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+                ]),
+            ])->assertOk()->assertJson(['ok' => true]);
+            $this->assertNotNull($res->json('berkas_id'));
+        }
+
+        // Kirim Tahap 1 tanpa file upload apa pun!
+        $this->actingAs($kom)->post('/pengajuan-lk1/ajuan', [
+            'pengajuan_id' => $pengajuan->id,
+        ])->assertRedirect('/pengajuan-lk1');
+        $this->assertSame(PengajuanLk1::STATUS_AJUAN, $pengajuan->fresh()->status);
+        $this->assertCount(3, $pengajuan->fresh()->dokumenTahap);
+
+        // 3. Admin PA membuat Lampiran Agenda langsung via Workspace
+        $agenda = Agenda::create([
+            'jenis' => Agenda::JENIS_DISKUSI,
+            'sub' => 'Diskusi Workspace',
+            'judul' => 'Diskusi Workspace',
+            'tanggal' => now()->addDays(2)->toDateString(),
+            'jam_mulai' => '09:00',
+            'jam_selesai' => '11:00',
+            'tempat' => 'Sekretariat',
+            'status' => Agenda::STATUS_TERBIT,
+            'pembuat_id' => $pa->id,
+            'pembuat_role' => User::ROLE_ADMIN_PA,
+            'sasaran' => ['tipe' => 'semua_kader', 'komisariat_ids' => []],
+        ]);
+        $resLamp = $this->actingAs($pa)->postJson('/workspace/editor/undangan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
+            'sumber_id' => $agenda->id,
+            'judul_workspace' => 'Lampiran Diskusi',
+            'lampirkan' => 1,
+            'konten_json' => json_encode(['body_text' => 'Rundown diskusi lengkap.']),
+        ])->assertOk();
+        $this->assertNotNull($resLamp->json('berkas_id'));
+        $this->assertSame($resLamp->json('berkas_id'), $agenda->fresh()->lampiran_berkas_id);
+
+        // 4. Admin PA menerbitkan Surat Mandat langsung via Workspace (auto-approve & kirim PDF ke Kader)
+        $mandat = SuratMandat::create([
+            'kader_id' => $kader->id,
+            'jenjang' => 'LK II',
+            'penyelenggara' => 'HMI Cabang Bandung',
+            'tanggal_mulai' => now()->addDays(10)->toDateString(),
+            'tanggal_selesai' => now()->addDays(15)->toDateString(),
+            'status' => 'menunggu',
+        ]);
+        $this->actingAs($pa)->get("/workspace/editor/surat_mandat?sumber=surat_mandat&id={$mandat->id}")
+            ->assertOk()
+            ->assertSee('Simpan Draft Mandat', false);
+        $this->actingAs($pa)->postJson('/workspace/editor/surat_mandat/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_SURAT_MANDAT,
+            'sumber_id' => $mandat->id,
+            'judul_workspace' => 'Mandat LK II',
+            'lampirkan' => 1,
+            'konten_json' => json_encode([
+                'nomor' => '010/A/Sek/I/1448',
+                'body_text' => 'Dengan ini memberikan mandat kepada Kader Uji Mandat.',
+            ]),
+        ])->assertOk()->assertJson(['ok' => true]);
+        // Langkah 1: tersimpan sebagai draf — belum terbit, belum terkirim ke Kader
+        $mandat->refresh();
+        $this->assertSame('menunggu', $mandat->status);
+        $this->assertNotNull($mandat->berkas_id);
+        // Langkah 2: Admin PA menekan tombol "Kirim Surat Mandat" di halaman Surat Mandat
+        $this->actingAs($pa)->post("/surat-mandat/{$mandat->id}/kirim")->assertRedirect();
+        $mandat->refresh();
+        $this->assertSame('disetujui', $mandat->status);
+        $this->assertNotNull($mandat->berkas_id);
+        $this->assertSame($pa->id, $mandat->diputus_oleh);
+
+        // 5. Koordinator MoT membuat SK Kelulusan LK I via Workspace (wajib kunci nilai peserta terlebih dahulu!)
+        $pengajuan->update(['status' => PengajuanLk1::STATUS_BERJALAN]);
+        SkLk1::create([
+            'pengajuan_id' => $pengajuan->id,
+            'jenis' => 'mot',
+            'nomor' => '001/KPTS/A/I/1448',
+            'anggota' => ['koordinator_id' => $kader->id, 'koordinator_nama' => $kader->nama, 'anggota_id' => [], 'anggota_nama' => []],
+        ]);
+        // Sebelum penilaian peserta dikunci, simpan SK Kelulusan harus ditolak 403
+        $this->actingAs($insUser)->postJson('/workspace/editor/sk_kelulusan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+            'sumber_id' => $pengajuan->id,
+            'judul_workspace' => 'SK Kelulusan LK I',
+            'lampirkan' => 1,
+            'konten_json' => json_encode(['body_text' => 'Menetapkan kelulusan peserta LK I.']),
+        ])->assertForbidden();
+
+        // Setelah penilaian dikunci, Koordinator MoT boleh menyusun & melampirkan SK Kelulusan
+        $pengajuan->update(['penilaian_dikunci_at' => now()]);
+        $this->actingAs($insUser)->postJson('/workspace/editor/sk_kelulusan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+            'sumber_id' => $pengajuan->id,
+            'judul_workspace' => 'SK Kelulusan LK I',
+            'lampirkan' => 1,
+            'konten_json' => json_encode([
+                'nomor' => '002/KPTS/A/I/1448',
+                'body_text' => 'Menetapkan kelulusan peserta LK I.',
+            ]),
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->assertNotNull($pengajuan->fresh()->sk_kelulusan_berkas_id);
+        // Kader biasa tetap ditolak membuka SK Kelulusan di Workspace
+        $this->actingAs($kaderUser)->get("/workspace/editor/sk_kelulusan?sumber=sk_kelulusan&id={$pengajuan->id}")
+            ->assertForbidden();
+    }
+
+    public function test_tombol_simpan_kop_surat_dan_sinkronisasi_lintas_tab_admin_surat(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN, ['username' => 'sa_kopsync']);
+
+        // Siapkan legacy Bismillah ID pada WORKSPACE_HEADER_FOOTER untuk memastikan hapus_bismillah benar-benar membersihkan
+        $legacyBism = app(\App\Services\BerkasService::class)->simpanGambar($this->pngMinimal('legacy-bism.png'), $sa, 'bismillah');
+        Pengaturan::updateOrCreate(
+            ['kunci' => WorkspaceService::KUNCI_HEADER_FOOTER],
+            ['nilai' => ['bismillah_berkas_id' => $legacyBism->id, 'tampilkan_bismillah' => true], 'updated_by' => $sa->id]
+        );
+
+        // Halaman Kop Surat memakai step="any" (tidak memblokir angka desimal seperti 2.91/1.53/4.23) dan window.tampilPesan
+        $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=bpl')
+            ->assertOk()
+            ->assertSee('step="any"', false)
+            ->assertSee('window.tampilPesan', false)
+            ->assertDontSee('step="0.05"', false)
+            ->assertDontSee('step="0.1"', false)
+            ->assertDontSee('window.tampilInfo', false);
+
+        // Simpan Kop Surat BPL dengan ukuran desimal presisi dan baris instansi kustom
+        $baris = [
+            ['teks' => 'BADAN PENGELOLA LATIHAN SINKRON', 'font' => 'Bookman Old Style', 'ukuran' => 15, 'warna' => '#00753A', 'bold' => true, 'italic' => false, 'underline' => false],
+            ['teks' => 'HMI CABANG KABUPATEN BEKASI', 'font' => 'Tahoma', 'ukuran' => 12, 'warna' => '#12211A', 'bold' => true, 'italic' => false, 'underline' => false],
+        ];
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'bpl',
+            'baris_instansi_json' => json_encode($baris),
+            'baris1' => $baris[0]['teks'],
+            'baris2' => $baris[1]['teks'],
+            'baris3' => 'UNIT BPL',
+            'alamat' => 'Jl. Chairil Anwar No. 04 Bekasi',
+            'kontak' => 'Email: bpl@hmi-bekasi.or.id',
+            'kota' => 'Kabupaten Bekasi',
+            'kode_unit' => 'BPL',
+            'logo_left_meta_json' => json_encode(['wrap' => 'inline', 'w' => 2.91, 'h' => 0, 'x' => 0, 'y' => 0, 'lock' => true, 'crop' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0]]),
+            'logo_right_meta_json' => json_encode(['wrap' => 'inline', 'w' => 1.53, 'h' => 0, 'x' => 0, 'y' => 0, 'lock' => true, 'crop' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0]]),
+            'bismillah_show' => '1',
+            'bismillah_size_pt' => 22,
+            'bismillah_width_cm' => 4.23,
+            'hapus_bismillah' => '1',
+            'garis_gaya' => 'tebal_tipis',
+            'garis_atas_px' => 3,
+            'garis_bawah_px' => 1,
+            'garis_jarak_px' => 2,
+            'garis_warna' => '#000000',
+            'garis_kiri_px' => 0,
+            'garis_lebar_pct' => 100,
+        ])->assertRedirect('/workspace/admin?tab=kop_surat&kop=bpl&unit=bpl');
+
+        $hfBpl = app(WorkspaceService::class)->headerFooter('bpl');
+        $this->assertSame(2.91, $hfBpl['logo_left_meta']['w']);
+        $this->assertSame(4.23, $hfBpl['bismillah_width_cm']);
+        $this->assertNull($hfBpl['bismillah_berkas_id']);
+        $this->assertNull($hfBpl['bismillah_base64']);
+        $wsRow = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai;
+        $this->assertNull($wsRow['bismillah_berkas_id']);
+
+        // Tab Pedoman Format & Jenis Surat langsung menampilkan Kop terbaru via rt-kop-inline + step="any"
+        $this->actingAs($sa)->get('/workspace/admin?tab=pedoman&unit=bpl')
+            ->assertOk()
+            ->assertSee('rt-kop-inline', false)
+            ->assertSee('BADAN PENGELOLA LATIHAN SINKRON')
+            ->assertSee('step="any"', false)
+            ->assertDontSee('step="0.5"', false)
+            ->assertDontSee('step="0.25"', false);
+
+        $this->actingAs($sa)->get('/workspace/admin?tab=jenis&unit=bpl')
+            ->assertOk()
+            ->assertSee('rt-kop-inline', false)
+            ->assertSee('BADAN PENGELOLA LATIHAN SINKRON')
+            ->assertSee('window.tampilPesan', false)
+            ->assertSee('step="any"', false);
+
+        // Tab Keamanan & Data memakai window.salinTeks agar aman di HTTP lokal
+        $this->actingAs($sa)->get('/workspace/admin?tab=keamanan&unit=bpl')
+            ->assertOk()
+            ->assertSee('window.salinTeks', false);
+
+        // Editor Ruang Tulis memakai ukuran font Kop 1:1 (15pt, bukan dikali 0.78 -> 11.7pt)
+        $resEd = $this->actingAs($sa)->get('/workspace/editor/sk_mot')->assertOk();
+        $resEd->assertSee('BADAN PENGELOLA LATIHAN SINKRON');
+        $resEd->assertSee('"size":15', false);
+        $resEd->assertDontSee('"size":11.7', false);
+    }
+
+    public function test_perbaikan_bug_rbac_draf_kop_autosave_dan_ekspor(): void
+    {
+        Storage::fake('private_docs');
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN, ['username' => 'sa_bugfix']);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA, ['username' => 'pa_bugfix']);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL, ['username' => 'bpl_bugfix']);
+        $komModel = Komisariat::create(['nomor' => 77, 'nama' => 'KOMISARIAT UJI BUGFIX', 'kampus' => 'Universitas Uji']);
+        $kom = $this->buatUser(User::ROLE_KOMISARIAT, ['username' => 'kom_bugfix', 'komisariat_id' => $komModel->id]);
+        $kader = Kader::create([
+            'komisariat_id' => $komModel->id,
+            'nama' => 'Kader Uji Bugfix',
+            'nim' => '2026997701',
+            'jenis_kelamin' => 'L',
+            'kampus' => 'Universitas Uji',
+            'is_instruktur' => true,
+            'instruktur_aktif' => true,
+        ]);
+        $insUser = $this->buatUser(User::ROLE_INSTRUKTUR, ['username' => 'ins_bugfix', 'kader_id' => $kader->id]);
+
+        // 1. Komisariat tidak boleh mengakses endpoint global POST /workspace/header-footer (403)
+        $this->actingAs($kom)->post('/workspace/header-footer', [
+            'kop_aktif' => 'bpl',
+        ])->assertForbidden();
+
+        // 2. Stempel BPL di WORKSPACE_HEADER_FOOTER tidak bocor ke Kop PA maupun Komisariat
+        $stempelBpl = app(\App\Services\BerkasService::class)->simpanGambar($this->pngMinimal('stempel-bpl.png'), $sa, 'stempel');
+        Pengaturan::updateOrCreate(
+            ['kunci' => WorkspaceService::KUNCI_HEADER_FOOTER],
+            ['nilai' => ['stempel_berkas_id' => $stempelBpl->id], 'updated_by' => $sa->id]
+        );
+        $wsService = app(WorkspaceService::class);
+        $this->assertSame($stempelBpl->id, $wsService->kopSuratBidang('bpl')['stempel_berkas_id']);
+        $this->assertNull($wsService->kopSuratBidang('pa')['stempel_berkas_id']);
+        $this->assertNull($wsService->kopSuratBidang('komisariat')['stempel_berkas_id']);
+
+        // 3. Payload editor memakai URL /workspace/aset/{id} (bukan base64) agar POST simpan tidak melebihi batas 422
+        $resBplEd = $this->actingAs($bpl)->get('/workspace/editor/sk_mot')->assertOk();
+        $resBplEd->assertSee('/workspace/aset/'.$stempelBpl->id, false);
+
+        // 4. Draf LK I terisolasi dari Admin PA (Beranda, Arsip, ZIP 404, Berkas 403), dan autosave tidak membuat PDF/DokumenTahap
+        $this->actingAs($kom)->post('/pengajuan-lk1/mulai-draf')->assertRedirect('/pengajuan-lk1');
+        $pengajuan = PengajuanLk1::where('komisariat_id', $komModel->id)->firstOrFail();
+        $this->assertSame(PengajuanLk1::STATUS_DRAF, $pengajuan->status);
+
+        $this->actingAs($pa)->get('/beranda')->assertOk()->assertDontSee('KOMISARIAT UJI BUGFIX');
+        $this->actingAs($pa)->get('/arsip?tab=lk1')->assertOk()->assertDontSee('KOMISARIAT UJI BUGFIX');
+        $this->actingAs($pa)->get("/pengajuan-lk1/{$pengajuan->id}/zip")->assertNotFound();
+
+        $encSlot1 = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'surat_pengajuan');
+        $jenisSlot1 = WorkspaceDokumen::SLOT_DOKUMEN_LK1['surat_pengajuan']['jenis'];
+        // Jenis yang tidak cocok dengan slot LK I harus ditolak 404
+        $this->actingAs($kom)->get("/workspace/editor/undangan?sumber=dokumen_lk1&id={$encSlot1}")
+            ->assertNotFound();
+
+        // Buka pertama kali harus memakai unit = 'komisariat'
+        $this->actingAs($kom)->get("/workspace/editor/{$jenisSlot1}?sumber=dokumen_lk1&id={$encSlot1}")
+            ->assertOk()
+            ->assertSee('"unit":"komisariat"', false);
+
+        // Autosave (tanpa lampirkan=1) TIDAK boleh membuat DokumenTahap / berkas_id
+        $resAuto = $this->actingAs($kom)->postJson("/workspace/editor/{$jenisSlot1}/simpan", [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $encSlot1,
+            'judul_workspace' => 'Surat Pengajuan Draf',
+            'konten_json' => json_encode(['body_text' => 'Draf awal autosave', 'layout' => ['kop_tipe' => 'bpl']]),
+        ])->assertOk()->assertJson(['ok' => true]);
+        $this->assertNull($resAuto->json('berkas_id'));
+        $this->assertCount(0, $pengajuan->fresh()->dokumenTahap);
+
+        // Kop tipe tetap terkunci server-side menjadi 'komisariat' (tidak bisa dipalsukan ke 'bpl')
+        $wsDoc = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_DOKUMEN_LK1)
+            ->where('sumber_id', $encSlot1)
+            ->firstOrFail();
+        $this->assertSame('komisariat', $wsDoc->konten['layout']['kop_tipe'] ?? null);
+
+        // Simpan eksplisit dengan lampirkan=1 membuat tepat 1 DokumenTahap (dan simpan ulang tidak menggandakan)
+        $resAttach1 = $this->actingAs($kom)->postJson("/workspace/editor/{$jenisSlot1}/simpan", [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $encSlot1,
+            'judul_workspace' => 'Surat Pengajuan Final',
+            'lampirkan' => 1,
+            'konten_json' => json_encode(['body_text' => 'Versi lampiran 1']),
+        ])->assertOk();
+        $berkasDrafId = $resAttach1->json('berkas_id');
+        $this->assertNotNull($berkasDrafId);
+
+        // Admin PA tidak boleh mengunduh berkas tahap milik pengajuan yang masih STATUS_DRAF (403)
+        $this->actingAs($pa)->get("/berkas/dokumen/{$berkasDrafId}")->assertForbidden();
+        // Pemilik Komisariat tetap boleh membuka berkas draf miliknya
+        $this->actingAs($kom)->get("/berkas/dokumen/{$berkasDrafId}")->assertOk();
+
+        // Lampirkan ulang slot yang sama tetap menghasilkan tepat 1 baris DokumenTahap
+        $this->actingAs($kom)->postJson("/workspace/editor/{$jenisSlot1}/simpan", [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $encSlot1,
+            'judul_workspace' => 'Surat Pengajuan Final Rev 2',
+            'lampirkan' => 1,
+            'konten_json' => json_encode(['body_text' => 'Versi lampiran 2']),
+        ])->assertOk();
+        $this->assertCount(1, $pengajuan->fresh()->dokumenTahap);
+
+        // Setelah pengajuan berpindah ke STATUS_AJUAN, Komisariat tidak boleh mengubah dokumen Tahap 1 (403)
+        $pengajuan->update(['status' => PengajuanLk1::STATUS_AJUAN]);
+        $this->actingAs($kom)->postJson("/workspace/editor/{$jenisSlot1}/simpan", [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $encSlot1,
+            'judul_workspace' => 'Coba Ubah Pasca Kirim',
+            'lampirkan' => 1,
+            'konten_json' => json_encode(['body_text' => 'Seharusnya ditolak']),
+        ])->assertForbidden();
+
+        // Pembatalan draf oleh Komisariat (untuk draf baru) membersihkan pengajuan & dokumen
+        $pengajuan->update(['status' => PengajuanLk1::STATUS_DRAF]);
+        $this->actingAs($kom)->delete("/pengajuan-lk1/{$pengajuan->id}/draf")->assertRedirect('/pengajuan-lk1');
+        $this->assertDatabaseMissing('pengajuan_lk1', ['id' => $pengajuan->id]);
+
+        // 5. Non-admin tidak boleh memalsukan kop_tipe pada SUMBER_MANDIRI (terkunci ke unit sendiri)
+        $this->actingAs($kom)->post('/workspace/surat-baru', [
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'judul' => 'Uji Kop Kunci',
+            'unit' => 'bpl',
+        ])->assertRedirect();
+        $docMandiri = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+            ->where('created_by', $kom->id)
+            ->latest('id')
+            ->firstOrFail();
+        $this->assertSame('komisariat', $docMandiri->unit);
+        $this->actingAs($kom)->postJson('/workspace/editor/undangan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $docMandiri->sumber_id,
+            'judul_workspace' => 'Uji Kop Kunci',
+            'konten_json' => json_encode(['body_text' => 'Isi', 'layout' => ['kop_tipe' => 'bpl']]),
+        ])->assertOk();
+        $docMandiri->refresh();
+        $this->assertSame('komisariat', $docMandiri->konten['layout']['kop_tipe'] ?? null);
+
+        // 6. Ekspor CSV mengambil tabel data (.f-table), melewati tabel kepala lampiran 1 baris (.l-lamp-head)
+        $csvHtml = '<table class="l-lamp-head"><tr><td>Lampiran</td><td>:</td><td>SK Kelulusan</td></tr></table>'
+            .'<table class="f-table"><thead><tr><th>No</th><th>Nama</th><th>Status</th></tr></thead>'
+            .'<tbody><tr><td>1</td><td>Andi Pratama</td><td>Lulus</td></tr><tr><td>2</td><td>Budi Santoso</td><td>Lulus</td></tr></tbody></table>';
+        $resCsv = $this->actingAs($bpl)->post('/workspace/editor/sk_kelulusan/csv', [
+            'judul_workspace' => 'Data Kelulusan',
+            'konten_json' => json_encode(['body_text' => 'Test', 'lampiran_html' => $csvHtml]),
+        ])->assertOk();
+        $csvBody = $resCsv->getContent();
+        $this->assertStringContainsString('Andi Pratama', $csvBody);
+        $this->assertStringContainsString('Budi Santoso', $csvBody);
+        $this->assertStringNotContainsString('Lampiran', $csvBody);
+
+        // 7. Ekspor pengaturan tidak menyertakan bismillah_base64; hapus pola_khusus tersimpan permanen; bismillah_show tidak ter-reset
+        $rtService = app(\App\Services\WorkspaceRuangTulisService::class);
+        $ekspor = $rtService->eksporSemuaPengaturan($wsService);
+        foreach (['pa', 'bpl', 'komisariat'] as $u) {
+            $this->assertArrayNotHasKey('bismillah_base64', $ekspor['kop'][$u] ?? []);
+        }
+
+        $rtService->simpanPolaPenomoran('bpl', ['pola' => '{urut}/{instansi}/{kode}/{bulan}/{tahun}', 'pola_khusus' => []], $sa);
+        $this->assertSame([], $rtService->konfigurasiPenomoran('bpl')['pola_khusus']);
+
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'pa',
+            'baris1' => 'BIDANG PA',
+            'alamat' => 'Jl. Chairil Anwar Bekasi',
+            'kontak' => 'Email: pa@hmi-bekasi.or.id',
+            'bismillah_show' => '0',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse($wsService->kopSuratBidang('pa')['bismillah_show']);
+        // Simpan ulang tanpa mengirim field bismillah_show -> tetap false
+        $this->actingAs($sa)->post('/workspace/kop-surat', [
+            'bidang' => 'pa',
+            'baris1' => 'BIDANG PA REVISI',
+            'alamat' => 'Jl. Chairil Anwar Bekasi',
+            'kontak' => 'Email: pa@hmi-bekasi.or.id',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertFalse($wsService->kopSuratBidang('pa')['bismillah_show']);
+
+        // 8. Agenda kirimUlang tidak menghapus deskripsi lama bila kolom deskripsi tidak dikirim
+        $agendaRev = Agenda::create([
+            'jenis' => Agenda::JENIS_FOLLOW_UP,
+            'sub' => 'NDP',
+            'judul' => 'Follow Up NDP',
+            'tanggal' => now()->addDays(3)->toDateString(),
+            'jam_mulai' => '13:00',
+            'jam_selesai' => '15:00',
+            'tempat' => 'Sekretariat',
+            'deskripsi' => 'Deskripsi awal penting',
+            'status' => Agenda::STATUS_REVISI,
+            'pembuat_id' => $insUser->id,
+            'pembuat_role' => User::ROLE_INSTRUKTUR,
+            'sasaran' => ['tipe' => 'semua_kader', 'komisariat_ids' => []],
+        ]);
+        $this->actingAs($insUser)->post("/agenda/{$agendaRev->id}/kirim-ulang", [
+            'tanggal' => now()->addDays(4)->toDateString(),
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '16:00',
+            'tempat' => 'Ruang Diskusi',
+        ])->assertRedirect();
+        $this->assertSame('Deskripsi awal penting', $agendaRev->fresh()->deskripsi);
+
+        // 9. Halaman publik fallback aman saat kontak_publik bernilai string kosong
+        Pengaturan::updateOrCreate(
+            ['kunci' => 'kontak_publik'],
+            ['nilai' => ['email' => '', 'instagram' => '', 'alamat' => '', 'nama_ketum' => ''], 'updated_by' => $sa->id]
+        );
+        $this->get('/')->assertOk()
+            ->assertSee('sekretariat@hmi-kabbekasi.or.id')
+            ->assertSee('@hmikabbekasi')
+            ->assertSee('Ketua Umum Cabang')
+            ->assertSee('Kabupaten Bekasi, Jawa Barat');
+    }
+
+    public function test_unit_admin_terisolasi_kop_per_komisariat_dan_modal_pdf_global(): void
+    {
+        Storage::fake('private_docs');
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $komA = Komisariat::create(['nomor' => 31, 'nama' => 'KOMISARIAT ALFA', 'kampus' => 'Kampus Alfa', 'aktif' => true]);
+        $komB = Komisariat::create(['nomor' => 32, 'nama' => 'KOMISARIAT BETA', 'kampus' => 'Kampus Beta', 'aktif' => true]);
+        $uA = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $komA->id]);
+
+        // 1. Admin PA hanya boleh mengelola unit PA; Admin BPL hanya BPL; Super Admin bebas
+        $this->actingAs($pa)->post('/workspace/kop-surat', ['bidang' => 'bpl', 'baris1' => 'X', 'alamat' => 'Y', 'kontak' => 'Z'])->assertForbidden();
+        $this->actingAs($pa)->post('/workspace/kop-surat', ['bidang' => 'komisariat', 'baris1' => 'X', 'alamat' => 'Y', 'kontak' => 'Z'])->assertForbidden();
+        $this->actingAs($bpl)->post('/workspace/kop-surat', ['bidang' => 'pa', 'baris1' => 'X', 'alamat' => 'Y', 'kontak' => 'Z'])->assertForbidden();
+        $this->actingAs($sa)->post('/workspace/kop-surat', ['bidang' => 'pa', 'baris1' => 'BIDANG PA UJI', 'alamat' => 'Alamat PA', 'kontak' => 'Kontak PA'])->assertRedirect();
+
+        // 2. Kop Komisariat tersimpan per komisariat_id dan tidak bocor ke komisariat lain
+        $ws = app(WorkspaceService::class);
+        $this->actingAs($uA)->post('/workspace/kop-surat', [
+            'bidang' => 'komisariat',
+            'baris1' => 'PENGURUS KOMISARIAT ALFA KUSTOM',
+            'alamat' => 'Jl. Alfa',
+            'kontak' => 'alfa@example.test',
+        ])->assertRedirect();
+        $kopA = $ws->kopSuratBidang('komisariat', $komA->id);
+        $kopB = $ws->kopSuratBidang('komisariat', $komB->id);
+        $this->assertStringContainsString('ALFA', json_encode($kopA));
+        $this->assertStringNotContainsString('ALFA KUSTOM', json_encode($kopB));
+
+        // 3. Layout memuat modal pratinjau PDF global di dalam sistem
+        $this->actingAs($pa)->get('/beranda')->assertOk()
+            ->assertSee('bukaPratinjauPdf', false)
+            ->assertSee('pabpl:pdf-preview', false);
+    }}

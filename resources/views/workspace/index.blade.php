@@ -9,9 +9,14 @@
         {{-- Header Atas Workspace (Terpisah dari Admin Surat) --}}
         <div class="rt-topbar">
             <div>
-                <span class="rt-eyebrow">WORKSPACE &middot; FOKUS NULIS TANPA RIBET FORMAT</span>
-                <h1 class="rt-title">Surat Keluar {{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }} &middot; {{ \App\Models\User::labelPeran($peran) }}</h1>
-                <p class="rt-sub">{{ $tanggalMasehiHariIni }} &middot; {{ $hijriahHariIni['teks'] }}</p>
+                <div class="flex items-center gap-4">
+                    <img src="{{ asset('images/3d/pena.webp') }}" alt="" class="fg-gambar-kepala">
+                    <div class="min-w-0">
+                        <span class="rt-eyebrow">Workspace</span>
+                        <h1 class="rt-title">Surat Keluar {{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }} &middot; {{ \App\Models\User::labelPeran($peran) }}</h1>
+                        <p class="rt-sub">{{ $tanggalMasehiHariIni }} &middot; {{ $hijriahHariIni['teks'] }}</p>
+                    </div>
+                </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
@@ -30,7 +35,7 @@
             </div>
         </div>
 
-        {{-- Pemilih 3 Unit (BPL | Bidang PA | Komisariat) --}}
+        {{-- Pemilih Unit (hanya Super Admin dapat berpindah antar-unit; peran lain terkunci ke unitnya sendiri) --}}
         <div class="rt-unit-bar">
             <div class="rt-unit-seg" role="group" aria-label="Pilih Unit">
                 <span class="rt-unit-label">Unit</span>
@@ -39,9 +44,9 @@
                     'pa' => 'Bidang PA',
                     'komisariat' => 'Komisariat',
                 ] as $uKode => $uLabel)
-                    @if($bolehAdminWs || $unitAktif === $uKode)
+                    @if($bolehPilihUnit || $unitAktif === $uKode)
                         <a href="{{ route('workspace.index', ['unit' => $uKode]) }}"
-                           class="rt-unit-btn {{ $unitAktif === $uKode ? 'aktif' : '' }}">
+                           class="rt-unit-btn {{ $unitAktif === $uKode ? 'aktif' : '' }}" @if($unitAktif === $uKode) aria-current="page" @endif>
                             {{ $uLabel }}
                         </a>
                     @endif

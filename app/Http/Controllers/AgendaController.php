@@ -44,7 +44,8 @@ class AgendaController extends Controller
             ? (string) $request->query('tampilan')
             : 'daftar';
 
-        $query = Agenda::with(['pembuat', 'pemateriKader', 'lampiran', 'beritaAcara', 'penerima.kader'])
+        $query = Agenda::queryTerlihatUntuk($user, $peran)
+            ->with(['pembuat', 'pemateriKader', 'lampiran', 'beritaAcara', 'penerima.kader'])
             ->orderBy('tanggal')
             ->orderBy('jam_mulai');
 
@@ -55,35 +56,12 @@ class AgendaController extends Controller
         }
         // Tampilan kalender mencatat seluruh agenda (Terlaksana/Hijau, Proses/Kuning, Batal/Merah, Terjadwal/Abu-abu)
 
-        // Batasi visibilitas sesuai peran
         if ($peran === User::ROLE_KADER) {
             if ($tampilan === 'daftar') {
                 $query->where('status', Agenda::STATUS_TERBIT);
             } elseif ($tampilan === 'riwayat') {
                 $query->whereIn('status', [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
-            } else {
-                $query->whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN]);
             }
-            $query->where(function ($sub) use ($user) {
-                $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
-                    ->orWhere('pembuat_id', $user->id)
-                    ->orWhere('pemateri_kader_id', $user->kader_id)
-                    ->orWhere('jenis', Agenda::JENIS_LK1);
-            });
-        } elseif ($peran === User::ROLE_INSTRUKTUR) {
-            $query->where(function ($sub) use ($user) {
-                $sub->where('pembuat_id', $user->id)
-                    ->orWhere('pemateri_kader_id', $user->kader_id)
-                    ->orWhereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
-                    ->orWhere('jenis', Agenda::JENIS_LK1);
-            });
-        } elseif ($peran === User::ROLE_KOMISARIAT) {
-            $komKey = 'kom:'.$user->komisariat_id;
-            $query->where(function ($sub) use ($user, $komKey) {
-                $sub->where('pembuat_id', $user->id)
-                    ->orWhereHas('penerima', fn ($p) => $p->where('penerima_key', $komKey))
-                    ->orWhere('jenis', Agenda::JENIS_LK1);
-            });
         }
 
         $agendaList = $query->get();
@@ -327,14 +305,17 @@ class AgendaController extends Controller
             'deskripsi' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $agenda->update([
+        $update = [
             'tanggal' => $val['tanggal'],
             'jam_mulai' => $val['jam_mulai'],
             'jam_selesai' => $val['jam_selesai'],
             'tempat' => trim($val['tempat']),
-            'deskripsi' => ! empty($val['deskripsi']) ? trim((string) $val['deskripsi']) : null,
             'status' => Agenda::STATUS_MENUNGGU_BPL,
-        ]);
+        ];
+        if ($request->has('deskripsi')) {
+            $update['deskripsi'] = ! empty($val['deskripsi']) ? trim((string) $val['deskripsi']) : null;
+        }
+        $agenda->update($update);
 
         $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_BPL, "Perbaikan agenda \"{$agenda->judul}\" dikirim ulang oleh {$request->user()->nama}.", '/tugas');
 
@@ -396,9 +377,12 @@ class AgendaController extends Controller
             return back()->with('galat', 'Absensi agenda ini sudah disahkan dan konfirmasi telah ditutup.');
         }
 
-        // Aturan anti human-error: sekali mengonfirmasi Hadir, terkunci permanen & tidak bisa dibatalkan ke Tidak Hadir
-        if ($penerima->konfirmasi === 'hadir') {
-            return back()->with('galat', 'Anda sudah mengonfirmasi Hadir pada agenda ini dan tidak dapat membatalkan atau mengubahnya menjadi Tidak Hadir.');
+        // Aturan anti human-error: sekali mengonfirmasi Hadir atau Tidak Hadir, terkunci permanen bagi kader/peserta;
+        // perubahan status kehadiran hanya dapat dilakukan oleh instruktur atau pengurus pelaksana melalui menu Absensi.
+        if (in_array($penerima->konfirmasi, ['hadir', 'tidak_hadir'], true)) {
+            $labelKonf = $penerima->konfirmasi === 'hadir' ? 'Hadir' : 'Tidak Hadir';
+
+            return back()->with('galat', "Anda sudah mengonfirmasi {$labelKonf} pada agenda ini dan konfirmasi bersifat terkunci. Perubahan kehadiran hanya dapat dilakukan oleh instruktur atau pengurus pelaksana.");
         }
 
         $penerima->update([

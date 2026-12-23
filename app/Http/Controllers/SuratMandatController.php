@@ -171,4 +171,49 @@ class SuratMandatController extends Controller
 
         return redirect()->route('tugas.index')->with('sukses', "Surat mandat {$mandat->labelJenjang()} milik {$mandat->kader?->nama} berhasil diproses.");
     }
+
+    /**
+     * Kirim & terbitkan Surat Mandat yang draf PDF-nya sudah disimpan dari Workspace (alur 2 tahap).
+     */
+    public function kirimDariWorkspace(Request $request, SuratMandat $mandat): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        $boleh = ($peran === User::ROLE_ADMIN_PA && ! $mandat->adalahWewenangBpl())
+            || ($peran === User::ROLE_ADMIN_BPL && $mandat->adalahWewenangBpl());
+
+        if (! $boleh) {
+            abort(403, 'Anda tidak berwenang menerbitkan surat mandat untuk jenjang ini.');
+        }
+
+        if ($mandat->status !== 'menunggu') {
+            return back()->with('galat', 'Permohonan surat mandat ini sudah diputus sebelumnya.');
+        }
+
+        if (! $mandat->berkas_id) {
+            return back()->with('galat', 'Susun dan simpan draft Surat Mandat di Workspace terlebih dahulu sebelum mengirimnya ke Kader.');
+        }
+
+        $mandat->update([
+            'status' => 'disetujui',
+            'alasan_tolak' => null,
+            'diputus_oleh' => $user->id,
+            'diputus_at' => now(),
+        ]);
+
+        $mandat->load('kader.akun');
+        if ($mandat->kader?->akun) {
+            $this->notifikasi->kirimKeUser(
+                $mandat->kader->akun->id,
+                "Permohonan Surat Mandat {$mandat->labelJenjang()} ({$mandat->penyelenggara}) disetujui dan telah dikirim. File PDF sudah dapat dilihat dan diunduh.",
+                '/surat-mandat'
+            );
+        }
+
+        $this->audit->catat($request, "Mengirim & menerbitkan surat mandat {$mandat->labelJenjang()} dari Workspace", $mandat->kader?->nama);
+
+        return back()->with('sukses', "Surat mandat {$mandat->labelJenjang()} untuk {$mandat->kader?->nama} berhasil dikirim dan diterbitkan.");
+    }
 }

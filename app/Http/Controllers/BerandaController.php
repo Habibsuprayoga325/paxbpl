@@ -36,14 +36,14 @@ class BerandaController extends Controller
 
         $ringkasan = match ($peran) {
             User::ROLE_SUPER_ADMIN => $this->dataSuperAdmin(),
-            User::ROLE_ADMIN_PA => $this->dataAdminPa(),
-            User::ROLE_ADMIN_BPL => $this->dataAdminBpl(),
+            User::ROLE_ADMIN_PA => $this->dataAdminPa($user),
+            User::ROLE_ADMIN_BPL => $this->dataAdminBpl($user),
             User::ROLE_KOMISARIAT => $this->dataKomisariat($user),
             User::ROLE_INSTRUKTUR => $this->dataInstruktur($user),
             default => $this->dataKader($user),
         };
 
-        $tanggalAgendaBulan = Agenda::whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI])
+        $tanggalAgendaBulan = Agenda::queryTerlihatUntuk($user, $peran)
             ->whereBetween('tanggal', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
             ->pluck('tanggal')
             ->map(fn ($t) => (int) $t?->format('j'))
@@ -79,22 +79,23 @@ class BerandaController extends Controller
         $perRole[] = ['label' => 'Kader + Instruktur', 'jumlah' => $instrukturAktif];
 
         $logTerbaru = LogAktivitas::orderByDesc('created_at')->limit(6)->get();
+        $komisariatBolehKelolaKader = Pengaturan::komisariatBolehKelolaKader();
 
-        return compact('akunAktif', 'akunNonaktif', 'belumGantiSandi', 'instrukturAktif', 'adaKop', 'backupTerakhir', 'komTanpaAkun', 'perRole', 'logTerbaru');
+        return compact('akunAktif', 'akunNonaktif', 'belumGantiSandi', 'instrukturAktif', 'adaKop', 'backupTerakhir', 'komTanpaAkun', 'perRole', 'logTerbaru', 'komisariatBolehKelolaKader');
     }
 
-    private function dataAdminPa(): array
+    private function dataAdminPa(User $user): array
     {
         $tugas = $this->tugasService->ringkasan(User::ROLE_ADMIN_PA);
         $totalKader = Kader::count();
         $kaderP = Kader::where('jenis_kelamin', 'P')->count();
         $kaderL = $totalKader - $kaderP;
-        $suratMasukBaru = SuratMasuk::where('status', 'baru')->count();
+        $lk1AktifCount = PengajuanLk1::whereNotIn('status', [PengajuanLk1::STATUS_DRAF, PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])->count();
         $lk1Selesai = PengajuanLk1::where('status', PengajuanLk1::STATUS_SELESAI)->count();
         $totalSertifikatPdf = Sertifikat::whereNotNull('berkas_id')->count();
 
         $progresLk1 = PengajuanLk1::with('komisariat')
-            ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
+            ->whereNotIn('status', [PengajuanLk1::STATUS_DRAF, PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
             ->orderByDesc('updated_at')
             ->limit(6)
             ->get();
@@ -111,24 +112,17 @@ class BerandaController extends Controller
             'jumlah' => Kader::whereHas('sertifikat', fn ($q) => $q->where('jenjang', $j))->count(),
         ])->all();
 
-        $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($sub) {
-                $sub->where('jenis', '!=', Agenda::JENIS_RAPAT_HARIAN)
-                    ->orWhere('pembuat_role', User::ROLE_ADMIN_PA);
-            })
-            ->orderBy('tanggal')
-            ->limit(5)
-            ->get();
+        $agendaTerdekat = Agenda::ambilTerdekatUntuk($user, User::ROLE_ADMIN_PA, 6);
 
-        return compact('tugas', 'totalKader', 'kaderP', 'kaderL', 'suratMasukBaru', 'lk1Selesai', 'totalSertifikatPdf', 'progresLk1', 'perKomisariat', 'perJenjang', 'agendaTerdekat');
+        return compact('tugas', 'totalKader', 'kaderP', 'kaderL', 'lk1AktifCount', 'lk1Selesai', 'totalSertifikatPdf', 'progresLk1', 'perKomisariat', 'perJenjang', 'agendaTerdekat');
     }
 
-    private function dataAdminBpl(): array
+    private function dataAdminBpl(User $user): array
     {
         $tugas = $this->tugasService->ringkasan(User::ROLE_ADMIN_BPL);
         $instrukturAktif = Kader::where('is_instruktur', true)->where('instruktur_aktif', true)->count();
         $instrukturNonaktif = Kader::where('is_instruktur', true)->where('instruktur_aktif', false)->count();
+        $suratMasukBaru = SuratMasuk::where('status', 'baru')->count();
         $pelatihanTerjadwal = PengajuanLk1::whereNotNull('tanggal_mulai')
             ->whereNotIn('status', [PengajuanLk1::STATUS_SELESAI, PengajuanLk1::STATUS_DITOLAK])
             ->count()
@@ -152,17 +146,9 @@ class BerandaController extends Controller
             ->limit(6)
             ->get();
 
-        $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($sub) {
-                $sub->where('jenis', '!=', Agenda::JENIS_RAPAT_HARIAN)
-                    ->orWhere('pembuat_role', User::ROLE_ADMIN_BPL);
-            })
-            ->orderBy('tanggal')
-            ->limit(5)
-            ->get();
+        $agendaTerdekat = Agenda::ambilTerdekatUntuk($user, User::ROLE_ADMIN_BPL, 6);
 
-        return compact('tugas', 'instrukturAktif', 'instrukturNonaktif', 'pelatihanTerjadwal', 'lk1MenujuSk', 'daftarInstruktur', 'agendaTerdekat');
+        return compact('tugas', 'instrukturAktif', 'instrukturNonaktif', 'suratMasukBaru', 'pelatihanTerjadwal', 'lk1MenujuSk', 'daftarInstruktur', 'agendaTerdekat');
     }
 
     private function dataKomisariat(User $user): array
@@ -184,17 +170,7 @@ class BerandaController extends Controller
             'jumlah' => Kader::where('komisariat_id', $komId)->whereHas('sertifikat', fn ($q) => $q->where('jenjang', $j))->count(),
         ])->all();
 
-        $komKey = 'kom:'.$komId;
-        $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($sub) use ($user, $komKey) {
-                $sub->where('pembuat_id', $user->id)
-                    ->orWhereHas('penerima', fn ($p) => $p->where('penerima_key', $komKey))
-                    ->orWhere('jenis', Agenda::JENIS_LK1);
-            })
-            ->orderBy('tanggal')
-            ->limit(5)
-            ->get();
+        $agendaTerdekat = Agenda::ambilTerdekatUntuk($user, User::ROLE_KOMISARIAT, 6);
 
         return compact('totalKader', 'kaderP', 'kaderL', 'sudahLk1', 'lanjutan', 'lk1Selesai', 'lk1Aktif', 'perJenjang', 'agendaTerdekat');
     }
@@ -224,17 +200,7 @@ class BerandaController extends Controller
 
         $mandatTerakhir = $kader ? SuratMandat::where('kader_id', $kader->id)->latest()->first() : null;
 
-        $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($sub) use ($user) {
-                $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
-                    ->orWhere('pembuat_id', $user->id)
-                    ->orWhere('pemateri_kader_id', $user->kader_id)
-                    ->orWhere('jenis', Agenda::JENIS_LK1);
-            })
-            ->orderBy('tanggal')
-            ->limit(5)
-            ->get();
+        $agendaTerdekat = Agenda::ambilTerdekatUntuk($user, User::ROLE_KADER, 6);
 
         $kartuMot = ($user->bisaInstruktur() && $kader)
             ? $this->tugasService->pengajuanMotAktifUntuk((int) $kader->id)
@@ -264,12 +230,7 @@ class BerandaController extends Controller
 
         $kartuMot = $this->tugasService->pengajuanMotAktifUntuk($kaderId);
 
-        $agendaTerdekat = Agenda::where('status', Agenda::STATUS_TERBIT)
-            ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(fn ($q) => $q->where('pemateri_kader_id', $kaderId)->orWhere('pembuat_id', $user->id))
-            ->orderBy('tanggal')
-            ->limit(5)
-            ->get();
+        $agendaTerdekat = Agenda::ambilTerdekatUntuk($user, User::ROLE_INSTRUKTUR, 6);
 
         $jadwalMemanduCount = $kartuMot->count() + $agendaTerdekat->count();
 

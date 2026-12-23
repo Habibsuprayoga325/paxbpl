@@ -4,47 +4,77 @@
 @source "../js/**/*.js";
 
 /*
- | Sistem Desain Institusional — Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi
- | Mengikuti prinsip desain bersih, datar, dan bernada formal (Tabler / Shadcn / Portal Lembaga):
- | - Kanvas netral terang (#F7F8F7) dengan panel putih bersih (#FFFFFF) & garis tepi 1px (#E2E7E4)
- | - Hijau HMI Institusional (#0B3B21 sidebar, #0F6A36 aksi utama)
- | - Aksen Kuningan/Emas Kompas logo (#9A7D1E) secara hemat
- | - Tanpa gradasi sunburst, tanpa glassmorphism, tanpa dot-pill generik
+ | SATU-SATUNYA SUMBER WARNA — Dashboard PA × BPL
+ | ------------------------------------------------------------------
+ | Palet dari logo BPL dan bendera HMI, tata letak dari template Figma
+ | "Management dashboard (Community)":
+ |   hijau #00753A · hitam kehijauan #12211A · kanvas #F6F8F5
+ | Ubah warna hanya di blok @theme ini, lalu jalankan `npm run build`.
+ | public/css/theme-figma.css hanya memakai var(--color-*), tidak menulis kode warna.
+ |
+ | Arti tiap keluarga (nama lama dipertahankan agar halaman lama tetap jalan):
+ |   hmi    = hijau, warna utama: tombol, tautan, status berhasil/aktif; 900/950 = bidang gelap
+ |   peach  = arang (hitam kehijauan), status menunggu/perlu tindakan
+ |   gold   = arang juga, penanda pada halaman lama
+ |   kuning = HANYA untuk legenda "Kuning: Proses" di kalender agenda
+ |   taupe  = netral kehijauan: latar kecil, status biasa
+ |   ink    = teks · line = garis tepi · danger = ditolak/hapus/galat
  */
-@theme {
+@theme static {
     --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-    --color-canvas: #FAF6F4;
+    --color-canvas: #F6F8F5;
     --color-surface: #FFFFFF;
-    --color-line-200: #ECE6E3;
-    --color-line-300: #D7CECA;
 
-    --color-hmi-950: #24344B;
-    --color-hmi-900: #334866;
-    --color-hmi-800: #3A5274;
-    --color-hmi-700: #456086;
-    --color-hmi-600: #56739C;
-    --color-hmi-500: #6B88B1;
-    --color-hmi-200: #CBD5E3;
-    --color-hmi-100: #EAEFF6;
-    --color-hmi-50: #F4F7FA;
+    --color-line-200: #E2E7E3;
+    --color-line-300: #C9D1CB;
+    --color-line-400: #7F8A83; /* tepi kolom isian, kontras 3:1 */
 
+    --color-taupe-50: #F5F8F5;
+    --color-taupe-100: #EFF3F0;
+    --color-taupe-200: #E8EEE9;
+    --color-taupe-400: #B4C0B8;
+
+    --color-hmi-950: #0A1410;
+    --color-hmi-900: #12211A;
+    --color-hmi-800: #005C2E;
+    --color-hmi-700: #00753A;
+    --color-hmi-600: #0A7F42;
+    --color-hmi-500: #2A9D5C;
+    --color-hmi-300: #8CC5A1;
+    --color-hmi-200: #BFDFCB;
+    --color-hmi-100: #E3F1E8;
+    --color-hmi-50: #F2F8F4;
+
+    /* Teks abu-abu 500/600 digelapkan agar kontras minimal 4,5:1 di putih, kanvas, dan taupe */
     --color-ink-950: #000000;
-    --color-ink-800: #292727;
-    --color-ink-600: #6E6A69;
-    --color-ink-500: #8C8887;
-    --color-ink-200: #ECE6E3;
+    --color-ink-900: #111A15;
+    --color-ink-800: #1F2A24;
+    --color-ink-700: #37433C;
+    --color-ink-600: #4B5750;
+    --color-ink-500: #5B6760;
+    --color-ink-200: #E2E7E3;
 
-    --color-gold-700: #844685;
-    --color-gold-600: #99589A;
-    --color-gold-500: #F8BD8D;
-    --color-gold-200: #E5C8E5;
-    --color-gold-100: #F5EAF5;
-    --color-gold-50: #FBF4FB;
+    --color-peach-700: #1F2D26;
+    --color-peach-500: #3D4F45;
+    --color-peach-200: #BECAC2;
+    --color-peach-100: #E1E8E3;
+    --color-peach-50: #F3F6F4;
+
+    --color-gold-700: #1F2D26;
+    --color-gold-600: #34463C;
+    --color-gold-500: #3D4F45;
+    --color-gold-200: #BECAC2;
+    --color-gold-100: #E1E8E3;
+    --color-gold-50: #F3F6F4;
+
+    --color-kuning-700: #74520A;
+    --color-kuning-500: #E7B23C;
+    --color-kuning-100: #FBF1D8;
 
     --color-danger-700: #991B1B;
-    --color-danger-600: #C45B3B;
+    --color-danger-600: #B04A2C;
     --color-danger-200: #F5C9BC;
     --color-danger-50: #FDF3F0;
 }
@@ -61,8 +91,21 @@
         -webkit-font-smoothing: antialiased;
     }
 
+    :focus-visible {
+        outline: 2px solid var(--color-hmi-700);
+        outline-offset: 2px;
+    }
+
     [x-cloak] {
         display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
     }
 }
 
@@ -70,18 +113,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Scrollbar tipis netral */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-::-webkit-scrollbar-track {
-    background: #F7F8F7;
-}
-::-webkit-scrollbar-thumb {
-    background: #CBD4CF;
-    border-radius: 4px;
-}
-::-webkit-scrollbar-thumb:hover {
-    background: #9BA9A1;
-}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--color-canvas); }
+::-webkit-scrollbar-thumb { background: var(--color-taupe-400); border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-hmi-700); }

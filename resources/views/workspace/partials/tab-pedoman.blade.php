@@ -46,7 +46,7 @@
                 times: '\'Times New Roman\', serif',
                 arial: 'Arial, sans-serif',
                 calibri: 'Calibri, sans-serif',
-                sans: '\'Poppins\', sans-serif'
+                sans: 'Tahoma, sans-serif'
             };
             return m[f] || 'Tahoma, sans-serif';
         }
@@ -97,11 +97,11 @@
                             <span class="rt-badge-standar shrink-0">Standar</span>
                         @endif
                     </div>
-                    <div class="text-[11px] text-ink-600 leading-relaxed">
+                    <div class="text-xs text-ink-600 leading-relaxed">
                         {{ $labelFont }} {{ $p['font_size'] }} pt &middot; spasi {{ str_replace('.', ',', (string) $p['line_height']) }} &middot;
                         {{ strtoupper($p['paper_size']) }} &middot; margin {{ $p['margin_top_cm'] }}-{{ $p['margin_right_cm'] }}-{{ $p['margin_bottom_cm'] }}-{{ $p['margin_left_cm'] }} cm
                     </div>
-                    <div class="text-[11px] text-ink-500 mt-1">
+                    <div class="text-xs text-ink-500 mt-1">
                         Dipakai: {{ $pemakai !== [] ? implode(', ', $pemakai) : 'Belum ada jenis khusus' }}
                     </div>
 
@@ -109,15 +109,15 @@
                         @if(! $isStandar)
                             <form method="POST" action="{{ route('workspace.pedoman.standar', $p['id']) }}">
                                 @csrf
-                                <button type="submit" class="text-[11px] font-semibold text-hmi-700 hover:underline cursor-pointer bg-transparent border-0 p-0" style="white-space: nowrap;">Jadikan standar</button>
+                                <button type="submit" class="text-xs font-semibold text-hmi-700 hover:underline cursor-pointer bg-transparent border-0 p-0" style="white-space: nowrap;">Jadikan standar</button>
                             </form>
                         @else
-                            <span class="text-[11px] text-ink-500">Standar jenis tanpa pedoman</span>
+                            <span class="text-xs text-ink-500">Standar jenis tanpa pedoman</span>
                         @endif
                         <div class="inline-flex items-center gap-1">
                             <form method="POST" action="{{ route('workspace.pedoman.duplikat', $p['id']) }}">
                                 @csrf
-                                <button type="submit" class="rt-btn rt-btn-sm" style="padding: 3px 7px; font-size: 11px;" title="Duplikat pedoman">Salin</button>
+                                <button type="submit" class="rt-btn rt-btn-sm" style="padding: 3px 7px; font-size: 12px;" title="Duplikat pedoman">Salin</button>
                             </form>
                             @if(count($pedomanList) > 1)
                                 <form method="POST" action="{{ route('workspace.pedoman.hapus', $p['id']) }}"
@@ -166,11 +166,11 @@
                     </div>
                     <div class="rt-field">
                         <label for="pedSize">Ukuran isi (pt)</label>
-                        <input id="pedSize" name="font_size" type="number" min="8" max="16" step="0.5" x-model="form.font_size" class="rt-input">
+                        <input id="pedSize" name="font_size" type="number" min="8" max="16" step="any" x-model="form.font_size" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedJudulSize">Judul naskah (pt)</label>
-                        <input id="pedJudulSize" name="judul_size" type="number" min="10" max="20" step="0.5" x-model="form.judul_size" class="rt-input">
+                        <input id="pedJudulSize" name="judul_size" type="number" min="10" max="20" step="any" x-model="form.judul_size" class="rt-input">
                     </div>
                 </div>
             </fieldset>
@@ -195,7 +195,7 @@
                     </div>
                     <div class="rt-field">
                         <label for="pedIndent">Jorok (cm)</label>
-                        <input id="pedIndent" name="indent_cm" type="number" min="0" max="3" step="0.25" x-model="form.indent_cm" class="rt-input">
+                        <input id="pedIndent" name="indent_cm" type="number" min="0" max="3" step="any" x-model="form.indent_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedGap">Jarak paragraf (pt)</label>
@@ -217,19 +217,19 @@
                 <div class="rt-row rt-row-4">
                     <div class="rt-field">
                         <label for="pedTop">Atas</label>
-                        <input id="pedTop" name="margin_top_cm" type="number" min="0.5" max="6" step="0.1" x-model="form.margin_top_cm" class="rt-input">
+                        <input id="pedTop" name="margin_top_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_top_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedRight">Kanan</label>
-                        <input id="pedRight" name="margin_right_cm" type="number" min="0.5" max="6" step="0.1" x-model="form.margin_right_cm" class="rt-input">
+                        <input id="pedRight" name="margin_right_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_right_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedBottom">Bawah</label>
-                        <input id="pedBottom" name="margin_bottom_cm" type="number" min="0.5" max="6" step="0.1" x-model="form.margin_bottom_cm" class="rt-input">
+                        <input id="pedBottom" name="margin_bottom_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_bottom_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedLeft">Kiri</label>
-                        <input id="pedLeft" name="margin_left_cm" type="number" min="0.5" max="6" step="0.1" x-model="form.margin_left_cm" class="rt-input">
+                        <input id="pedLeft" name="margin_left_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_left_cm" class="rt-input">
                     </div>
                 </div>
             </fieldset>
@@ -254,6 +254,17 @@
         <form id="formTerapkanPedoman" method="POST" action="" class="hidden">@csrf</form>
 
         {{-- Pratinjau Sticky --}}
+        @php
+            $hijParts = preg_split('/\s+/', trim((string) ($hijriahHariIni['teks'] ?? '14 Rajab 1448 H')));
+            $hijTahun = count($hijParts) >= 2 ? implode(' ', array_slice($hijParts, -2)) : ($hijriahHariIni['tahun'] ?? '1448').' H';
+            $hijHariBulan = count($hijParts) >= 3 ? implode(' ', array_slice($hijParts, 0, -2)) : trim((string) ($hijriahHariIni['teks'] ?? ''));
+            $masHariBulan = now()->translatedFormat('j F');
+            $masTahun = now()->format('Y').' M';
+            $kotaPrv = trim((string) ($hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
+            $pejabat1 = $penandaTangan[0] ?? ['nama' => $hf['ketua_nama'] ?? 'Ketua Umum', 'jabatan' => $hf['ketua_jabatan'] ?? 'Ketua Umum'];
+            $pejabat2 = $penandaTangan[1] ?? null;
+            $instansiPrv = trim((string) ($hf['penandatangan_instansi'] ?? 'PENGURUS'));
+        @endphp
         <div class="rt-card rt-sticky">
             <div class="rt-card-head">
                 <span class="rt-card-title">Pratinjau</span>
@@ -267,12 +278,7 @@
                         lineHeight: form.line_height,
                         padding: (Number(form.margin_top_cm) * 11) + 'px ' + (Number(form.margin_right_cm) * 11) + 'px ' + (Number(form.margin_bottom_cm) * 11) + 'px ' + (Number(form.margin_left_cm) * 11) + 'px'
                      }">
-                    <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px;">
-                        <div style="font-weight: 700; font-size: 10.5pt; color: #0B3B21;">{{ $hf['baris1'] }}</div>
-                        <div style="font-weight: 700; font-size: 9pt;">{{ $hf['baris2'] }}</div>
-                        <div style="font-weight: 700; font-size: 8.5pt;">{{ $hf['baris3'] }}</div>
-                        <div style="font-size: 7.5pt; color: #555;">{{ $hf['alamat'] }}</div>
-                    </div>
+                    @include('workspace.partials.kop-preview', ['hf' => $hf, 'scale' => 0.62, 'denganBismillah' => false])
                     <div style="text-align: center; font-weight: 700; text-decoration: underline; margin: 8px 0 3px;"
                          :style="{ fontSize: (Number(form.judul_size) * 0.85) + 'pt' }">
                         CONTOH SURAT RESMI
@@ -284,39 +290,65 @@
                     <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 14) + 'px', marginBottom: form.gap_pt + 'px' }">
                         Pratinjau ini menampilkan kombinasi huruf, spasi baris, perataan, ukuran kertas (<strong x-text="String(form.paper_size).toUpperCase()"></strong>), dan margin yang akan diterapkan pada seluruh surat baru.
                     </p>
-                    <div style="margin-top: 24px; margin-left: 52%; font-size: 8.5pt;">
-                        <div>{{ $hf['kota'] ?? 'Kabupaten Bekasi' }}, <u>{{ $hijriahHariIni['teks'] }}</u></div>
-                        <div>{{ now()->translatedFormat('d F Y') }} M</div>
-                        <div style="font-weight: 700; margin-top: 10px;">PENGURUS</div>
-                        <div style="margin-top: 26px; font-weight: 700; text-decoration: underline;">{{ $hf['ketua_nama'] }}</div>
-                        <div>{{ $hf['ketua_jabatan'] }}</div>
-                    </div>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 8.5pt; line-height: 1.25;">
+                        <tr>
+                            <td style="width: 44%; vertical-align: top;"></td>
+                            <td style="width: 56%; vertical-align: top;">
+                                <table style="border-collapse: collapse; margin: 0 0 8px; width: auto; font-size: inherit; line-height: 1.25;">
+                                    <tr>
+                                        <td style="padding: 0 4px 2px 0; white-space: nowrap;">{{ $kotaPrv }},</td>
+                                        <td style="padding: 0 10px 2px 0; border-bottom: 1px solid #000; white-space: nowrap;">{{ $hijHariBulan }}</td>
+                                        <td style="padding: 0 0 2px 0; border-bottom: 1px solid #000; text-align: right; white-space: nowrap;">{{ $hijTahun }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 2px 4px 0 0;"></td>
+                                        <td style="padding: 2px 10px 0 0; white-space: nowrap;">{{ $masHariBulan }}</td>
+                                        <td style="padding: 2px 0 0 0; text-align: right; white-space: nowrap;">{{ $masTahun }}</td>
+                                    </tr>
+                                </table>
+                                <div style="font-weight: 700; margin-bottom: 26px;">{{ $instansiPrv }}</div>
+                            </td>
+                        </tr>
+                        <tr>
+                            @if($pejabat2)
+                                <td style="vertical-align: top; padding-right: 8px;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
+                                    <div>{{ $pejabat1['jabatan'] }}</div>
+                                </td>
+                                <td style="vertical-align: top;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat2['nama'] }}</div>
+                                    <div>{{ $pejabat2['jabatan'] }}</div>
+                                </td>
+                            @else
+                                <td></td>
+                                <td style="vertical-align: top;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
+                                    <div>{{ $pejabat1['jabatan'] }}</div>
+                                </td>
+                            @endif
+                        </tr>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Modal Perbesar Pratinjau --}}
-    <div x-show="perbesar" x-cloak class="rt-modal-back" @click.self="perbesar = false">
+    {{-- Modal Perbesar Pratinjau (lengkap Kop, Isi, Tanggal Hijriah/Masehi, & Tanda Tangan — dapat digulir penuh tanpa terpotong) --}}
+    <div x-show="perbesar" x-cloak class="rt-modal-back" @click.self="perbesar = false" @keydown.escape.window="perbesar = false">
         <div class="rt-modal rt-modal-lg">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="font-bold text-base m-0" x-text="'Pratinjau Pedoman: ' + form.nama"></h3>
                 <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
             </div>
-            <div class="rt-preview-stage" style="max-height: 75vh;">
-                <div class="rt-mini-paper" style="max-width: 660px;"
+            <div class="rt-preview-stage" style="max-height: 76vh; overflow-y: auto;">
+                <div class="rt-mini-paper" style="max-width: 680px; min-height: auto;"
                      :style="{
                         fontFamily: cssFont(form.font_family),
                         fontSize: form.font_size + 'pt',
                         lineHeight: form.line_height,
                         padding: (Number(form.margin_top_cm) * 16) + 'px ' + (Number(form.margin_right_cm) * 16) + 'px ' + (Number(form.margin_bottom_cm) * 16) + 'px ' + (Number(form.margin_left_cm) * 16) + 'px'
                      }">
-                    <div style="text-align: center; border-bottom: 2.5px solid #000; padding-bottom: 8px; margin-bottom: 12px;">
-                        <div style="font-weight: 700; font-size: 13pt; color: #0B3B21;">{{ $hf['baris1'] }}</div>
-                        <div style="font-weight: 700; font-size: 11pt;">{{ $hf['baris2'] }}</div>
-                        <div style="font-weight: 700; font-size: 10pt;">{{ $hf['baris3'] }}</div>
-                        <div style="font-size: 8.5pt; color: #555;">{{ $hf['alamat'] }} &middot; {{ $hf['kontak'] }}</div>
-                    </div>
+                    @include('workspace.partials.kop-preview', ['hf' => $hf, 'scale' => 0.88, 'denganBismillah' => false])
                     <div style="text-align: center; font-weight: 700; text-decoration: underline; margin: 12px 0 4px;"
                          :style="{ fontSize: form.judul_size + 'pt' }">CONTOH NASKAH SURAT RESMI</div>
                     <div style="text-align: center; margin-bottom: 14px;">Nomor: 007/A/UND/{{ $hijriahHariIni['bulan_romawi'] }}/{{ $hijriahHariIni['tahun'] }}</div>
@@ -324,9 +356,47 @@
                         Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan hidayah-Nya kepada kita semua dalam menjalankan amanah organisasi.
                     </p>
                     <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 20) + 'px', marginBottom: form.gap_pt + 'px' }">
-                        Format kertas aktif: <strong x-text="String(form.paper_size).toUpperCase()"></strong> · Margin (Atas/Kanan/Bawah/Kiri):
+                        Format kertas aktif: <strong x-text="String(form.paper_size).toUpperCase()"></strong> &middot; Margin (Atas/Kanan/Bawah/Kiri):
                         <span x-text="form.margin_top_cm + ' / ' + form.margin_right_cm + ' / ' + form.margin_bottom_cm + ' / ' + form.margin_left_cm + ' cm'"></span>.
                     </p>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 28px; font-size: inherit; line-height: 1.25;">
+                        <tr>
+                            <td style="width: 46%; vertical-align: top;"></td>
+                            <td style="width: 54%; vertical-align: top;">
+                                <table style="border-collapse: collapse; margin: 0 0 10px; width: auto; font-size: inherit; line-height: 1.25;">
+                                    <tr>
+                                        <td style="padding: 0 6px 2px 0; white-space: nowrap;">{{ $kotaPrv }},</td>
+                                        <td style="padding: 0 14px 2px 0; border-bottom: 1px solid #000; white-space: nowrap;">{{ $hijHariBulan }}</td>
+                                        <td style="padding: 0 0 2px 0; border-bottom: 1px solid #000; text-align: right; white-space: nowrap;">{{ $hijTahun }}</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 2px 6px 0 0;"></td>
+                                        <td style="padding: 2px 14px 0 0; white-space: nowrap;">{{ $masHariBulan }}</td>
+                                        <td style="padding: 2px 0 0 0; text-align: right; white-space: nowrap;">{{ $masTahun }}</td>
+                                    </tr>
+                                </table>
+                                <div style="font-weight: 700; margin-bottom: 42px;">{{ $instansiPrv }}</div>
+                            </td>
+                        </tr>
+                        <tr>
+                            @if($pejabat2)
+                                <td style="vertical-align: top; padding-right: 12px;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
+                                    <div>{{ $pejabat1['jabatan'] }}</div>
+                                </td>
+                                <td style="vertical-align: top;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat2['nama'] }}</div>
+                                    <div>{{ $pejabat2['jabatan'] }}</div>
+                                </td>
+                            @else
+                                <td></td>
+                                <td style="vertical-align: top;">
+                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
+                                    <div>{{ $pejabat1['jabatan'] }}</div>
+                                </td>
+                            @endif
+                        </tr>
+                    </table>
                 </div>
             </div>
         </div>

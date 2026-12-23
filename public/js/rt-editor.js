@@ -10,8 +10,7 @@
   const doc = payload.doc;
   const settings = payload.settings;
   const routes = payload.routes;
-  const sumberData = payload.sumberData || {};
-
+  
   const editor = $('#editor');
   const mf = $('#metaForm');
   const previewBox = $('#preview');
@@ -104,14 +103,18 @@
         orientation: 'portrait',
         font_family: fontCode,
         font_size: Number(f.size) || 11,
+        judul_size: Number(f.chapterSize) || 13,
         line_height: Number(f.line) || 1.15,
+        align: f.align || 'justify',
+        indent_cm: Number(f.indent) || 0,
+        gap_pt: Number.isFinite(Number(f.gap)) ? Number(f.gap) : 6,
         margin_top: Math.round((Number(f.top) || 1.8) * 100) / 10,
         margin_right: Math.round((Number(f.right) || 2.0) * 100) / 10,
         margin_bottom: Math.round((Number(f.bottom) || 1.8) * 100) / 10,
         margin_left: Math.round((Number(f.left) || 2.0) * 100) / 10,
         gutter: 0,
         gutter_pos: 'left',
-        margin_unit: 'cm',
+        margin_unit: 'mm',
         kop_tipe: doc.unit || 'bpl',
       },
     };
@@ -125,19 +128,63 @@
     el.querySelector('span').textContent = text || (state === 'saving' ? 'Menyimpan…' : state === 'error' ? 'Gagal simpan' : 'Tersimpan');
   }
 
+  let saveInFlight = Promise.resolve();
+  let hasPendingDirty = false;
+
   function markDirty() {
+    hasPendingDirty = true;
     setSaveState('saving', 'Menyimpan…');
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => saveNow(false), 750);
   }
 
-  async function saveNow(manual = false) {
+  function saveNow(manual = false, extraFlags = {}) {
     clearTimeout(saveTimer);
     saveTimer = null;
-    setSaveState('saving', 'Menyimpan…');
+    hasPendingDirty = false;
+    const run = async () => {
+      setSaveState('saving', extraFlags.lampirkan || extraFlags.terbitkan_mandat ? 'Membuat PDF…' : 'Menyimpan…');
+      try {
+        const res = await fetch(routes.simpan, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': csrf,
+          },
+          body: JSON.stringify(Object.assign({
+            sumber_tipe: doc.sumber_tipe,
+            sumber_id: doc.sumber_id,
+            judul_workspace: doc.title || doc.perihal || doc.typeLabel,
+            kembali: routes.kembali || '',
+            konten_json: JSON.stringify(buildKontenPayload()),
+          }, extraFlags)),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json().catch(() => ({}));
+        setSaveState('saved', 'Tersimpan');
+        if (manual) toast(data.pesan || 'Surat tersimpan ke server');
+        return data;
+      } catch (err) {
+        setSaveState('error', 'Gagal menyimpan');
+        if (manual) toast('Gagal menyimpan surat: ' + err.message);
+        return null;
+      }
+    };
+    const next = saveInFlight.then(run, run);
+    saveInFlight = next.catch(() => null);
+    return next;
+  }
+
+  function flushBeforeLeave() {
+    if (!hasPendingDirty && !saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    hasPendingDirty = false;
     try {
-      const res = await fetch(routes.simpan, {
+      fetch(routes.simpan, {
         method: 'POST',
+        keepalive: true,
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
@@ -150,14 +197,10 @@
           konten_json: JSON.stringify(buildKontenPayload()),
         }),
       });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      setSaveState('saved', 'Tersimpan');
-      if (manual) toast('Surat tersimpan ke server');
-    } catch (err) {
-      setSaveState('error', 'Gagal menyimpan');
-      if (manual) toast('Gagal menyimpan surat: ' + err.message);
-    }
+    } catch {}
   }
+  window.addEventListener('pagehide', flushBeforeLeave);
+  window.addEventListener('beforeunload', flushBeforeLeave);
 
   function schedulePreview() {
     clearTimeout(previewTimer);
@@ -353,150 +396,6 @@
     if (s) openLamp(Number(s.dataset.slot));
   });
 
-  // ---------- Tarik Data Otomatis dari Sistem (Profil Saya / Kader / Pengurus / LK I / Agenda / Mandat / Surat Masuk) ----------
-  const TARIK_LABELS = {
-    saya: 'Profil Saya',
-    kader: 'Kader',
-    pengurus: 'Pengurus',
-    pengajuan_lk1: 'Pengajuan LK I',
-    agenda: 'Agenda',
-    surat_mandat: 'Surat Mandat',
-    surat_masuk: 'Surat Masuk',
-  };
-  let tarikTab = 'saya';
-
-  function terapkanDataSistem(item) {
-    if (!item || !item.rincian) return;
-    const aliasMap = {};
-    Object.entries(item.rincian).forEach(([k, v]) => {
-      const val = String(v || '').trim();
-      if (val && val !== '-') aliasMap[k.toLowerCase().trim()] = val;
-    });
-    const sin = {
-      'nama lengkap': aliasMap['nama'],
-      'nama kader': aliasMap['nama'],
-      'nama pemohon': aliasMap['nama'],
-      'hari / tanggal': aliasMap['hari/tanggal'],
-      'tanggal': aliasMap['hari/tanggal'] || aliasMap['tanggal pelaksanaan'],
-      'pukul': aliasMap['waktu'],
-      'jam': aliasMap['waktu'],
-      'lokasi': aliasMap['tempat'],
-      'kegiatan': aliasMap['acara'],
-      'agenda': aliasMap['acara'],
-      'asal komisariat': aliasMap['komisariat'],
-      'unit': aliasMap['unit kerja'] || aliasMap['komisariat'],
-      'instansi': aliasMap['komisariat'] || aliasMap['unit kerja'],
-      'prodi': aliasMap['program studi'],
-      'jurusan': aliasMap['program studi'],
-      'ttl': aliasMap['tempat/tgl. lahir'],
-      'telepon': aliasMap['no. hp'],
-      'kontak': aliasMap['no. hp'],
-      'jenjang': aliasMap['jenjang training'],
-      'jenjang pelatihan': aliasMap['jenjang training'],
-    };
-    Object.entries(sin).forEach(([ak, av]) => { if (av && !aliasMap[ak]) aliasMap[ak] = av; });
-
-    const linesArr = (editor.value || '').split('\n');
-    let replaced = 0;
-    const updated = linesArr.map(line => {
-      const m = line.trim().match(/^([^:|\[>#\s][^:]{0,35}?)\s*:\s*(.*)$/);
-      if (m) {
-        const lbl = m[1].trim();
-        const key = lbl.toLowerCase();
-        if (aliasMap[key]) {
-          replaced++;
-          return `${lbl} : ${aliasMap[key]}`;
-        }
-      }
-      return line;
-    });
-
-    let newText = updated.join('\n');
-    if (replaced === 0) {
-      const blok = Object.entries(item.rincian)
-        .filter(([, v]) => String(v || '').trim() && String(v).trim() !== '-')
-        .map(([k, v]) => `${k} : ${v}`).join('\n');
-      if (blok) {
-        tools.insertBlock(blok);
-        newText = editor.value;
-      }
-    } else {
-      editor.value = newText;
-    }
-
-    if (item.perihal_saran && (!doc.perihal || /\.{3,}/.test(doc.perihal))) {
-      doc.perihal = item.perihal_saran;
-      if (!doc.title || doc.title.includes('—')) {
-        doc.title = item.perihal_saran;
-        $('#docTitle').value = doc.title;
-      }
-    }
-    if (item.kepada_saran && (!doc.kepada || /\.{3,}/.test(doc.kepada))) {
-      doc.kepada = item.kepada_saran;
-    }
-    doc.body = editor.value;
-    doc.sumber_terhubung = { tipe: item.tipe || tarikTab, id: item.id || 0, label: item.label || '' };
-    fillMeta();
-    updateCounts();
-    renderPreview();
-    renderChecklist();
-    markDirty();
-    $('#tarikModal').classList.remove('open');
-    toast(`Data "${item.label || item.nama || 'sistem'}" otomatis diisikan ke surat`);
-  }
-
-  function renderTarikModal() {
-    const availTabs = Object.keys(TARIK_LABELS).filter(k => Array.isArray(sumberData[k]) && sumberData[k].length > 0);
-    if (!availTabs.includes(tarikTab)) tarikTab = availTabs[0] || 'saya';
-    $('#tarikTabs').innerHTML = availTabs.map(k =>
-      `<button type="button" class="tarik-tab${k === tarikTab ? ' on' : ''}" data-ttab="${k}">${TARIK_LABELS[k]} (${sumberData[k].length})</button>`
-    ).join('');
-    const q = ($('#tarikSearch').value || '').trim().toLowerCase();
-    const list = (sumberData[tarikTab] || []).filter(item => {
-      if (!q) return true;
-      const hay = (item.label + ' ' + Object.values(item.rincian || {}).join(' ')).toLowerCase();
-      return hay.includes(q);
-    });
-    $('#tarikList').innerHTML = list.length
-      ? list.map((item, idx) => {
-          const previewVals = Object.entries(item.rincian || {}).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(' · ');
-          return `<button type="button" class="tarik-item" data-tidx="${idx}">
-            <div style="min-width:0;flex:1"><b>${F.escapeHtml(item.label || item.nama || '-')}</b><small>${F.escapeHtml(previewVals)}</small></div>
-            <span class="btn btn-sm btn-primary">Isikan</span>
-          </button>`;
-        }).join('')
-      : '<p class="hint-small" style="text-align:center;padding:18px 0">Tidak ada data yang cocok dengan pencarian.</p>';
-
-    $('#tarikList').onclick = e => {
-      const b = e.target.closest('[data-tidx]');
-      if (!b) return;
-      const item = list[Number(b.dataset.tidx)];
-      if (item) terapkanDataSistem(item);
-    };
-  }
-
-  function openTarikData() {
-    $('#tarikSearch').value = '';
-    renderTarikModal();
-    $('#tarikModal').classList.add('open');
-    $('#tarikSearch').focus();
-  }
-
-  $('#btnTarikData')?.addEventListener('click', openTarikData);
-  $('#btnTarikDiDataSurat')?.addEventListener('click', () => {
-    $('#dataModal').classList.remove('open');
-    openTarikData();
-  });
-  $('#tarikTabs')?.addEventListener('click', e => {
-    const b = e.target.closest('[data-ttab]');
-    if (!b) return;
-    tarikTab = b.dataset.ttab;
-    renderTarikModal();
-  });
-  $('#tarikSearch')?.addEventListener('input', renderTarikModal);
-  $('#tarikModal')?.addEventListener('click', e => {
-    if (e.target.id === 'tarikModal' || e.target.closest('[data-close]')) $('#tarikModal').classList.remove('open');
-  });
 
   // ---------- Editor Input, Word Count, Toolbar, StyleBar ----------
   function updateCounts() {
@@ -537,7 +436,6 @@
     toast,
     defaultAlign: () => (doc.format || {}).align || 'justify',
     uploadImage,
-    openTarikData,
   });
 
   const setStyle = st => { doc.style = st; markDirty(); schedulePreview(); };
@@ -624,10 +522,12 @@
     previewBox.style.marginBottom = (previewBox.scrollHeight * currentScale) + 'px';
   }
 
-  function renderPreview() {
+  function renderPreview(force = false) {
     const pane = $('#previewPane');
-    if (!pane || getComputedStyle(pane).display === 'none') return;
+    const visible = !!pane && getComputedStyle(pane).display !== 'none';
+    if (!visible && !force) return;
     previewBox.innerHTML = F.render(doc, settings);
+    if (!visible) return;
     fitPreview();
     let total = 0, no = 0;
     const main = previewBox.querySelector('.f-page');
@@ -896,16 +796,49 @@
     }
     if (t === 'docx') { toast('Menyiapkan berkas Word (.docx)…'); submitExportForm(routes.docx); }
     else if (t === 'pdf') { toast('Menyiapkan PDF 1:1…'); submitExportForm(routes.pdf); }
-    else if (t === 'print') { window.print(); }
+    else if (t === 'print') { renderPreview(true); window.print(); }
     else if (t === 'csv') { submitExportForm(routes.csv); }
     else if (t === 'txt') { submitExportForm(routes.txt); }
   };
+
+  const btnWorkflow = $('#btnWorkflowAction');
+  if (btnWorkflow && payload.workflowAction) {
+    btnWorkflow.onclick = async () => {
+      const wf = payload.workflowAction;
+      if (wf.mode === 'terbitkan_mandat') {
+        const ok = await askConfirm({
+          judul: 'Terbitkan Surat Mandat',
+          pesan: 'Dokumen ini akan disimpan sebagai PDF resmi, status permohonan diubah menjadi Disetujui, dan notifikasi dikirim ke Kader. Lanjutkan?',
+          tombol: 'Ya, Terbitkan',
+        });
+        if (!ok) return;
+      }
+      btnWorkflow.disabled = true;
+      const oldText = btnWorkflow.textContent;
+      btnWorkflow.textContent = 'Memproses PDF…';
+      const flags = wf.mode === 'terbitkan_mandat' ? { terbitkan_mandat: 1, lampirkan: 1 } : { lampirkan: 1 };
+      const data = await saveNow(true, flags);
+      if (data && data.ok) {
+        toast(data.pesan || 'Berhasil disimpan.');
+        const dest = data.redirect_url || wf.urlKembali;
+        if (dest) {
+          btnWorkflow.textContent = 'Mengalihkan…';
+          setTimeout(() => { window.location.href = dest; }, 650);
+          return;
+        }
+      }
+      btnWorkflow.disabled = false;
+      btnWorkflow.textContent = oldText;
+    };
+  }
+
+  window.addEventListener('beforeprint', () => renderPreview(true));
 
   // ---------- Pintasan Keyboard (Persis Ruang Tulis) ----------
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
     if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true); }
-    else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); saveNow(false).then(() => window.print()); }
+    else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); renderPreview(true); saveNow(false).then(() => window.print()); }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
     else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }
     else if (e.key === 'Escape') {

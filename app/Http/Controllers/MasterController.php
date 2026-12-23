@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\JenisPelatihan;
 use App\Models\Komisariat;
 use App\Models\Materi;
+use App\Models\Pengaturan;
 use App\Services\AkunService;
 use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
@@ -46,13 +47,38 @@ class MasterController extends Controller
             ->orderBy('nama')
             ->get();
 
+        $komisariatBolehKelolaKader = Pengaturan::komisariatBolehKelolaKader();
+
         return view('master.index', compact(
             'tab',
             'komisariatList',
             'pelatihanList',
             'materiFollowUp',
-            'materiUpgrading'
+            'materiUpgrading',
+            'komisariatBolehKelolaKader'
         ));
+    }
+
+    public function toggleKomisariatKelolaKader(Request $request): RedirectResponse
+    {
+        $baru = ! Pengaturan::komisariatBolehKelolaKader();
+        Pengaturan::updateOrCreate(
+            ['kunci' => Pengaturan::KUNCI_KOMISARIAT_KELOLA_KADER],
+            [
+                'nilai' => ['aktif' => $baru, 'diubah_at' => now()->toIso8601String()],
+                'updated_by' => $request->user()?->id,
+            ]
+        );
+
+        $aksi = $baru
+            ? 'Mengaktifkan akses Tambah & Impor Data Kader oleh Komisariat'
+            : 'Menonaktifkan akses Tambah & Impor Data Kader oleh Komisariat';
+        $this->audit->catat($request, $aksi, 'Ekspor CSV/Excel Komisariat tetap aktif.');
+
+        return redirect()->route('master.index', ['tab' => 'komisariat'])
+            ->with('sukses', $baru
+                ? 'Akses Tambah & Impor Data Kader oleh Komisariat berhasil DIAKTIFKAN.'
+                : 'Akses Tambah & Impor Data Kader oleh Komisariat berhasil DINONAKTIFKAN (Ekspor CSV/Excel tetap aktif).');
     }
 
     public function storeKomisariat(Request $request): RedirectResponse

@@ -147,23 +147,23 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             $this->actingAs($sa)->get($url)->assertForbidden();
         }
 
-        // Admin PA: boleh halaman PA (termasuk Workspace & Pengaturan Admin Workspace), dilarang halaman SA/BPL/Komisariat/Kader
-        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=pedoman', '/kader', "/sertifikat/tambah?kader_id={$kader->id}", '/surat-mandat', '/surat-masuk', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin PA: boleh halaman PA (termasuk Workspace & Pengaturan Admin Workspace), dilarang halaman SA/BPL (termasuk Surat Masuk)/Komisariat/Kader
+        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=pedoman', '/kader', "/sertifikat/tambah?kader_id={$kader->id}", '/surat-mandat', '/arsip', '/agenda', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($pa)->get($url)->assertOk();
         }
         // Akses /sertifikat/tambah tanpa kader_id diarahkan ke Data Kader (hanya via Detail Kader)
         $this->actingAs($pa)->get('/sertifikat/tambah')->assertRedirect('/kader');
-        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/instruktur', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($pa)->get($url)->assertForbidden();
         }
 
-        // Admin BPL: boleh halaman BPL (termasuk Workspace & Pengaturan Admin Workspace)
-        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=jenis', '/instruktur', '/kader', '/surat-mandat', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
+        // Admin BPL: boleh halaman BPL (termasuk Surat Masuk, Workspace & Pengaturan Admin Workspace)
+        foreach (['/beranda', '/tugas', '/workspace', '/workspace?tampilan=jenis', '/instruktur', '/kader', '/surat-mandat', '/surat-masuk', '/agenda', '/arsip', '/profil-struktur', '/absensi-nilai'] as $url) {
             $this->actingAs($bpl)->get($url)->assertOk();
         }
         $this->actingAs($bpl)->get('/jadwal-pelatihan')->assertNotFound();
         $this->actingAs($bpl)->get('/template-sk')->assertNotFound();
-        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/sertifikat/tambah', '/surat-masuk', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
+        foreach (['/akun', '/master', '/kop-surat', '/log', '/backup', '/sertifikat/tambah', '/pengajuan-lk1', '/pendaftar-lk1', '/profil', '/follow-up'] as $url) {
             $this->actingAs($bpl)->get($url)->assertForbidden();
         }
 
@@ -175,11 +175,11 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             $this->actingAs($uKom)->get($url)->assertForbidden();
         }
 
-        // Kader: boleh halaman Kader + Dashboard Workspace (dilarang tab pengaturan admin Workspace)
-        foreach (['/beranda', '/workspace', '/agenda', '/profil', '/sertifikat', '/follow-up', '/surat-mandat', '/notifikasi'] as $url) {
+        // Kader: boleh halaman Kader saja (Workspace & Admin Surat diblokir untuk peran kader)
+        foreach (['/beranda', '/agenda', '/profil', '/sertifikat', '/follow-up', '/surat-mandat', '/notifikasi'] as $url) {
             $this->actingAs($uKader)->get($url)->assertOk();
         }
-        foreach (['/kader', '/tugas', '/arsip', '/instruktur', '/pengajuan-lk1', '/absensi-nilai', '/riwayat-pengelolaan', '/jadwal-memandu', '/workspace?tampilan=pedoman'] as $url) {
+        foreach (['/kader', '/tugas', '/arsip', '/instruktur', '/pengajuan-lk1', '/absensi-nilai', '/riwayat-pengelolaan', '/jadwal-memandu', '/workspace', '/workspace/admin', '/workspace?tampilan=pedoman'] as $url) {
             $this->actingAs($uKader)->get($url)->assertForbidden();
         }
 
@@ -338,39 +338,48 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $insLain = $this->buatKader($kom2, ['nama' => 'Instruktur Lain', 'is_instruktur' => true, 'instruktur_aktif' => true]);
         $uInsLain = $this->buatUser(User::ROLE_KADER, ['kader_id' => $insLain->id]);
 
-        // 1. Cabang Tolak pengajuan awal -> Komisariat dapat mengajukan lagi
+        // 1. Cabang Tolak pengajuan awal (Tahap 1: 3 dokumen) -> Komisariat dapat mengajukan lagi
         $this->actingAs($uKom1)->post('/pengajuan-lk1/ajuan', [
             'surat_pengajuan' => $this->pdf('s1.pdf'),
-            'proposal_lk1' => $this->pdf('p1.pdf'),
-            'susunan_panitia' => $this->pdf('k1.pdf'),
+            'ba_pengenalan_hmi' => $this->pdf('p1.pdf'),
+            'ba_rapat_harian_lk1' => $this->pdf('k1.pdf'),
         ])->assertRedirect('/pengajuan-lk1');
         $ditolak = PengajuanLk1::firstOrFail();
 
         // Tolak tanpa keterangan -> galat
         $this->actingAs($pa)->post("/pengajuan-lk1/{$ditolak->id}/tinjau", ['keputusan' => 'tolak', 'keterangan' => ''])->assertSessionHas('galat');
-        $this->actingAs($pa)->post("/pengajuan-lk1/{$ditolak->id}/tinjau", ['keputusan' => 'tolak', 'keterangan' => 'Proposal belum sesuai pedoman.'])->assertRedirect('/tugas');
+        $this->actingAs($pa)->post("/pengajuan-lk1/{$ditolak->id}/tinjau", ['keputusan' => 'tolak', 'keterangan' => 'Dokumen ajuan belum sesuai pedoman.'])->assertRedirect('/tugas');
         $this->assertEquals(PengajuanLk1::STATUS_DITOLAK, $ditolak->fresh()->status);
 
-        // 2. Pengajuan baru -> Revisi ajuan -> Ajukan ulang -> Setujui
+        // 2. Pengajuan baru -> Revisi ajuan -> Ajukan ulang -> Setujui -> Tahap 2 Pendukung Rakor 1 -> Setujui
         $this->actingAs($uKom1)->post('/pengajuan-lk1/ajuan', [
             'surat_pengajuan' => $this->pdf('s2.pdf'),
-            'proposal_lk1' => $this->pdf('p2.pdf'),
-            'susunan_panitia' => $this->pdf('k2.pdf'),
+            'ba_pengenalan_hmi' => $this->pdf('p2.pdf'),
+            'ba_rapat_harian_lk1' => $this->pdf('k2.pdf'),
         ])->assertRedirect('/pengajuan-lk1');
         $p = PengajuanLk1::where('id', '!=', $ditolak->id)->firstOrFail();
 
-        $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'revisi', 'keterangan' => 'Perbaiki susunan panitia'])->assertRedirect('/tugas');
+        $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'revisi', 'keterangan' => 'Perbaiki berita acara rapat harian'])->assertRedirect('/tugas');
         $this->assertEquals(PengajuanLk1::STATUS_REVISI_AJUAN, $p->fresh()->status);
 
         // IDOR lintas komisariat: Kom 2 dilarang akses / revisi pengajuan Kom 1
         $this->actingAs($uKom2)->post("/pengajuan-lk1/{$p->id}/rakor/1/rencana", ['tanggal' => now()->addDay()->format('Y-m-d'), 'waktu' => '10:00', 'tempat' => 'X'])->assertForbidden();
 
-        // Kirim ulang revisi ajuan
+        // Kirim ulang revisi ajuan -> setujui -> Tahap 2 Pendukung Rakor 1 -> setujui
         $this->actingAs($uKom1)->post('/pengajuan-lk1/ajuan', [
             'pengajuan_id' => $p->id,
             'surat_pengajuan' => $this->pdf('s2_rev.pdf'),
-            'proposal_lk1' => $this->pdf('p2_rev.pdf'),
-            'susunan_panitia' => $this->pdf('k2_rev.pdf'),
+            'ba_pengenalan_hmi' => $this->pdf('p2_rev.pdf'),
+            'ba_rapat_harian_lk1' => $this->pdf('k2_rev.pdf'),
+        ])->assertRedirect('/pengajuan-lk1');
+        $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
+        $this->assertEquals(PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1, $p->fresh()->status);
+
+        $this->actingAs($uKom1)->post("/pengajuan-lk1/{$p->id}/pendukung-rakor1", [
+            'proposal_lk1' => $this->pdf('proposal.pdf'),
+            'susunan_panitia' => $this->pdf('panitia.pdf'),
+            'pengajuan_delegasi' => $this->pdf('delegasi.pdf'),
+            'permohonan_sk_sc_oc' => $this->pdf('sk_sc_oc.pdf'),
         ])->assertRedirect('/pengajuan-lk1');
         $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'setuju'])->assertRedirect('/tugas');
 
@@ -415,13 +424,14 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
 
         // 4. Pendaftaran publik: 3 pendaftar (1 ditolak, 1 lulus >=60, 1 tidak lulus <60) + cek duplikat NIM
         foreach ([
-            ['nama' => 'Peserta Lulus', 'nim' => '2600001'],
-            ['nama' => 'Peserta Gagal Nilai', 'nim' => '2600002'],
-            ['nama' => 'Peserta Ditolak Berkas', 'nim' => '2600003'],
+            ['nama' => 'Peserta Lulus', 'nim' => '2600001', 'nik' => '3216010101040001'],
+            ['nama' => 'Peserta Gagal Nilai', 'nim' => '2600002', 'nik' => '3216010101040002'],
+            ['nama' => 'Peserta Ditolak Berkas', 'nim' => '2600003', 'nik' => '3216010101040003'],
         ] as $row) {
             $this->post('/daftar-lk1', [
                 'pengajuan_id' => $p->id,
                 'nama' => $row['nama'],
+                'nik' => $row['nik'],
                 'nim' => $row['nim'],
                 'jenis_kelamin' => 'L',
                 'hp' => '08120000001',
@@ -436,6 +446,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->post('/daftar-lk1', [
             'pengajuan_id' => $p->id,
             'nama' => 'Duplikat',
+            'nik' => '3216010101040099',
             'nim' => '2600001',
             'jenis_kelamin' => 'L',
             'hp' => '08120000001',
@@ -457,14 +468,14 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($uKom1)->post("/pendaftar-lk1/{$pd2->id}/verifikasi", ['keputusan' => 'diterima'])->assertRedirect();
         $this->actingAs($uKom1)->post("/pendaftar-lk1/{$pd3->id}/verifikasi", ['keputusan' => 'ditolak', 'alasan_tolak' => 'Belum melampirkan KRS'])->assertRedirect();
 
-        // Alasan tolak terlihat di cek status publik & tidak masuk penilaian_lk1
-        $this->get('/?cek_nim=2600003')->assertOk()->assertSee('Belum melampirkan KRS');
+        // Alasan tolak & nama pendaftar disembunyikan dari halaman publik demi privasi (tetap terlihat di dashboard pengurus)
+        $this->get('/?cek_nim=2600003')->assertOk()->assertSee('Pendaftaran ditolak')->assertDontSee('Belum melampirkan KRS');
         $this->assertDatabaseMissing('penilaian_lk1', ['pendaftar_id' => $pd3->id]);
 
-        // Lanjut cepat ke Menunggu SK BPL
+        // Lanjut cepat ke Menunggu SK BPL (Tahap 4 Pendukung Rakor 2 + Mentor)
         $this->actingAs($uKom1)->post("/pengajuan-lk1/{$p->id}/pendukung-rakor2", [
             'fiksasi_peserta' => 2,
-            'surat_pemberitahuan_pa' => $this->pdf('a.pdf'),
+            'mentor_ids' => [$koord->id],
             'konsep_lk1' => $this->pdf('b.pdf'),
             'surat_permohonan_mot' => $this->pdf('c.pdf'),
             'surat_permohonan_screener' => $this->pdf('d.pdf'),
@@ -523,9 +534,9 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($uAnggota)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post("/peserta-lk1/{$p->id}/kunci")->assertForbidden();
         $this->actingAs($uAnggota)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post("/peserta-lk1/{$p->id}/sk-kelulusan", ['sk_kelulusan' => $this->pdf()])->assertForbidden();
 
-        // Koordinator kunci -> pd1 jadi Kader, pd2 TIDAK jadi Kader
+        // Koordinator kunci -> pd1 jadi Kader (termasuk NIK tersalin), pd2 TIDAK jadi Kader
         $this->actingAs($uKoord)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post("/peserta-lk1/{$p->id}/kunci")->assertRedirect();
-        $this->assertDatabaseHas('kader', ['nim' => '2600001']);
+        $this->assertDatabaseHas('kader', ['nim' => '2600001', 'nik' => '3216010101040001']);
         $this->assertDatabaseMissing('kader', ['nim' => '2600002']);
 
         // Setelah kunci, edit nilai ditolak dengan galat
@@ -533,31 +544,27 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             'afektif' => 90, 'tugas' => 90, 'tes' => 90, 'hafalan' => 90, 'psikomotorik' => 90,
         ])->assertSessionHas('galat');
 
-        // Ekspor Excel peserta LK I valid
+        // Ekspor Excel peserta LK I valid (Kolom S = Kelulusan)
         $expPeserta = $this->actingAs($uKoord)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->get("/peserta-lk1/{$p->id}/ekspor");
         $expPeserta->assertOk();
         $tmpExp = tempnam(sys_get_temp_dir(), 'lk1_').'.xlsx';
         file_put_contents($tmpExp, $expPeserta->streamedContent());
         $wsLk1 = IOFactory::load($tmpExp)->getActiveSheet();
-        $this->assertEquals('LULUS', $wsLk1->getCell('M2')->getValue());
+        $this->assertEquals('LULUS', $wsLk1->getCell('S2')->getValue());
         @unlink($tmpExp);
 
-        // 7. Syarat persetujuan Laporan: gagal jika belum ada SK Kelulusan atau belum ada Sertifikat LK I
+        // 7. Syarat Berita Acara Pelaksanaan LK I: TERKUNCI hingga 4 syarat penyelesaian terpenuhi (SK Kelulusan & Sertifikat LK I)
         $this->actingAs($uKom1)->post("/pengajuan-lk1/{$p->id}/laporan", [
-            'catatan_pelaksanaan' => str_repeat('Pelaksanaan berjalan tertib. ', 4),
-            'kendala' => 'Kendala teknis ringan pada sound system aula.',
-            'saran' => 'Sediakan genset cadangan untuk kegiatan mendatang.',
             'dokumen_laporan' => $this->pdf('lap.pdf'),
-        ])->assertRedirect('/pengajuan-lk1');
+        ])->assertSessionHas('galat');
 
-        // Belum upload SK Kelulusan -> ditolak Admin PA
-        $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'setuju'])->assertSessionHas('galat');
-
-        // Upload SK Kelulusan -> masih ditolak Admin PA karena Komisariat belum upload Sertifikat LK I
+        // Upload SK Kelulusan -> masih terkunci karena Komisariat belum upload Sertifikat LK I peserta lulus
         $this->actingAs($uKoord)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])->post("/peserta-lk1/{$p->id}/sk-kelulusan", [
             'sk_kelulusan' => $this->pdf('sk_lulus.pdf'),
         ])->assertRedirect();
-        $this->actingAs($pa)->post("/pengajuan-lk1/{$p->id}/tinjau", ['keputusan' => 'setuju'])->assertSessionHas('galat');
+        $this->actingAs($uKom1)->post("/pengajuan-lk1/{$p->id}/laporan", [
+            'dokumen_laporan' => $this->pdf('lap.pdf'),
+        ])->assertSessionHas('galat');
     }
 
     // =========================================================================
@@ -907,8 +914,8 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         // Komisariat mengunggah 3 dokumen Tahap 1 yang kebetulan bernama sama "dokumen.pdf"
         $this->actingAs($uKom)->post('/pengajuan-lk1/ajuan', [
             'surat_pengajuan' => $this->pdf('dokumen.pdf'),
-            'proposal_lk1' => $this->pdf('dokumen.pdf'),
-            'susunan_panitia' => $this->pdf('dokumen.pdf'),
+            'ba_pengenalan_hmi' => $this->pdf('dokumen.pdf'),
+            'ba_rapat_harian_lk1' => $this->pdf('dokumen.pdf'),
         ])->assertRedirect('/pengajuan-lk1');
 
         $p = PengajuanLk1::firstOrFail();

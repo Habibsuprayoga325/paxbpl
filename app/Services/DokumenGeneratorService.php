@@ -50,16 +50,31 @@ class DokumenGeneratorService
      * @param  array<string, mixed>  $anggotaData
      * @return array{pdf: Berkas, docx: Berkas}
      */
-    public function buatSkLk1(PengajuanLk1 $pengajuan, string $jenis, string $nomorSk, array $anggotaData, User $aktor): array
+    public function buatSkLk1(PengajuanLk1 $pengajuan, string $jenis, string $nomorSk, array $anggotaData, User $aktor, ?int $skId = null): array
     {
         $kop = $this->kopSurat();
         $judulSk = $jenis === 'mot' ? 'SURAT KEPUTUSAN MASTER OF TRAINING (MoT)' : 'SURAT KEPUTUSAN TIM SCREENER';
         $komisariatNama = $pengajuan->komisariat?->nama ?? '-';
         $wsJenis = $jenis === 'mot' ? WorkspaceDokumen::JENIS_SK_MOT : WorkspaceDokumen::JENIS_SK_SCREENER;
 
-        // 1. Render PDF via format Workspace (Header & Footer terkunci + Menimbang/Mengingat/Menetapkan + Lampiran)
-        $kontenWs = $this->workspaceService->susunKontenSkBaru($pengajuan, $jenis, $nomorSk, $anggotaData);
-        $pdfBytes = $this->workspaceService->renderPdfBytes($wsJenis, $kontenWs);
+        // 1. Jika BPL sudah menyusun/mengedit SK di Workspace, pakai konten Workspace tersebut; jika belum, susun dari lampiran susunan tim
+        $wsTersimpan = $skId
+            ? WorkspaceDokumen::where('jenis', $wsJenis)
+                ->where('sumber_tipe', WorkspaceDokumen::SUMBER_SK_LK1)
+                ->where('sumber_id', $skId)
+                ->first()
+            : null;
+
+        if ($wsTersimpan && is_array($wsTersimpan->konten) && ! empty($wsTersimpan->konten['body_html'])) {
+            $kontenWs = $wsTersimpan->konten;
+            if ($nomorSk !== '' && empty($kontenWs['nomor'])) {
+                $kontenWs['nomor'] = $nomorSk;
+            }
+        } else {
+            $kontenWs = $this->workspaceService->susunKontenSkBaru($pengajuan, $jenis, $nomorSk, $anggotaData);
+        }
+
+        $pdfBytes = $this->workspaceService->renderPdfBytes($wsJenis, $kontenWs, WorkspaceDokumen::UNIT_BPL);
 
         $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
         $prefix = $jenis === 'mot' ? 'SK_MoT' : 'SK_Screener';
@@ -71,8 +86,16 @@ class DokumenGeneratorService
             $aktor
         );
 
-        // 2. Buat Word (.docx) pendamping menggunakan PhpWord sesuai isi Workspace
-        $docxBytes = $this->buatDocxSk($jenis, $kop, $judulSk, $nomorSk, $komisariatNama, $pengajuan, $anggotaData);
+        // 2. Buat Word (.docx) pendamping menggunakan OOXML Workspace agar identik (fallback PhpWord jika gagal)
+        try {
+            $rt = app(WorkspaceRuangTulisService::class);
+            $hfBpl = $this->workspaceService->headerFooter(WorkspaceDokumen::UNIT_BPL);
+            $kontenDocx = $this->workspaceService->pastikanHtmlTerisi($wsJenis, $kontenWs, false, WorkspaceDokumen::UNIT_BPL);
+            $docxBytes = $rt->bangunDocxBytes($wsJenis, $kontenDocx, $hfBpl, $this->workspaceService);
+        } catch (\Throwable) {
+            $docxBytes = $this->buatDocxSk($jenis, $kop, $judulSk, $nomorSk, $komisariatNama, $pengajuan, $anggotaData);
+        }
+
         $docxBerkas = $this->berkasService->simpanDariKonten(
             $docxBytes,
             "{$prefix}_{$slugKom}_".now()->format('Ymd').'.docx',
@@ -84,12 +107,91 @@ class DokumenGeneratorService
         return ['pdf' => $pdfBerkas, 'docx' => $docxBerkas];
     }
 
+    /**
+     * Buat berkas PDF resmi "Daftar Mentor LK I" dari daftar Kader terpilih di tahap Pendukung Rakor 2.
+     *
+     * @param  array<int, array{id: int, nama: string, komisariat: string, hp?: string, jenjang?: string}>  $mentorList
+     */
+    public function buatDaftarMentorLk1(PengajuanLk1 $pengajuan, array $mentorList, User $aktor): Berkas
+    {
+        $pengajuan->loadMissing('komisariat');
+        $komNama = $pengajuan->komisariat?->nama ?? 'Komisariat';
+        $komId = (int) $pengajuan->komisariat_id;
+        $tglRentang = $pengajuan->tanggal_mulai && $pengajuan->tanggal_selesai
+            ? $pengajuan->tanggal_mulai->translatedFormat('d F Y').' s.d. '.$pengajuan->tanggal_selesai->translatedFormat('d F Y')
+            : ($pengajuan->tanggal_mulai?->translatedFormat('d F Y') ?? '-');
+
+        $rowsHtml = '';
+        foreach (array_values($mentorList) as $idx => $m) {
+            $no = $idx + 1;
+            $nm = e((string) ($m['nama'] ?? '-'));
+            $kom = e((string) ($m['komisariat'] ?? '-'));
+            $jnj = e((string) ($m['jenjang'] ?? '-'));
+            $hp = e((string) ($m['hp'] ?? '-'));
+            $rowsHtml .= "<tr><td style=\"text-align:center;\">{$no}</td><td>{$nm}</td><td>{$kom}</td><td>{$jnj}</td><td>{$hp}</td></tr>";
+        }
+        if ($rowsHtml === '') {
+            $rowsHtml = '<tr><td colspan="5" style="text-align:center;">Belum ada mentor terpilih.</td></tr>';
+        }
+
+        $bodyHtml = '<div class="l-title">DAFTAR MENTOR LATIHAN KADER I (LK I)</div>'
+            .'<p class="l-no">'.e(strtoupper($komNama)).'</p>'
+            .'<table class="f-detail">'
+            .'<tr><td class="f-dk">Komisariat Pelaksana</td><td class="f-dc">:</td><td class="f-dv">'.e($komNama).'</td></tr>'
+            .'<tr><td class="f-dk">Tanggal Pelaksanaan</td><td class="f-dc">:</td><td class="f-dv">'.e($tglRentang).'</td></tr>'
+            .'<tr><td class="f-dk">Tempat Pelaksanaan</td><td class="f-dc">:</td><td class="f-dv">'.e($pengajuan->tempat ?? '-').'</td></tr>'
+            .'<tr><td class="f-dk">Jumlah Mentor</td><td class="f-dc">:</td><td class="f-dv">'.count($mentorList).' orang</td></tr>'
+            .'</table>'
+            .'<table class="f-table"><thead><tr><th style="width:7%;">No</th><th>Nama Mentor</th><th>Komisariat</th><th>Jenjang</th><th>Kontak</th></tr></thead><tbody>'.$rowsHtml.'</tbody></table>';
+
+        $konten = [
+            'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+            'judul_dokumen' => 'DAFTAR MENTOR LATIHAN KADER I (LK I)',
+            'body_html' => $bodyHtml,
+            'layout' => ['paper_size' => 'legal', 'orientation' => 'portrait', 'kop_tipe' => WorkspaceDokumen::UNIT_KOMISARIAT],
+            'footer_di_kanvas' => true,
+        ];
+
+        $pdfBytes = $this->workspaceService->renderPdfBytes(
+            WorkspaceDokumen::JENIS_KOSONG,
+            $konten,
+            WorkspaceDokumen::UNIT_KOMISARIAT,
+            $komId
+        );
+
+        $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
+
+        return $this->berkasService->simpanDariKonten(
+            $pdfBytes,
+            "Daftar_Mentor_LK1_{$slugKom}_".now()->format('Ymd_His').'.pdf',
+            'application/pdf',
+            'pdf',
+            $aktor
+        );
+    }
+
     public function buatBeritaAcaraLk1(PengajuanLk1 $pengajuan, User $aktor): Berkas
     {
         $pengajuan->load(['komisariat', 'dokumenTahap.berkas', 'sk', 'penilaian.pendaftar', 'penilaian.kader']);
-        $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
-        $konten = $this->workspaceService->hidrasiDariPengajuanLk1($master, $pengajuan);
-        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten);
+        $wsTersimpan = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_BERITA_ACARA)
+            ->where('sumber_tipe', WorkspaceDokumen::SUMBER_PENGAJUAN_LK1)
+            ->where('sumber_id', $pengajuan->id)
+            ->first();
+
+        if ($wsTersimpan && is_array($wsTersimpan->konten) && ! empty($wsTersimpan->konten['body_html'])) {
+            $konten = $wsTersimpan->konten;
+            $konten['unit'] = WorkspaceDokumen::UNIT_PA;
+            $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => WorkspaceDokumen::UNIT_PA]);
+        } else {
+            $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
+            $konten = $this->workspaceService->hidrasiDariPengajuanLk1($master, $pengajuan);
+            $konten['unit'] = WorkspaceDokumen::UNIT_PA;
+            $konten['body_html'] = '';
+            $konten['lampiran_html'] = '';
+            $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => WorkspaceDokumen::UNIT_PA]);
+        }
+
+        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten, WorkspaceDokumen::UNIT_PA);
 
         $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
 
@@ -105,9 +207,34 @@ class DokumenGeneratorService
     public function buatBeritaAcaraAgenda(Agenda $agenda, User $aktor): Berkas
     {
         $agenda->load(['pembuat', 'pemateriKader', 'penerima.kader']);
-        $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
-        $konten = $this->workspaceService->hidrasiDariAgenda($master, $agenda);
-        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten);
+        $kopUnit = match ($agenda->pembuat_role) {
+            User::ROLE_ADMIN_PA => WorkspaceDokumen::UNIT_PA,
+            User::ROLE_KOMISARIAT => WorkspaceDokumen::UNIT_KOMISARIAT,
+            default => WorkspaceDokumen::UNIT_BPL,
+        };
+        $komisariatId = $kopUnit === WorkspaceDokumen::UNIT_KOMISARIAT
+            ? ($agenda->pembuat?->komisariat_id ? (int) $agenda->pembuat->komisariat_id : null)
+            : null;
+
+        $wsTersimpan = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_BERITA_ACARA)
+            ->where('sumber_tipe', WorkspaceDokumen::SUMBER_AGENDA)
+            ->where('sumber_id', $agenda->id)
+            ->first();
+
+        if ($wsTersimpan && is_array($wsTersimpan->konten) && ! empty($wsTersimpan->konten['body_html'])) {
+            $konten = $wsTersimpan->konten;
+            $konten['unit'] = $kopUnit;
+            $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => $kopUnit]);
+        } else {
+            $master = $this->workspaceService->templateUntukJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
+            $konten = $this->workspaceService->hidrasiDariAgenda($master, $agenda);
+            $konten['unit'] = $kopUnit;
+            $konten['body_html'] = '';
+            $konten['lampiran_html'] = '';
+            $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => $kopUnit]);
+        }
+
+        $pdfBytes = $this->workspaceService->renderPdfBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $konten, $kopUnit, $komisariatId);
 
         $prefix = $agenda->jenis === Agenda::JENIS_RAPAT_HARIAN ? 'Berita_Acara_Rapat_Harian' : 'Berita_Acara_Kegiatan';
         $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));

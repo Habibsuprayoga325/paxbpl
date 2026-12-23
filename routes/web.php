@@ -99,6 +99,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/master/komisariat', [MasterController::class, 'storeKomisariat'])->name('master.komisariat.store');
         Route::put('/master/komisariat/{komisariat}', [MasterController::class, 'updateKomisariat'])->whereNumber('komisariat')->name('master.komisariat.update');
         Route::post('/master/komisariat/{komisariat}/toggle', [MasterController::class, 'toggleKomisariat'])->whereNumber('komisariat')->name('master.komisariat.toggle');
+        Route::post('/master/komisariat-kelola-kader', [MasterController::class, 'toggleKomisariatKelolaKader'])->name('master.komisariat-kelola-kader.toggle');
         Route::put('/master/pelatihan/{jenisPelatihan}', [MasterController::class, 'updateJenisPelatihan'])->whereNumber('jenisPelatihan')->name('master.pelatihan.update');
         Route::post('/master/materi', [MasterController::class, 'storeMateri'])->name('master.materi.store');
         Route::put('/master/materi/{materi}', [MasterController::class, 'updateMateri'])->whereNumber('materi')->name('master.materi.update');
@@ -113,48 +114,54 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
         Route::get('/backup/unduh', [BackupController::class, 'unduh'])->name('backup.unduh');
         Route::post('/backup/pulihkan', [BackupController::class, 'pulihkan'])->name('backup.pulihkan');
+
+        // Keamanan & Data Admin Surat khusus Super Admin
+        Route::get('/workspace/pengaturan/ekspor', [WorkspaceController::class, 'eksporPengaturan'])->name('workspace.pengaturan.ekspor');
+        Route::post('/workspace/pengaturan/impor', [WorkspaceController::class, 'imporPengaturan'])->name('workspace.pengaturan.impor');
+        Route::post('/workspace/pengaturan/reset', [WorkspaceController::class, 'resetPengaturan'])->name('workspace.pengaturan.reset');
     });
 
-    // ---------------- WORKSPACE DOKUMEN (SEMUA PERAN TERKORELASI — OTORISASI KETAT DI CONTROLLER) ----------------
-    Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
-    Route::get('/workspace/sumber-data', [WorkspaceController::class, 'sumberData'])->name('workspace.sumber-data');
-    Route::post('/workspace/surat-baru', [WorkspaceController::class, 'buatSuratBaru'])->name('workspace.surat-baru');
-    Route::post('/workspace/salin/{dokumen}', [WorkspaceController::class, 'salinDokumen'])
-        ->whereNumber('dokumen')
-        ->name('workspace.salin');
-    Route::delete('/workspace/hapus/{dokumen}', [WorkspaceController::class, 'hapusDokumen'])
-        ->whereNumber('dokumen')
-        ->name('workspace.hapus');
-    Route::get('/workspace/agenda-csv', [WorkspaceController::class, 'unduhAgendaCsv'])->name('workspace.agenda-csv');
-    Route::post('/workspace/ambil-nomor', [WorkspaceController::class, 'ambilNomor'])->name('workspace.ambil-nomor');
-    Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])->name('workspace.unggah-gambar');
-    Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
-        ->whereNumber('berkas')
-        ->name('workspace.aset');
-    Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor');
-    Route::post('/workspace/editor/{jenis}/simpan', [WorkspaceController::class, 'simpanKonten'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor.simpan');
-    Route::post('/workspace/editor/{jenis}/pdf', [WorkspaceController::class, 'eksporPdf'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor.pdf');
-    Route::post('/workspace/editor/{jenis}/docx', [WorkspaceController::class, 'eksporDocx'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor.docx');
-    Route::post('/workspace/editor/{jenis}/csv', [WorkspaceController::class, 'eksporCsv'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor.csv');
-    Route::post('/workspace/editor/{jenis}/txt', [WorkspaceController::class, 'eksporTxt'])
-        ->where('jenis', '[a-z0-9_-]{2,40}')
-        ->name('workspace.editor.txt');
+    // ---------------- WORKSPACE DOKUMEN (SUPER ADMIN, ADMIN PA, ADMIN BPL, KOMISARIAT, & INSTRUKTUR — TANPA KADER) ----------------
+    Route::middleware('peran:super_admin,admin_pa,admin_bpl,komisariat,instruktur')->group(function () {
+        Route::get('/workspace', [WorkspaceController::class, 'index'])->name('workspace.index');
+        Route::get('/workspace/sumber-data', [WorkspaceController::class, 'sumberData'])->name('workspace.sumber-data');
+        Route::post('/workspace/surat-baru', [WorkspaceController::class, 'buatSuratBaru'])->name('workspace.surat-baru');
+        Route::post('/workspace/salin/{dokumen}', [WorkspaceController::class, 'salinDokumen'])
+            ->whereNumber('dokumen')
+            ->name('workspace.salin');
+        Route::delete('/workspace/hapus/{dokumen}', [WorkspaceController::class, 'hapusDokumen'])
+            ->whereNumber('dokumen')
+            ->name('workspace.hapus');
+        Route::get('/workspace/agenda-csv', [WorkspaceController::class, 'unduhAgendaCsv'])->name('workspace.agenda-csv');
+        Route::post('/workspace/ambil-nomor', [WorkspaceController::class, 'ambilNomor'])->name('workspace.ambil-nomor');
+        Route::post('/workspace/unggah-gambar', [WorkspaceController::class, 'unggahGambar'])->name('workspace.unggah-gambar');
+        Route::get('/workspace/aset/{berkas}', [WorkspaceController::class, 'aset'])
+            ->whereNumber('berkas')
+            ->name('workspace.aset');
+        Route::get('/workspace/editor/{jenis}', [WorkspaceController::class, 'editor'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor');
+        Route::post('/workspace/editor/{jenis}/simpan', [WorkspaceController::class, 'simpanKonten'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor.simpan');
+        Route::post('/workspace/editor/{jenis}/pdf', [WorkspaceController::class, 'eksporPdf'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor.pdf');
+        Route::post('/workspace/editor/{jenis}/docx', [WorkspaceController::class, 'eksporDocx'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor.docx');
+        Route::post('/workspace/editor/{jenis}/csv', [WorkspaceController::class, 'eksporCsv'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor.csv');
+        Route::post('/workspace/editor/{jenis}/txt', [WorkspaceController::class, 'eksporTxt'])
+            ->where('jenis', '[a-z0-9_-]{2,40}')
+            ->name('workspace.editor.txt');
+    });
 
     // ---------------- ADMIN SURAT / PENGATURAN PER UNIT (SUPER ADMIN, ADMIN PA, ADMIN BPL, & KOMISARIAT KHUSUS UNIT SENDIRI) ----------------
     Route::middleware('peran:super_admin,admin_pa,admin_bpl,komisariat')->group(function () {
         Route::get('/workspace/admin', [WorkspaceController::class, 'admin'])->name('workspace.admin');
         Route::post('/workspace/kop-surat', [WorkspaceController::class, 'simpanKopSurat'])->name('workspace.kop-surat');
-        Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
 
         Route::post('/workspace/penanda-tangan', [WorkspaceController::class, 'simpanPenandaTangan'])->name('workspace.pejabat.simpan');
         Route::post('/workspace/penanda-tangan/{id}/naik', [WorkspaceController::class, 'naikkanPenandaTangan'])
@@ -174,6 +181,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/surat-mandat/{mandat}/putuskan', [SuratMandatController::class, 'putuskan'])
             ->whereNumber('mandat')
             ->name('mandat.putuskan');
+        Route::post('/surat-mandat/{mandat}/kirim', [SuratMandatController::class, 'kirimDariWorkspace'])
+            ->whereNumber('mandat')
+            ->name('mandat.kirim');
 
         Route::get('/profil-struktur', [ProfilBidangController::class, 'index'])->name('profil-bidang.index');
         Route::post('/profil-struktur/profil', [ProfilBidangController::class, 'updateProfil'])->name('profil-bidang.update');
@@ -186,6 +196,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     // ---------------- ARSIP DOKUMEN & PENGATURAN GLOBAL ADMIN SURAT (SUPER ADMIN, ADMIN PA, ADMIN BPL) ----------------
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::get('/arsip', [ArsipController::class, 'index'])->name('arsip.index');
+        Route::post('/workspace/header-footer', [WorkspaceController::class, 'simpanHeaderFooter'])->name('workspace.header-footer');
 
         Route::post('/workspace/pedoman', [WorkspaceController::class, 'simpanPedoman'])->name('workspace.pedoman.simpan');
         Route::post('/workspace/pedoman/kunci', [WorkspaceController::class, 'toggleKunciFormat'])->name('workspace.pedoman.kunci');
@@ -207,10 +218,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::delete('/workspace/jenis-surat/{id}', [WorkspaceController::class, 'hapusJenisSurat'])
             ->where('id', '[a-z0-9_-]{2,40}')
             ->name('workspace.jenis.hapus');
-
-        Route::get('/workspace/pengaturan/ekspor', [WorkspaceController::class, 'eksporPengaturan'])->name('workspace.pengaturan.ekspor');
-        Route::post('/workspace/pengaturan/impor', [WorkspaceController::class, 'imporPengaturan'])->name('workspace.pengaturan.impor');
-        Route::post('/workspace/pengaturan/reset', [WorkspaceController::class, 'resetPengaturan'])->name('workspace.pengaturan.reset');
     });
 
     Route::middleware('peran:super_admin,admin_pa')->group(function () {
@@ -219,12 +226,17 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->name('lk1.zip');
     });
 
-    // ---------------- ADMIN PA ----------------
-    Route::middleware('peran:admin_pa')->group(function () {
+    // ---------------- DATA KADER KELOLA & EKSPOR (ADMIN PA + KOMISARIAT DENGAN SAKELAR SUPER ADMIN) ----------------
+    Route::middleware('peran:admin_pa,komisariat')->group(function () {
         Route::get('/kader/template', [KaderController::class, 'unduhTemplate'])->name('kader.template');
         Route::post('/kader/impor', [KaderController::class, 'impor'])->name('kader.impor');
         Route::post('/kader/ekspor', [KaderController::class, 'ekspor'])->name('kader.ekspor');
+        Route::match(['get', 'post'], '/kader/ekspor-csv', [KaderController::class, 'eksporCsv'])->name('kader.ekspor-csv');
         Route::post('/kader', [KaderController::class, 'store'])->name('kader.store');
+    });
+
+    // ---------------- ADMIN PA ----------------
+    Route::middleware('peran:admin_pa')->group(function () {
         Route::put('/kader/{kader}', [KaderController::class, 'update'])->whereNumber('kader')->name('kader.update');
         Route::delete('/kader/{kader}', [KaderController::class, 'destroy'])->whereNumber('kader')->name('kader.destroy');
 
@@ -235,11 +247,6 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/pengajuan-lk1/{pengajuan}/tinjau', [PengajuanLk1Controller::class, 'tinjauAdminPa'])
             ->whereNumber('pengajuan')
             ->name('lk1.tinjau');
-
-        Route::get('/surat-masuk', [SuratMasukController::class, 'index'])->name('surat-masuk.index');
-        Route::post('/surat-masuk/{suratMasuk}/tindaklanjuti', [SuratMasukController::class, 'tindaklanjuti'])
-            ->whereNumber('suratMasuk')
-            ->name('surat-masuk.tindak');
     });
 
     // ---------------- DATA KADER (LIHAT): PA, BPL, KOMISARIAT (tanpa NIM), INSTRUKTUR ----------------
@@ -256,6 +263,17 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/instruktur/{kader}/riwayat', [RiwayatPengelolaanController::class, 'storeAdminBpl'])->whereNumber('kader')->name('instruktur.riwayat.store');
         Route::get('/instruktur/ekspor', [RiwayatPengelolaanController::class, 'eksporRekap'])->name('instruktur.ekspor');
 
+        Route::get('/surat-masuk', [SuratMasukController::class, 'index'])->name('surat-masuk.index');
+        Route::post('/surat-masuk/{suratMasuk}/tindaklanjuti', [SuratMasukController::class, 'tindaklanjuti'])
+            ->whereNumber('suratMasuk')
+            ->name('surat-masuk.tindak');
+        Route::post('/surat-masuk/{suratMasuk}/kirim-balasan', [SuratMasukController::class, 'kirimBalasan'])
+            ->whereNumber('suratMasuk')
+            ->name('surat-masuk.kirim-balasan');
+
+        Route::post('/pengajuan-lk1/{pengajuan}/siapkan-sk', [PengajuanLk1Controller::class, 'siapkanSkWorkspace'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.siapkan-sk');
         Route::post('/pengajuan-lk1/{pengajuan}/terbitkan-sk', [PengajuanLk1Controller::class, 'terbitkanSk'])
             ->whereNumber('pengajuan')
             ->name('lk1.terbitkan-sk');
@@ -285,7 +303,14 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     // ---------------- KOMISARIAT ----------------
     Route::middleware('peran:komisariat')->group(function () {
         Route::get('/pengajuan-lk1', [PengajuanLk1Controller::class, 'index'])->name('lk1.index');
+        Route::post('/pengajuan-lk1/mulai-draf', [PengajuanLk1Controller::class, 'mulaiDraf'])->name('lk1.mulai-draf');
+        Route::delete('/pengajuan-lk1/{pengajuan}/draf', [PengajuanLk1Controller::class, 'batalDraf'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.batal-draf');
         Route::post('/pengajuan-lk1/ajuan', [PengajuanLk1Controller::class, 'storeAjuan'])->name('lk1.ajuan');
+        Route::post('/pengajuan-lk1/{pengajuan}/pendukung-rakor1', [PengajuanLk1Controller::class, 'simpanPendukungRakor1'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.pendukung-rakor1');
         Route::post('/pengajuan-lk1/{pengajuan}/rakor/{rakorKe}/rencana', [PengajuanLk1Controller::class, 'simpanRencanaRakor'])
             ->whereNumber('pengajuan')
             ->whereIn('rakorKe', ['1', '2'])
@@ -333,6 +358,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
     Route::middleware('peran:instruktur,admin_pa,admin_bpl')->group(function () {
         Route::get('/peserta-lk1/{pengajuan}/ekspor', [PenilaianLk1Controller::class, 'eksporExcel'])->whereNumber('pengajuan')->name('peserta-lk1.ekspor');
+        Route::get('/peserta-lk1/{pengajuan}/ekspor-csv', [PenilaianLk1Controller::class, 'eksporCsv'])->whereNumber('pengajuan')->name('peserta-lk1.ekspor-csv');
     });
 
     // ---------------- INSTRUKTUR ----------------
@@ -340,8 +366,13 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/jadwal-memandu', [AbsensiController::class, 'jadwalMemandu'])->name('jadwal-memandu.index');
         Route::get('/peserta-lk1', [PenilaianLk1Controller::class, 'index'])->name('peserta-lk1.index');
         Route::post('/peserta-lk1/nilai/{penilaian}', [PenilaianLk1Controller::class, 'simpanNilai'])->whereNumber('penilaian')->name('peserta-lk1.nilai');
+        Route::post('/peserta-lk1/{pengajuan}/simpan-massal', [PenilaianLk1Controller::class, 'simpanMassal'])->whereNumber('pengajuan')->name('peserta-lk1.simpan-massal');
+        Route::get('/peserta-lk1/{pengajuan}/template-csv', [PenilaianLk1Controller::class, 'unduhTemplateCsv'])->whereNumber('pengajuan')->name('peserta-lk1.template-csv');
+        Route::post('/peserta-lk1/{pengajuan}/impor-csv', [PenilaianLk1Controller::class, 'imporCsv'])->whereNumber('pengajuan')->name('peserta-lk1.impor-csv');
         Route::post('/peserta-lk1/{pengajuan}/kunci', [PenilaianLk1Controller::class, 'kunciPenilaian'])->whereNumber('pengajuan')->name('peserta-lk1.kunci');
         Route::post('/peserta-lk1/{pengajuan}/sk-kelulusan', [PenilaianLk1Controller::class, 'uploadSkKelulusan'])->whereNumber('pengajuan')->name('peserta-lk1.sk-kelulusan');
+        Route::get('/peserta-lk1/{pengajuan}/akun-baru/pdf', [PenilaianLk1Controller::class, 'unduhAkunBaruPdf'])->whereNumber('pengajuan')->name('peserta-lk1.akun-baru.pdf');
+        Route::get('/peserta-lk1/{pengajuan}/akun-baru/csv', [PenilaianLk1Controller::class, 'unduhAkunBaruCsv'])->whereNumber('pengajuan')->name('peserta-lk1.akun-baru.csv');
 
         Route::get('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'index'])->name('riwayat-pengelolaan.index');
         Route::post('/riwayat-pengelolaan', [RiwayatPengelolaanController::class, 'storeInstruktur'])->name('riwayat-pengelolaan.store');

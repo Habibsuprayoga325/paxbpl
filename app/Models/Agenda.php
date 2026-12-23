@@ -202,6 +202,76 @@ class Agenda extends Model
     }
 
     /**
+     * Query kanonik visibilitas agenda sesuai peran (dipakai seragam oleh Kalender Penuh, Mini Kalender Beranda, & Agenda Terdekat).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder<self>
+     */
+    public static function queryTerlihatUntuk(User $user, string $peran): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = self::query();
+
+        if ($peran === User::ROLE_ADMIN_PA) {
+            $query->where(function ($sub) {
+                $sub->where('jenis', '!=', self::JENIS_RAPAT_HARIAN)
+                    ->orWhere('pembuat_role', User::ROLE_ADMIN_PA);
+            });
+        } elseif ($peran === User::ROLE_ADMIN_BPL) {
+            $query->where(function ($sub) {
+                $sub->where('jenis', '!=', self::JENIS_RAPAT_HARIAN)
+                    ->orWhere('pembuat_role', User::ROLE_ADMIN_BPL);
+            });
+        } elseif ($peran === User::ROLE_KOMISARIAT) {
+            $komKey = 'kom:'.$user->komisariat_id;
+            $query->where(function ($sub) use ($user, $komKey) {
+                $sub->where('pembuat_id', $user->id)
+                    ->orWhereHas('penerima', fn ($p) => $p->where('penerima_key', $komKey))
+                    ->orWhere('jenis', self::JENIS_LK1);
+            });
+        } elseif ($peran === User::ROLE_INSTRUKTUR) {
+            $query->where(function ($sub) use ($user) {
+                $sub->where('pembuat_id', $user->id)
+                    ->orWhere('pemateri_kader_id', $user->kader_id)
+                    ->orWhereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
+                    ->orWhere('jenis', self::JENIS_LK1);
+            });
+        } elseif ($peran === User::ROLE_KADER) {
+            $query->whereIn('status', [self::STATUS_TERBIT, self::STATUS_SELESAI, self::STATUS_DIBATALKAN])
+                ->where(function ($sub) use ($user) {
+                    $sub->whereHas('penerima', fn ($p) => $p->where('kader_id', $user->kader_id))
+                        ->orWhere('pembuat_id', $user->id)
+                        ->orWhere('pemateri_kader_id', $user->kader_id)
+                        ->orWhere('jenis', self::JENIS_LK1);
+                });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Daftar agenda terdekat yang 100% sinkron dengan Kalender & tab Aktif untuk peran pengguna:
+     * memprioritaskan jadwal hari ini / mendatang (tidak batal/ditolak), lalu agenda aktif yang masih dalam proses.
+     *
+     * @return \Illuminate\Database\Eloquent\Collection<int, self>
+     */
+    public static function ambilTerdekatUntuk(User $user, string $peran, int $limit = 6): \Illuminate\Database\Eloquent\Collection
+    {
+        $hariIni = now()->toDateString();
+
+        return self::queryTerlihatUntuk($user, $peran)
+            ->whereNotIn('status', [self::STATUS_DIBATALKAN, self::STATUS_DITOLAK])
+            ->where(function ($sub) use ($hariIni) {
+                $sub->whereDate('tanggal', '>=', $hariIni)
+                    ->orWhereIn('status', [self::STATUS_TERBIT, self::STATUS_MENUNGGU_BPL, self::STATUS_REVISI]);
+            })
+            ->orderByRaw('CASE WHEN tanggal >= ? THEN 0 ELSE 1 END ASC', [$hariIni])
+            ->orderByRaw('CASE WHEN tanggal >= ? THEN tanggal END ASC', [$hariIni])
+            ->orderByRaw('CASE WHEN tanggal < ? THEN tanggal END DESC', [$hariIni])
+            ->orderBy('jam_mulai')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
      * Warna & label kalender untuk seluruh status agenda:
      * - Hijau: Terlaksana (selesai)
      * - Kuning: Proses (menunggu BPL / revisi / berlangsung hari ini atau melewati jadwal belum selesai)
@@ -235,7 +305,7 @@ class Agenda extends Model
             return [
                 'kode' => 'proses',
                 'label' => 'Proses',
-                'kelas' => 'bg-gold-100 border-gold-500 text-gold-700',
+                'kelas' => 'bg-peach-100 border-peach-500 text-peach-800',
             ];
         }
 

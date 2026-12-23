@@ -35,8 +35,12 @@
         },
         ubahSumberTipe() {
             const list = this.opsiEntitas;
-            this.sumberId = list.length ? Number(list[0].id || 0) : 0;
-            this.sinkronSaranDariSumber();
+            const firstId = list.length ? Number(list[0].id || 0) : 0;
+            this.sumberId = firstId;
+            this.$nextTick(() => {
+                this.sumberId = firstId;
+                this.sinkronSaranDariSumber();
+            });
         },
         sinkronSaranDariSumber() {
             const ent = this.entitasAktif;
@@ -66,7 +70,7 @@
                             <div class="text-xs text-ink-500 mt-0.5 truncate">
                                 {{ $item['label_jenis'] }} &middot; diubah {{ $item['diubah_relatif'] }}
                                 @if($item['ada_titik'])
-                                    &middot; <span style="color: #B45309; font-weight: 600;">masih ada titik-titik</span>
+                                    &middot; <span style="color: var(--color-peach-700); font-weight: 600;">masih ada titik-titik</span>
                                 @endif
                             </div>
                         </div>
@@ -98,19 +102,19 @@
             {{-- Filter Toolbar Responsif --}}
             <form method="GET" action="{{ route('workspace.index') }}" class="rt-filter-bar">
                 <input type="hidden" name="unit" value="{{ $unitAktif }}">
-                <input type="text" name="q" value="{{ $filterQ }}" placeholder="Cari perihal, nomor, tujuan..." class="rt-input rt-filter-search">
-                <select name="jenis" class="rt-select rt-filter-select" onchange="this.form.submit()">
+                <input aria-label="Cari perihal, nomor, tujuan" type="text" name="q" value="{{ $filterQ }}" placeholder="Cari perihal, nomor, tujuan..." class="rt-input rt-filter-search">
+                <select aria-label="Jenis surat" name="jenis" class="rt-select rt-filter-select" onchange="this.form.submit()">
                     <option value="">Semua jenis</option>
                     @foreach($daftarJenis as $j)
                         <option value="{{ $j['id'] }}" @selected($filterJenis === $j['id'])>{{ $j['nama'] }}</option>
                     @endforeach
                 </select>
-                <select name="status" class="rt-select rt-filter-select" onchange="this.form.submit()">
+                <select aria-label="Status" name="status" class="rt-select rt-filter-select" onchange="this.form.submit()">
                     <option value="">Semua status</option>
                     <option value="bernomor" @selected($filterStatus === 'bernomor')>Bernomor</option>
                     <option value="draf" @selected($filterStatus === 'draf')>Draf</option>
                 </select>
-                <select name="periode" class="rt-select rt-filter-select" onchange="this.form.submit()">
+                <select aria-label="Periode" name="periode" class="rt-select rt-filter-select" onchange="this.form.submit()">
                     <option value="">Semua periode</option>
                     <option value="bulan_ini" @selected($filterPeriode === 'bulan_ini')>Bulan ini ({{ now()->translatedFormat('F') }})</option>
                     <option value="tahun_hijriah" @selected($filterPeriode === 'tahun_hijriah')>Tahun {{ $hijriahHariIni['tahun'] }} H</option>
@@ -121,49 +125,49 @@
 
             {{-- Tabel Buku Agenda --}}
             <div class="rt-table-wrap">
-                <table class="rt-table">
+                <table class="rt-table bertumpuk">
                     <thead>
                         <tr>
-                            <th>Nomor</th>
-                            <th>Tanggal</th>
-                            <th>Perihal</th>
-                            <th>Penanda tangan</th>
-                            <th>Status</th>
-                            <th style="text-align: right;">Aksi</th>
+                            <th scope="col">Nomor</th>
+                            <th scope="col">Tanggal</th>
+                            <th scope="col">Perihal</th>
+                            <th scope="col">Penanda tangan</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" style="text-align: right;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($bukuAgenda as $row)
                             <tr>
-                                <td style="white-space: nowrap;">
+                                <td data-label="Nomor" style="white-space: nowrap;">
                                     @if($row['nomor'] !== '')
-                                        <span class="font-mono text-xs font-semibold text-ink-950">{{ $row['nomor'] }}</span>
+                                        <span class="tabular-nums text-[13px] font-semibold text-ink-950">{{ $row['nomor'] }}</span>
                                     @else
                                         <span class="text-xs italic text-ink-500">belum bernomor</span>
                                     @endif
                                 </td>
-                                <td style="white-space: nowrap;">
+                                <td data-label="Tanggal" style="white-space: nowrap;"><div>
                                     <div class="font-medium text-xs text-ink-950">{{ $row['tanggal'] ? $row['tanggal']->translatedFormat('d F Y') : '-' }}</div>
-                                    <div class="text-[11px] text-ink-500">{{ $row['tanggal_hijriah'] }}</div>
+                                    <div class="text-xs text-ink-500">{{ $row['tanggal_hijriah'] }}</div></div>
                                 </td>
                                 <td>
-                                    <a href="{{ $row['url'] }}" class="font-bold text-xs text-ink-950 hover:text-hmi-700 hover:underline block">
+                                    <a href="{{ $row['url'] }}" class="font-semibold text-sm text-ink-950 hover:text-hmi-700 hover:underline block">
                                         {{ $row['perihal'] }}
                                     </a>
-                                    <div class="text-[11px] text-ink-500 mt-0.5">
-                                        <span class="rt-code-chip" style="padding: 1px 5px; font-size: 9.5px;">{{ $row['kode'] }}</span>
+                                    <div class="text-xs text-ink-500 mt-0.5">
+                                        <span class="rt-code-chip" style="padding: 1px 5px; font-size: 12px;">{{ $row['kode'] }}</span>
                                         {{ $row['label_jenis'] }}
                                         @if($row['sub'] !== '')
                                             &middot; {{ \Illuminate\Support\Str::limit($row['sub'], 48) }}
                                         @endif
                                     </div>
                                 </td>
-                                <td class="text-xs text-ink-700">{{ $row['penanda_tangan'] }}</td>
-                                <td>
+                                <td data-label="Penanda tangan" class="text-ink-700">{{ $row['penanda_tangan'] }}</td>
+                                <td data-label="Status">
                                     @if($row['status'] === 'bernomor')
-                                        <span class="rt-status-bernomor">&bull; Bernomor</span>
+                                        <span class="rt-status-bernomor">Bernomor</span>
                                     @else
-                                        <span class="rt-status-draf">&bull; Draf</span>
+                                        <span class="rt-status-draf">Draf</span>
                                     @endif
                                 </td>
                                 <td style="text-align: right; white-space: nowrap;">
@@ -194,6 +198,7 @@
                         @empty
                             <tr>
                                 <td colspan="6" style="text-align: center; padding: 34px 16px;">
+                                    <img src="{{ asset('images/3d/pena.webp') }}" alt="" class="fg-gambar-kosong mx-auto">
                                     <div class="font-bold text-sm text-ink-800">Belum ada surat</div>
                                     <p class="text-xs text-ink-500 mt-1">Klik tombol <strong>+ Surat baru</strong> atau pilih jenis di kanan atas untuk mulai menulis.</p>
                                 </td>
@@ -228,9 +233,9 @@
                     <table class="rt-table">
                         <thead>
                             <tr>
-                                <th>Kode</th>
-                                <th>Jenis</th>
-                                <th style="text-align: right;">Terakhir</th>
+                                <th scope="col">Kode</th>
+                                <th scope="col">Jenis</th>
+                                <th scope="col" style="text-align: right;">Terakhir</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -247,7 +252,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p class="text-[11px] text-ink-500 mt-2.5">Klik baris untuk menyaring buku agenda berdasarkan kode surat.</p>
+                <p class="text-xs text-ink-500 mt-2.5">Klik baris untuk menyaring buku agenda berdasarkan kode surat.</p>
             </div>
 
             <div class="rt-card">
@@ -258,10 +263,10 @@
                 <table class="rt-table">
                     <thead>
                         <tr>
-                            <th>Bulan</th>
-                            <th style="width: 45%;">Sebaran</th>
-                            <th style="text-align: right;">Surat</th>
-                            <th style="text-align: right;">Draf</th>
+                            <th scope="col">Bulan</th>
+                            <th scope="col" style="width: 45%;">Sebaran</th>
+                            <th scope="col" style="text-align: right;">Surat</th>
+                            <th scope="col" style="text-align: right;">Draf</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -269,8 +274,8 @@
                             <tr>
                                 <td class="text-xs font-medium" style="white-space: nowrap;">{{ $sb['label'] }}</td>
                                 <td style="vertical-align: middle;">
-                                    <div style="width: 100%; height: 7px; background: #EFEAE8; border-radius: 9999px; overflow: hidden;">
-                                        <div style="width: {{ round(($sb['total'] / $maksBln) * 100) }}%; height: 100%; background: #456086; border-radius: 9999px;"></div>
+                                    <div style="width: 100%; height: 7px; background: var(--color-taupe-200); border-radius: 9999px; overflow: hidden;">
+                                        <div style="width: {{ round(($sb['total'] / $maksBln) * 100) }}%; height: 100%; background: var(--color-hmi-700); border-radius: 9999px;"></div>
                                     </div>
                                 </td>
                                 <td style="text-align: right;" class="font-mono text-xs font-bold">{{ $sb['total'] }}</td>
@@ -310,19 +315,15 @@
                             <span>Pola penomoran otomatis</span>
                             <span class="text-hmi-700">&rarr;</span>
                         </a>
-                        <a href="{{ route('workspace.admin', ['tab' => 'header_footer', 'kop' => $unitAktif]) }}" class="flex items-center justify-between px-3 py-2 rounded-lg bg-hmi-50 border border-hmi-200 font-semibold text-hmi-900">
-                            <span>Studio Header &amp; Garis Kop Bebas</span>
-                            <span>&rarr;</span>
-                        </a>
                     </div>
 
                     @if($bolehAdminWs)
                         <div class="mt-3 pt-3 border-t border-line-200">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-ink-500 mb-2">Editor Template Master Sistem</div>
+                            <div class="text-xs font-semibold text-ink-600 mb-2">Editor Template Master Sistem</div>
                             <div class="grid grid-cols-2 gap-1.5">
                                 @foreach($kartuDokumen as $kd)
                                     <a href="{{ route('workspace.editor', ['jenis' => $kd['jenis']]) }}"
-                                       class="px-2.5 py-1.5 rounded-lg border border-line-200 bg-canvas hover:border-hmi-700 text-[11.5px] font-semibold text-ink-800 truncate">
+                                       class="px-2.5 py-1.5 rounded-lg border border-line-200 bg-canvas hover:border-hmi-700 text-xs font-semibold text-ink-800 truncate">
                                         {{ $kd['label'] }}
                                     </a>
                                 @endforeach
@@ -341,7 +342,7 @@
                 <div>
                     <h2 id="modalSuratBaruTitle" class="text-lg font-bold text-ink-950 m-0">Surat Baru</h2>
                     <p class="text-xs text-ink-500 mt-0.5">
-                        Pilih jenis surat. Kop unit <strong>{{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }}</strong>, data pembuat (<strong>{{ $profilPembuat['nama'] ?? '' }}</strong>), dan subjek terkait diisikan otomatis.
+                        Pilih jenis surat. Kop unit <strong>{{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }}</strong>, penanda tangan, dan pedoman format otomatis mengikuti pengaturan Admin Surat.
                     </p>
                 </div>
                 <button type="button" @click="modalBaru = false" class="rt-icon-x" aria-label="Tutup">
@@ -363,71 +364,29 @@
                                 <span class="font-bold text-xs text-ink-950" x-text="j.nama"></span>
                                 <span class="rt-code-chip" x-text="j.kode"></span>
                             </div>
-                            <div class="text-[11px] text-ink-500 mt-0.5" x-text="j.keterangan || 'Format surat resmi'"></div>
+                            <div class="text-xs text-ink-500 mt-0.5" x-text="j.keterangan || 'Format surat resmi'"></div>
                         </button>
                     </template>
                 </div>
 
-                {{-- Koneksi Data Otomatis dari Modul Sistem --}}
-                <fieldset class="rt-fieldset mt-3" style="margin-bottom: 10px;">
-                    <legend>Tarik Data Otomatis ke Isi Surat</legend>
-                    <div class="rt-row rt-row-2">
-                        <div class="rt-field" style="margin-bottom: 0;">
-                            <label>Sumber data</label>
-                            <select name="sumber_data_tipe" x-model="sumberTipe" @change="ubahSumberTipe()" class="rt-select">
-                                <option value="saya">Profil Akun Login ({{ $profilPembuat['nama'] ?? 'Saya' }})</option>
-                                @if(! empty($sumberDataSistem['kader']))
-                                    <option value="kader">Data Kader ({{ count($sumberDataSistem['kader']) }})</option>
-                                @endif
-                                @if(! empty($sumberDataSistem['pengurus']))
-                                    <option value="pengurus">Pengurus PA / BPL ({{ count($sumberDataSistem['pengurus']) }})</option>
-                                @endif
-                                @if(! empty($sumberDataSistem['pengajuan_lk1']))
-                                    <option value="pengajuan_lk1">Pengajuan LK I ({{ count($sumberDataSistem['pengajuan_lk1']) }})</option>
-                                @endif
-                                @if(! empty($sumberDataSistem['agenda']))
-                                    <option value="agenda">Agenda Kegiatan ({{ count($sumberDataSistem['agenda']) }})</option>
-                                @endif
-                                @if(! empty($sumberDataSistem['surat_mandat']))
-                                    <option value="surat_mandat">Surat Mandat ({{ count($sumberDataSistem['surat_mandat']) }})</option>
-                                @endif
-                                @if(! empty($sumberDataSistem['surat_masuk']))
-                                    <option value="surat_masuk">Surat Masuk ({{ count($sumberDataSistem['surat_masuk']) }})</option>
-                                @endif
-                            </select>
-                        </div>
-                        <div class="rt-field" style="margin-bottom: 0;" x-show="sumberTipe !== 'saya'">
-                            <label>Pilih data yang bersangkutan</label>
-                            <select name="sumber_data_id" x-model="sumberId" @change="sinkronSaranDariSumber()" class="rt-select">
-                                <template x-for="opt in opsiEntitas" :key="opt.id">
-                                    <option :value="opt.id" x-text="opt.label"></option>
-                                </template>
-                            </select>
-                        </div>
-                    </div>
-                    <p class="text-[11px] text-ink-500 mt-1.5 mb-0">
-                        Kolom rincian isi surat (Nama, NIM, Komisariat, Jadwal, Tempat, dll.) akan langsung terisi otomatis sesuai data yang dipilih.
-                    </p>
-                </fieldset>
-
                 <div class="rt-row rt-row-2 mt-2">
                     <div class="rt-field">
-                        <label x-text="jenisAktif.pakai_tentang ? 'Tentang / Pokok Keputusan' : 'Perihal / Judul Surat'"></label>
-                        <input type="text" name="perihal" x-model="perihal" class="rt-input"
+                        <label for="partials-tab-dashboard-perihal" x-text="jenisAktif.pakai_tentang ? 'Tentang / Pokok Keputusan' : 'Perihal / Judul Surat'"></label>
+                        <input id="partials-tab-dashboard-perihal" type="text" name="perihal" x-model="perihal" class="rt-input"
                                :placeholder="jenisAktif.pakai_tentang ? 'Contoh: PENETAPAN TIM PANITIA ...' : 'Contoh: Undangan Rapat Koordinasi'">
                     </div>
                     <div class="rt-field">
-                        <label>Tanggal surat</label>
-                        <input type="date" name="tanggal" x-model="tanggal" class="rt-input">
+                        <label for="partials-tab-dashboard-tanggal">Tanggal surat</label>
+                        <input id="partials-tab-dashboard-tanggal" type="date" name="tanggal" x-model="tanggal" class="rt-input">
                     </div>
                 </div>
 
                 <div class="rt-field" x-show="jenisAktif.bentuk === 'surat_bersalam' || jenisAktif.bentuk === 'surat_dinas'">
-                    <label>Kepada Yth.</label>
-                    <textarea name="kepada" x-model="kepada" rows="2" class="rt-textarea" placeholder="Ketua Umum ...&#10;di Tempat"></textarea>
+                    <label for="partials-tab-dashboard-kepada">Kepada Yth.</label>
+                    <textarea id="partials-tab-dashboard-kepada" name="kepada" x-model="kepada" rows="2" class="rt-textarea" placeholder="Ketua Umum ...&#10;di Tempat"></textarea>
                 </div>
 
-                <div class="text-[11.5px] text-ink-600 bg-canvas border border-line-200 rounded-xl px-3.5 py-2.5 mt-2">
+                <div class="text-xs text-ink-600 bg-canvas border border-line-200 rounded-xl px-3.5 py-2.5 mt-2">
                     Penanda tangan: <strong>{{ $penandaTangan[0]['nama'] ?? $hf['ketua_nama'] }}</strong>.
                     Kop surat, tanda tangan, stempel, dan pedoman format mengikuti pengaturan Admin Surat unit <strong>{{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }}</strong>.
                 </div>

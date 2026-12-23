@@ -1,4 +1,4 @@
-// Toolbar Format Ruang Tulis (sinkron dengan Tarik Data Sistem & Unggah Gambar Laravel)
+// Toolbar Format Ruang Tulis (sinkron dengan Unggah Gambar Laravel)
 window.RTToolbar = (() => {
   const DETAILS = {
     acara: ['Hari/Tanggal', 'Waktu', 'Tempat', 'Acara'],
@@ -35,7 +35,7 @@ window.RTToolbar = (() => {
   const LINE_PREFIX = /^(#{1,3}\s+|>\s?)/;
   const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;
 
-  function attach({ editor, root, getDoc, toast, defaultAlign, uploadImage, openTarikData }) {
+  function attach({ editor, root, getDoc, toast, defaultAlign, uploadImage }) {
     const $ = s => root.querySelector(s);
     const styleSel = $('[data-tb="style"]');
     const pop = document.createElement('div');
@@ -380,20 +380,11 @@ window.RTToolbar = (() => {
 
     function detailPop(btn) {
       openPop(btn, `<div class="tb-form tb-list">
-        <b>Rincian sejajar &amp; Data Sistem</b>
-        <button type="button" class="tb-item" data-tarik="1" style="border-color:#456086!important;background:#edf2f8!important;color:#334866!important;font-weight:600">
-          Tarik data nyata dari sistem…
-          <small>Auto-isi nama, NIM, komisariat, agenda, LK I, atau pengurus langsung ke isi surat</small>
-        </button>
+        <b>Rincian sejajar</b>
         ${Object.keys(DETAILS).map(k => `<button type="button" class="tb-item" data-detail="${k}">${DETAIL_LABEL[k]}<small>${DETAILS[k].join(' · ')}</small></button>`).join('')}
         <small>Ketik sendiri juga bisa: <code>Label : isi</code> (spasi sebelum titik dua). Titik dua otomatis sejajar.</small>
       </div>`, () => {
         pop.querySelector('.tb-list').onclick = e => {
-          if (e.target.closest('[data-tarik]')) {
-            closePop();
-            openTarikData && openTarikData();
-            return;
-          }
           const k = e.target.closest('[data-detail]')?.dataset.detail;
           if (!k) return;
           closePop();
@@ -401,7 +392,7 @@ window.RTToolbar = (() => {
           const text = labels.map(l => `${l} : ${k === 'acara' && l === 'Hari/Tanggal' ? window.RTFormatter.hariTanggal(getDoc().tanggal) || '...' : '...'}`).join('\n');
           const first = text.indexOf(' : ') + 3;
           insertBlock(text, first, text.split('\n')[0].length - first);
-          toast('Ganti titik-titik atau klik Tarik Data untuk isi otomatis');
+          toast('Ganti titik-titik dengan isi yang sesuai');
         };
       });
     }
