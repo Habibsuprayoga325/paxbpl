@@ -64,33 +64,42 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         foreach ([User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_BPL, User::ROLE_ADMIN_PA] as $role) {
             $user = $this->buatUser($role);
 
-            // Tab Pedoman Format: pratinjau 1:1 + drag garis margin & jorok
+            // Tab Pedoman Format: pratinjau 1:1 + drag 60fps 4 garis margin, jorok, & jarak paragraf
             $resPed = $this->actingAs($user)->get('/workspace/admin?tab=pedoman');
             $resPed->assertOk();
+            $resPed->assertSee('workspace-rt.css?v=', false);
             $resPed->assertSee('data-drag-preview="pedoman"', false);
             $resPed->assertSee('startGuideDrag', false);
             $resPed->assertSee('rt-margin-guide', false);
+            $resPed->assertSee('[data-margin-guide=top]', false);
+            $resPed->assertDontSee('[data-margin-guide="top"]', false);
             $resPed->assertSee('applyCssVars(', false);
             $resPed->assertSee('showKop: true', false);
 
-            // Tab Jenis Surat: tahun Masehi tampil + Pihak berwenang multi-baris + pratinjau drag 1:1
+            // Tab Jenis Surat: tahun Masehi tampil + Pihak berwenang multi-baris + pratinjau drag 60fps & Edit Teks langsung
             $resJenis = $this->actingAs($user)->get('/workspace/admin?tab=jenis');
             $resJenis->assertOk();
             $resJenis->assertSee($tahunMasehi, false);
             $resJenis->assertSee('data-drag-preview="jenis"', false);
             $resJenis->assertSee('data-rt-drag', false);
+            $resJenis->assertSee('rt-col-rail', false);
+            $resJenis->assertSee('setPreviewMode', false);
+            $resJenis->assertSee('bindInlineEdit', false);
+            $resJenis->assertSee('Edit Teks', false);
             $resJenis->assertSee('pihak_berwenang_baris_json', false);
             $resJenis->assertSee('Pihak berwenang', false);
             $resJenis->assertSee('F.nomor(', false);
             $resJenis->assertDontSee('F.formatNomor(', false);
             $resJenis->assertSee('applyCssVars(', false);
 
-            // Tab Kop Surat: drag logo, garis kop, dan ukuran Bismillah
+            // Tab Kop Surat: drag 60fps logo, garis kop, ukuran Bismillah + Edit Teks langsung
             $resKop = $this->actingAs($user)->get('/workspace/admin?tab=kop_surat');
             $resKop->assertOk();
             $resKop->assertSee('startLogoPointer', false);
             $resKop->assertSee('startLinePointer', false);
             $resKop->assertSee('startBismPointer', false);
+            $resKop->assertSee('setPreviewMode', false);
+            $resKop->assertSee('Edit Teks', false);
         }
     }
 

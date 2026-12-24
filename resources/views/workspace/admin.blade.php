@@ -3,8 +3,8 @@
 @section('judul', 'Admin Surat')
 
 @section('konten')
-    <link rel="stylesheet" href="{{ asset('css/workspace-rt.css') }}">
-    <script src="{{ asset('js/rt-formatter.js') }}"></script>
+    <link rel="stylesheet" href="{{ asset('css/workspace-rt.css') }}?v={{ @filemtime(public_path('css/workspace-rt.css')) ?: '1' }}">
+    <script src="{{ asset('js/rt-formatter.js') }}?v={{ @filemtime(public_path('js/rt-formatter.js')) ?: '1' }}"></script>
 
     @php
         $metaTab = [

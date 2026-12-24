@@ -688,28 +688,131 @@
 .rt-paper-host .l-lamp-head { border-collapse: collapse; margin-bottom: 14pt; width: 100%; }
 .rt-paper-host .l-lamp-head td { padding: 0; vertical-align: top; }
 
-/* Zona Drag Langsung di Pratinjau Jenis Surat & Pedoman Format */
-.rt-paper-host [data-rt-drag] {
+/* Zona Drag & Edit Langsung di Pratinjau Jenis Surat & Pedoman Format */
+.rt-paper-host [data-rt-drag]:not(.rt-col-rail):not(.rt-v-handle) {
     position: relative;
     transition: outline-color 0.12s ease, background-color 0.12s ease;
-    outline: 1.5px dashed transparent;
-    border-radius: 2px;
+    outline: 1.5px dashed rgba(0, 117, 58, 0.28);
+    outline-offset: 2px;
+    border-radius: 3px;
     touch-action: none;
     user-select: none;
 }
 .rt-paper-host [data-rt-drag="right"],
 .rt-paper-host [data-rt-drag="left"] { cursor: ew-resize; }
-.rt-paper-host [data-rt-drag="gap"] { cursor: ns-resize; }
-.rt-paper-host [data-rt-drag]:hover,
-.rt-paper-host [data-rt-drag].rt-dragging {
-    outline-color: var(--color-hmi-700);
-    background-color: color-mix(in srgb, var(--color-hmi-700) 8%, transparent);
+.rt-paper-host [data-rt-drag="gap"],
+.rt-paper-host [data-rt-drag="salamGap"],
+.rt-paper-host [data-rt-drag="spasiBefore"],
+.rt-paper-host [data-rt-drag="spasiAfter"],
+.rt-paper-host [data-rt-drag^="jarak_"] { cursor: ns-resize; }
+.rt-paper-host [data-rt-drag]:not(.rt-col-rail):not(.rt-v-handle):hover,
+.rt-paper-host [data-rt-drag]:not(.rt-col-rail):not(.rt-v-handle).rt-dragging {
+    outline: 2px solid var(--color-hmi-700);
+    background-color: rgba(0, 117, 58, 0.08);
 }
 
-/* Garis Margin & Jorok Paragraf Interaktif di Pratinjau Pedoman Format */
+/* Garis Vertikal Blok Kanan & Handle Drag Terlihat Jelas di Pratinjau Jenis Surat */
+.rt-paper-host .rt-col-rail {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 24px;
+    transform: translateX(-50%);
+    z-index: 30;
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+    background: transparent;
+}
+.rt-paper-host .rt-col-rail::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 50%;
+    border-left: 2px dashed rgba(0, 117, 58, 0.72);
+}
+.rt-paper-host .rt-col-rail:hover::before, .rt-paper-host .rt-col-rail.aktif::before {
+    border-left: 3px solid var(--color-hmi-700);
+}
+.rt-drag-pill {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: ui-monospace, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    background: var(--color-hmi-700);
+    color: #FFFFFF;
+    padding: 3px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+    border: 2px solid #FFFFFF;
+    pointer-events: auto;
+    line-height: 1.2;
+}
+.rt-paper-host .rt-col-rail:hover .rt-drag-pill, .rt-paper-host .rt-col-rail.aktif .rt-drag-pill {
+    background: var(--color-hmi-800);
+}
+.rt-paper-host .rt-v-handle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 18px;
+    margin: -6px 0;
+    z-index: 28;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+    background: transparent;
+}
+.rt-paper-host .rt-v-handle::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    border-top: 2px dashed rgba(0, 117, 58, 0.55);
+}
+.rt-paper-host .rt-v-handle:hover::before, .rt-paper-host .rt-v-handle.aktif::before {
+    border-top: 2.5px solid var(--color-hmi-700);
+}
+.rt-paper-host .rt-v-handle .rt-drag-pill {
+    position: relative;
+    left: auto;
+    transform: none;
+    font-size: 13px;
+    padding: 2px 9px;
+}
+
+/* Mode Edit Teks Langsung pada Kertas Pratinjau (Jenis Surat & Kop Surat) */
+.rt-paper-host.mode-edit [data-rt-edit],
+.rt-kop-stage-paper.mode-edit [data-rt-edit] {
+    pointer-events: auto !important;
+    cursor: text !important;
+    outline: 2px dashed rgba(0, 117, 58, 0.55);
+    outline-offset: 2px;
+    border-radius: 3px;
+    min-height: 1em;
+    transition: background-color 0.12s ease, outline-color 0.12s ease;
+}
+.rt-paper-host.mode-edit [data-rt-edit]:hover,
+.rt-kop-stage-paper.mode-edit [data-rt-edit]:hover {
+    background-color: rgba(0, 117, 58, 0.06);
+}
+.rt-paper-host.mode-edit [data-rt-edit]:focus,
+.rt-kop-stage-paper.mode-edit [data-rt-edit]:focus {
+    outline: 2.5px solid var(--color-hmi-700);
+    background-color: rgba(0, 117, 58, 0.10);
+}
+.rt-kop-stage-paper.mode-edit .l-kop,
+.rt-kop-stage-paper.mode-edit .l-kop-text {
+    pointer-events: auto !important;
+}
+
+/* Garis Margin, Jorok & Jarak Paragraf Interaktif di Pratinjau Pedoman Format */
 .rt-margin-guide {
     position: absolute;
-    z-index: 25;
+    z-index: 30;
     touch-action: none;
     user-select: none;
     display: flex;
@@ -717,42 +820,46 @@
     justify-content: center;
 }
 .rt-margin-guide-top, .rt-margin-guide-bottom {
-    left: 0; right: 0; height: 14px; cursor: ns-resize;
+    left: 0; right: 0; height: 22px; cursor: ns-resize;
     transform: translateY(-50%);
 }
 .rt-margin-guide-top::before, .rt-margin-guide-bottom::before {
     content: ""; position: absolute; left: 0; right: 0; top: 50%;
-    border-top: 1.5px dashed rgba(0, 117, 58, 0.55);
+    border-top: 2px dashed rgba(0, 117, 58, 0.72);
 }
 .rt-margin-guide-left, .rt-margin-guide-right {
-    top: 0; bottom: 0; width: 14px; cursor: ew-resize;
+    top: 0; bottom: 0; width: 22px; cursor: ew-resize;
     transform: translateX(-50%);
 }
 .rt-margin-guide-left::before, .rt-margin-guide-right::before {
     content: ""; position: absolute; top: 0; bottom: 0; left: 50%;
-    border-left: 1.5px dashed rgba(0, 117, 58, 0.55);
+    border-left: 2px dashed rgba(0, 117, 58, 0.72);
 }
 .rt-margin-guide:hover::before, .rt-margin-guide.aktif::before {
     border-color: var(--color-hmi-700);
-    border-width: 2px;
+    border-width: 3px;
 }
 .rt-margin-pill {
     position: relative; z-index: 2;
-    font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700;
+    font-family: ui-monospace, monospace; font-size: 14px; font-weight: 700;
     background: var(--color-hmi-700); color: #FFFFFF;
-    padding: 1px 6px; border-radius: 999px; white-space: nowrap;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-    opacity: 0.85;
+    padding: 3px 10px; border-radius: 999px; white-space: nowrap;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+    line-height: 1.2;
 }
 .rt-margin-guide:hover .rt-margin-pill, .rt-margin-guide.aktif .rt-margin-pill {
-    opacity: 1; background: var(--color-hmi-800);
+    background: var(--color-hmi-800);
 }
 .rt-indent-handle {
-    position: absolute; z-index: 26; top: -4px;
-    width: 14px; height: 14px; border-radius: 3px;
-    background: var(--color-hmi-700); border: 2px solid #FFFFFF;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-    cursor: ew-resize; touch-action: none;
+    position: absolute; z-index: 32; top: -10px;
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--color-hmi-700); color: #FFFFFF;
+    border: 2px solid #FFFFFF;
+    font-family: ui-monospace, monospace; font-size: 13px; font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    cursor: ew-resize; touch-action: none; user-select: none;
     transform: translateX(-50%);
 }
 
@@ -760,11 +867,11 @@
 .rt-kop-stage-paper .l-bismillah.rt-bism-interactive {
     position: relative; display: inline-block; pointer-events: auto;
     cursor: ew-resize; touch-action: none;
-    outline: 1.5px dashed transparent; border-radius: 3px; padding: 2px 4px;
+    outline: 1.5px dashed rgba(0, 117, 58, 0.45); border-radius: 3px; padding: 2px 6px;
 }
 .rt-kop-stage-paper .l-bismillah.rt-bism-interactive:hover,
 .rt-kop-stage-paper .l-bismillah.rt-bism-interactive.aktif {
-    outline-color: var(--color-hmi-700);
-    background-color: color-mix(in srgb, var(--color-hmi-700) 7%, transparent);
+    outline: 2px solid var(--color-hmi-700);
+    background-color: rgba(0, 117, 58, 0.08);
 }
 .rt-kop-stage-paper .rt-bism-center-wrap { text-align: center; }

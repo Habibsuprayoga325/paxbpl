@@ -96,6 +96,8 @@
         subtab: 'umum',
         perbesar: false,
         zoomActual: false,
+        previewMode: 'drag',
+        isEditingInline: false,
         previewScale: 0.45,
         dragState: null,
         dragInfo: '',
@@ -366,33 +368,202 @@
             const vars = F.cssVars(this.currentFormatObj());
             Object.keys(vars).forEach(k => el.style.setProperty(k, vars[k]));
         },
+        setPreviewMode(mode) {
+            this.previewMode = mode;
+            this.isEditingInline = false;
+            this.dragState = null;
+            this.dragInfo = '';
+            this.$nextTick(() => this.renderPreviews());
+        },
         renderPreviews() {
-            if (this.dragState) return;
+            if (this.dragState || this.isEditingInline) return;
             const html = this.buildPreviewHtml();
             [this.$refs.jenisPaper, this.$refs.jenisModalPaper].forEach(el => {
                 if (!el) return;
+                el.classList.toggle('mode-edit', this.previewMode === 'edit');
                 this.applyCssVars(el);
                 el.innerHTML = html;
-                this.bindInteractive(el);
+                if (this.previewMode === 'edit') {
+                    this.bindInlineEdit(el);
+                } else {
+                    this.bindInteractive(el);
+                }
             });
             this.$nextTick(() => this.updateScale());
         },
+        bindInlineEdit(host) {
+            host.onpointerdown = null;
+            const attach = (sel, key, handler) => {
+                const el = host.querySelector(sel);
+                if (!el) return;
+                el.setAttribute('contenteditable', 'true');
+                el.setAttribute('data-rt-edit', key);
+                el.title = 'Klik untuk mengedit teks langsung pada pratinjau';
+                el.addEventListener('focus', () => { this.isEditingInline = true; });
+                el.addEventListener('blur', () => {
+                    const txt = (el.innerText || '').replace(/\r/g, '').trim();
+                    handler(txt);
+                    this.isEditingInline = false;
+                    this.$nextTick(() => this.renderPreviews());
+                });
+            };
+            attach('.l-title', 'judul', (t) => { if (t) this.form.judul_teks = t; });
+            attach('.l-tentang', 'tentang', (t) => { this.form.tentang_teks = t; });
+            attach('.l-meta-salam td.l-mv b, .l-meta td.l-mv b', 'perihal', (t) => { this.form.perihal_bawaan = t; });
+            attach('.l-mto p, .l-to p', 'kepada', (t) => {
+                const cleaned = t.replace(/^kepada\s*yth\.?\s*/i, '').trim();
+                this.form.kepada_bawaan = cleaned;
+            });
+            attach('.l-salam-buka', 'salam_buka', (t) => { this.form.salam_pembuka = t; });
+            attach('.l-body', 'isi_baku', (t) => { this.form.isi_baku = t; });
+            attach('.l-salam-tutup', 'salam_tutup', (t) => {
+                const ls = t.split('\n').map(s => s.trim()).filter(Boolean);
+                this.form.salam_penutup = ls[0] || '';
+                this.form.salam_akhir = ls.slice(1).join(' ') || '';
+            });
+            attach('.l-auth-wrap', 'pihak_berwenang', (t) => {
+                const ls = t.split('\n').map(s => s.trim()).filter(Boolean);
+                if (!ls.length) return;
+                const prev = this.form.pihak_berwenang_baris || [];
+                this.form.pihak_berwenang_baris = ls.map((teks, i) => ({
+                    teks,
+                    ukuran: prev[i]?.ukuran || 11,
+                    warna: prev[i]?.warna || '#000000',
+                    bold: prev[i] ? prev[i].bold !== false : true,
+                    italic: Boolean(prev[i]?.italic),
+                    underline: Boolean(prev[i]?.underline)
+                }));
+                this.syncPihakPlain();
+            });
+        },
         bindInteractive(host) {
             const isModal = host === this.$refs.jenisModalPaper;
+            const page = host.querySelector('.f-page');
+            const fmt = this.currentFormatObj();
+            const rs = Number(this.form.blok_kanan_cm || 9.8);
+            const li = Number(this.form.jorok_kiri_cm || 0);
+            const gap = Number(this.form.tinggi_ttd_cm || 2.2);
+
+            if (page) {
+                // 1. Garis vertikal penuh Blok Kanan (terlihat jelas & sangat mudah digeser!)
+                const rail = document.createElement('div');
+                rail.className = 'rt-col-rail';
+                rail.setAttribute('data-rt-drag', 'right');
+                rail.style.left = (fmt.left + rs) + 'cm';
+                rail.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (Kepada Yth., Tanggal, Pihak Berwenang, TTD Kanan)';
+                const pill = document.createElement('span');
+                pill.className = 'rt-drag-pill';
+                pill.style.top = '58%';
+                pill.textContent = '↔ Blok kanan ' + rs + ' cm';
+                rail.appendChild(pill);
+                page.appendChild(rail);
+            }
+
+            // 2. Blok kanan juga bisa langsung diseret tanpa harus membidik garis
             host.querySelectorAll('.l-mto, .l-close td.l-cr').forEach(el => {
                 el.setAttribute('data-rt-drag', 'right');
-                el.title = 'Geser kiri/kanan untuk mengatur posisi Blok Kanan (cm)';
+                el.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (' + rs + ' cm)';
             });
+
+            // 3. Penanda tangan kiri (jika 2 penanda tangan)
             if (Number(this.form.jumlah_ttd) === 2) {
-                host.querySelectorAll('.l-close td.l-cl').forEach(el => {
+                const clCells = host.querySelectorAll('.l-close td.l-cl');
+                clCells.forEach((el, idx) => {
                     el.setAttribute('data-rt-drag', 'left');
-                    el.title = 'Geser kiri/kanan untuk mengatur jorok Penanda Tangan Kiri (cm)';
+                    el.title = 'Seret kiri/kanan untuk menggeser Penanda Tangan Kiri (' + li + ' cm)';
+                    if (idx === clCells.length - 1) {
+                        const badge = document.createElement('span');
+                        badge.className = 'rt-drag-pill';
+                        badge.setAttribute('data-left-pill', '1');
+                        badge.style.position = 'static';
+                        badge.style.display = 'inline-block';
+                        badge.style.transform = 'none';
+                        badge.style.marginTop = '4px';
+                        badge.style.fontSize = '12px';
+                        badge.textContent = '↔ TTD kiri ' + li + ' cm';
+                        el.appendChild(badge);
+                    }
                 });
             }
-            host.querySelectorAll('.l-sign-gap').forEach(el => {
+
+            // 4. Handle tinggi ruang TTD (↕)
+            const signGaps = host.querySelectorAll('.l-sign-gap');
+            signGaps.forEach((el, idx) => {
                 el.setAttribute('data-rt-drag', 'gap');
-                el.title = 'Geser atas/bawah untuk mengatur Tinggi Ruang TTD (cm)';
+                el.title = 'Seret atas/bawah untuk mengubah Tinggi Ruang TTD (' + gap + ' cm)';
+                if (idx === signGaps.length - 1) {
+                    const gBar = document.createElement('div');
+                    gBar.className = 'rt-v-handle';
+                    gBar.setAttribute('data-rt-drag', 'gap');
+                    gBar.style.position = 'absolute';
+                    gBar.style.left = '0';
+                    gBar.style.right = '0';
+                    gBar.style.bottom = '-8px';
+                    const gp = document.createElement('span');
+                    gp.className = 'rt-drag-pill';
+                    gp.setAttribute('data-gap-pill', '1');
+                    gp.textContent = '↕ Ruang TTD ' + gap + ' cm';
+                    gBar.appendChild(gp);
+                    el.appendChild(gBar);
+                }
             });
+
+            // 5. Handle jarak Kepada Yth -> Salam (untuk surat bersalam)
+            const metaSalam = host.querySelector('.l-meta-salam');
+            if (metaSalam) {
+                const sg = document.createElement('div');
+                sg.className = 'rt-v-handle';
+                sg.setAttribute('data-rt-drag', 'salamGap');
+                sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam';
+                const sp = document.createElement('span');
+                sp.className = 'rt-drag-pill';
+                sp.setAttribute('data-salamgap-pill', '1');
+                sp.textContent = '↕ Jarak salam ' + Number(this.form.baris_kosong_kepada ?? 2) + ' baris';
+                sg.appendChild(sp);
+                metaSalam.insertAdjacentElement('afterend', sg);
+            }
+
+            // 6. Handle jarak judul (untuk naskah)
+            const titleEl = host.querySelector('.l-title');
+            if (titleEl && this.form.bentuk === 'naskah') {
+                const jh = document.createElement('div');
+                jh.className = 'rt-v-handle';
+                jh.setAttribute('data-rt-drag', 'jarak_judul');
+                jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (pt)';
+                const jp = document.createElement('span');
+                jp.className = 'rt-drag-pill';
+                jp.setAttribute('data-judulgap-pill', '1');
+                jp.textContent = '↕ Jarak judul ' + Number((this.form.jarak_naskah || {}).judul ?? 6) + ' pt';
+                jh.appendChild(jp);
+                titleEl.insertAdjacentElement('beforebegin', jh);
+            }
+
+            // 7. Handle spasi sebelum & sesudah paragraf pada isi surat
+            const bodyEl = host.querySelector('.l-body');
+            if (bodyEl) {
+                const sb = document.createElement('div');
+                sb.className = 'rt-v-handle';
+                sb.setAttribute('data-rt-drag', 'spasiBefore');
+                sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (pt)';
+                const sbp = document.createElement('span');
+                sbp.className = 'rt-drag-pill';
+                sbp.setAttribute('data-before-pill', '1');
+                sbp.textContent = '↕ Sebelum ' + Number(this.form.spasi_sebelum_pt || 0) + ' pt';
+                sb.appendChild(sbp);
+                bodyEl.insertAdjacentElement('beforebegin', sb);
+
+                const sa = document.createElement('div');
+                sa.className = 'rt-v-handle';
+                sa.setAttribute('data-rt-drag', 'spasiAfter');
+                sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (pt)';
+                const sap = document.createElement('span');
+                sap.className = 'rt-drag-pill';
+                sap.setAttribute('data-after-pill', '1');
+                sap.textContent = '↕ Sesudah ' + Number(this.form.spasi_sesudah_pt ?? 6) + ' pt';
+                sa.appendChild(sap);
+                bodyEl.insertAdjacentElement('afterend', sa);
+            }
+
             host.onpointerdown = (ev) => {
                 const target = ev.target.closest('[data-rt-drag]');
                 if (!target) return;
@@ -400,16 +571,22 @@
                 ev.stopPropagation();
                 const kind = target.getAttribute('data-rt-drag');
                 const scale = isModal ? 1 : Math.max(0.2, this.previewScale || 0.45);
-                target.classList.add('rt-dragging');
+                target.classList.add('rt-dragging', 'aktif');
                 this.dragState = {
                     kind,
                     target,
                     scale,
+                    marginLeft: fmt.left,
+                    contentW: Math.max(8, (window.RTFormatter.paperOf(fmt).w || 21.59) - fmt.left - fmt.right),
                     startX: ev.clientX,
                     startY: ev.clientY,
                     origRight: Number(this.form.blok_kanan_cm || 9.8),
                     origLeft: Number(this.form.jorok_kiri_cm || 0),
-                    origGap: Number(this.form.tinggi_ttd_cm || 2.2)
+                    origGap: Number(this.form.tinggi_ttd_cm || 2.2),
+                    origSalamGap: Number(this.form.baris_kosong_kepada ?? 2),
+                    origBefore: Number(this.form.spasi_sebelum_pt || 0),
+                    origAfter: Number(this.form.spasi_sesudah_pt ?? 6),
+                    origJarakJudul: Number((this.form.jarak_naskah || {}).judul ?? 6)
                 };
             };
         },
@@ -419,26 +596,92 @@
             const pxPerCm = 37.795 * st.scale;
             const dxCm = (ev.clientX - st.startX) / pxPerCm;
             const dyCm = (ev.clientY - st.startY) / pxPerCm;
+            const dyPt = (ev.clientY - st.startY) / (1.333 * st.scale);
+            const hosts = [this.$refs.jenisPaper, this.$refs.jenisModalPaper].filter(Boolean);
+
             if (st.kind === 'right') {
                 const val = Math.max(4, Math.min(16, Math.round((st.origRight + dxCm) * 10) / 10));
+                const rightW = Math.max(3.5, Math.round((st.contentW - val) * 100) / 100);
                 this.form.blok_kanan_cm = val;
                 this.dragInfo = 'Blok kanan: ' + val + ' cm';
+                hosts.forEach(h => {
+                    const rail = h.querySelector('.rt-col-rail');
+                    if (rail) {
+                        rail.style.left = (st.marginLeft + val) + 'cm';
+                        const p = rail.querySelector('.rt-drag-pill');
+                        if (p) p.textContent = '↔ Blok kanan ' + val + ' cm';
+                    }
+                    const cols = h.querySelectorAll('.l-close colgroup col');
+                    if (cols[0]) cols[0].style.width = val + 'cm';
+                    if (cols[1]) cols[1].style.width = rightW + 'cm';
+                    h.querySelectorAll('.l-close td.l-cl').forEach(td => td.style.width = val + 'cm');
+                    h.querySelectorAll('.l-close td.l-cr').forEach(td => td.style.width = rightW + 'cm');
+                    const mCols = h.querySelectorAll('.l-meta-salam colgroup col');
+                    const vw = Math.max(2, Math.round((val - 2.2) * 100) / 100);
+                    if (mCols[2]) mCols[2].style.width = vw + 'cm';
+                    h.querySelectorAll('.l-meta-salam td.l-mv').forEach(td => td.style.width = vw + 'cm');
+                });
             } else if (st.kind === 'left') {
                 const val = Math.max(0, Math.min(8, Math.round((st.origLeft + dxCm) * 10) / 10));
                 this.form.jorok_kiri_cm = val;
-                this.dragInfo = 'Jorok kiri: ' + val + ' cm';
+                this.dragInfo = 'TTD kiri: ' + val + ' cm';
+                const baseOff = this.form.bentuk === 'surat_bersalam' ? 1.8 : 0;
+                hosts.forEach(h => {
+                    h.querySelectorAll('.l-close td.l-cl > div').forEach(div => div.style.paddingLeft = (val + baseOff) + 'cm');
+                    const p = h.querySelector('[data-left-pill]');
+                    if (p) p.textContent = '↔ TTD kiri ' + val + ' cm';
+                });
             } else if (st.kind === 'gap') {
                 const val = Math.max(1, Math.min(5, Math.round((st.origGap + dyCm) * 10) / 10));
                 this.form.tinggi_ttd_cm = val;
-                this.dragInfo = 'Tinggi ruang TTD: ' + val + ' cm';
+                this.dragInfo = 'Ruang TTD: ' + val + ' cm';
+                hosts.forEach(h => {
+                    h.querySelectorAll('.l-sign-gap').forEach(g => g.style.height = val + 'cm');
+                    const p = h.querySelector('[data-gap-pill]');
+                    if (p) p.textContent = '↕ Ruang TTD ' + val + ' cm';
+                });
+            } else if (st.kind === 'salamGap') {
+                const val = Math.max(0, Math.min(8, Math.round(st.origSalamGap + dyCm * 2)));
+                this.form.baris_kosong_kepada = val;
+                this.dragInfo = 'Jarak salam: ' + val + ' baris';
+                hosts.forEach(h => {
+                    const ms = h.querySelector('.l-meta-salam');
+                    if (ms) ms.style.marginBottom = (Math.round(val * 1.15 * 1000) / 1000) + 'em';
+                    const p = h.querySelector('[data-salamgap-pill]');
+                    if (p) p.textContent = '↕ Jarak salam ' + val + ' baris';
+                });
+            } else if (st.kind === 'spasiBefore') {
+                const val = Math.max(0, Math.min(24, Math.round(st.origBefore + dyPt)));
+                this.form.spasi_sebelum_pt = val;
+                this.dragInfo = 'Spasi sebelum: ' + val + ' pt';
+                hosts.forEach(h => {
+                    const b = h.querySelector('.l-body');
+                    if (b) b.style.setProperty('--f-before', val + 'pt');
+                    const p = h.querySelector('[data-before-pill]');
+                    if (p) p.textContent = '↕ Sebelum ' + val + ' pt';
+                });
+            } else if (st.kind === 'spasiAfter') {
+                const val = Math.max(0, Math.min(24, Math.round(st.origAfter + dyPt)));
+                this.form.spasi_sesudah_pt = val;
+                this.dragInfo = 'Spasi sesudah: ' + val + ' pt';
+                hosts.forEach(h => {
+                    const b = h.querySelector('.l-body');
+                    if (b) b.style.setProperty('--f-gap', val + 'pt');
+                    const p = h.querySelector('[data-after-pill]');
+                    if (p) p.textContent = '↕ Sesudah ' + val + ' pt';
+                });
+            } else if (st.kind === 'jarak_judul') {
+                const val = Math.max(0, Math.min(36, Math.round(st.origJarakJudul + dyPt)));
+                if (!this.form.jarak_naskah) this.form.jarak_naskah = { bismillah: 6, judul: 6, nomor: 6, tentang: 8, garis: 6, isi: 6 };
+                this.form.jarak_naskah.judul = val;
+                this.dragInfo = 'Jarak judul: ' + val + ' pt';
+                hosts.forEach(h => {
+                    const t = h.querySelector('.l-title');
+                    if (t) t.style.marginTop = val + 'pt';
+                    const p = h.querySelector('[data-judulgap-pill]');
+                    if (p) p.textContent = '↕ Jarak judul ' + val + ' pt';
+                });
             }
-            const html = this.buildPreviewHtml();
-            [this.$refs.jenisPaper, this.$refs.jenisModalPaper].forEach(el => {
-                if (!el) return;
-                this.applyCssVars(el);
-                el.innerHTML = html;
-                this.bindInteractive(el);
-            });
         },
         onPointerUp() {
             if (!this.dragState) return;
@@ -874,14 +1117,18 @@
 
         <form id="formHapusJenis" method="POST" action="" class="hidden">@csrf @method('DELETE')</form>
 
-        {{-- Pratinjau Sticky 1:1 (RTFormatter + Geser Manual Langsung di Kertas) --}}
+        {{-- Pratinjau Sticky 1:1 (RTFormatter + Geser Manual 60fps + Edit Teks Langsung) --}}
         <div class="rt-card rt-sticky space-y-2.5">
             <div class="rt-card-head" style="margin-bottom: 0;">
                 <div>
                     <span class="rt-card-title">Pratinjau 1:1</span>
-                    <span class="rt-card-hint">geser langsung di kertas</span>
+                    <span class="rt-card-hint" x-text="previewMode === 'edit' ? 'klik teks di kertas untuk edit' : 'geser handle hijau di kertas'"></span>
                 </div>
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="rt-ws-seg" role="group" aria-label="Mode pratinjau Jenis Surat">
+                        <button type="button" @click="setPreviewMode('drag')" :class="previewMode === 'drag' ? 'aktif' : ''">Geser</button>
+                        <button type="button" @click="setPreviewMode('edit')" :class="previewMode === 'edit' ? 'aktif' : ''">Edit Teks</button>
+                    </div>
                     <button type="button" @click="zoomActual = !zoomActual; $nextTick(() => updateScale())"
                             class="rt-btn rt-btn-sm" x-text="zoomActual ? 'Pas layar' : '100%'"></button>
                     <button type="button" @click="perbesar = true; $nextTick(() => renderPreviews())" class="rt-btn rt-btn-sm">Perbesar</button>
@@ -922,7 +1169,8 @@
             </div>
 
             <div class="rt-kop-hint-bar">
-                <span>Seret langsung di kertas: <strong>Blok tanggal/kanan</strong> (&larr;&rarr;), <strong>TTD kiri</strong> (&larr;&rarr;), &amp; <strong>Ruang TTD</strong> (&uarr;&darr;).</span>
+                <span x-show="previewMode === 'drag'">Tarik handle hijau langsung di kertas: <strong>Blok kanan</strong> (&larr;&rarr;), <strong>TTD kiri</strong> (&larr;&rarr;), <strong>Ruang TTD</strong> (&uarr;&darr;), &amp; <strong>Jarak paragraf/salam</strong> (&uarr;&darr;).</span>
+                <span x-show="previewMode === 'edit'" x-cloak>Klik langsung teks <strong>Judul, Perihal, Kepada Yth., Salam, Isi,</strong> atau <strong>Pihak Berwenang</strong> pada kertas untuk mengedit bebas.</span>
                 <span class="font-mono text-xs text-hmi-800">{{ $hijriahHariIni['teks'] }} &middot; {{ $masehiLabelPrv }}</span>
             </div>
 
@@ -934,15 +1182,21 @@
         </div>
     </div>
 
-    {{-- Modal Perbesar Pratinjau Jenis Surat (Skala 100% + Tetap Bisa Digeser Manual) --}}
+    {{-- Modal Perbesar Pratinjau Jenis Surat (Skala 100% + Tetap Bisa Geser & Edit Teks) --}}
     <div x-show="perbesar" x-cloak class="rt-modal-back" @click.self="perbesar = false" @keydown.escape.window="perbesar = false">
         <div class="rt-modal rt-modal-lg" style="max-width: 920px;">
-            <div class="flex items-center justify-between mb-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div>
                     <h3 class="font-bold text-base m-0" x-text="'Pratinjau Jenis Surat: ' + form.nama"></h3>
-                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Anda dapat menyeret blok kanan, jorok TTD kiri, dan tinggi ruang TTD langsung di kertas.</p>
+                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Geser handle hijau atau pilih "Edit Teks" untuk mengubah langsung di kertas.</p>
                 </div>
-                <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
+                <div class="flex items-center gap-2">
+                    <div class="rt-ws-seg" role="group" aria-label="Mode pratinjau layar penuh">
+                        <button type="button" @click="setPreviewMode('drag')" :class="previewMode === 'drag' ? 'aktif' : ''">Geser</button>
+                        <button type="button" @click="setPreviewMode('edit')" :class="previewMode === 'edit' ? 'aktif' : ''">Edit Teks</button>
+                    </div>
+                    <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
+                </div>
             </div>
             <div class="rt-kop-viewport mode-actual" style="max-height: 76vh;">
                 <div x-ref="jenisModalPaper" class="rt-paper-host" data-drag-preview="jenis-modal"></div>

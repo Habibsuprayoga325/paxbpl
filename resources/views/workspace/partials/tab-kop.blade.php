@@ -66,6 +66,8 @@
         },
         selectedLogo: null,
         dragState: null,
+        previewMode: 'drag',
+        isEditingInline: false,
         perbesar: false,
         zoomMode: 'fit',
         previewScale: 0.72,
@@ -272,13 +274,51 @@
             };
             return { rows, alamat: this.alamat, kontak: this.kontak, logoLeft: left, logoRight: right, garis: this.garis, bismillah: bism };
         },
+        setPreviewMode(mode) {
+            this.previewMode = mode;
+            this.isEditingInline = false;
+            this.dragState = null;
+            this.$nextTick(() => this.renderPreviews());
+        },
         renderPreviews() {
-            if (!window.RTFormatter) return;
+            if (!window.RTFormatter || this.isEditingInline || this.dragState) return;
             const k = this.buildKopObj();
             const html = window.RTFormatter.kop(k) + window.RTFormatter.bismillah(k, { bismKop: 2 });
             [this.$refs.previewKop, this.$refs.previewKopModal].forEach(el => {
                 if (!el) return;
+                const paper = el.closest('.rt-kop-stage-paper');
+                if (paper) paper.classList.toggle('mode-edit', this.previewMode === 'edit');
                 el.innerHTML = html;
+                if (this.previewMode === 'edit') {
+                    const barisEls = el.querySelectorAll('.l-kop-l');
+                    barisEls.forEach((p, idx) => {
+                        p.setAttribute('contenteditable', 'true');
+                        p.setAttribute('data-rt-edit', 'baris-' + idx);
+                        p.title = 'Klik untuk mengedit baris nama instansi langsung';
+                        p.addEventListener('focus', () => { this.isEditingInline = true; });
+                        p.addEventListener('blur', () => {
+                            if (this.baris[idx]) this.baris[idx].teks = (p.innerText || '').trim();
+                            this.isEditingInline = false;
+                            this.$nextTick(() => this.renderPreviews());
+                        });
+                    });
+                    const addrEls = el.querySelectorAll('.l-kop-addr');
+                    const alamatCount = String(this.alamat || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).length || 1;
+                    addrEls.forEach((p, idx) => {
+                        p.setAttribute('contenteditable', 'true');
+                        p.setAttribute('data-rt-edit', idx < alamatCount ? 'alamat' : 'kontak');
+                        p.title = idx < alamatCount ? 'Klik untuk mengedit alamat sekretariat' : 'Klik untuk mengedit kontak';
+                        p.addEventListener('focus', () => { this.isEditingInline = true; });
+                        p.addEventListener('blur', () => {
+                            const allAddr = Array.from(el.querySelectorAll('.l-kop-addr')).map(x => (x.innerText || '').trim());
+                            this.alamat = allAddr.slice(0, alamatCount).filter(Boolean).join('\n');
+                            this.kontak = allAddr.slice(alamatCount).filter(Boolean).join('\n');
+                            this.isEditingInline = false;
+                            this.$nextTick(() => this.renderPreviews());
+                        });
+                    });
+                    return;
+                }
                 el.querySelectorAll('.l-kop-pic').forEach(pic => {
                     const side = pic.getAttribute('data-logo');
                     const h = document.createElement('span');
@@ -850,7 +890,11 @@
                 <span class="rt-card-title">Pratinjau Aktual (Legal 21,59 cm) — {{ $labelUnit }}</span>
                 <span class="rt-card-hint" x-text="'Skala ' + Math.round(previewScale * 100) + '%'"></span>
             </div>
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+                <div class="rt-ws-seg" role="group" aria-label="Mode pratinjau Kop Surat">
+                    <button type="button" @click="setPreviewMode('drag')" :class="previewMode === 'drag' ? 'aktif' : ''">Geser</button>
+                    <button type="button" @click="setPreviewMode('edit')" :class="previewMode === 'edit' ? 'aktif' : ''">Edit Teks</button>
+                </div>
                 <div class="rt-ws-seg" role="group" aria-label="Skala pratinjau">
                     <button type="button" @click="zoomMode = 'fit'" :class="zoomMode === 'fit' ? 'aktif' : ''">Pas Layar</button>
                     <button type="button" @click="zoomMode = 'actual'" :class="zoomMode === 'actual' ? 'aktif' : ''">100%</button>
@@ -860,7 +904,8 @@
         </div>
 
         <div class="rt-kop-hint-bar">
-            <span>Geser langsung pada kertas: <strong>Logo</strong> (geser &amp; sudut), <strong>Garis kop</strong> (ujung kiri/kanan), &amp; <strong>Bismillah</strong> (tarik kiri/kanan).</span>
+            <span x-show="previewMode === 'drag'">Geser langsung pada kertas: <strong>Logo</strong> (geser &amp; sudut), <strong>Garis kop</strong> (ujung kiri/kanan), &amp; <strong>Bismillah</strong> (tarik kiri/kanan).</span>
+            <span x-show="previewMode === 'edit'" x-cloak>Klik langsung baris <strong>Nama Instansi, Alamat,</strong> atau <strong>Kontak</strong> pada kertas untuk mengedit teks.</span>
             <span class="font-mono text-hmi-800 font-semibold" x-text="'Garis: ' + garis.kiri + 'px · ' + garis.lebar + '%' + (selectedLogo ? ' · Logo: ' + metaOf(selectedLogo).w + ' cm' : '')"></span>
         </div>
 
@@ -881,9 +926,15 @@
     {{-- Modal Layar Penuh Pratinjau Kop --}}
     <div x-show="perbesar" x-cloak class="rt-modal-back" @click.self="perbesar = false">
         <div class="rt-modal" style="max-width: 920px;">
-            <div class="flex items-center justify-between mb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <h3 class="font-bold text-base m-0">Pratinjau Kop Surat 100% — {{ $labelUnit }}</h3>
-                <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
+                <div class="flex items-center gap-2">
+                    <div class="rt-ws-seg" role="group" aria-label="Mode layar penuh Kop Surat">
+                        <button type="button" @click="setPreviewMode('drag')" :class="previewMode === 'drag' ? 'aktif' : ''">Geser</button>
+                        <button type="button" @click="setPreviewMode('edit')" :class="previewMode === 'edit' ? 'aktif' : ''">Edit Teks</button>
+                    </div>
+                    <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
+                </div>
             </div>
             <div class="rt-kop-viewport mode-actual" style="max-height: 78vh; justify-content: center;">
                 <div class="rt-kop-stage-paper modal-paper">

@@ -229,9 +229,21 @@
                 ind.className = 'rt-indent-handle';
                 ind.setAttribute('data-margin-guide', 'indent');
                 ind.style.left = (Number(this.form.indent_cm || 0)) + 'cm';
+                ind.textContent = '↔ Jorok ' + Number(this.form.indent_cm || 0) + ' cm';
                 ind.title = 'Tarik kiri/kanan untuk mengatur jorok paragraf (' + Number(this.form.indent_cm || 0) + ' cm)';
                 ind.addEventListener('pointerdown', (ev) => this.startGuideDrag(ev, 'indent', isModal, page, ind));
                 firstP.appendChild(ind);
+
+                const gapH = document.createElement('div');
+                gapH.className = 'rt-v-handle';
+                gapH.setAttribute('data-margin-guide', 'gap');
+                gapH.title = 'Tarik atas/bawah untuk mengatur jarak antar paragraf (pt)';
+                const gp = document.createElement('span');
+                gp.className = 'rt-drag-pill';
+                gp.textContent = '↕ Jarak ' + Number(this.form.gap_pt ?? 6) + ' pt';
+                gapH.appendChild(gp);
+                gapH.addEventListener('pointerdown', (ev) => this.startGuideDrag(ev, 'gap', isModal, page, gapH));
+                firstP.insertAdjacentElement('afterend', gapH);
             }
         },
         startGuideDrag(ev, side, isModal, page, el) {
@@ -241,6 +253,7 @@
             const scale = isModal ? 1 : Math.max(0.2, this.previewScale || 0.45);
             this.dragState = {
                 side,
+                el,
                 scale,
                 startX: ev.clientX,
                 startY: ev.clientY,
@@ -248,7 +261,8 @@
                 origRight: Number(this.form.margin_right_cm || 2.0),
                 origBottom: Number(this.form.margin_bottom_cm || 1.8),
                 origLeft: Number(this.form.margin_left_cm || 2.0),
-                origIndent: Number(this.form.indent_cm || 0)
+                origIndent: Number(this.form.indent_cm || 0),
+                origGap: Number(this.form.gap_pt ?? 6)
             };
         },
         onPointerMove(ev) {
@@ -258,29 +272,64 @@
             const dxCm = (ev.clientX - st.startX) / pxPerCm;
             const dyCm = (ev.clientY - st.startY) / pxPerCm;
             const clampM = v => Math.max(0.5, Math.min(6, Math.round(v * 10) / 10));
+            const hosts = [this.$refs.pedPaper, this.$refs.pedModalPaper].filter(Boolean);
+
             if (st.side === 'top') {
-                this.form.margin_top_cm = clampM(st.origTop + dyCm);
-                this.dragInfo = 'Margin atas: ' + this.form.margin_top_cm + ' cm';
+                const v = clampM(st.origTop + dyCm);
+                this.form.margin_top_cm = v;
+                this.dragInfo = 'Margin atas: ' + v + ' cm';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-mt', v + 'cm');
+                    const g = h.querySelector('[data-margin-guide=top]');
+                    if (g) { g.style.top = v + 'cm'; const p = g.querySelector('.rt-margin-pill'); if (p) p.textContent = 'Atas ' + v + ' cm'; }
+                });
             } else if (st.side === 'bottom') {
-                this.form.margin_bottom_cm = clampM(st.origBottom - dyCm);
-                this.dragInfo = 'Margin bawah: ' + this.form.margin_bottom_cm + ' cm';
+                const v = clampM(st.origBottom - dyCm);
+                this.form.margin_bottom_cm = v;
+                this.dragInfo = 'Margin bawah: ' + v + ' cm';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-mb', v + 'cm');
+                    const g = h.querySelector('[data-margin-guide=bottom]');
+                    if (g) { g.style.bottom = v + 'cm'; const p = g.querySelector('.rt-margin-pill'); if (p) p.textContent = 'Bawah ' + v + ' cm'; }
+                });
             } else if (st.side === 'left') {
-                this.form.margin_left_cm = clampM(st.origLeft + dxCm);
-                this.dragInfo = 'Margin kiri: ' + this.form.margin_left_cm + ' cm';
+                const v = clampM(st.origLeft + dxCm);
+                this.form.margin_left_cm = v;
+                this.dragInfo = 'Margin kiri: ' + v + ' cm';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-ml', v + 'cm');
+                    const g = h.querySelector('[data-margin-guide=left]');
+                    if (g) { g.style.left = v + 'cm'; const p = g.querySelector('.rt-margin-pill'); if (p) p.textContent = 'Kiri ' + v + ' cm'; }
+                });
             } else if (st.side === 'right') {
-                this.form.margin_right_cm = clampM(st.origRight - dxCm);
-                this.dragInfo = 'Margin kanan: ' + this.form.margin_right_cm + ' cm';
+                const v = clampM(st.origRight - dxCm);
+                this.form.margin_right_cm = v;
+                this.dragInfo = 'Margin kanan: ' + v + ' cm';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-mr', v + 'cm');
+                    const g = h.querySelector('[data-margin-guide=right]');
+                    if (g) { g.style.right = v + 'cm'; const p = g.querySelector('.rt-margin-pill'); if (p) p.textContent = 'Kanan ' + v + ' cm'; }
+                });
             } else if (st.side === 'indent') {
-                this.form.indent_cm = Math.max(0, Math.min(3, Math.round((st.origIndent + dxCm) * 10) / 10));
-                this.dragInfo = 'Jorok paragraf: ' + this.form.indent_cm + ' cm';
+                const v = Math.max(0, Math.min(3, Math.round((st.origIndent + dxCm) * 10) / 10));
+                this.form.indent_cm = v;
+                this.dragInfo = 'Jorok paragraf: ' + v + ' cm';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-indent', v + 'cm');
+                    const g = h.querySelector('[data-margin-guide=indent]');
+                    if (g) { g.style.left = v + 'cm'; g.textContent = '↔ Jorok ' + v + ' cm'; }
+                });
+            } else if (st.side === 'gap') {
+                const dyPt = (ev.clientY - st.startY) / (1.333 * st.scale);
+                const v = Math.max(0, Math.min(24, Math.round(st.origGap + dyPt)));
+                this.form.gap_pt = v;
+                this.dragInfo = 'Jarak paragraf: ' + v + ' pt';
+                hosts.forEach(h => {
+                    h.style.setProperty('--f-gap', v + 'pt');
+                    const g = h.querySelector('[data-margin-guide=gap] .rt-drag-pill');
+                    if (g) g.textContent = '↕ Jarak ' + v + ' pt';
+                });
             }
-            const html = this.buildPreviewHtml();
-            [this.$refs.pedPaper, this.$refs.pedModalPaper].forEach(el => {
-                if (!el) return;
-                this.applyCssVars(el);
-                el.innerHTML = html;
-                this.attachGuides(el);
-            });
         },
         onPointerUp() {
             if (!this.dragState) return;
@@ -525,8 +574,8 @@
             </div>
 
             <div class="rt-kop-hint-bar">
-                <span>Seret garis hijau <strong>Atas / Kanan / Bawah / Kiri</strong> untuk mengubah margin, atau kotak hijau pada paragraf untuk <strong>Jorok</strong>.</span>
-                <span class="font-mono text-xs font-bold text-hmi-800" x-text="dragInfo || (String(form.paper_size).toUpperCase() + ' · ' + form.margin_top_cm + '-' + form.margin_right_cm + '-' + form.margin_bottom_cm + '-' + form.margin_left_cm + ' cm')"></span>
+                <span>Seret garis hijau <strong>Atas / Kanan / Bawah / Kiri</strong> untuk margin, kotak hijau pada paragraf untuk <strong>Jorok</strong>, &amp; bilah <strong>↕ Jarak</strong> untuk spasi antar paragraf.</span>
+                <span class="font-mono text-xs font-bold text-hmi-800" x-text="dragInfo || (String(form.paper_size).toUpperCase() + ' · ' + form.margin_top_cm + '-' + form.margin_right_cm + '-' + form.margin_bottom_cm + '-' + form.margin_left_cm + ' cm · Jarak ' + form.gap_pt + ' pt')"></span>
             </div>
 
             <div x-ref="pedViewport" :class="zoomActual ? 'rt-kop-viewport mode-actual' : 'rt-kop-viewport'" style="max-height: calc(100vh - 250px);">
@@ -543,7 +592,7 @@
             <div class="flex items-center justify-between mb-2">
                 <div>
                     <h3 class="font-bold text-base m-0" x-text="'Pratinjau Pedoman: ' + form.nama"></h3>
-                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Seret garis margin atau titik jorok paragraf langsung di kertas.</p>
+                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Seret garis margin, kotak jorok, atau bilah jarak paragraf langsung di kertas.</p>
                 </div>
                 <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
             </div>
