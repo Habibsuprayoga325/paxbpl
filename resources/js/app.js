@@ -2,7 +2,13 @@ import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
+window.__pabplDialogAksi = null;
+
 window.tampilKonfirmasi = (opsi = {}) => {
+    const fn = typeof opsi.aksi === 'function'
+        ? opsi.aksi
+        : (typeof opsi.onConfirm === 'function' ? opsi.onConfirm : null);
+    window.__pabplDialogAksi = fn;
     window.dispatchEvent(new CustomEvent('pabpl:dialog', {
         detail: {
             mode: 'konfirmasi',
@@ -10,14 +16,13 @@ window.tampilKonfirmasi = (opsi = {}) => {
             pesan: opsi.pesan || 'Lanjutkan tindakan ini?',
             tombol: opsi.tombol || 'Ya, Lanjutkan',
             jenis: opsi.jenis || 'utama',
-            aksi: typeof opsi.aksi === 'function'
-                ? opsi.aksi
-                : (typeof opsi.onConfirm === 'function' ? opsi.onConfirm : null),
+            aksi: fn,
         },
     }));
 };
 
 window.tampilPesan = (opsi = {}) => {
+    window.__pabplDialogAksi = null;
     window.dispatchEvent(new CustomEvent('pabpl:dialog', {
         detail: {
             mode: 'info',

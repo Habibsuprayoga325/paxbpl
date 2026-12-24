@@ -344,20 +344,27 @@
                 this.pesan = d.pesan || '';
                 this.tombol = d.tombol || (this.mode === 'konfirmasi' ? 'Ya, Lanjutkan' : 'Tutup');
                 this.jenis = d.jenis || 'utama';
-                this.aksi = typeof d.aksi === 'function'
+                const fn = typeof d.aksi === 'function'
                     ? d.aksi
-                    : (typeof d.onConfirm === 'function' ? d.onConfirm : null);
+                    : (typeof d.onConfirm === 'function'
+                        ? d.onConfirm
+                        : (typeof window.__pabplDialogAksi === 'function' ? window.__pabplDialogAksi : null));
+                window.__pabplDialogAksi = fn;
+                this.aksi = fn;
                 this.buka = true;
                 this.$nextTick(() => this.$refs.tombolUtama?.focus());
             },
             tutup() {
                 this.buka = false;
                 this.aksi = null;
+                window.__pabplDialogAksi = null;
             },
             lanjutkan() {
-                const fn = this.aksi;
+                const fn = (typeof window.__pabplDialogAksi === 'function' ? window.__pabplDialogAksi : null)
+                    || (typeof this.aksi === 'function' ? this.aksi : null);
                 this.buka = false;
                 this.aksi = null;
+                window.__pabplDialogAksi = null;
                 if (typeof fn === 'function') fn();
             }
         }"

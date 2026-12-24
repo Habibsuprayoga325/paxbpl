@@ -11,7 +11,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/workspace-rt-editor.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/workspace-rt-editor.css') }}?v={{ @filemtime(public_path('css/workspace-rt-editor.css')) ?: '1' }}">
 </head>
 <body>
 <div class="ws">
@@ -39,9 +39,13 @@
                     title="{{ $rtPayload['workflowAction']['hint'] }}">
                 {{ $rtPayload['workflowAction']['label'] }}
             </button>
+        @else
+            <button type="button" class="btn btn-sm btn-primary" id="btnSaveManual" title="Simpan perubahan surat ke server (Ctrl+S)">
+                Simpan
+            </button>
         @endif
         <div style="position:relative">
-            <button type="button" class="btn btn-sm {{ ! empty($rtPayload['workflowAction']) ? '' : 'btn-primary' }}" id="btnExport">Ekspor &#9662;</button>
+            <button type="button" class="btn btn-sm" id="btnExport">Ekspor &#9662;</button>
             <div class="export-menu" id="exportMenu">
                 <button type="button" class="btn btn-ghost btn-sm" data-export="docx">Word (.docx)</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-export="pdf">PDF Resmi (Unduh 1:1)</button>
@@ -322,9 +326,9 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script id="rtPayloadData" type="application/json">{!! json_encode($rtPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
-<script src="{{ asset('js/rt-formatter.js') }}"></script>
-<script src="{{ asset('js/rt-stylebar.js') }}"></script>
-<script src="{{ asset('js/rt-toolbar.js') }}"></script>
-<script src="{{ asset('js/rt-editor.js') }}"></script>
+<script src="{{ asset('js/rt-formatter.js') }}?v={{ @filemtime(public_path('js/rt-formatter.js')) ?: '1' }}"></script>
+<script src="{{ asset('js/rt-stylebar.js') }}?v={{ @filemtime(public_path('js/rt-stylebar.js')) ?: '1' }}"></script>
+<script src="{{ asset('js/rt-toolbar.js') }}?v={{ @filemtime(public_path('js/rt-toolbar.js')) ?: '1' }}"></script>
+<script src="{{ asset('js/rt-editor.js') }}?v={{ @filemtime(public_path('js/rt-editor.js')) ?: '1' }}"></script>
 </body>
 </html>

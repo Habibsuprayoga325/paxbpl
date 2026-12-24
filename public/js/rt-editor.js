@@ -26,14 +26,16 @@
     toast._t = setTimeout(() => t.classList.remove('show'), 3500);
   }
 
-  function askConfirm({ judul = 'Konfirmasi Tindakan', pesan = '', tombol = 'Ya, Lanjutkan', jenis = 'utama' }) {
+  function askConfirm({ judul = 'Konfirmasi Tindakan', pesan = '', tombol = 'Ya, Lanjutkan', batal = 'Batal', jenis = 'utama' }) {
     return new Promise(resolve => {
       const back = $('#sysConfirmModal');
       $('#sysConfirmBar').className = 'sys-dialog-bar' + (jenis === 'bahaya' ? ' bahaya' : '');
       $('#sysConfirmTitle').textContent = judul;
       $('#sysConfirmMsg').textContent = pesan;
       const btnOk = $('#sysConfirmOk');
+      const btnCancel = $('#sysConfirmCancel');
       btnOk.textContent = tombol;
+      btnCancel.textContent = batal;
       btnOk.className = 'btn ' + (jenis === 'bahaya' ? 'btn-danger' : 'btn-primary');
       if (jenis === 'bahaya') {
         btnOk.style.background = '#c62828';
@@ -47,16 +49,38 @@
       const close = val => {
         back.classList.remove('open');
         btnOk.onclick = null;
-        $('#sysConfirmCancel').onclick = null;
+        btnCancel.onclick = null;
         back.onclick = null;
         resolve(val);
       };
       btnOk.onclick = () => close(true);
-      $('#sysConfirmCancel').onclick = () => close(false);
+      btnCancel.onclick = () => close(false);
       back.onclick = e => { if (e.target === back) close(false); };
       back.classList.add('open');
       btnOk.focus();
     });
+  }
+
+  function requiresNomor() {
+    return doc.sumber_tipe !== 'template';
+  }
+
+  function hasValidNomor() {
+    const n = String(doc.nomor || '').trim();
+    return n !== '' && n !== '-' && !/belum/i.test(n);
+  }
+
+  async function alertNomorWajib() {
+    setSaveState('error', 'Nomor belum diambil');
+    const bukaData = await askConfirm({
+      judul: 'Nomor Surat Belum Ditentukan',
+      pesan: 'Dokumen belum dapat disimpan karena Nomor Surat masih kosong. Klik "Buka Data Surat" lalu tekan tombol "Ambil nomor" untuk mengambil nomor surat resmi terlebih dahulu.',
+      tombol: 'Buka Data Surat',
+      batal: 'Tutup',
+      jenis: 'bahaya',
+    });
+    if (bukaData) openData('nomor');
+    return false;
   }
 
   // ---------- Simpan Otomatis ke Laravel (PostgreSQL + Sinkronisasi PDF 1:1) ----------
@@ -133,14 +157,26 @@
 
   function markDirty() {
     hasPendingDirty = true;
-    setSaveState('saving', 'Menyimpan…');
     clearTimeout(saveTimer);
+    if (requiresNomor() && !hasValidNomor()) {
+      setSaveState('error', 'Ambil nomor di Data Surat');
+      return;
+    }
+    setSaveState('saving', 'Menyimpan…');
     saveTimer = setTimeout(() => saveNow(false), 750);
   }
 
   function saveNow(manual = false, extraFlags = {}) {
     clearTimeout(saveTimer);
     saveTimer = null;
+    if (requiresNomor() && !hasValidNomor()) {
+      hasPendingDirty = true;
+      if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat) {
+        return alertNomorWajib().then(() => null);
+      }
+      setSaveState('error', 'Ambil nomor di Data Surat');
+      return Promise.resolve(null);
+    }
     hasPendingDirty = false;
     const run = async () => {
       setSaveState('saving', extraFlags.lampirkan || extraFlags.terbitkan_mandat ? 'Membuat PDF…' : 'Menyimpan…');
@@ -160,8 +196,19 @@
             konten_json: JSON.stringify(buildKontenPayload()),
           }, extraFlags)),
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (res.status === 422 && data.kode === 'nomor_kosong') {
+            hasPendingDirty = true;
+            if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat) {
+              await alertNomorWajib();
+            } else {
+              setSaveState('error', 'Ambil nomor di Data Surat');
+            }
+            return null;
+          }
+          throw new Error(data.message || ('HTTP ' + res.status));
+        }
         setSaveState('saved', 'Tersimpan');
         if (manual) toast(data.pesan || 'Surat tersimpan ke server');
         return data;
@@ -178,6 +225,7 @@
 
   function flushBeforeLeave() {
     if (!hasPendingDirty && !saveTimer) return;
+    if (requiresNomor() && !hasValidNomor()) return;
     clearTimeout(saveTimer);
     saveTimer = null;
     hasPendingDirty = false;
@@ -785,6 +833,10 @@
     const t = e.target.closest('[data-export]')?.dataset.export;
     if (!t) return;
     $('#exportMenu').classList.remove('open');
+    if (t !== 'txt' && t !== 'csv' && requiresNomor() && !hasValidNomor()) {
+      await alertNomorWajib();
+      return;
+    }
     await saveNow(false);
     const missing = checklistItems().filter(i => !i.ok).map(i => i.label);
     if (t !== 'txt' && t !== 'csv' && missing.length) {
@@ -802,9 +854,29 @@
     else if (t === 'txt') { submitExportForm(routes.txt); }
   };
 
+  const btnSaveManual = $('#btnSaveManual');
+  if (btnSaveManual) {
+    btnSaveManual.onclick = async () => {
+      if (requiresNomor() && !hasValidNomor()) {
+        await alertNomorWajib();
+        return;
+      }
+      btnSaveManual.disabled = true;
+      const oldText = btnSaveManual.textContent;
+      btnSaveManual.textContent = 'Menyimpan…';
+      await saveNow(true, { sinkron_pdf: 1 });
+      btnSaveManual.disabled = false;
+      btnSaveManual.textContent = oldText;
+    };
+  }
+
   const btnWorkflow = $('#btnWorkflowAction');
   if (btnWorkflow && payload.workflowAction) {
     btnWorkflow.onclick = async () => {
+      if (requiresNomor() && !hasValidNomor()) {
+        await alertNomorWajib();
+        return;
+      }
       const wf = payload.workflowAction;
       if (wf.mode === 'terbitkan_mandat') {
         const ok = await askConfirm({
@@ -840,9 +912,26 @@
   if (btnBack) {
     btnBack.addEventListener('click', async e => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const dest = btnBack.getAttribute('href');
+      if (requiresNomor() && !hasValidNomor() && hasPendingDirty) {
+        e.preventDefault();
+        const bukaData = await askConfirm({
+          judul: 'Nomor Surat Belum Ditentukan',
+          pesan: 'Perubahan belum disimpan karena Nomor Surat belum diambil. Buka Data Surat untuk mengambil nomor sekarang, atau keluar tanpa menyimpan?',
+          tombol: 'Buka Data Surat',
+          batal: 'Keluar Tanpa Simpan',
+          jenis: 'bahaya',
+        });
+        if (bukaData) {
+          openData('nomor');
+        } else if (dest) {
+          hasPendingDirty = false;
+          window.location.href = dest;
+        }
+        return;
+      }
       if (!hasPendingDirty && !saveTimer) return;
       e.preventDefault();
-      const dest = btnBack.getAttribute('href');
       await saveNow(false, { sinkron_pdf: 1 });
       if (dest) window.location.href = dest;
     });
@@ -852,7 +941,12 @@
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
     if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true, { sinkron_pdf: 1 }); }
-    else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); renderPreview(true); saveNow(false).then(() => window.print()); }
+    else if (mod && !e.shiftKey && !e.altKey && k === 'p') {
+      e.preventDefault();
+      if (requiresNomor() && !hasValidNomor()) { alertNomorWajib(); return; }
+      renderPreview(true);
+      saveNow(false).then(() => window.print());
+    }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
     else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }
     else if (e.key === 'Escape') {
@@ -872,4 +966,7 @@
   updateCounts();
   renderChecklist();
   renderPreview();
+  if (requiresNomor() && !hasValidNomor()) {
+    setSaveState('error', 'Nomor belum diambil');
+  }
 })();

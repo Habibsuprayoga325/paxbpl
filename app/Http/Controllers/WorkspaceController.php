@@ -1457,6 +1457,20 @@ class WorkspaceController extends Controller
         $unit = WorkspaceDokumen::normalisasiUnit((string) ($konten['layout']['kop_tipe'] ?? $this->workspace->tentukanKopOtomatis($jenis, $sumberTipe, $sumberId)));
         $nomorRaw = trim((string) ($konten['nomor'] ?? ''));
         $nomorClean = ($nomorRaw !== '' && $nomorRaw !== '-' && ! str_contains(strtolower($nomorRaw), 'belum')) ? mb_substr($nomorRaw, 0, 120) : null;
+
+        // Nomor surat wajib diisi/diambil terlebih dahulu sebelum dokumen surat dapat disimpan (kecuali template master bawaan)
+        if ($sumberTipe !== WorkspaceDokumen::SUMBER_TEMPLATE && $nomorClean === null) {
+            $pesanNomor = 'Nomor surat wajib diisi terlebih dahulu. Buka tab "Data Surat" lalu klik "Ambil nomor" sebelum menyimpan dokumen.';
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'ok' => false,
+                    'kode' => 'nomor_kosong',
+                    'message' => $pesanNomor,
+                ], 422);
+            }
+
+            return back()->with('galat', $pesanNomor)->withInput();
+        }
         $tglSurat = null;
         if (! empty($konten['tanggal_iso'])) {
             try {

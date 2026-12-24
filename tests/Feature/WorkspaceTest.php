@@ -907,6 +907,7 @@ class WorkspaceTest extends TestCase
             'sumber_id' => $docKom->sumber_id,
             'judul_workspace' => 'Undangan Terkunci',
             'konten_json' => json_encode([
+                'nomor' => '001/UND/A/VII/1448',
                 'body_html' => '<p>Isi surat</p>',
                 'layout' => ['font_family' => 'arial', 'font_size' => 16, 'paper_size' => 'a4'],
             ]),
@@ -1138,6 +1139,7 @@ class WorkspaceTest extends TestCase
                 'judul_workspace' => $meta['label'],
                 'lampirkan' => 1,
                 'konten_json' => json_encode([
+                    'nomor' => '001/LK1/A/VII/1448',
                     'body_text' => "Dokumen resmi {$meta['label']} disusun langsung di Workspace.",
                     'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
                 ]),
@@ -1171,7 +1173,7 @@ class WorkspaceTest extends TestCase
             'sumber_id' => $agenda->id,
             'judul_workspace' => 'Lampiran Diskusi',
             'lampirkan' => 1,
-            'konten_json' => json_encode(['body_text' => 'Rundown diskusi lengkap.']),
+            'konten_json' => json_encode(['nomor' => '002/UND/A/VII/1448', 'body_text' => 'Rundown diskusi lengkap.']),
         ])->assertOk();
         $this->assertNotNull($resLamp->json('berkas_id'));
         $this->assertSame($resLamp->json('berkas_id'), $agenda->fresh()->lampiran_berkas_id);
@@ -1395,7 +1397,7 @@ class WorkspaceTest extends TestCase
             'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
             'sumber_id' => $encSlot1,
             'judul_workspace' => 'Surat Pengajuan Draf',
-            'konten_json' => json_encode(['body_text' => 'Draf awal autosave', 'layout' => ['kop_tipe' => 'bpl']]),
+            'konten_json' => json_encode(['nomor' => '003/LK1/A/VII/1448', 'body_text' => 'Draf awal autosave', 'layout' => ['kop_tipe' => 'bpl']]),
         ])->assertOk()->assertJson(['ok' => true]);
         $this->assertNull($resAuto->json('berkas_id'));
         $this->assertCount(0, $pengajuan->fresh()->dokumenTahap);
@@ -1412,7 +1414,7 @@ class WorkspaceTest extends TestCase
             'sumber_id' => $encSlot1,
             'judul_workspace' => 'Surat Pengajuan Final',
             'lampirkan' => 1,
-            'konten_json' => json_encode(['body_text' => 'Versi lampiran 1']),
+            'konten_json' => json_encode(['nomor' => '003/LK1/A/VII/1448', 'body_text' => 'Versi lampiran 1']),
         ])->assertOk();
         $berkasDrafId = $resAttach1->json('berkas_id');
         $this->assertNotNull($berkasDrafId);
@@ -1428,7 +1430,7 @@ class WorkspaceTest extends TestCase
             'sumber_id' => $encSlot1,
             'judul_workspace' => 'Surat Pengajuan Final Rev 2',
             'lampirkan' => 1,
-            'konten_json' => json_encode(['body_text' => 'Versi lampiran 2']),
+            'konten_json' => json_encode(['nomor' => '003/LK1/A/VII/1448', 'body_text' => 'Versi lampiran 2']),
         ])->assertOk();
         $this->assertCount(1, $pengajuan->fresh()->dokumenTahap);
 
@@ -1439,7 +1441,7 @@ class WorkspaceTest extends TestCase
             'sumber_id' => $encSlot1,
             'judul_workspace' => 'Coba Ubah Pasca Kirim',
             'lampirkan' => 1,
-            'konten_json' => json_encode(['body_text' => 'Seharusnya ditolak']),
+            'konten_json' => json_encode(['nomor' => '003/LK1/A/VII/1448', 'body_text' => 'Seharusnya ditolak']),
         ])->assertForbidden();
 
         // Pembatalan draf oleh Komisariat (untuk draf baru) membersihkan pengajuan & dokumen
@@ -1462,7 +1464,7 @@ class WorkspaceTest extends TestCase
             'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
             'sumber_id' => $docMandiri->sumber_id,
             'judul_workspace' => 'Uji Kop Kunci',
-            'konten_json' => json_encode(['body_text' => 'Isi', 'layout' => ['kop_tipe' => 'bpl']]),
+            'konten_json' => json_encode(['nomor' => '004/UND/A/VII/1448', 'body_text' => 'Isi', 'layout' => ['kop_tipe' => 'bpl']]),
         ])->assertOk();
         $docMandiri->refresh();
         $this->assertSame('komisariat', $docMandiri->konten['layout']['kop_tipe'] ?? null);

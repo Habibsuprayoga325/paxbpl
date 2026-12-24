@@ -171,22 +171,46 @@
                     @elseif(in_array($aktif->status, ['rakor1_disetujui', 'revisi_hasil_rakor1', 'rakor2_disetujui', 'revisi_hasil_rakor2'], true))
                         @php
                             $rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2;
+                            $dokRakorSiap = $aktif->dokumenTahap->contains(fn ($d) => $d->jenis === 'hasil_rakor'.$rkKe && $d->berkas);
                         @endphp
                         <x-ui.kartu judul="Laporkan pelaksanaan Rakor {{ $rkKe }}">
                             <div x-data="{
                                     hasil: 'terlaksana',
                                     ubahAgenda: false,
+                                    dokSiap: false,
+                                    sedangKirim: false,
                                     tglMulai: '',
                                     tglSelesai: '',
                                     tempatLk1: '',
+                                    tglMulaiAsli: '',
+                                    tglSelesaiAsli: '',
+                                    tempatAsli: '',
                                     init() {
                                         this.hasil = this.$el.dataset.hasil || 'terlaksana';
                                         this.ubahAgenda = this.$el.dataset.ubah === '1';
-                                        this.tglMulai = this.$el.dataset.tglMulai || '';
-                                        this.tglSelesai = this.$el.dataset.tglSelesai || '';
-                                        this.tempatLk1 = this.$el.dataset.tempat || '';
+                                        this.dokSiap = this.$el.dataset.dokSiap === '1';
+                                        this.tglMulaiAsli = this.$el.dataset.tglMulaiAsli || '';
+                                        this.tglSelesaiAsli = this.$el.dataset.tglSelesaiAsli || '';
+                                        this.tempatAsli = this.$el.dataset.tempatAsli || '';
+                                        this.tglMulai = this.$el.dataset.tglMulai || this.tglMulaiAsli;
+                                        this.tglSelesai = this.$el.dataset.tglSelesai || this.tglSelesaiAsli;
+                                        this.tempatLk1 = this.$el.dataset.tempat || this.tempatAsli;
                                     },
-                                    konfirmasiKirimRakor2(form) {
+                                    konfirmasiKirimRakor2(ev) {
+                                        if (this.sedangKirim) return;
+                                        const targetForm = document.getElementById('form-lapor-rakor-2')
+                                            || this.$refs.formRakor2
+                                            || (ev && ev.currentTarget && ev.currentTarget.tagName === 'FORM' ? ev.currentTarget : null);
+                                        if (!targetForm) return;
+                                        if (!this.dokSiap) {
+                                            window.tampilPesan && window.tampilPesan({
+                                                judul: 'Berita Acara Rakor 2 Belum Dibuat',
+                                                pesan: 'Susun Berita Acara Rakor 2 terlebih dahulu di Workspace (klik Tulis di Workspace lalu Simpan & Lampirkan) sebelum mengirim.',
+                                                tombol: 'Mengerti',
+                                                jenis: 'bahaya'
+                                            });
+                                            return;
+                                        }
                                         if (this.ubahAgenda && (!this.tglMulai || !this.tglSelesai || !this.tempatLk1.trim())) {
                                             window.tampilPesan && window.tampilPesan({
                                                 judul: 'Jadwal Perubahan Belum Lengkap',
@@ -205,8 +229,12 @@
                                         }
                                         const pesan = this.ubahAgenda
                                             ? 'Anda memilih MENGUBAH jadwal pelaksanaan LK I menjadi ' + this.tglMulai + ' s.d. ' + this.tglSelesai + ' (' + this.tempatLk1 + '). Kalender & Agenda publik akan ikut diperbarui. Lanjutkan kirim Berita Acara Rakor 2?'
-                                            : 'Apakah agenda pelaksanaan LK I TIDAK diubah dan tetap pada jadwal ' + (this.tglMulai || '-') + ' s.d. ' + (this.tglSelesai || '-') + '? Klik Lanjutkan jika jadwal tetap, atau klik Batal untuk mengubah agenda.';
-                                        const kirimAsli = () => HTMLFormElement.prototype.submit.call(form);
+                                            : 'Apakah agenda pelaksanaan LK I TIDAK diubah dan tetap pada jadwal ' + (this.tglMulaiAsli || '-') + ' s.d. ' + (this.tglSelesaiAsli || '-') + (this.tempatAsli ? ' (' + this.tempatAsli + ')' : '') + '? Klik Ya, Kirim Berita Acara jika jadwal tetap, atau klik Batal untuk mengubah agenda.';
+                                        const kirimAsli = () => {
+                                            this.sedangKirim = true;
+                                            targetForm.dataset.konfirmasiLolos = '1';
+                                            HTMLFormElement.prototype.submit.call(targetForm);
+                                        };
                                         if (typeof window.tampilKonfirmasi === 'function') {
                                             window.tampilKonfirmasi({
                                                 judul: this.ubahAgenda ? 'Konfirmasi Perubahan Agenda LK I' : 'Konfirmasi Agenda Pelaksanaan LK I',
@@ -222,6 +250,10 @@
                                 }"
                                 data-hasil="{{ old('hasil') === 'tidak_terlaksana' ? 'tidak_terlaksana' : 'terlaksana' }}"
                                 data-ubah="{{ old('ubah_agenda') ? '1' : '0' }}"
+                                data-dok-siap="{{ $dokRakorSiap ? '1' : '0' }}"
+                                data-tgl-mulai-asli="{{ $aktif->tanggal_mulai?->format('Y-m-d') ?? '' }}"
+                                data-tgl-selesai-asli="{{ $aktif->tanggal_selesai?->format('Y-m-d') ?? '' }}"
+                                data-tempat-asli="{{ $aktif->tempat ?? '' }}"
                                 data-tgl-mulai="{{ old('tanggal_mulai', $aktif->tanggal_mulai?->format('Y-m-d') ?? '') }}"
                                 data-tgl-selesai="{{ old('tanggal_selesai', $aktif->tanggal_selesai?->format('Y-m-d') ?? '') }}"
                                 data-tempat="{{ old('tempat', $aktif->tempat ?? '') }}">
@@ -230,8 +262,8 @@
                                     <button type="button" class="fg-tab" @click="hasil = 'tidak_terlaksana'" x-bind:class="hasil === 'tidak_terlaksana' && 'aktif'" x-bind:aria-pressed="hasil === 'tidak_terlaksana'">Tidak terlaksana</button>
                                 </div>
 
-                                <form x-show="hasil === 'terlaksana'" method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" enctype="multipart/form-data" class="space-y-4"
-                                      @if($rkKe === 2) novalidate @submit.prevent="konfirmasiKirimRakor2($el)" @endif>
+                                <form id="form-lapor-rakor-{{ $rkKe }}" x-ref="formRakor{{ $rkKe }}" x-show="hasil === 'terlaksana'" method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" enctype="multipart/form-data" class="space-y-4"
+                                      @if($rkKe === 2) novalidate @submit.prevent="konfirmasiKirimRakor2($event)" @endif>
                                     @csrf
                                     <input type="hidden" name="hasil" value="terlaksana">
                                     @error('dokumen_hasil')<x-ui.pemberitahuan nada="bahaya">{{ $message }}</x-ui.pemberitahuan>@enderror
@@ -277,7 +309,10 @@
                                             </div>
                                         </div>
                                     @endif
-                                    <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Berita Acara Rakor {{ $rkKe }}</x-ui.tombol>
+                                    <x-ui.tombol type="submit" class="max-sm:w-full" x-bind:disabled="sedangKirim">
+                                        <span x-show="!sedangKirim">Kirim Berita Acara Rakor {{ $rkKe }}</span>
+                                        <span x-show="sedangKirim" x-cloak>Mengirim Berita Acara…</span>
+                                    </x-ui.tombol>
                                 </form>
 
                                 <form x-show="hasil === 'tidak_terlaksana'" x-cloak method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" class="space-y-4">

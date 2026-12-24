@@ -149,6 +149,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
 
         $slotId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'ba_rapat_harian_lk1');
         $kontenV1 = json_encode([
+            'nomor' => '001/BA/A/VII/1448',
             'judul_dokumen' => 'BERITA ACARA RAPAT HARIAN LK I',
             'body_html' => '<div class="l-title"><p style="text-decoration:underline">BERITA ACARA VERSI 1</p></div><p class="f-p">Isi versi pertama.</p>',
             'layout' => ['font_family' => 'bookman', 'font_size' => 11, 'paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
@@ -167,6 +168,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
 
         // Edit lanjutan lewat autosave/Ctrl+S (lampirkan = 0): PDF yang tertaut harus ikut diperbarui otomatis!
         $kontenV2 = json_encode([
+            'nomor' => '001/BA/A/VII/1448',
             'judul_dokumen' => 'BERITA ACARA RAPAT HARIAN LK I REVISI',
             'body_html' => '<div class="l-title"><p style="text-decoration:underline">BERITA ACARA VERSI 2 TERBARU</p></div><p class="f-p">Perubahan sudah disinkronkan ke PDF.</p>',
             'layout' => ['font_family' => 'tahoma', 'font_size' => 11, 'paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
@@ -333,5 +335,125 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $resBeranda->assertOk()
             ->assertSee('images/ikon/ikon-terang.svg', false)
             ->assertSee('images/ikon/favicon.svg', false);
+    }
+
+    public function test_workspace_menolak_simpan_tanpa_nomor_dan_menyediakan_alert_sistem(): void
+    {
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+
+        // Buat surat baru di Buku Agenda -> awal belum bernomor
+        $this->actingAs($bpl)->post('/workspace/surat-baru', [
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'judul' => 'Undangan Uji Wajib Nomor',
+            'unit' => WorkspaceDokumen::UNIT_BPL,
+        ])->assertRedirect();
+
+        $doc = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+            ->where('created_by', $bpl->id)
+            ->latest('id')
+            ->firstOrFail();
+        $judulAwal = $doc->judul;
+
+        // Editor merender tombol Simpan manual, dialog sistem (#sysConfirmModal), dan cache-busting rt-editor.js
+        $resEd = $this->actingAs($bpl)->get("/workspace/editor/undangan?sumber=mandiri&id={$doc->sumber_id}");
+        $resEd->assertOk()
+            ->assertSee('id="btnSaveManual"', false)
+            ->assertSee('id="sysConfirmModal"', false)
+            ->assertSee('rt-editor.js?v=', false);
+
+        // Simpan tanpa nomor / nomor placeholder harus ditolak HTTP 422 (kode: nomor_kosong) dan TIDAK mengubah DB
+        foreach (['', '-', '(nomor belum diambil)'] as $nomorKosong) {
+            $this->actingAs($bpl)->postJson('/workspace/editor/undangan/simpan', [
+                'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+                'sumber_id' => $doc->sumber_id,
+                'judul_workspace' => 'Judul Tidak Boleh Tersimpan',
+                'konten_json' => json_encode([
+                    'nomor' => $nomorKosong,
+                    'body_text' => 'Isi surat tanpa nomor.',
+                ], JSON_THROW_ON_ERROR),
+            ])->assertStatus(422)
+                ->assertJson([
+                    'ok' => false,
+                    'kode' => 'nomor_kosong',
+                ]);
+        }
+
+        $doc->refresh();
+        $this->assertSame($judulAwal, $doc->judul);
+        $this->assertNotSame('Judul Tidak Boleh Tersimpan', $doc->judul);
+        $this->assertNull($doc->nomor_surat);
+
+        // Ambil nomor lewat endpoint resmi -> lalu simpan harus sukses HTTP 200
+        $resNomor = $this->actingAs($bpl)->postJson('/workspace/ambil-nomor', [
+            'unit' => WorkspaceDokumen::UNIT_BPL,
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'instansi' => 'internal',
+            'tanggal' => now()->toDateString(),
+        ])->assertOk();
+        $nomorResmi = (string) $resNomor->json('nomor');
+        $this->assertNotEmpty($nomorResmi);
+
+        $this->actingAs($bpl)->postJson('/workspace/editor/undangan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $doc->sumber_id,
+            'judul_workspace' => 'Undangan Sudah Bernomor',
+            'konten_json' => json_encode([
+                'nomor' => $nomorResmi,
+                'body_text' => 'Isi surat resmi yang sudah bernomor.',
+            ], JSON_THROW_ON_ERROR),
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $doc->refresh();
+        $this->assertSame($nomorResmi, $doc->nomor_surat);
+        $this->assertSame(WorkspaceDokumen::STATUS_BERNOMOR, $doc->status_surat);
+    }
+
+    public function test_rakor2_tombol_ya_kirim_berita_acara_mengikat_form_asli_dan_berhasil_submit(): void
+    {
+        $kom = Komisariat::create(['nomor' => 77, 'nama' => 'Komisariat Uji Rakor2', 'kampus' => 'Kampus Uji']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_RAKOR2_DISETUJUI,
+            'tanggal_mulai' => '2027-01-16',
+            'tanggal_selesai' => '2027-01-23',
+            'tempat' => 'Cikpos',
+            'data' => [],
+        ]);
+
+        // Susun & lampirkan Berita Acara Rakor 2 (dengan nomor valid)
+        $slotId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'hasil_rakor2');
+        $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $slotId,
+            'judul_workspace' => 'Berita Acara Rakor 2',
+            'lampirkan' => 1,
+            'konten_json' => json_encode([
+                'nomor' => '005/BA/A/VII/1448',
+                'body_text' => 'Hasil Rakor 2 terlaksana dengan baik.',
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ], JSON_THROW_ON_ERROR),
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        // Halaman Pengajuan LK I merender form eksplisit #form-lapor-rakor-2, tanggal asli, dan window.__pabplDialogAksi
+        $res = $this->actingAs($userKom)->get('/pengajuan-lk1');
+        $res->assertOk()
+            ->assertSee('id="form-lapor-rakor-2"', false)
+            ->assertSee('konfirmasiKirimRakor2($event)', false)
+            ->assertSee('data-dok-siap="1"', false)
+            ->assertSee('data-tgl-mulai-asli="2027-01-16"', false)
+            ->assertSee('data-tgl-selesai-asli="2027-01-23"', false)
+            ->assertSee('window.__pabplDialogAksi', false);
+
+        // Submit lapor Rakor 2 (jadwal tidak diubah) harus sukses pindah ke tinjau_hasil_rakor2
+        $this->actingAs($userKom)->post(route('lk1.rakor.lapor', [$pengajuan, 2]), [
+            'hasil' => 'terlaksana',
+        ])->assertRedirect(route('lk1.index'));
+
+        $pengajuan->refresh();
+        $this->assertSame(PengajuanLk1::STATUS_TINJAU_HASIL_RAKOR2, $pengajuan->status);
+        $this->assertSame('2027-01-16', $pengajuan->tanggal_mulai->format('Y-m-d'));
+        $this->assertSame('2027-01-23', $pengajuan->tanggal_selesai->format('Y-m-d'));
     }
 }
