@@ -51,7 +51,7 @@
             'w' => (float) ($hf['bismillah_width_cm'] ?? 5.5),
             'data' => $bismSrcPrv,
         ],
-        'line' => [
+        'garis' => [
             'gaya' => (string) ($hf['garis_gaya'] ?? 'tebal_tipis'),
             'atas' => (int) ($hf['garis_atas_px'] ?? 3),
             'bawah' => (int) ($hf['garis_bawah_px'] ?? 1),
@@ -247,19 +247,36 @@
                 || (this.pedomanList || [])[0]
                 || { font_family: 'tahoma', font_size: 11, judul_size: 13, line_height: 1.15, align: 'justify', indent_cm: 0, gap_pt: 6, paper_size: 'legal', margin_top_cm: 1.8, margin_right_cm: 2, margin_bottom_cm: 1.8, margin_left_cm: 2 };
         },
-        buildPreviewHtml() {
-            const F = window.RTFormatter;
-            if (!F) return '';
+        currentFormatObj() {
             const ped = this.activePedoman();
             const fontMap = { tahoma: 'Tahoma', bookman: 'Bookman Old Style', serif: 'Georgia', times: 'Times New Roman', arial: 'Arial', calibri: 'Calibri', sans: 'Tahoma' };
             const paperMap = { legal: 'Legal', a4: 'A4', f4: 'F4', folio: 'F4' };
+            return {
+                font: fontMap[ped.font_family] || 'Tahoma',
+                size: Number(ped.font_size || 11),
+                chapterSize: Number(ped.judul_size || 13),
+                line: Number(ped.line_height || 1.15),
+                align: ped.align || 'justify',
+                indent: Number(ped.indent_cm || 0),
+                gap: Number(ped.gap_pt ?? 6),
+                paper: paperMap[String(ped.paper_size || 'legal').toLowerCase()] || 'Legal',
+                top: Number(ped.margin_top_cm || 1.8),
+                right: Number(ped.margin_right_cm || 2.0),
+                bottom: Number(ped.margin_bottom_cm || 1.8),
+                left: Number(ped.margin_left_cm || 2.0)
+            };
+        },
+        buildPreviewHtml() {
+            const F = window.RTFormatter;
+            if (!F) return '';
+            const fmt = this.currentFormatObj();
             const inst = this.form.instansi_bawaan === 'eksternal' ? this.kodeEksternal : this.kodeInternal;
-            const nomorContoh = F.formatNomor(this.penomoranPola, {
-                seq: 1,
+            const nomorContoh = F.nomor(this.penomoranPola, {
+                urut: 1,
                 kode: this.form.kode || 'SRT',
                 instansi: inst,
                 unit: this.kodeUnitPrv,
-                dateIso: this.tanggalIsoPrv,
+                iso: this.tanggalIsoPrv,
                 hijriOffset: this.hijriOffset
             });
             const authority = (this.form.pihak_berwenang_baris || [])
@@ -280,7 +297,7 @@
             const docObj = {
                 layout: naskah ? 'naskah' : 'surat',
                 salam: salam,
-                useKop: Boolean(this.form.pakai_kop),
+                showKop: Boolean(this.form.pakai_kop),
                 useTentang: Boolean(this.form.pakai_tentang),
                 typeLabel: String(this.form.nama || 'SURAT').toUpperCase(),
                 judul: this.form.judul_teks || String(this.form.nama || 'SURAT').toUpperCase(),
@@ -319,20 +336,7 @@
                         after: Number(this.form.spasi_sesudah_pt ?? 6)
                     }
                 },
-                format: {
-                    font: fontMap[ped.font_family] || 'Tahoma',
-                    size: Number(ped.font_size || 11),
-                    chapterSize: Number(ped.judul_size || 13),
-                    line: Number(ped.line_height || 1.15),
-                    align: ped.align || 'justify',
-                    indent: Number(ped.indent_cm || 0),
-                    gap: Number(ped.gap_pt ?? 6),
-                    paper: paperMap[String(ped.paper_size || 'legal').toLowerCase()] || 'Legal',
-                    top: Number(ped.margin_top_cm || 1.8),
-                    right: Number(ped.margin_right_cm || 2.0),
-                    bottom: Number(ped.margin_bottom_cm || 1.8),
-                    left: Number(ped.margin_left_cm || 2.0)
-                }
+                format: fmt
             };
             const settingsObj = {
                 kop: this.kopPrv,
@@ -356,11 +360,18 @@
             };
             return F.render(docObj, settingsObj);
         },
+        applyCssVars(el) {
+            const F = window.RTFormatter;
+            if (!F || !el) return;
+            const vars = F.cssVars(this.currentFormatObj());
+            Object.keys(vars).forEach(k => el.style.setProperty(k, vars[k]));
+        },
         renderPreviews() {
             if (this.dragState) return;
             const html = this.buildPreviewHtml();
             [this.$refs.jenisPaper, this.$refs.jenisModalPaper].forEach(el => {
                 if (!el) return;
+                this.applyCssVars(el);
                 el.innerHTML = html;
                 this.bindInteractive(el);
             });
@@ -424,6 +435,7 @@
             const html = this.buildPreviewHtml();
             [this.$refs.jenisPaper, this.$refs.jenisModalPaper].forEach(el => {
                 if (!el) return;
+                this.applyCssVars(el);
                 el.innerHTML = html;
                 this.bindInteractive(el);
             });

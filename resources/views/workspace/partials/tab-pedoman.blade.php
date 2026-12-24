@@ -54,7 +54,7 @@
             'w' => (float) ($hf['bismillah_width_cm'] ?? 5.5),
             'data' => $bismSrcPrv,
         ],
-        'line' => [
+        'garis' => [
             'gaya' => (string) ($hf['garis_gaya'] ?? 'tebal_tipis'),
             'atas' => (int) ($hf['garis_atas_px'] ?? 3),
             'bawah' => (int) ($hf['garis_bawah_px'] ?? 1),
@@ -125,18 +125,35 @@
             };
             this.$nextTick(() => this.renderPreviews());
         },
+        currentFormatObj() {
+            const fontMap = { tahoma: 'Tahoma', bookman: 'Bookman Old Style', serif: 'Georgia', times: 'Times New Roman', arial: 'Arial', calibri: 'Calibri', sans: 'Tahoma' };
+            const paperMap = { legal: 'Legal', a4: 'A4', f4: 'F4', folio: 'F4' };
+            return {
+                font: fontMap[this.form.font_family] || 'Tahoma',
+                size: Number(this.form.font_size || 11),
+                chapterSize: Number(this.form.judul_size || 13),
+                line: Number(this.form.line_height || 1.15),
+                align: this.form.align || 'justify',
+                indent: Number(this.form.indent_cm || 0),
+                gap: Number(this.form.gap_pt ?? 6),
+                paper: paperMap[String(this.form.paper_size || 'legal').toLowerCase()] || 'Legal',
+                top: Number(this.form.margin_top_cm || 1.8),
+                right: Number(this.form.margin_right_cm || 2.0),
+                bottom: Number(this.form.margin_bottom_cm || 1.8),
+                left: Number(this.form.margin_left_cm || 2.0)
+            };
+        },
         buildPreviewHtml() {
             const F = window.RTFormatter;
             if (!F) return '';
-            const fontMap = { tahoma: 'Tahoma', bookman: 'Bookman Old Style', serif: 'Georgia', times: 'Times New Roman', arial: 'Arial', calibri: 'Calibri', sans: 'Tahoma' };
-            const paperMap = { legal: 'Legal', a4: 'A4', f4: 'F4', folio: 'F4' };
+            const fmt = this.currentFormatObj();
             const authLines = String(this.instansiPrv || 'PENGURUS').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
                 .map(text => ({ text, bold: true, size: 0, color: '#000000' }));
 
             const docObj = {
                 layout: 'naskah',
                 salam: false,
-                useKop: true,
+                showKop: true,
                 useTentang: false,
                 typeLabel: 'CONTOH SURAT RESMI',
                 judul: 'CONTOH SURAT RESMI',
@@ -150,20 +167,7 @@
                 ttd: this.p1,
                 ttd2: this.p2 || this.p1,
                 authority: authLines,
-                format: {
-                    font: fontMap[this.form.font_family] || 'Tahoma',
-                    size: Number(this.form.font_size || 11),
-                    chapterSize: Number(this.form.judul_size || 13),
-                    line: Number(this.form.line_height || 1.15),
-                    align: this.form.align || 'justify',
-                    indent: Number(this.form.indent_cm || 0),
-                    gap: Number(this.form.gap_pt ?? 6),
-                    paper: paperMap[String(this.form.paper_size || 'legal').toLowerCase()] || 'Legal',
-                    top: Number(this.form.margin_top_cm || 1.8),
-                    right: Number(this.form.margin_right_cm || 2.0),
-                    bottom: Number(this.form.margin_bottom_cm || 1.8),
-                    left: Number(this.form.margin_left_cm || 2.0)
-                }
+                format: fmt
             };
             const settingsObj = {
                 kop: this.kopPrv,
@@ -175,11 +179,18 @@
             };
             return F.render(docObj, settingsObj);
         },
+        applyCssVars(el) {
+            const F = window.RTFormatter;
+            if (!F || !el) return;
+            const vars = F.cssVars(this.currentFormatObj());
+            Object.keys(vars).forEach(k => el.style.setProperty(k, vars[k]));
+        },
         renderPreviews() {
             if (this.dragState) return;
             const html = this.buildPreviewHtml();
             [this.$refs.pedPaper, this.$refs.pedModalPaper].forEach(el => {
                 if (!el) return;
+                this.applyCssVars(el);
                 el.innerHTML = html;
                 this.attachGuides(el);
             });
@@ -266,6 +277,7 @@
             const html = this.buildPreviewHtml();
             [this.$refs.pedPaper, this.$refs.pedModalPaper].forEach(el => {
                 if (!el) return;
+                this.applyCssVars(el);
                 el.innerHTML = html;
                 this.attachGuides(el);
             });

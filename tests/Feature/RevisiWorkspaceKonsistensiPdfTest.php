@@ -70,6 +70,8 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             $resPed->assertSee('data-drag-preview="pedoman"', false);
             $resPed->assertSee('startGuideDrag', false);
             $resPed->assertSee('rt-margin-guide', false);
+            $resPed->assertSee('applyCssVars(', false);
+            $resPed->assertSee('showKop: true', false);
 
             // Tab Jenis Surat: tahun Masehi tampil + Pihak berwenang multi-baris + pratinjau drag 1:1
             $resJenis = $this->actingAs($user)->get('/workspace/admin?tab=jenis');
@@ -79,6 +81,9 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             $resJenis->assertSee('data-rt-drag', false);
             $resJenis->assertSee('pihak_berwenang_baris_json', false);
             $resJenis->assertSee('Pihak berwenang', false);
+            $resJenis->assertSee('F.nomor(', false);
+            $resJenis->assertDontSee('F.formatNomor(', false);
+            $resJenis->assertSee('applyCssVars(', false);
 
             // Tab Kop Surat: drag logo, garis kop, dan ukuran Bismillah
             $resKop = $this->actingAs($user)->get('/workspace/admin?tab=kop_surat');
