@@ -37,6 +37,22 @@
         return $isi;
     };
 
+    $materiLk1 = [
+        ['Nilai-Nilai Dasar Perjuangan (NDP)', 'Nilai keislaman yang menjadi pegangan setiap kader.'],
+        ['Sejarah perjuangan', 'Sejarah peradaban Islam dan perjalanan HMI.'],
+        ['Konstitusi HMI', 'Aturan dasar organisasi, hak, dan kewajiban anggota.'],
+        ['Mission HMI', 'Tujuan HMI dan peran kadernya di masyarakat.'],
+        ['Kepemimpinan dan Manajemen Organisasi (KMO)', 'Cara memimpin, bekerja dalam tim, dan mengelola kegiatan.'],
+    ];
+
+    $tanyaJawab = [
+        ['Apakah saya perlu membuat akun?', 'Tidak. Pilih jadwal di halaman ini, lalu isi formulirnya. Akun hanya dipakai pengurus, instruktur, dan kader.'],
+        ['Apa saja yang perlu disiapkan?', 'NIK (16 digit sesuai KTP), NIM, nama kampus, fakultas, program studi, semester, alamat domisili, dan nomor WhatsApp yang aktif.'],
+        ['Kapan pendaftaran ditutup?', 'Setelah hari pertama pelatihan. Sebaiknya daftar lebih awal supaya panitia sempat memeriksa data Anda.'],
+        ['Bagaimana saya tahu hasilnya?', 'Masukkan NIM di kolom Cek status. Jika pendaftaran ditolak, hubungi komisariat pelaksana untuk penjelasannya.'],
+        ['Apakah data saya terlihat orang lain?', 'Tidak. Cek status hanya menampilkan hasil dan jadwal LK I, tanpa nama atau data pribadi Anda.'],
+    ];
+
     $menu = [
         '#agenda-lk1' => 'Daftar LK I',
         '#cek-status' => 'Cek status',
@@ -53,14 +69,14 @@
     <header class="pb-kepala" x-data="{ menu: false }" @keydown.escape.window="menu = false" @click.outside="menu = false">
         <div class="pb-wadah">
             <a href="{{ route('publik') }}" class="pb-merek">
-                <img src="{{ asset('images/logo-bpl-hmi-besar.png') }}" alt="" width="40" height="46">
+                <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="44" height="44">
                 <span><strong>PA × BPL</strong><span>HMI Cabang (P) Kab. Bekasi</span></span>
             </a>
             <nav class="pb-menu" aria-label="Menu utama">
                 @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}">{{ $nama }}</a>@endforeach
             </nav>
             <a href="{{ auth()->check() ? route('beranda') : route('login') }}" class="pb-tombol garis ringkas pb-masuk">{{ auth()->check() ? 'Buka dashboard' : 'Masuk' }}</a>
-            <button type="button" class="pb-buka-menu" @click="menu = !menu" :aria-expanded="menu" aria-controls="menu-hp" aria-label="Menu">
+            <button type="button" class="pb-buka-menu" @click="menu = !menu" :aria-expanded="menu" aria-expanded="false" aria-controls="menu-hp" aria-label="Menu">
                 <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path x-show="!menu" d="M4 7h16M4 12h16M4 17h16"/><path x-show="menu" x-cloak d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
         </div>
@@ -157,7 +173,6 @@
                         @endif
                     </div>
 
-                    <div>
                     <div class="pb-cek" id="cek-status">
                         <h3>Sudah mendaftar? Cek statusnya</h3>
                         <form method="GET" action="{{ route('publik') }}#cek-status">
@@ -188,30 +203,69 @@
                                 @endforelse
                             </div>
                         @endif
-                    </div>
-
-                    <div class="pb-bantu">
-                        <img src="{{ asset('images/3d/roket.webp') }}" alt="" class="pb-roket" width="520" height="876" loading="lazy">
-                        <img src="{{ asset('images/3d/awan.webp') }}" alt="" class="pb-awan" style="left: -14px; top: 26px; width: 84px" width="320" height="165" loading="lazy">
-                        <img src="{{ asset('images/3d/awan.webp') }}" alt="" class="pb-awan lambat" style="right: -10px; top: -22px; width: 104px" width="320" height="165" loading="lazy">
-                        <h3>Masih ragu ikut LK I?</h3>
-                        <p>Tanyakan dulu kepada kami.</p>
-                        <a href="#kontak" class="pb-tombol hitam">Hubungi sekretariat</a>
-                    </div>
+                        {{-- Mengisi sisa tinggi kartu bila daftar jadwal di sebelahnya panjang; hilang sendiri bila pas --}}
+                        <div class="pb-cek-gambar" aria-hidden="true"><img src="{{ asset('images/3d/kaca-pembesar.webp') }}" alt="" loading="lazy"></div>
                     </div>
                 </div>
 
                 <ol class="pb-alur" aria-label="Alur pendaftaran LK I">
                     <li><h3>Pilih jadwal</h3><p>Cari komisariat dan tanggal yang cocok untuk Anda.</p></li>
-                    <li><h3>Isi formulir</h3><p>Siapkan NIM, data kampus, dan nomor WhatsApp.</p></li>
+                    <li><h3>Isi formulir</h3><p>Siapkan NIK (16 digit), NIM, data kampus, dan nomor WhatsApp.</p></li>
                     <li><h3>Tunggu verifikasi</h3><p>Panitia memeriksa pendaftaran Anda.</p></li>
                     <li><h3>Cek hasilnya</h3><p>Masukkan NIM di halaman ini untuk melihat statusnya.</p></li>
                 </ol>
             </div>
         </section>
 
+        {{-- ================= TENTANG LK I ================= --}}
+        <section id="tentang-lk1" class="pb-bagian pb-putih">
+            <div class="pb-wadah">
+                <h2>Kenalan dulu dengan LK&nbsp;I</h2>
+                <p class="pb-pengantar">Latihan Kader I, atau Basic Training, adalah pelatihan pertama bagi mahasiswa yang ingin menjadi kader HMI.</p>
+
+                <div class="pb-kenalan">
+                    <div class="pb-kartu pb-materi">
+                        <h3>Yang akan Anda pelajari</h3>
+                        <ul>
+                            @foreach($materiLk1 as [$nama, $isi])
+                                <li>
+                                    <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>
+                                    <div><h4>{{ $nama }}</h4><p>{{ $isi }}</p></div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+
+                    <div class="pb-bantu">
+                        <img src="{{ asset('images/3d/roket.webp') }}" alt="" class="pb-roket" width="520" height="876" loading="lazy">
+                        <img src="{{ asset('images/3d/awan.webp') }}" alt="" class="pb-awan" style="left: 18px; top: 150px; width: 84px" width="320" height="165" loading="lazy">
+                        <img src="{{ asset('images/3d/awan.webp') }}" alt="" class="pb-awan lambat" style="right: 14px; top: 62px; width: 104px" width="320" height="165" loading="lazy">
+                        <h3>Masih ragu ikut LK I?</h3>
+                        <p>Tanyakan dulu kepada kami.</p>
+                        <a href="#kontak" class="pb-tombol hitam">Hubungi sekretariat</a>
+                    </div>
+                </div>
+
+                <div class="pb-jenjang">
+                    <div class="pb-jenjang-kepala">
+                        <div>
+                            <h3>Setelah LK I, perjalanannya berlanjut</h3>
+                            <p>Materi LK I diperdalam lewat Follow Up dan Upgrading sebelum naik ke jenjang berikutnya.</p>
+                        </div>
+                        <img src="{{ asset('images/3d/toga.webp') }}" alt="" width="460" height="323" loading="lazy">
+                    </div>
+                    <ol>
+                        <li class="kini"><span>Mulai di sini</span><h4>LK I</h4><p>Basic Training, diadakan komisariat.</p></li>
+                        <li><span>Jenjang menengah</span><h4>LK II</h4><p>Intermediate Training, diadakan cabang.</p></li>
+                        <li><span>Jenjang lanjutan</span><h4>LK III</h4><p>Advance Training, diadakan Badko.</p></li>
+                    </ol>
+                    <p class="pb-jenjang-lain">Ada juga pelatihan khusus: <strong>Senior Course</strong> untuk calon instruktur, <strong>Latihan Khusus Kohati</strong> untuk kader perempuan, dan pelatihan <strong>lembaga pengembangan profesi</strong>.</p>
+                </div>
+            </div>
+        </section>
+
         {{-- ================= JADWAL KEGIATAN ================= --}}
-        <section id="jadwal-kegiatan" class="pb-bagian pb-putih">
+        <section id="jadwal-kegiatan" class="pb-bagian">
             <div class="pb-wadah">
                 <div class="pb-panggung">
                     <div>
@@ -224,7 +278,7 @@
                 </div>
 
                 @if($jadwalKegiatan->isNotEmpty())
-                    <div class="pb-jadwal-grid">
+                    <div class="pb-jadwal-grid {{ $jadwalKegiatan->count() <= 2 ? 'sedikit' : ($jadwalKegiatan->count() >= 5 ? 'banyak' : '') }}">
                         <div>
                             <div class="pb-saring" x-show="tanggal" x-cloak>
                                 <strong x-text="labelTanggal()"></strong>
@@ -265,12 +319,15 @@
                             </div>
                             <p class="pb-bantuan">Pilih tanggal berwarna untuk melihat kegiatannya.</p>
                         </div>
+
+                        <x-publik.jenis-kegiatan />
                     </div>
                 @else
-                    <div class="pb-kosong" style="background: var(--pb-kanvas)">
+                    <div class="pb-kosong">
                         <h3>Belum ada kegiatan mendatang</h3>
                         <p>Kegiatan berikutnya akan diumumkan di sini.</p>
                     </div>
+                    <div style="margin-top: 20px"><x-publik.jenis-kegiatan /></div>
                 @endif
             </div>
         </section>
@@ -299,11 +356,12 @@
             <div class="pb-wadah">
                 <h2>Bidang PA dan Badan Pengelola Latihan</h2>
 
+                <div class="pb-bidang-grid">
                 @foreach([
                     ['judul' => 'Bidang Pembinaan Anggota (PA)', 'profil' => $profilPa, 'pengurus' => $pengurusPa],
                     ['judul' => 'Badan Pengelola Latihan (BPL)', 'profil' => $profilBpl, 'pengurus' => $pengurusBpl],
                 ] as $b)
-                    <article class="pb-bidang">
+                    <article class="pb-bidang pb-kartu">
                         <div>
                             <h3>{{ $b['judul'] }}</h3>
                             <p class="pb-kecil">Periode {{ $b['profil']?->periode ?? '2026–2027' }}</p>
@@ -325,13 +383,14 @@
                         @endif
                     </article>
                 @endforeach
+                </div>
             </div>
         </section>
 
         {{-- ================= SURAT PERMOHONAN & KONTAK ================= --}}
         <section id="surat-permohonan" class="pb-bagian pb-putih">
             <div class="pb-wadah pb-dua">
-                <div class="pb-surat">
+                <div class="pb-surat pb-kartu">
                     @if(session('sukses_surat'))
                         <div class="pb-kabar" role="status">
                             <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>
@@ -356,6 +415,7 @@
                     </form>
                 </div>
 
+                <div class="pb-samping">
                 <aside class="pb-kontak" id="kontak" aria-labelledby="judul-kontak">
                     <h3 id="judul-kontak">Hubungi sekretariat</h3>
                     <dl>
@@ -368,6 +428,17 @@
                         <a href="{{ $waTautan }}" target="_blank" rel="noopener" class="pb-tombol utama penuh">Chat WhatsApp</a>
                     @endif
                 </aside>
+
+                <div class="pb-tanya">
+                    <h3>Yang sering ditanyakan</h3>
+                    @foreach($tanyaJawab as [$tanya, $jawab])
+                        <details name="tanya" @if($loop->first) open @endif>
+                            <summary>{{ $tanya }}<svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+                            <p>{{ $jawab }}</p>
+                        </details>
+                    @endforeach
+                </div>
+                </div>
             </div>
         </section>
     </main>
@@ -376,7 +447,7 @@
     <footer class="pb-kaki">
         <div class="pb-wadah">
             <a href="{{ route('publik') }}" class="pb-merek">
-                <img src="{{ asset('images/logo-bpl-hmi-besar.png') }}" alt="" width="40" height="46" loading="lazy">
+                <img src="{{ asset('images/ikon/ikon-gelap.svg') }}" alt="" width="44" height="44" loading="lazy">
                 <span><strong>PA × BPL</strong><span>HMI Cabang (P) Kabupaten Bekasi</span></span>
             </a>
             <nav aria-label="Menu bawah">

@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('judul', 'Dashboard') — Dashboard PA × BPL</title>
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi-besar.png') }}">
+    <link rel="icon" href="{{ asset('images/ikon/favicon.ico') }}" sizes="32x32">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/ikon/favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -67,7 +68,7 @@
            class="max-lg:invisible max-lg:-translate-x-full fixed lg:sticky top-0 inset-y-0 left-0 z-40 h-dvh fg-sidebar flex flex-col transition-[translate,visibility] duration-200 shrink-0">
         <div class="h-[68px] px-5 flex items-center justify-between gap-2 shrink-0">
             <a href="{{ route('beranda') }}" class="flex items-center gap-3 min-w-0">
-                <img src="{{ asset('images/logo-bpl-hmi-besar.png') }}" alt="" class="w-10 h-10 object-contain shrink-0">
+                <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="40" height="40" class="w-10 h-10 shrink-0">
                 <span class="min-w-0">
                     <span class="block font-semibold text-base leading-tight truncate">PA × BPL</span>
                     <span class="block text-xs text-ink-500 truncate">HMI Kab. Bekasi</span>
@@ -121,7 +122,7 @@
                     <x-ui.ikon nama="menu" />
                 </button>
                 <a href="{{ route('beranda') }}" class="sm:hidden shrink-0" aria-label="Beranda">
-                    <img src="{{ asset('images/logo-bpl-hmi-besar.png') }}" alt="" class="w-9 h-9 object-contain">
+                    <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="36" height="36" class="w-9 h-9">
                 </a>
 
                 <div class="fg-topbar-search"

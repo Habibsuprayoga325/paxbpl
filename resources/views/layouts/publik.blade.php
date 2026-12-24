@@ -6,13 +6,14 @@
     <title>@yield('judul', 'PA × BPL — HMI Cabang (P) Kabupaten Bekasi')</title>
     <meta name="description" content="@yield('deskripsi', 'Pendaftaran Latihan Kader I, jadwal kegiatan, dan layanan surat Bidang PA dan BPL HMI Cabang (P) Kabupaten Bekasi.')">
     <meta name="theme-color" content="#12211A">
-    <link rel="icon" type="image/png" href="{{ asset('images/logo-bpl-hmi-besar.png') }}">
+    <link rel="icon" href="{{ asset('images/ikon/favicon.ico') }}" sizes="32x32">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/ikon/favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/publik.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/publik.css') }}?v=6">
     <script src="{{ asset('js/bendera-hmi.js') }}?v=1" defer></script>
 </head>
 <body class="pb">

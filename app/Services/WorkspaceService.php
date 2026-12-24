@@ -1329,7 +1329,7 @@ class WorkspaceService
             'konten' => $konten,
             'pakaiKop' => $pakaiKop,
             'jenisDef' => $jenisDef ?? [],
-        ])->setPaper($paperSpec, $orientation)->output();
+        ])->setOption('fontHeightRatio', 0.95)->setPaper($paperSpec, $orientation)->output();
     }
 
     /**

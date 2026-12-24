@@ -257,4 +257,67 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         ], $hfBpl, $ws);
         $this->assertStringStartsWith('PK', $docxBytes);
     }
+
+    public function test_pdf_susunan_panitia_dan_pengajuan_delegasi_tetap_satu_halaman_tanpa_pecah_ttd(): void
+    {
+        $ws = app(WorkspaceService::class);
+        $countPages = static function (string $pdf): int {
+            preg_match_all('/\/Type\s*\/Page\b/', $pdf, $m);
+
+            return count($m[0]);
+        };
+
+        $bodyPanitia = '<div class="l-title l-title-sk" style="margin-top: 6pt;"><p style="font-size: 13pt; font-weight: bold; text-decoration: none;">SUSUNAN KEPANITIAAN</p><p style="font-size: 13pt; font-weight: bold; text-decoration: none;">LATIHAN KADER I (LK I)</p></div>'
+            .'<p class="l-no" style="margin: 6pt 0 0;">Nomor: 001/A/PAN/VII/1448</p>'
+            .'<p class="l-tentang-k" style="margin-top: 8pt;">TENTANG</p><div class="l-tentang"><p style="font-size: 11pt; font-weight: bold; text-decoration: none;">SUSUNAN KEPANITIAAN LATIHAN KADER I (LK I)</p></div>'
+            .'<div class="l-sep" style="margin: 6pt 0 6pt;"></div>'
+            .'<div class="l-body l-body-rata">'
+            .'<table class="f-detail"><tr><td class="f-dk">Kegiatan</td><td class="f-dc">:</td><td class="f-dv">Latihan Kader I</td></tr><tr><td class="f-dk">Pelaksana</td><td class="f-dc">:</td><td class="f-dv">KOMISARIAT UJI</td></tr><tr><td class="f-dk">Tanggal Pelaksanaan</td><td class="f-dc">:</td><td class="f-dv">25 Desember 2026</td></tr><tr><td class="f-dk">Tempat</td><td class="f-dc">:</td><td class="f-dv">Bekasi</td></tr></table>'
+            .'<p class="f-h2">Panitia Pengarah (Steering Committee)</p>'
+            .'<table class="f-detail"><tr><td class="f-dk">Ketua SC</td><td class="f-dc">:</td><td class="f-dv">Ahmad</td></tr><tr><td class="f-dk">Anggota SC</td><td class="f-dc">:</td><td class="f-dv">Budi</td></tr></table>'
+            .'<p class="f-h2">Panitia Pelaksana (Organizing Committee)</p>'
+            .'<table class="f-detail"><tr><td class="f-dk">Ketua Panitia</td><td class="f-dc">:</td><td class="f-dv">Candra</td></tr><tr><td class="f-dk">Sekretaris Panitia</td><td class="f-dc">:</td><td class="f-dv">Dina</td></tr><tr><td class="f-dk">Bendahara Panitia</td><td class="f-dc">:</td><td class="f-dv">Eka</td></tr><tr><td class="f-dk">Divisi Acara</td><td class="f-dc">:</td><td class="f-dv">Faris</td></tr><tr><td class="f-dk">Divisi Perlengkapan</td><td class="f-dc">:</td><td class="f-dv">Gilang</td></tr><tr><td class="f-dk">Divisi Konsumsi &amp; Humas</td><td class="f-dc">:</td><td class="f-dv">Hana</td></tr></table>'
+            .'</div>'
+            .'<table class="l-close" style="width: 100%;"><colgroup><col style="width: 9.8cm;"><col style="width: 7.7cm;"></colgroup>'
+            .'<tr><td class="l-cl" style="width: 9.8cm;"></td><td class="l-cr" style="width: 7.7cm;"><table class="l-penetapan" style="width: 100%;"><tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">Kabupaten Bekasi</td></tr><tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd l-pu" style="border-bottom: 1px solid #000;">14 Rajab</td><td class="l-py l-pu" style="border-bottom: 1px solid #000; text-align: right;">1448 H</td></tr><tr><td></td><td></td><td class="l-pd">23 Desember</td><td class="l-py" style="text-align: right;">2026 M</td></tr></table></td></tr>'
+            .'<tr><td class="l-cl" style="width: 9.8cm;"></td><td class="l-cr" style="width: 7.7cm;"><div class="l-auth-wrap"><p class="l-auth">PENGURUS KOMISARIAT UJI</p><p class="l-auth">HMI CABANG (P) KABUPATEN BEKASI</p></div></td></tr>'
+            .'<tr><td class="l-cl" style="width: 9.8cm;"><div class="l-sign-gap" style="height: 2.2cm;"></div></td><td class="l-cr" style="width: 7.7cm;"><div class="l-sign-gap" style="height: 2.2cm;"></div></td></tr>'
+            .'<tr><td class="l-cl" style="width: 9.8cm;"><b><u>KETUA UMUM</u></b></td><td class="l-cr" style="width: 7.7cm;"><b><u>SEKRETARIS UMUM</u></b></td></tr>'
+            .'<tr><td class="l-cl" style="width: 9.8cm;">KETUA UMUM</td><td class="l-cr" style="width: 7.7cm;">SEKRETARIS UMUM</td></tr></table>';
+
+        foreach (['folio', 'legal'] as $paper) {
+            $pdf = $ws->renderPdfBytes(WorkspaceDokumen::JENIS_LK1_PANITIA, [
+                'body_html' => $bodyPanitia,
+                'lampiran_html' => '',
+                'layout' => ['font_family' => 'bookman', 'font_size' => 11, 'line_height' => 1.25, 'paper_size' => $paper, 'margin_top' => 18, 'margin_right' => 20, 'margin_bottom' => 18, 'margin_left' => 20],
+            ], WorkspaceDokumen::UNIT_KOMISARIAT);
+            $this->assertSame(1, $countPages($pdf), "Susunan Panitia pada kertas {$paper} harus muat tepat 1 halaman (tidak memecah blok TTD ke halaman 2).");
+        }
+    }
+
+    public function test_logo_pita_berlipat_dan_halaman_publik_terbaru_tampil_tanpa_menghapus_fitur_nik_dan_semester(): void
+    {
+        $resPub = $this->get('/');
+        $resPub->assertOk()
+            ->assertSee('images/ikon/ikon-terang.svg', false)
+            ->assertSee('images/ikon/ikon-gelap.svg', false)
+            ->assertSee('images/ikon/favicon.svg', false)
+            ->assertSee('Kenalan dulu dengan LK', false)
+            ->assertSee('Yang sering ditanyakan', false)
+            ->assertSee('Mengenal jenis kegiatan', false)
+            ->assertSee('NIK (16 digit sesuai KTP)', false)
+            ->assertSee('onwheel="event.preventDefault(); this.blur();"', false)
+            ->assertSee('Badan Pengelola Latihan (BPL)', false);
+
+        $resMasuk = $this->get('/masuk');
+        $resMasuk->assertOk()
+            ->assertSee('images/ikon/ikon-gelap.svg', false)
+            ->assertSee('images/ikon/favicon.svg', false);
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $resBeranda = $this->actingAs($sa)->get('/beranda');
+        $resBeranda->assertOk()
+            ->assertSee('images/ikon/ikon-terang.svg', false)
+            ->assertSee('images/ikon/favicon.svg', false);
+    }
 }
