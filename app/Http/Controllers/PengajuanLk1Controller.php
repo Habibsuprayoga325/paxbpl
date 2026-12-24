@@ -18,6 +18,7 @@ use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\DokumenGeneratorService;
 use App\Services\NotifikasiService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -677,6 +678,76 @@ class PengajuanLk1Controller extends Controller
         );
 
         return redirect()->route('lk1.index')->with('sukses', "Berita Acara Rakor {$rakorKe} berhasil dikirim ke Admin PA.".($ubahAgenda ? ' Jadwal pelaksanaan LK I di kalender telah diperbarui.' : ''));
+    }
+
+    /**
+     * Simpan otomatis (draf) jumlah peserta pasti & daftar mentor pada Tahap 4 (Pendukung Rakor 2)
+     * agar isian tidak hilang saat Komisariat membuka Workspace untuk menyusun dokumen lainnya.
+     */
+    public function simpanDrafPendukungRakor2(Request $request, PengajuanLk1 $pengajuan): JsonResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+        if (! in_array($pengajuan->status, [PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2, PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2], true)) {
+            return response()->json(['ok' => false, 'pesan' => 'Tahap saat ini bukan pengisian data Pendukung Rakor 2.'], 422);
+        }
+
+        $val = $request->validate([
+            'fiksasi_peserta' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'mentor_ids' => ['nullable', 'array'],
+            'mentor_ids.*' => ['integer', 'exists:kader,id'],
+        ]);
+
+        $meta = $pengajuan->data ?? [];
+
+        if ($request->exists('fiksasi_peserta')) {
+            $rawFiksasi = $request->input('fiksasi_peserta');
+            if ($rawFiksasi === null || $rawFiksasi === '') {
+                unset($meta['fiksasi_peserta']);
+            } else {
+                $meta['fiksasi_peserta'] = (int) $val['fiksasi_peserta'];
+            }
+        }
+
+        $mentorIds = [];
+        if ($request->exists('mentor_ids')) {
+            $mentorIds = array_values(array_unique(array_filter(array_map('intval', (array) ($val['mentor_ids'] ?? [])))));
+            $meta['mentor_ids'] = $mentorIds;
+            if ($mentorIds !== []) {
+                $kaderMap = Kader::with(['komisariat', 'sertifikat'])
+                    ->whereIn('id', $mentorIds)
+                    ->get()
+                    ->keyBy('id');
+                $mentorList = [];
+                foreach ($mentorIds as $mid) {
+                    $km = $kaderMap->get($mid);
+                    if (! $km) {
+                        continue;
+                    }
+                    $jenjang = $km->jenjangUnik();
+                    $mentorList[] = [
+                        'id' => $km->id,
+                        'nama' => $km->nama,
+                        'komisariat' => $km->komisariat?->namaSingkat() ?? '-',
+                        'jenjang' => $jenjang !== [] ? implode(', ', $jenjang) : 'Kader',
+                        'hp' => $km->hp ?: '-',
+                    ];
+                }
+                $meta['mentor_list'] = $mentorList;
+            } else {
+                $meta['mentor_list'] = [];
+            }
+        } else {
+            $mentorIds = array_values(array_unique(array_filter(array_map('intval', (array) ($meta['mentor_ids'] ?? [])))));
+        }
+
+        $pengajuan->update(['data' => $meta]);
+
+        return response()->json([
+            'ok' => true,
+            'fiksasi_peserta' => $meta['fiksasi_peserta'] ?? null,
+            'mentor_ids' => $mentorIds,
+            'saved_at' => now()->format('H:i:s'),
+        ]);
     }
 
     /**

@@ -386,4 +386,95 @@ HTML;
         $kader->refresh();
         $this->assertSame('3216015505040009', $kader->nik);
     }
+
+    public function test_tahap4_draf_peserta_dan_multi_mentor_tersimpan_otomatis_dan_anti_idor(): void
+    {
+        $kom1 = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $kom2 = $this->buatKomisariat('KOMISARIAT STEBI GLOBAL MULIA', 2);
+        $uKom1 = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom1->id]);
+        $uKom2 = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom2->id]);
+
+        $m1 = $this->buatKader($kom1, ['nama' => 'Mentor Pertama']);
+        $m2 = $this->buatKader($kom1, ['nama' => 'Mentor Kedua']);
+        $m3 = $this->buatKader($kom2, ['nama' => 'Mentor Ketiga']);
+
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom1->id,
+            'status' => PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR2,
+            'diajukan_oleh' => $uKom1->id,
+        ]);
+
+        // Anti-IDOR: Komisariat lain tidak boleh mengubah draf Tahap 4
+        $this->actingAs($uKom2)->postJson("/pengajuan-lk1/{$pengajuan->id}/pendukung-rakor2/draf", [
+            'fiksasi_peserta' => 25,
+            'mentor_ids' => [$m1->id],
+        ])->assertForbidden();
+
+        // Komisariat 1 menyimpan draf jumlah peserta + 3 mentor (lebih dari 1 mentor)
+        $this->actingAs($uKom1)->postJson("/pengajuan-lk1/{$pengajuan->id}/pendukung-rakor2/draf", [
+            'fiksasi_peserta' => 42,
+            'mentor_ids' => [$m1->id, $m2->id, $m3->id],
+        ])->assertOk()->assertJson([
+            'ok' => true,
+            'fiksasi_peserta' => 42,
+            'mentor_ids' => [$m1->id, $m2->id, $m3->id],
+        ]);
+
+        // Simulasi kembali dari Workspace ke /pengajuan-lk1 -> isian tetap ada (tidak ter-undo)
+        $res = $this->actingAs($uKom1)->get('/pengajuan-lk1')->assertOk();
+        $res->assertSee('"fiksasi":"42"', false)
+            ->assertSee('"mentorTerpilih":['.$m1->id.','.$m2->id.','.$m3->id.']', false)
+            ->assertSee('Mentor Pertama')
+            ->assertSee('Mentor Kedua')
+            ->assertSee('Mentor Ketiga')
+            ->assertDontSee('@js(');
+    }
+
+    public function test_halaman_tugas_admin_pa_tidak_error_undefined_ada_sk_di_semua_status_lk1(): void
+    {
+        $kom1 = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $kom2 = $this->buatKomisariat('KOMISARIAT STEBI GLOBAL MULIA', 2);
+        $kom3 = $this->buatKomisariat('KOMISARIAT PELITA BANGSA', 3);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $uKom1 = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom1->id]);
+
+        PengajuanLk1::create([
+            'komisariat_id' => $kom1->id,
+            'status' => PengajuanLk1::STATUS_TINJAU_RAKOR1,
+            'diajukan_oleh' => $uKom1->id,
+            'data' => ['rakor1' => ['tanggal' => '2026-12-25', 'waktu' => '19:00 WIB', 'tempat' => 'Cikpos']],
+        ]);
+        PengajuanLk1::create([
+            'komisariat_id' => $kom2->id,
+            'status' => PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR2,
+            'diajukan_oleh' => $uKom1->id,
+            'data' => [
+                'fiksasi_peserta' => 35,
+                'mentor_list' => [
+                    ['id' => 1, 'nama' => 'Mentor Satu'],
+                    ['id' => 2, 'nama' => 'Mentor Dua'],
+                ],
+            ],
+        ]);
+        PengajuanLk1::create([
+            'komisariat_id' => $kom3->id,
+            'status' => PengajuanLk1::STATUS_TINJAU_LAPORAN,
+            'diajukan_oleh' => $uKom1->id,
+        ]);
+
+        $this->actingAs($pa)->get('/tugas')
+            ->assertOk()
+            ->assertSee('KOMISARIAT (P) AT-TAQWA')
+            ->assertSee('Fiksasi jumlah peserta:')
+            ->assertSee('Mentor Satu, Mentor Dua')
+            ->assertSee('SK Kelulusan MoT:');
+    }
+
+    public function test_form_pendaftaran_publik_semester_terkunci_dari_scroll(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<input[^>]*id="daftar-lk1-semester"[^>]*type="text"/', (string) $html);
+        $this->assertStringContainsString('onwheel="event.preventDefault(); this.blur();"', (string) $html);
+        $this->assertStringContainsString("event.key==='ArrowUp'||event.key==='ArrowDown'", (string) $html);
+    }
 }

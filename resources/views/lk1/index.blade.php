@@ -290,43 +290,135 @@
                     {{-- TAHAP 4: PENDUKUNG RAKOR 2 --}}
                     @elseif(in_array($aktif->status, ['isi_pendukung_rakor2', 'revisi_pendukung_rakor2'], true))
                         @php
-                            $mentorTersimpan = array_map('intval', (array) old('mentor_ids', $aktif->data['mentor_ids'] ?? []));
+                            $mentorTersimpan = array_values(array_unique(array_filter(array_map('intval', (array) old('mentor_ids', $aktif->data['mentor_ids'] ?? [])))));
                             $dokMentorAda = $aktif->dokumenTahap->first(fn ($d) => $d->jenis === 'daftar_mentor' && $d->berkas);
                             $kaderJson = $kaderMentorList->map(fn ($k) => [
-                                'id' => $k->id,
-                                'nama' => $k->nama,
-                                'komisariat' => $k->komisariat?->namaSingkat() ?? '-',
+                                'id' => (int) $k->id,
+                                'nama' => (string) $k->nama,
+                                'komisariat' => (string) ($k->komisariat?->namaSingkat() ?? '-'),
                                 'jenjang' => implode(', ', $k->jenjangUnik()) ?: 'Kader',
                             ])->values();
+                            $rakor2Init = [
+                                'pengajuanId' => (int) $aktif->id,
+                                'fiksasi' => (string) old('fiksasi_peserta', $aktif->data['fiksasi_peserta'] ?? ''),
+                                'mentorTerpilih' => $mentorTersimpan,
+                                'drafUrl' => route('lk1.pendukung-rakor2.draf', $aktif),
+                                'semuaKader' => $kaderJson,
+                            ];
                         @endphp
+                        <script type="application/json" id="lk1-rakor2-init">@json($rakor2Init)</script>
+
                         <x-ui.pemberitahuan>
                             Pendaftaran peserta LK I sudah dibuka untuk umum. Periksa pendaftar di menu
                             <a href="{{ route('pendaftar-lk1.index') }}" class="font-semibold underline">Pendaftar LK I</a>.
                         </x-ui.pemberitahuan>
 
-                        <x-ui.kartu judul="Data Pendukung Rakor 2" keterangan="Isi jumlah peserta pasti, pilih daftar mentor dari data Kader, dan lengkapi 3 dokumen di Workspace.">
+                        <x-ui.kartu judul="Data Pendukung Rakor 2" keterangan="Isi jumlah peserta pasti, pilih daftar mentor (bisa lebih dari 1) dari data Kader, dan lengkapi 3 dokumen di Workspace. Isian tersimpan otomatis agar tidak hilang saat membuka Workspace.">
                             @error('dokumen')<x-ui.pemberitahuan nada="bahaya" class="mb-4">{{ $message }}</x-ui.pemberitahuan>@enderror
                             @error('fiksasi_peserta')<x-ui.pemberitahuan nada="bahaya" class="mb-4">{{ $message }}</x-ui.pemberitahuan>@enderror
 
                             <form method="POST" action="{{ route('lk1.pendukung-rakor2', $aktif) }}" enctype="multipart/form-data" novalidate class="space-y-4"
                                   x-data="{
-                                      fiksasi: @js((string) old('fiksasi_peserta', $aktif->data['fiksasi_peserta'] ?? '')),
-                                      semuaKader: @js($kaderJson),
-                                      mentorTerpilih: @js($mentorTersimpan),
+                                      pengajuanId: 0,
+                                      fiksasi: '',
+                                      semuaKader: [],
+                                      mentorTerpilih: [],
                                       pilihId: '',
+                                      drafUrl: '',
+                                      statusSimpan: '',
+                                      _timerDraf: null,
+                                      init() {
+                                          let cfg = {};
+                                          try {
+                                              const el = document.getElementById('lk1-rakor2-init');
+                                              cfg = el ? JSON.parse(el.textContent || '{}') : {};
+                                          } catch (_) {}
+                                          this.pengajuanId = Number(cfg.pengajuanId || 0);
+                                          this.drafUrl = String(cfg.drafUrl || '');
+                                          this.semuaKader = Array.isArray(cfg.semuaKader) ? cfg.semuaKader : [];
+                                          this.fiksasi = String(cfg.fiksasi || '');
+                                          this.mentorTerpilih = Array.isArray(cfg.mentorTerpilih) ? cfg.mentorTerpilih.map(Number).filter(Boolean) : [];
+
+                                          // Pulihkan cadangan lokal bila server belum sempat menerima draf
+                                          try {
+                                              const raw = localStorage.getItem(this.storageKey());
+                                              if (raw) {
+                                                  const cached = JSON.parse(raw);
+                                                  let perluSinkron = false;
+                                                  if (!this.fiksasi && cached.fiksasi) {
+                                                      this.fiksasi = String(cached.fiksasi);
+                                                      perluSinkron = true;
+                                                  }
+                                                  if (this.mentorTerpilih.length === 0 && Array.isArray(cached.mentorTerpilih) && cached.mentorTerpilih.length > 0) {
+                                                      const validIds = new Set(this.semuaKader.map(k => Number(k.id)));
+                                                      this.mentorTerpilih = cached.mentorTerpilih.map(Number).filter(id => validIds.has(id));
+                                                      if (this.mentorTerpilih.length > 0) perluSinkron = true;
+                                                  }
+                                                  if (perluSinkron) this.simpanDraf(true);
+                                              }
+                                          } catch (_) {}
+                                      },
+                                      storageKey() {
+                                          return 'pabpl_lk1_rakor2_draf_' + this.pengajuanId;
+                                      },
+                                      simpanCadanganLokal() {
+                                          try {
+                                              localStorage.setItem(this.storageKey(), JSON.stringify({
+                                                  fiksasi: this.fiksasi,
+                                                  mentorTerpilih: this.mentorTerpilih,
+                                              }));
+                                          } catch (_) {}
+                                      },
+                                      jadwalkanSimpanDraf() {
+                                          this.simpanCadanganLokal();
+                                          clearTimeout(this._timerDraf);
+                                          this._timerDraf = setTimeout(() => this.simpanDraf(true), 350);
+                                      },
+                                      simpanDraf(segera = false) {
+                                          clearTimeout(this._timerDraf);
+                                          this.simpanCadanganLokal();
+                                          if (!this.drafUrl) return;
+                                          const csrf = document.querySelector('meta[name=csrf-token]')?.getAttribute('content')
+                                              || this.$el.querySelector('input[name=_token]')?.value
+                                              || '';
+                                          this.statusSimpan = 'menyimpan';
+                                          const payload = {
+                                              fiksasi_peserta: this.fiksasi === '' ? null : Number(this.fiksasi),
+                                              mentor_ids: this.mentorTerpilih,
+                                          };
+                                          fetch(this.drafUrl, {
+                                              method: 'POST',
+                                              credentials: 'same-origin',
+                                              keepalive: true,
+                                              headers: {
+                                                  'Content-Type': 'application/json',
+                                                  'Accept': 'application/json',
+                                                  'X-CSRF-TOKEN': csrf,
+                                              },
+                                              body: JSON.stringify(payload),
+                                          })
+                                              .then(r => r.ok ? r.json() : Promise.reject())
+                                              .then(() => { this.statusSimpan = 'tersimpan'; })
+                                              .catch(() => { this.statusSimpan = 'gagal'; });
+                                      },
                                       tambahMentor() {
-                                          const id = Number(this.pilihId);
+                                          const rawVal = this.pilihId || this.$refs.selectMentor?.value || '';
+                                          const id = Number(rawVal);
                                           if (!id) return;
                                           if (!this.mentorTerpilih.includes(id)) {
-                                              this.mentorTerpilih.push(id);
+                                              this.mentorTerpilih = [...this.mentorTerpilih, id];
                                           }
                                           this.pilihId = '';
+                                          if (this.$refs.selectMentor) this.$refs.selectMentor.value = '';
+                                          this.simpanDraf(true);
                                       },
                                       hapusMentor(id) {
-                                          this.mentorTerpilih = this.mentorTerpilih.filter(x => x !== id);
+                                          const target = Number(id);
+                                          this.mentorTerpilih = this.mentorTerpilih.filter(x => Number(x) !== target);
+                                          this.simpanDraf(true);
                                       },
                                       infoKader(id) {
-                                          return this.semuaKader.find(k => k.id === id) || { nama: 'Kader #' + id, komisariat: '-', jenjang: '-' };
+                                          return this.semuaKader.find(k => Number(k.id) === Number(id)) || { nama: 'Kader #' + id, komisariat: '-', jenjang: '-' };
                                       },
                                       validasiDanKirim(form) {
                                           const raw = String(this.fiksasi || '').trim();
@@ -339,59 +431,79 @@
                                               });
                                               return;
                                           }
+                                          try { localStorage.removeItem(this.storageKey()); } catch (_) {}
                                           form.submit();
                                       }
                                   }"
+                                  @click="if ($event.target.closest('a[href*=\'/workspace/editor\']')) simpanDraf(true)"
                                   @submit.prevent="validasiDanKirim($el)">
                                 @csrf
                                 <div>
-                                    <label for="fiksasi_peserta" class="fg-label">Jumlah peserta LK I yang sudah pasti *</label>
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                        <label for="fiksasi_peserta" class="fg-label mb-0">Jumlah peserta LK I yang sudah pasti *</label>
+                                        <span x-show="statusSimpan === 'menyimpan'" x-cloak class="text-xs text-ink-500">Menyimpan draf…</span>
+                                        <span x-show="statusSimpan === 'tersimpan'" x-cloak class="text-xs font-medium text-hmi-700">Draf tersimpan otomatis</span>
+                                    </div>
                                     <input id="fiksasi_peserta"
                                            name="fiksasi_peserta"
                                            type="text"
                                            inputmode="numeric"
                                            autocomplete="off"
                                            x-model="fiksasi"
-                                           @input="fiksasi = String($event.target.value || '').replace(/[^0-9]/g, '').slice(0, 3)"
+                                           @input="fiksasi = String($event.target.value || '').replace(/[^0-9]/g, '').slice(0, 3); jadwalkanSimpanDraf()"
+                                           @blur="simpanDraf(true)"
                                            @wheel.prevent
                                            @keydown.up.prevent
                                            @keydown.down.prevent
                                            placeholder="Contoh: 35"
                                            class="fg-input tabular-nums">
-                                    <p class="fg-hint">Masukkan angka 1–500. Kolom terkunci dari perubahan saat layar digeser/scroll.</p>
+                                    <p class="fg-hint">Masukkan angka 1–500. Otomatis tersimpan &amp; terkunci dari perubahan saat layar digeser/scroll.</p>
                                 </div>
 
-                                {{-- Kolom Baru: File List Mentor (Dropdown dari Data Kader) --}}
+                                {{-- Kolom Baru: File List Mentor (Dropdown multi-pilihan dari Data Kader + autosave) --}}
                                 <div class="fg-tile p-3.5 space-y-3">
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <div>
-                                            <div class="text-sm font-semibold text-ink-950">1. File List Mentor</div>
-                                            <p class="text-xs text-ink-600 mt-0.5">Pilih kader dari dropdown untuk menyusun Daftar Mentor LK I (otomatis dibuat menjadi PDF lampiran).</p>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="text-sm font-semibold text-ink-950">1. File List Mentor</span>
+                                                <span x-show="mentorTerpilih.length > 0" x-cloak class="inline-flex items-center rounded-full bg-hmi-100 px-2.5 py-0.5 text-xs font-semibold text-hmi-800 tabular-nums" x-text="mentorTerpilih.length + ' mentor terpilih'"></span>
+                                            </div>
+                                            <p class="text-xs text-ink-600 mt-0.5">Pilih satu per satu kader dari dropdown di bawah (bisa memilih lebih dari 1 mentor). Daftar otomatis tersimpan dan dibuat menjadi PDF lampiran.</p>
                                         </div>
                                         @if($dokMentorAda)
                                             <x-ui.tombol varian="sekunder" kecil ikon="dokumen" :href="route('berkas.dokumen', $dokMentorAda->berkas)" data-pdf-preview data-pdf-judul="Daftar Mentor LK I">Lihat PDF Mentor</x-ui.tombol>
                                         @endif
                                     </div>
                                     <div class="flex flex-col sm:flex-row gap-2">
-                                        <select aria-label="Pilih kader sebagai mentor" x-model="pilihId" class="fg-input flex-1">
-                                            <option value="">— Pilih kader dari Data Kader —</option>
-                                            <template x-for="k in semuaKader" :key="k.id">
-                                                <option :value="k.id" :disabled="mentorTerpilih.includes(k.id)"
-                                                        x-text="k.nama + ' (' + k.komisariat + ' · ' + k.jenjang + ')'"></option>
-                                            </template>
+                                        <select x-ref="selectMentor"
+                                                aria-label="Pilih kader sebagai mentor"
+                                                x-model="pilihId"
+                                                @change="tambahMentor()"
+                                                class="fg-input flex-1">
+                                            <option value="">— Pilih kader untuk ditambahkan ke daftar mentor —</option>
+                                            @foreach($kaderMentorList as $km)
+                                                @php
+                                                    $kmKom = $km->komisariat?->namaSingkat() ?? '-';
+                                                    $kmJenjang = implode(', ', $km->jenjangUnik()) ?: 'Kader';
+                                                @endphp
+                                                <option value="{{ (int) $km->id }}" :disabled="mentorTerpilih.includes({{ (int) $km->id }})">
+                                                    {{ $km->nama }} ({{ $kmKom }} · {{ $kmJenjang }})
+                                                </option>
+                                            @endforeach
                                         </select>
-                                        <button type="button" @click="tambahMentor()" class="fg-btn-secondary shrink-0">+ Tambah Mentor</button>
+                                        <button type="button" @click="tambahMentor()" class="fg-btn-secondary shrink-0 cursor-pointer">+ Tambah Mentor</button>
                                     </div>
-                                    <div x-show="mentorTerpilih.length > 0" class="flex flex-wrap gap-2">
-                                        <template x-for="mid in mentorTerpilih" :key="mid">
+                                    <div x-show="mentorTerpilih.length > 0" x-cloak class="flex flex-wrap gap-2">
+                                        <template x-for="(mid, idx) in mentorTerpilih" :key="'mentor-' + mid">
                                             <span class="inline-flex items-center gap-1.5 rounded-xl border border-hmi-200 bg-hmi-50 px-3 py-1.5 text-xs font-medium text-hmi-900">
                                                 <input type="hidden" name="mentor_ids[]" :value="mid">
+                                                <span class="font-semibold tabular-nums text-hmi-700" x-text="(idx + 1) + '.'"></span>
                                                 <span x-text="infoKader(mid).nama + ' (' + infoKader(mid).komisariat + ')'"></span>
-                                                <button type="button" @click="hapusMentor(mid)" class="text-ink-500 hover:text-danger-700 font-bold cursor-pointer" aria-label="Hapus mentor">&times;</button>
+                                                <button type="button" @click="hapusMentor(mid)" class="ml-0.5 text-ink-500 hover:text-danger-700 font-bold cursor-pointer" aria-label="Hapus mentor">&times;</button>
                                             </span>
                                         </template>
                                     </div>
-                                    <p x-show="mentorTerpilih.length === 0" class="text-xs text-ink-500">Belum ada mentor dipilih.</p>
+                                    <p x-show="mentorTerpilih.length === 0" class="text-xs text-ink-500">Belum ada mentor dipilih. Anda dapat memilih beberapa kader sekaligus dari dropdown di atas.</p>
                                 </div>
 
                                 @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'konsep_lk1', 'label' => '2. Konsep Pelaksanaan LK I'])

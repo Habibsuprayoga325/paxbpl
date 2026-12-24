@@ -71,7 +71,9 @@
                                     @endif
                                 </dl>
                             @elseif($p->status === 'tinjau_pendukung_rakor2')
-                                @php($mentorTerpilih = (array) ($p->data['mentor_list'] ?? []))
+                                @php
+                                    $mentorTerpilih = (array) ($p->data['mentor_list'] ?? []);
+                                @endphp
                                 <div class="fg-tile mt-4 p-3.5 text-sm text-ink-800 space-y-1.5">
                                     <div>Fiksasi jumlah peserta: <strong class="tabular-nums">{{ $p->data['fiksasi_peserta'] ?? '-' }} orang</strong></div>
                                     @if(count($mentorTerpilih) > 0)

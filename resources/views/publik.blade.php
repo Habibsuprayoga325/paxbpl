@@ -441,7 +441,7 @@
                 <fieldset>
                     <legend class="judul">Data kuliah</legend>
                     <x-publik.kolom form="daftar_lk1" nama="nim" label="NIM" maxlength="50" autocomplete="off" spellcheck="false" bantuan="Dipakai untuk mengecek status." />
-                    <x-publik.kolom form="daftar_lk1" nama="semester" label="Semester" jenis="number" min="1" max="14" inputmode="numeric" />
+                    <x-publik.kolom form="daftar_lk1" nama="semester" label="Semester" jenis="text" inputmode="numeric" maxlength="2" pattern="([1-9]|1[0-4])" autocomplete="off" placeholder="Contoh: 3" bantuan="Angka 1–14 (terkunci dari perubahan saat layar digulir)." oninput="this.value=this.value.replace(/\D/g,'').slice(0,2); if (this.value === '0') this.value = ''; if (Number(this.value) > 14) this.value = '14';" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" />
                     <x-publik.kolom form="daftar_lk1" nama="kampus" label="Kampus" maxlength="150" lebar />
                     <x-publik.kolom form="daftar_lk1" nama="fakultas" label="Fakultas" maxlength="150" />
                     <x-publik.kolom form="daftar_lk1" nama="jurusan" label="Program studi" maxlength="150" />

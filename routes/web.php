@@ -320,6 +320,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->whereNumber('pengajuan')
             ->whereIn('rakorKe', ['1', '2'])
             ->name('lk1.rakor.lapor');
+        Route::post('/pengajuan-lk1/{pengajuan}/pendukung-rakor2/draf', [PengajuanLk1Controller::class, 'simpanDrafPendukungRakor2'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.pendukung-rakor2.draf');
         Route::post('/pengajuan-lk1/{pengajuan}/pendukung-rakor2', [PengajuanLk1Controller::class, 'simpanPendukungRakor2'])
             ->whereNumber('pengajuan')
             ->name('lk1.pendukung-rakor2');
