@@ -1,4 +1,4 @@
-{{-- TAB 2: PEDOMAN FORMAT ALA RUANG TULIS (BEBAS PILIH FONT & SPASI + KUNCI FORMAT + PRATINJAU STICKY) --}}
+{{-- TAB 2: PEDOMAN FORMAT ALA RUANG TULIS (BEBAS PILIH FONT & SPASI + KUNCI FORMAT + PRATINJAU 1:1 DRAG MARGIN & JOROK) --}}
 @php
     $pedomanList = $pedoman['daftar'];
     $reqPedomanId = (string) request()->query('pedoman', $pedoman['standar_id']);
@@ -10,15 +10,101 @@
         $pid = $dj['pedoman_id'] ?: $pedoman['standar_id'];
         $pemakaiPerPedoman[$pid][] = $dj['nama'];
     }
+
+    $kopRowsPrv = array_map(static fn (array $b): array => [
+        'text' => (string) ($b['teks'] ?? ''),
+        'font' => (string) ($b['font'] ?? ''),
+        'size' => (float) ($b['ukuran'] ?? 12),
+        'color' => (string) ($b['warna'] ?? '#000000'),
+        'bold' => ! array_key_exists('bold', $b) || ! empty($b['bold']),
+        'italic' => ! empty($b['italic']),
+        'underline' => ! empty($b['underline']),
+    ], is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []);
+
+    $logoLeftSrcPrv = ! empty($hf['logo_berkas_id'])
+        ? '/workspace/aset/'.((int) $hf['logo_berkas_id'])
+        : ($hf['logo_base64'] ?? null);
+    $logoRightSrcPrv = ! empty($hf['logo_kanan_berkas_id'])
+        ? '/workspace/aset/'.((int) $hf['logo_kanan_berkas_id'])
+        : ($hf['logo_kanan_base64'] ?? null);
+    $bismSrcPrv = ! empty($hf['bismillah_berkas_id'])
+        ? '/workspace/aset/'.((int) $hf['bismillah_berkas_id'])
+        : ($hf['bismillah_base64'] ?? null);
+
+    $kopPrvPed = [
+        'rows' => $kopRowsPrv,
+        'lines' => implode("\n", array_filter([
+            (string) ($hf['baris1'] ?? ''),
+            (string) ($hf['baris2'] ?? ''),
+            (string) ($hf['baris3'] ?? ''),
+        ])),
+        'alamat' => (string) ($hf['alamat'] ?? ''),
+        'kontak' => (string) ($hf['kontak'] ?? ''),
+        'logoLeft' => $logoLeftSrcPrv ? array_merge(
+            is_array($hf['logo_left_meta'] ?? null) ? $hf['logo_left_meta'] : ['w' => 1.6, 'h' => 0, 'x' => 0, 'y' => 0, 'wrap' => 'inline', 'crop' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0], 'lock' => true],
+            ['data' => $logoLeftSrcPrv]
+        ) : null,
+        'logoRight' => $logoRightSrcPrv ? array_merge(
+            is_array($hf['logo_right_meta'] ?? null) ? $hf['logo_right_meta'] : ['w' => 1.6, 'h' => 0, 'x' => 0, 'y' => 0, 'wrap' => 'inline', 'crop' => ['t' => 0, 'r' => 0, 'b' => 0, 'l' => 0], 'lock' => true],
+            ['data' => $logoRightSrcPrv]
+        ) : null,
+        'bismillah' => [
+            'show' => array_key_exists('bismillah_show', $hf) ? (bool) $hf['bismillah_show'] : ! empty($hf['tampilkan_bismillah']),
+            'size' => (int) ($hf['bismillah_size_pt'] ?? 22),
+            'w' => (float) ($hf['bismillah_width_cm'] ?? 5.5),
+            'data' => $bismSrcPrv,
+        ],
+        'line' => [
+            'gaya' => (string) ($hf['garis_gaya'] ?? 'tebal_tipis'),
+            'atas' => (int) ($hf['garis_atas_px'] ?? 3),
+            'bawah' => (int) ($hf['garis_bawah_px'] ?? 1),
+            'jarak' => (int) ($hf['garis_jarak_px'] ?? 2),
+            'warna' => (string) ($hf['garis_warna'] ?? '#000000'),
+            'kiri' => (int) ($hf['garis_kiri_px'] ?? 0),
+            'lebar' => (int) ($hf['garis_lebar_pct'] ?? 100),
+        ],
+    ];
+
+    $kotaPrv = trim((string) ($hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
+    $pejabat1 = $penandaTangan[0] ?? ['nama' => $hf['ketua_nama'] ?? 'Ketua Umum', 'jabatan' => $hf['ketua_jabatan'] ?? 'Ketua Umum'];
+    $pejabat2 = $penandaTangan[1] ?? null;
+    $instansiPrv = trim((string) ($hf['penandatangan_instansi'] ?? 'PENGURUS'));
+    $masehiIsoPrv = now()->format('Y-m-d');
+    $hijriOffsetPrv = (int) ($penomoran['koreksi_hijriah'] ?? 0);
 @endphp
 
 <div x-data="{
         daftar: @js($pedomanList),
         standarId: @js($pedoman['standar_id']),
+        kopPrv: @js($kopPrvPed),
+        kotaPrv: @js($kotaPrv),
+        instansiPrv: @js($instansiPrv),
+        p1: @js(['nama' => (string) ($pejabat1['nama'] ?? 'Ketua Umum'), 'jabatan' => (string) ($pejabat1['jabatan'] ?? 'Ketua Umum')]),
+        p2: @js($pejabat2 ? ['nama' => (string) ($pejabat2['nama'] ?? 'Sekretaris Umum'), 'jabatan' => (string) ($pejabat2['jabatan'] ?? 'Sekretaris Umum')] : null),
+        tanggalIsoPrv: @js($masehiIsoPrv),
+        hijriOffset: @js($hijriOffsetPrv),
+        nomorContoh: @js('007/A/UND/'.($hijriahHariIni['bulan_romawi'] ?? 'VII').'/'.($hijriahHariIni['tahun'] ?? '1448')),
         form: @js($pedomanAwal),
         perbesar: false,
+        zoomActual: false,
+        previewScale: 0.45,
+        dragState: null,
+        dragInfo: '',
+        init() {
+            this.$nextTick(() => {
+                this.renderPreviews();
+                this.updateScale();
+                if (window.ResizeObserver && this.$refs.pedViewport) {
+                    new ResizeObserver(() => this.updateScale()).observe(this.$refs.pedViewport);
+                }
+            });
+            window.addEventListener('pointermove', (e) => this.onPointerMove(e));
+            window.addEventListener('pointerup', () => this.onPointerUp());
+            window.addEventListener('pointercancel', () => this.onPointerUp());
+        },
         pilih(item) {
             this.form = JSON.parse(JSON.stringify(item));
+            this.$nextTick(() => this.renderPreviews());
         },
         buatBaru() {
             this.form = {
@@ -37,20 +123,179 @@
                 margin_bottom_cm: 1.8,
                 margin_left_cm: 2.0
             };
+            this.$nextTick(() => this.renderPreviews());
         },
-        cssFont(f) {
-            const m = {
-                bookman: '\'Bookman Old Style\', Georgia, serif',
-                tahoma: 'Tahoma, sans-serif',
-                serif: 'Georgia, serif',
-                times: '\'Times New Roman\', serif',
-                arial: 'Arial, sans-serif',
-                calibri: 'Calibri, sans-serif',
-                sans: 'Tahoma, sans-serif'
+        buildPreviewHtml() {
+            const F = window.RTFormatter;
+            if (!F) return '';
+            const fontMap = { tahoma: 'Tahoma', bookman: 'Bookman Old Style', serif: 'Georgia', times: 'Times New Roman', arial: 'Arial', calibri: 'Calibri', sans: 'Tahoma' };
+            const paperMap = { legal: 'Legal', a4: 'A4', f4: 'F4', folio: 'F4' };
+            const authLines = String(this.instansiPrv || 'PENGURUS').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+                .map(text => ({ text, bold: true, size: 0, color: '#000000' }));
+
+            const docObj = {
+                layout: 'naskah',
+                salam: false,
+                useKop: true,
+                useTentang: false,
+                typeLabel: 'CONTOH SURAT RESMI',
+                judul: 'CONTOH SURAT RESMI',
+                nomor: this.nomorContoh,
+                tempat: this.kotaPrv,
+                tanggal: this.tanggalIsoPrv,
+                tanggalGaya: 'kota',
+                body: 'Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua dalam menjalankan amanah perkaderan.\n\nPratinjau ini menampilkan kombinasi huruf, spasi baris, perataan, ukuran kertas (' + String(this.form.paper_size || 'legal').toUpperCase() + '), dan margin yang akan diterapkan pada seluruh surat baru.\n\nGeser garis hijau putus-putus pada tepi kertas untuk mengatur margin Atas, Kanan, Bawah, Kiri, serta titik jorok paragraf secara langsung.',
+                signCount: this.p2 ? 2 : 1,
+                jabatanPos: 'bawah',
+                ttd: this.p1,
+                ttd2: this.p2 || this.p1,
+                authority: authLines,
+                format: {
+                    font: fontMap[this.form.font_family] || 'Tahoma',
+                    size: Number(this.form.font_size || 11),
+                    chapterSize: Number(this.form.judul_size || 13),
+                    line: Number(this.form.line_height || 1.15),
+                    align: this.form.align || 'justify',
+                    indent: Number(this.form.indent_cm || 0),
+                    gap: Number(this.form.gap_pt ?? 6),
+                    paper: paperMap[String(this.form.paper_size || 'legal').toLowerCase()] || 'Legal',
+                    top: Number(this.form.margin_top_cm || 1.8),
+                    right: Number(this.form.margin_right_cm || 2.0),
+                    bottom: Number(this.form.margin_bottom_cm || 1.8),
+                    left: Number(this.form.margin_left_cm || 2.0)
+                }
             };
-            return m[f] || 'Tahoma, sans-serif';
+            const settingsObj = {
+                kop: this.kopPrv,
+                numbering: { showHijri: true, hijriOffset: this.hijriOffset },
+                template: {
+                    signLayout: { rightStart: 9.8, leftIndent: 0, gap: 2.0 },
+                    spacing: { bismKop: 2, judulBism: 6, nomorJudul: 4, tentangNomor: 6, garisTentang: 6, isiGaris: 6, isiNomor: 12 }
+                }
+            };
+            return F.render(docObj, settingsObj);
+        },
+        renderPreviews() {
+            if (this.dragState) return;
+            const html = this.buildPreviewHtml();
+            [this.$refs.pedPaper, this.$refs.pedModalPaper].forEach(el => {
+                if (!el) return;
+                el.innerHTML = html;
+                this.attachGuides(el);
+            });
+            this.$nextTick(() => this.updateScale());
+        },
+        attachGuides(host) {
+            const page = host.querySelector('.f-page');
+            if (!page) return;
+            const isModal = host === this.$refs.pedModalPaper;
+            const mkGuide = (side, label, styleText) => {
+                const g = document.createElement('div');
+                g.className = 'rt-margin-guide rt-margin-guide-' + side;
+                g.setAttribute('data-margin-guide', side);
+                g.setAttribute('style', styleText);
+                g.title = 'Tarik untuk mengubah margin ' + label + ' (cm)';
+                const pill = document.createElement('span');
+                pill.className = 'rt-margin-pill';
+                pill.textContent = label;
+                g.appendChild(pill);
+                g.addEventListener('pointerdown', (ev) => this.startGuideDrag(ev, side, isModal, page, g));
+                page.appendChild(g);
+            };
+            const t = Number(this.form.margin_top_cm || 1.8);
+            const r = Number(this.form.margin_right_cm || 2.0);
+            const b = Number(this.form.margin_bottom_cm || 1.8);
+            const l = Number(this.form.margin_left_cm || 2.0);
+            mkGuide('top', 'Atas ' + t + ' cm', 'top:' + t + 'cm');
+            mkGuide('bottom', 'Bawah ' + b + ' cm', 'bottom:' + b + 'cm;transform:translateY(50%)');
+            mkGuide('left', 'Kiri ' + l + ' cm', 'left:' + l + 'cm');
+            mkGuide('right', 'Kanan ' + r + ' cm', 'right:' + r + 'cm;transform:translateX(50%)');
+
+            const firstP = page.querySelector('.l-body .f-p');
+            if (firstP) {
+                firstP.style.position = 'relative';
+                const ind = document.createElement('span');
+                ind.className = 'rt-indent-handle';
+                ind.setAttribute('data-margin-guide', 'indent');
+                ind.style.left = (Number(this.form.indent_cm || 0)) + 'cm';
+                ind.title = 'Tarik kiri/kanan untuk mengatur jorok paragraf (' + Number(this.form.indent_cm || 0) + ' cm)';
+                ind.addEventListener('pointerdown', (ev) => this.startGuideDrag(ev, 'indent', isModal, page, ind));
+                firstP.appendChild(ind);
+            }
+        },
+        startGuideDrag(ev, side, isModal, page, el) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            el.classList.add('aktif');
+            const scale = isModal ? 1 : Math.max(0.2, this.previewScale || 0.45);
+            this.dragState = {
+                side,
+                scale,
+                startX: ev.clientX,
+                startY: ev.clientY,
+                origTop: Number(this.form.margin_top_cm || 1.8),
+                origRight: Number(this.form.margin_right_cm || 2.0),
+                origBottom: Number(this.form.margin_bottom_cm || 1.8),
+                origLeft: Number(this.form.margin_left_cm || 2.0),
+                origIndent: Number(this.form.indent_cm || 0)
+            };
+        },
+        onPointerMove(ev) {
+            if (!this.dragState) return;
+            const st = this.dragState;
+            const pxPerCm = 37.795 * st.scale;
+            const dxCm = (ev.clientX - st.startX) / pxPerCm;
+            const dyCm = (ev.clientY - st.startY) / pxPerCm;
+            const clampM = v => Math.max(0.5, Math.min(6, Math.round(v * 10) / 10));
+            if (st.side === 'top') {
+                this.form.margin_top_cm = clampM(st.origTop + dyCm);
+                this.dragInfo = 'Margin atas: ' + this.form.margin_top_cm + ' cm';
+            } else if (st.side === 'bottom') {
+                this.form.margin_bottom_cm = clampM(st.origBottom - dyCm);
+                this.dragInfo = 'Margin bawah: ' + this.form.margin_bottom_cm + ' cm';
+            } else if (st.side === 'left') {
+                this.form.margin_left_cm = clampM(st.origLeft + dxCm);
+                this.dragInfo = 'Margin kiri: ' + this.form.margin_left_cm + ' cm';
+            } else if (st.side === 'right') {
+                this.form.margin_right_cm = clampM(st.origRight - dxCm);
+                this.dragInfo = 'Margin kanan: ' + this.form.margin_right_cm + ' cm';
+            } else if (st.side === 'indent') {
+                this.form.indent_cm = Math.max(0, Math.min(3, Math.round((st.origIndent + dxCm) * 10) / 10));
+                this.dragInfo = 'Jorok paragraf: ' + this.form.indent_cm + ' cm';
+            }
+            const html = this.buildPreviewHtml();
+            [this.$refs.pedPaper, this.$refs.pedModalPaper].forEach(el => {
+                if (!el) return;
+                el.innerHTML = html;
+                this.attachGuides(el);
+            });
+        },
+        onPointerUp() {
+            if (!this.dragState) return;
+            this.dragState = null;
+            this.dragInfo = '';
+            this.renderPreviews();
+        },
+        updateScale() {
+            const vp = this.$refs.pedViewport;
+            const host = this.$refs.pedPaper;
+            const box = this.$refs.pedScaleBox;
+            if (!vp || !host || !box) return;
+            const page = host.querySelector('.f-page');
+            if (!page) return;
+            const natW = page.offsetWidth || 816;
+            const natH = host.scrollHeight || page.offsetHeight || 1344;
+            const availW = Math.max(240, vp.clientWidth - 28);
+            const scale = this.zoomActual ? 1 : Math.min(1, Math.max(0.28, availW / natW));
+            this.previewScale = scale;
+            host.style.width = natW + 'px';
+            host.style.transform = 'scale(' + scale + ')';
+            box.style.width = Math.round(natW * scale) + 'px';
+            box.style.height = Math.round(natH * scale) + 'px';
         }
-    }" class="space-y-4">
+    }"
+    x-effect="void JSON.stringify(form); $nextTick(() => renderPreviews())"
+    class="space-y-4">
 
     {{-- Toggle Kunci Format untuk Semua Pengguna --}}
     <form method="POST" action="{{ route('workspace.pedoman.kunci') }}" class="rt-lock-card">
@@ -139,7 +384,7 @@
         </div>
     </div>
 
-    {{-- Form Ubah Pedoman (Kiri) + Pratinjau Sticky (Kanan) --}}
+    {{-- Form Ubah Pedoman (Kiri) + Pratinjau Sticky 1:1 dengan Drag Margin & Jorok (Kanan) --}}
     <div class="rt-admin-split">
         <form method="POST" action="{{ route('workspace.pedoman.simpan') }}" class="rt-card">
             @csrf
@@ -166,11 +411,11 @@
                     </div>
                     <div class="rt-field">
                         <label for="pedSize">Ukuran isi (pt)</label>
-                        <input id="pedSize" name="font_size" type="number" min="8" max="16" step="any" x-model="form.font_size" class="rt-input">
+                        <input id="pedSize" name="font_size" type="number" min="8" max="16" step="any" x-model.number="form.font_size" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedJudulSize">Judul naskah (pt)</label>
-                        <input id="pedJudulSize" name="judul_size" type="number" min="10" max="20" step="any" x-model="form.judul_size" class="rt-input">
+                        <input id="pedJudulSize" name="judul_size" type="number" min="10" max="20" step="any" x-model.number="form.judul_size" class="rt-input">
                     </div>
                 </div>
             </fieldset>
@@ -195,11 +440,11 @@
                     </div>
                     <div class="rt-field">
                         <label for="pedIndent">Jorok (cm)</label>
-                        <input id="pedIndent" name="indent_cm" type="number" min="0" max="3" step="any" x-model="form.indent_cm" class="rt-input">
+                        <input id="pedIndent" name="indent_cm" type="number" min="0" max="3" step="any" x-model.number="form.indent_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedGap">Jarak paragraf (pt)</label>
-                        <input id="pedGap" name="gap_pt" type="number" min="0" max="24" step="1" x-model="form.gap_pt" class="rt-input">
+                        <input id="pedGap" name="gap_pt" type="number" min="0" max="24" step="1" x-model.number="form.gap_pt" class="rt-input">
                     </div>
                 </div>
             </fieldset>
@@ -217,19 +462,19 @@
                 <div class="rt-row rt-row-4">
                     <div class="rt-field">
                         <label for="pedTop">Atas</label>
-                        <input id="pedTop" name="margin_top_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_top_cm" class="rt-input">
+                        <input id="pedTop" name="margin_top_cm" type="number" min="0.5" max="6" step="any" x-model.number="form.margin_top_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedRight">Kanan</label>
-                        <input id="pedRight" name="margin_right_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_right_cm" class="rt-input">
+                        <input id="pedRight" name="margin_right_cm" type="number" min="0.5" max="6" step="any" x-model.number="form.margin_right_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedBottom">Bawah</label>
-                        <input id="pedBottom" name="margin_bottom_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_bottom_cm" class="rt-input">
+                        <input id="pedBottom" name="margin_bottom_cm" type="number" min="0.5" max="6" step="any" x-model.number="form.margin_bottom_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
                         <label for="pedLeft">Kiri</label>
-                        <input id="pedLeft" name="margin_left_cm" type="number" min="0.5" max="6" step="any" x-model="form.margin_left_cm" class="rt-input">
+                        <input id="pedLeft" name="margin_left_cm" type="number" min="0.5" max="6" step="any" x-model.number="form.margin_left_cm" class="rt-input">
                     </div>
                 </div>
             </fieldset>
@@ -253,151 +498,45 @@
 
         <form id="formTerapkanPedoman" method="POST" action="" class="hidden">@csrf</form>
 
-        {{-- Pratinjau Sticky --}}
-        @php
-            $hijParts = preg_split('/\s+/', trim((string) ($hijriahHariIni['teks'] ?? '14 Rajab 1448 H')));
-            $hijTahun = count($hijParts) >= 2 ? implode(' ', array_slice($hijParts, -2)) : ($hijriahHariIni['tahun'] ?? '1448').' H';
-            $hijHariBulan = count($hijParts) >= 3 ? implode(' ', array_slice($hijParts, 0, -2)) : trim((string) ($hijriahHariIni['teks'] ?? ''));
-            $masHariBulan = now()->translatedFormat('j F');
-            $masTahun = now()->format('Y').' M';
-            $kotaPrv = trim((string) ($hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
-            $pejabat1 = $penandaTangan[0] ?? ['nama' => $hf['ketua_nama'] ?? 'Ketua Umum', 'jabatan' => $hf['ketua_jabatan'] ?? 'Ketua Umum'];
-            $pejabat2 = $penandaTangan[1] ?? null;
-            $instansiPrv = trim((string) ($hf['penandatangan_instansi'] ?? 'PENGURUS'));
-        @endphp
-        <div class="rt-card rt-sticky">
-            <div class="rt-card-head">
-                <span class="rt-card-title">Pratinjau</span>
-                <button type="button" @click="perbesar = true" class="rt-btn rt-btn-sm">Perbesar</button>
+        {{-- Pratinjau Sticky 1:1 (Dapat Digeser Manual: 4 Margin + Jorok Paragraf) --}}
+        <div class="rt-card rt-sticky space-y-2.5">
+            <div class="rt-card-head" style="margin-bottom: 0;">
+                <div>
+                    <span class="rt-card-title">Pratinjau 1:1</span>
+                    <span class="rt-card-hint">geser garis margin di kertas</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" @click="zoomActual = !zoomActual; $nextTick(() => updateScale())"
+                            class="rt-btn rt-btn-sm" x-text="zoomActual ? 'Pas layar' : '100%'"></button>
+                    <button type="button" @click="perbesar = true; $nextTick(() => renderPreviews())" class="rt-btn rt-btn-sm">Perbesar</button>
+                </div>
             </div>
-            <div class="rt-preview-stage">
-                <div class="rt-mini-paper"
-                     :style="{
-                        fontFamily: cssFont(form.font_family),
-                        fontSize: (Number(form.font_size) * 0.85) + 'pt',
-                        lineHeight: form.line_height,
-                        padding: (Number(form.margin_top_cm) * 11) + 'px ' + (Number(form.margin_right_cm) * 11) + 'px ' + (Number(form.margin_bottom_cm) * 11) + 'px ' + (Number(form.margin_left_cm) * 11) + 'px'
-                     }">
-                    @include('workspace.partials.kop-preview', ['hf' => $hf, 'scale' => 0.62, 'denganBismillah' => false])
-                    <div style="text-align: center; font-weight: 700; text-decoration: underline; margin: 8px 0 3px;"
-                         :style="{ fontSize: (Number(form.judul_size) * 0.85) + 'pt' }">
-                        CONTOH SURAT RESMI
-                    </div>
-                    <div style="text-align: center; margin-bottom: 10px;">Nomor: 007/A/UND/{{ $hijriahHariIni['bulan_romawi'] }}/{{ $hijriahHariIni['tahun'] }}</div>
-                    <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 14) + 'px', marginBottom: form.gap_pt + 'px' }">
-                        Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua dalam menjalankan amanah perkaderan.
-                    </p>
-                    <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 14) + 'px', marginBottom: form.gap_pt + 'px' }">
-                        Pratinjau ini menampilkan kombinasi huruf, spasi baris, perataan, ukuran kertas (<strong x-text="String(form.paper_size).toUpperCase()"></strong>), dan margin yang akan diterapkan pada seluruh surat baru.
-                    </p>
-                    <table style="width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 8.5pt; line-height: 1.25;">
-                        <tr>
-                            <td style="width: 44%; vertical-align: top;"></td>
-                            <td style="width: 56%; vertical-align: top;">
-                                <table style="border-collapse: collapse; margin: 0 0 8px; width: auto; font-size: inherit; line-height: 1.25;">
-                                    <tr>
-                                        <td style="padding: 0 4px 2px 0; white-space: nowrap;">{{ $kotaPrv }},</td>
-                                        <td style="padding: 0 10px 2px 0; border-bottom: 1px solid #000; white-space: nowrap;">{{ $hijHariBulan }}</td>
-                                        <td style="padding: 0 0 2px 0; border-bottom: 1px solid #000; text-align: right; white-space: nowrap;">{{ $hijTahun }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 2px 4px 0 0;"></td>
-                                        <td style="padding: 2px 10px 0 0; white-space: nowrap;">{{ $masHariBulan }}</td>
-                                        <td style="padding: 2px 0 0 0; text-align: right; white-space: nowrap;">{{ $masTahun }}</td>
-                                    </tr>
-                                </table>
-                                <div style="font-weight: 700; margin-bottom: 26px;">{{ $instansiPrv }}</div>
-                            </td>
-                        </tr>
-                        <tr>
-                            @if($pejabat2)
-                                <td style="vertical-align: top; padding-right: 8px;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
-                                    <div>{{ $pejabat1['jabatan'] }}</div>
-                                </td>
-                                <td style="vertical-align: top;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat2['nama'] }}</div>
-                                    <div>{{ $pejabat2['jabatan'] }}</div>
-                                </td>
-                            @else
-                                <td></td>
-                                <td style="vertical-align: top;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
-                                    <div>{{ $pejabat1['jabatan'] }}</div>
-                                </td>
-                            @endif
-                        </tr>
-                    </table>
+
+            <div class="rt-kop-hint-bar">
+                <span>Seret garis hijau <strong>Atas / Kanan / Bawah / Kiri</strong> untuk mengubah margin, atau kotak hijau pada paragraf untuk <strong>Jorok</strong>.</span>
+                <span class="font-mono text-xs font-bold text-hmi-800" x-text="dragInfo || (String(form.paper_size).toUpperCase() + ' · ' + form.margin_top_cm + '-' + form.margin_right_cm + '-' + form.margin_bottom_cm + '-' + form.margin_left_cm + ' cm')"></span>
+            </div>
+
+            <div x-ref="pedViewport" :class="zoomActual ? 'rt-kop-viewport mode-actual' : 'rt-kop-viewport'" style="max-height: calc(100vh - 250px);">
+                <div x-ref="pedScaleBox" class="rt-kop-scale-box">
+                    <div x-ref="pedPaper" class="rt-paper-host" data-drag-preview="pedoman"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    {{-- Modal Perbesar Pratinjau (lengkap Kop, Isi, Tanggal Hijriah/Masehi, & Tanda Tangan — dapat digulir penuh tanpa terpotong) --}}
+    {{-- Modal Perbesar Pratinjau (1:1 Penuh + Tetap Bisa Seret Margin & Jorok) --}}
     <div x-show="perbesar" x-cloak class="rt-modal-back" @click.self="perbesar = false" @keydown.escape.window="perbesar = false">
-        <div class="rt-modal rt-modal-lg">
-            <div class="flex items-center justify-between mb-3">
-                <h3 class="font-bold text-base m-0" x-text="'Pratinjau Pedoman: ' + form.nama"></h3>
+        <div class="rt-modal rt-modal-lg" style="max-width: 920px;">
+            <div class="flex items-center justify-between mb-2">
+                <div>
+                    <h3 class="font-bold text-base m-0" x-text="'Pratinjau Pedoman: ' + form.nama"></h3>
+                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Seret garis margin atau titik jorok paragraf langsung di kertas.</p>
+                </div>
                 <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
             </div>
-            <div class="rt-preview-stage" style="max-height: 76vh; overflow-y: auto;">
-                <div class="rt-mini-paper" style="max-width: 680px; min-height: auto;"
-                     :style="{
-                        fontFamily: cssFont(form.font_family),
-                        fontSize: form.font_size + 'pt',
-                        lineHeight: form.line_height,
-                        padding: (Number(form.margin_top_cm) * 16) + 'px ' + (Number(form.margin_right_cm) * 16) + 'px ' + (Number(form.margin_bottom_cm) * 16) + 'px ' + (Number(form.margin_left_cm) * 16) + 'px'
-                     }">
-                    @include('workspace.partials.kop-preview', ['hf' => $hf, 'scale' => 0.88, 'denganBismillah' => false])
-                    <div style="text-align: center; font-weight: 700; text-decoration: underline; margin: 12px 0 4px;"
-                         :style="{ fontSize: form.judul_size + 'pt' }">CONTOH NASKAH SURAT RESMI</div>
-                    <div style="text-align: center; margin-bottom: 14px;">Nomor: 007/A/UND/{{ $hijriahHariIni['bulan_romawi'] }}/{{ $hijriahHariIni['tahun'] }}</div>
-                    <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 20) + 'px', marginBottom: form.gap_pt + 'px' }">
-                        Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan hidayah-Nya kepada kita semua dalam menjalankan amanah organisasi.
-                    </p>
-                    <p :style="{ textAlign: form.align, textIndent: (Number(form.indent_cm) * 20) + 'px', marginBottom: form.gap_pt + 'px' }">
-                        Format kertas aktif: <strong x-text="String(form.paper_size).toUpperCase()"></strong> &middot; Margin (Atas/Kanan/Bawah/Kiri):
-                        <span x-text="form.margin_top_cm + ' / ' + form.margin_right_cm + ' / ' + form.margin_bottom_cm + ' / ' + form.margin_left_cm + ' cm'"></span>.
-                    </p>
-                    <table style="width: 100%; border-collapse: collapse; margin-top: 28px; font-size: inherit; line-height: 1.25;">
-                        <tr>
-                            <td style="width: 46%; vertical-align: top;"></td>
-                            <td style="width: 54%; vertical-align: top;">
-                                <table style="border-collapse: collapse; margin: 0 0 10px; width: auto; font-size: inherit; line-height: 1.25;">
-                                    <tr>
-                                        <td style="padding: 0 6px 2px 0; white-space: nowrap;">{{ $kotaPrv }},</td>
-                                        <td style="padding: 0 14px 2px 0; border-bottom: 1px solid #000; white-space: nowrap;">{{ $hijHariBulan }}</td>
-                                        <td style="padding: 0 0 2px 0; border-bottom: 1px solid #000; text-align: right; white-space: nowrap;">{{ $hijTahun }}</td>
-                                    </tr>
-                                    <tr>
-                                        <td style="padding: 2px 6px 0 0;"></td>
-                                        <td style="padding: 2px 14px 0 0; white-space: nowrap;">{{ $masHariBulan }}</td>
-                                        <td style="padding: 2px 0 0 0; text-align: right; white-space: nowrap;">{{ $masTahun }}</td>
-                                    </tr>
-                                </table>
-                                <div style="font-weight: 700; margin-bottom: 42px;">{{ $instansiPrv }}</div>
-                            </td>
-                        </tr>
-                        <tr>
-                            @if($pejabat2)
-                                <td style="vertical-align: top; padding-right: 12px;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
-                                    <div>{{ $pejabat1['jabatan'] }}</div>
-                                </td>
-                                <td style="vertical-align: top;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat2['nama'] }}</div>
-                                    <div>{{ $pejabat2['jabatan'] }}</div>
-                                </td>
-                            @else
-                                <td></td>
-                                <td style="vertical-align: top;">
-                                    <div style="font-weight: 700; text-decoration: underline;">{{ $pejabat1['nama'] }}</div>
-                                    <div>{{ $pejabat1['jabatan'] }}</div>
-                                </td>
-                            @endif
-                        </tr>
-                    </table>
-                </div>
+            <div class="rt-kop-viewport mode-actual" style="max-height: 76vh; overflow-y: auto;">
+                <div x-ref="pedModalPaper" class="rt-paper-host" data-drag-preview="pedoman-modal"></div>
             </div>
         </div>
     </div>

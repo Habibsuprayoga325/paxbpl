@@ -148,7 +148,8 @@ window.RTFormatter = (() => {
     if (COLOR_OK.test(r.color || '') && r.color.toLowerCase() !== '#000000') st.push(`color:${r.color}`);
     st.push(`font-weight:${r.bold === false ? 'normal' : 'bold'}`);
     if (r.italic) st.push('font-style:italic');
-    st.push(`text-decoration:${r.underline ? 'underline' : 'none'}`);
+    if (r.underline === true) st.push('text-decoration:underline');
+    else if (r.underline === false) st.push('text-decoration:none');
     return st.join(';');
   }
   const rowsHtml = (rows, cls, kop) => (rows || []).filter(r => r && String(r.text || '').trim())
@@ -497,11 +498,13 @@ window.RTFormatter = (() => {
     const h = N.showHijri === false ? null : hijri(doc.tanggal, N.hijriOffset);
     const d = parseDate(doc.tanggal);
     const place = doc.tempat ? escapeHtml(doc.tempat) : ph('Tempat', plain);
+    const puSt = 'border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap';
+    const pySt = 'text-align:right;white-space:nowrap';
     const rowsDate = !d ? `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td colspan="2">${ph('Tanggal', plain)}</td></tr>`
-      : h ? `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
-          <tr><td></td><td></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr>`
-      : `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()}</td></tr>`;
-    return `<table class="l-penetapan"><tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">${place}</td></tr>${rowsDate}</table>`;
+      : h ? `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd l-pu" style="${puSt}">${h.day} ${h.monthName}</td><td class="l-py l-pu" style="${puSt};${pySt}">${h.year} H</td></tr>
+          <tr><td></td><td></td><td class="l-pd" style="white-space:nowrap">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py" style="${pySt}">${d.getFullYear()} M</td></tr>`
+      : `<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd" style="white-space:nowrap">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py" style="${pySt}">${d.getFullYear()}</td></tr>`;
+    return `<table class="l-penetapan" style="width:100%"><tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">${place}</td></tr>${rowsDate}</table>`;
   }
 
   function closing(doc, S, plain) {
@@ -510,7 +513,7 @@ window.RTFormatter = (() => {
     const two = Number(doc.signCount) === 2;
     const naskah = doc.layout === 'naskah';
     const jab = (t, comma) => t.jabatan ? lines(t.jabatan).map(inline).join('<br>') + (comma ? ',' : '') : ph('Jabatan', plain);
-    const name = t => `<b><u>${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
+    const name = t => `<b style="font-weight:bold"><u style="text-decoration:underline">${t.nama ? escapeHtml(t.nama) : ph('Nama Lengkap', plain)}</u></b>`;
     const auth = rowsHtml(doc.authority, 'l-auth');
     const salam = !naskah && !!doc.salam;
     const kota = salam || (naskah && doc.tanggalGaya === 'kota');
@@ -519,9 +522,11 @@ window.RTFormatter = (() => {
     const h = d && N.showHijri !== false ? hijri(doc.tanggal, N.hijriOffset) : null;
     const fit = kota ? salamFit(doc, S) : null;
     const spl = fit && fit.place ? escapeHtml(fit.place) + ',' : (doc.tempat ? escapeHtml(doc.tempat) + ',' : '');
+    const puSt = 'border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap';
+    const pySt = 'text-align:right;white-space:nowrap';
     const sDate = !kota ? '' : h
-      ? `<table class="l-penetapan l-sdate-t"><tr><td class="l-pk">${spl}</td><td class="l-pd l-pu">${h.day} ${h.monthName}</td><td class="l-py l-pu">${h.year} H</td></tr>
-          <tr><td class="l-pk"></td><td class="l-pd">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py">${d.getFullYear()} M</td></tr></table>`
+      ? `<table class="l-penetapan l-sdate-t" style="width:100%"><tr><td class="l-pk" style="width:1%;white-space:nowrap">${spl}</td><td class="l-pd l-pu" style="${puSt}">${h.day} ${h.monthName}</td><td class="l-py l-pu" style="${puSt};${pySt}">${h.year} H</td></tr>
+          <tr><td class="l-pk"></td><td class="l-pd" style="white-space:nowrap">${d.getDate()} ${BULAN[d.getMonth()]}</td><td class="l-py" style="${pySt}">${d.getFullYear()} M</td></tr></table>`
       : `<p class="l-sdate">${spl}${spl && date ? ' ' : ''}${date ? escapeHtml(date) : ph('Tanggal', plain)}</p>`;
     const pen = naskah && !kota ? penetapan(doc, S, plain) : sDate;
     const signers = two ? [doc.ttd || {}, doc.ttd2 || {}] : [doc.ttd || {}];
@@ -535,16 +540,19 @@ window.RTFormatter = (() => {
       return r;
     };
     const center = !two && !naskah && !salam;
-    const rs = kota ? fit.rs : numOr(L.rightStart, 9.8);
+    const f = doc.format || { paper: 'Legal', left: 2, right: 2 };
+    const contentW = Math.max(8, paperOf(f).w - (Number(f.left) || 2) - (Number(f.right) || 2));
+    const rs = Math.max(3, Math.min(contentW - 3.5, kota ? fit.rs : numOr(L.rightStart, 9.8)));
+    const rightColW = Math.max(3.5, Math.round((contentW - rs) * 100) / 100);
     const li = numOr(L.leftIndent, 0) + (salam ? SALAM_K : 0);
     const ind = c => li ? `<div style="padding-left:${cm(li)}">${c}</div>` : c;
     const rows = [];
-    if (pen && fit && fit.mode === 'shift') rows.push([null, `<div style="margin-left:${cm(fit.start)}">${pen}</div>`]);
+    if (pen && fit && fit.mode === 'shift') rows.push([null, `<div class="l-sdate-shift" style="margin-left:${cm(fit.start)}">${pen}</div>`]);
     else if (pen) rows.push(['', pen]);
     if (auth) rows.push(['', `<div class="l-auth-wrap">${auth}</div>`]);
     rowsOf(f => two ? [ind(f(signers[0], 0)), f(signers[1], 1)] : ['', f(signers[0], 0)]).forEach(c => rows.push(c));
-    return `<table class="l-close${center ? ' l-close-center' : ''}${kota ? ' l-close-salam' : ''}"><colgroup><col style="width:${cm(rs)}"><col></colgroup>${rows.map(([a, b]) => a === null
-      ? `<tr><td class="l-cr" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl" style="width:${cm(rs)}">${a}</td><td class="l-cr">${b}</td></tr>`).join('')}</table>`;
+    return `<table class="l-close${center ? ' l-close-center' : ''}${kota ? ' l-close-salam' : ''}" style="width:100%"><colgroup><col style="width:${cm(rs)}"><col style="width:${cm(rightColW)}"></colgroup>${rows.map(([a, b]) => a === null
+      ? `<tr><td class="l-cr" colspan="2">${b}</td></tr>` : `<tr><td class="l-cl" style="width:${cm(rs)}">${a}</td><td class="l-cr" style="width:${cm(rightColW)}">${b}</td></tr>`).join('')}</table>`;
   }
 
   // ---------- Lampiran & Slot "...." ----------
@@ -620,13 +628,14 @@ window.RTFormatter = (() => {
 
     if (naskah) {
       const tpl = S.template || {};
-      const styled = (ls, st) => ls.map((l, i) => {
+      const styled = (ls, st, defaultUnderline = false) => ls.map((l, i) => {
         const r = (st || [])[Math.min(i, (st || []).length - 1)];
-        return `<p${r ? ` style="${rowStyle(r)}"` : ''}>${escapeHtml(l.toUpperCase())}</p>`;
+        const eff = r ? Object.assign({}, r, (defaultUnderline && r.underline !== false) ? { underline: true } : {}) : (defaultUnderline ? { underline: true } : null);
+        return `<p${eff ? ` style="${rowStyle(eff)}"` : ''}>${escapeHtml(l.toUpperCase())}</p>`;
       }).join('');
       const judul = lines(doc.judul || doc.typeLabel || 'SURAT');
       const sty = (base, m) => ` style="${[base, m].filter(Boolean).join(';')}"`;
-      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${sty(ks, `margin-top:${pt(SP.judulBism)}`)}>${styled(judul, tpl.judulStyle || doc.judulStyle)}</div>`);
+      parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${sty(ks, `margin-top:${pt(SP.judulBism)}`)}>${styled(judul, tpl.judulStyle || doc.judulStyle, !doc.useTentang)}</div>`);
       parts.push(`<p class="l-no"${sty(ks, `margin:${pt(SP.nomorJudul)} 0 ${doc.useTentang ? 0 : pt(SP.isiNomor)}`)}>Nomor: ${no}</p>`);
       if (doc.useTentang) {
         parts.push(`<p class="l-tentang-k"${sty(ks, `margin-top:${pt(SP.tentangNomor)}`)}>TENTANG</p><div class="l-tentang"${ka}>${styled(lines(doc.perihal), tpl.tentangStyle || doc.tentangStyle) || ph('POKOK KEPUTUSAN', plain)}</div>`);
@@ -636,7 +645,7 @@ window.RTFormatter = (() => {
       const vw = Math.max(2, salamFit(doc, S).rs - SALAM_K - SALAM_C);
       const row = (k, v, right = '') => `<tr><td class="l-mk" style="width:${cm(SALAM_K)}">${k}</td><td class="l-mc" style="width:${cm(SALAM_C)}">:</td><td class="l-mv" style="width:${cm(vw)}">${v}</td><td class="l-mto">${right}</td></tr>`;
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
-      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b><u>${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b>${inline(l)}</b>`).join('<br>');
+      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b style="font-weight:bold"><u style="text-decoration:underline">${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b style="font-weight:bold">${inline(l)}</b>`).join('<br>');
       const gapLines = numOr(doc.salamGap, 5);
       const mst = [(ka.match(/style="([^"]*)"/) || [])[1], `margin-bottom:${Math.round(gapLines * 1.15 * 1000) / 1000}em`].filter(Boolean).join(';');
       parts.push(`<table class="l-meta l-meta-salam" style="${mst}"><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
@@ -655,7 +664,7 @@ window.RTFormatter = (() => {
         ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`)}
       </table>`);
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
-      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place">${inline(l)}</span>` : inline(l)).join('<br>');
+      const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><u style="text-decoration:underline">${inline(l)}</u></span>` : inline(l)).join('<br>');
       parts.push(`<div class="l-to"${ka}><p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p></div>`);
     }
 
@@ -667,7 +676,8 @@ window.RTFormatter = (() => {
       const st = lines(doc.salamTutup);
       if (st.length) parts.push(`<div class="l-salam l-salam-tutup"${sty2(ka, SALAM_K)}>${st.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
     }
-    parts.push(closing(doc, S, plain).replace('<table class="l-close', `<table${ka} class="l-close`));
+    const closeHtml = closing(doc, S, plain);
+    parts.push(ks ? closeHtml.replace('style="width:100%"', `style="width:100%;${ks}"`) : closeHtml);
     const cc = lines(doc.tembusan);
     if (cc.length) parts.push(`<div class="l-cc"${salam ? sty2(ka, SALAM_K) : ka}><p>Tembusan:</p><ol>${cc.map(c => `<li>${inline(c.replace(/^\d+[.)]\s*/, ''))}</li>`).join('')}</ol></div>`);
 

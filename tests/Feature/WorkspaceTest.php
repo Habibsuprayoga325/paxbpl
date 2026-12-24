@@ -1302,10 +1302,10 @@ class WorkspaceTest extends TestCase
         $wsRow = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai;
         $this->assertNull($wsRow['bismillah_berkas_id']);
 
-        // Tab Pedoman Format & Jenis Surat langsung menampilkan Kop terbaru via rt-kop-inline + step="any"
+        // Tab Pedoman Format & Jenis Surat langsung menampilkan Kop terbaru via pratinjau 1:1 rt-paper-host + step="any"
         $this->actingAs($sa)->get('/workspace/admin?tab=pedoman&unit=bpl')
             ->assertOk()
-            ->assertSee('rt-kop-inline', false)
+            ->assertSee('rt-paper-host', false)
             ->assertSee('BADAN PENGELOLA LATIHAN SINKRON')
             ->assertSee('step="any"', false)
             ->assertDontSee('step="0.5"', false)
@@ -1313,7 +1313,7 @@ class WorkspaceTest extends TestCase
 
         $this->actingAs($sa)->get('/workspace/admin?tab=jenis&unit=bpl')
             ->assertOk()
-            ->assertSee('rt-kop-inline', false)
+            ->assertSee('rt-paper-host', false)
             ->assertSee('BADAN PENGELOLA LATIHAN SINKRON')
             ->assertSee('window.tampilPesan', false)
             ->assertSee('step="any"', false);

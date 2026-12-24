@@ -134,7 +134,7 @@ class DokumenGeneratorService
             $rowsHtml = '<tr><td colspan="5" style="text-align:center;">Belum ada mentor terpilih.</td></tr>';
         }
 
-        $bodyHtml = '<div class="l-title">DAFTAR MENTOR LATIHAN KADER I (LK I)</div>'
+        $bodyHtml = '<div class="l-title"><p style="text-align:center;font-weight:bold;text-decoration:underline;">DAFTAR MENTOR LATIHAN KADER I (LK I)</p></div>'
             .'<p class="l-no">'.e(strtoupper($komNama)).'</p>'
             .'<table class="f-detail">'
             .'<tr><td class="f-dk">Komisariat Pelaksana</td><td class="f-dc">:</td><td class="f-dv">'.e($komNama).'</td></tr>'

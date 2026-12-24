@@ -1252,6 +1252,7 @@ class WorkspaceService
         $hf = $this->headerFooter($kopDipakai, $komisariatId);
 
         $pakaiKop = true;
+        $jenisDef = null;
         try {
             $jenisDef = app(WorkspaceRuangTulisService::class)->detailJenis($jenis);
             if ($jenisDef && array_key_exists('pakai_kop', $jenisDef)) {
@@ -1259,6 +1260,7 @@ class WorkspaceService
             }
         } catch (\Throwable) {
             $pakaiKop = true;
+            $jenisDef = null;
         }
         if (array_key_exists('pakai_kop', $konten)) {
             $pakaiKop = (bool) $konten['pakai_kop'];
@@ -1326,6 +1328,7 @@ class WorkspaceService
             'hf' => $hf,
             'konten' => $konten,
             'pakaiKop' => $pakaiKop,
+            'jenisDef' => $jenisDef ?? [],
         ])->setPaper($paperSpec, $orientation)->output();
     }
 
@@ -1707,26 +1710,73 @@ HTML;
         $masTahun = $esc($tglCarbon->format('Y').' M');
         $tempat = $esc((string) ($konten['tempat_tetap'] ?? $hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
 
-        $authBaris = match ($unit) {
-            WorkspaceDokumen::UNIT_PA => ['BIDANG PEMBINAAN ANGGOTA (PA)', 'HMI CABANG (P) KABUPATEN BEKASI'],
-            WorkspaceDokumen::UNIT_KOMISARIAT => ['PENGURUS KOMISARIAT', strtoupper(trim((string) ($hf['baris2'] ?? 'HMI CABANG (P) KABUPATEN BEKASI')))],
-            default => ['BADAN PENGELOLA LATIHAN', 'HIMPUNAN MAHASISWA ISLAM', 'CABANG (P) KABUPATEN BEKASI'],
-        };
-        $authHtml = implode('', array_map(static fn (string $b): string => '<p class="l-auth">'.$esc($b).'</p>', $authBaris));
+        $jenisAktif = trim((string) ($konten['jenis'] ?? ''));
+        $jenisDef = $jenisAktif !== '' ? $rt->detailJenis($jenisAktif) : null;
+        $blokKananCm = round(max(4.0, min(14.5, (float) ($jenisDef['blok_kanan_cm'] ?? ($jenisAktif === WorkspaceDokumen::JENIS_BERITA_ACARA ? 10.6 : 9.8)))), 2);
+        $contentW = 17.59;
+        $rightColW = round(max(3.5, $contentW - $blokKananCm), 2);
+        $tinggiTtdCm = round(max(1.0, min(5.0, (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2))), 2);
+        $gayaTgl = (string) ($jenisDef['gaya_tanggal'] ?? 'kota');
 
-        $penetapan = '<table class="l-penetapan l-sdate-t">'
-            .'<tr><td class="l-pk">'.$tempat.',</td><td class="l-pd l-pu">'.$hijHariBulan.'</td><td class="l-py l-pu">'.$hijTahun.'</td></tr>'
-            .'<tr><td class="l-pk"></td><td class="l-pd">'.$masHariBulan.'</td><td class="l-py">'.$masTahun.'</td></tr>'
-            .'</table>';
+        $pihakBarisDef = is_array($jenisDef['pihak_berwenang_baris'] ?? null) ? array_values($jenisDef['pihak_berwenang_baris']) : [];
+        $hanyaDefaultPengurus = count($pihakBarisDef) === 1
+            && strtoupper(trim((string) ($pihakBarisDef[0]['teks'] ?? ''))) === 'PENGURUS';
 
-        return '<table class="l-close l-close-salam">'
-            .'<colgroup><col style="width:9.2cm"><col></colgroup>'
-            .'<tr><td class="l-cl" style="width:9.2cm"></td><td class="l-cr">'.$penetapan.'</td></tr>'
-            .'<tr><td class="l-cl" style="width:9.2cm"></td><td class="l-cr"><div class="l-auth-wrap">'.$authHtml.'</div></td></tr>'
-            .'<tr><td class="l-cl" style="width:9.2cm"><div class="l-sign-gap" style="height:2.2cm">'.$markSig1.'</div></td>'
-            .'<td class="l-cr"><div class="l-sign-gap" style="height:2.2cm">'.$markSig2.$markStamp.'</div></td></tr>'
-            .'<tr><td class="l-cl" style="width:9.2cm"><b><u>'.$ketuaNama.'</u></b></td><td class="l-cr"><b><u>'.$sekNama.'</u></b></td></tr>'
-            .'<tr><td class="l-cl" style="width:9.2cm">'.$ketuaJab.'</td><td class="l-cr">'.$sekJab.'</td></tr>'
+        if ($pihakBarisDef !== [] && ! $hanyaDefaultPengurus) {
+            $authHtml = '';
+            foreach ($pihakBarisDef as $pb) {
+                $tPb = trim((string) ($pb['teks'] ?? ''));
+                if ($tPb === '') {
+                    continue;
+                }
+                $st = [];
+                if (! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0) {
+                    $st[] = 'font-size:'.round((float) $pb['ukuran'], 1).'pt';
+                }
+                if (! empty($pb['warna']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $pb['warna']) === 1) {
+                    $st[] = 'color:'.$pb['warna'];
+                }
+                $st[] = 'font-weight:'.((! array_key_exists('bold', $pb) || ! empty($pb['bold'])) ? 'bold' : 'normal');
+                if (! empty($pb['italic'])) {
+                    $st[] = 'font-style:italic';
+                }
+                if (! empty($pb['underline'])) {
+                    $st[] = 'text-decoration:underline';
+                }
+                $authHtml .= '<p class="l-auth" style="'.implode(';', $st).'">'.$esc($tPb).'</p>';
+            }
+        } else {
+            $authBaris = match ($unit) {
+                WorkspaceDokumen::UNIT_PA => ['BIDANG PEMBINAAN ANGGOTA (PA)', 'HMI CABANG (P) KABUPATEN BEKASI'],
+                WorkspaceDokumen::UNIT_KOMISARIAT => ['PENGURUS KOMISARIAT', strtoupper(trim((string) ($hf['baris2'] ?? 'HMI CABANG (P) KABUPATEN BEKASI')))],
+                default => ['BADAN PENGELOLA LATIHAN', 'HIMPUNAN MAHASISWA ISLAM', 'CABANG (P) KABUPATEN BEKASI'],
+            };
+            $authHtml = implode('', array_map(static fn (string $b): string => '<p class="l-auth">'.$esc($b).'</p>', $authBaris));
+        }
+
+        $puSt = 'border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap';
+        $pySt = 'text-align:right;white-space:nowrap';
+        if ($gayaTgl === 'ditetapkan') {
+            $penetapan = '<table class="l-penetapan" style="width:100%">'
+                .'<tr><td class="l-pk">Ditetapkan di</td><td class="l-pc">:</td><td colspan="2">'.$tempat.'</td></tr>'
+                .'<tr><td class="l-pk">Pada Tanggal</td><td class="l-pc">:</td><td class="l-pd l-pu" style="'.$puSt.'">'.$hijHariBulan.'</td><td class="l-py l-pu" style="'.$puSt.';'.$pySt.'">'.$hijTahun.'</td></tr>'
+                .'<tr><td></td><td></td><td class="l-pd" style="white-space:nowrap">'.$masHariBulan.'</td><td class="l-py" style="'.$pySt.'">'.$masTahun.'</td></tr>'
+                .'</table>';
+        } else {
+            $penetapan = '<table class="l-penetapan l-sdate-t" style="width:100%">'
+                .'<tr><td class="l-pk" style="width:1%;white-space:nowrap">'.$tempat.',</td><td class="l-pd l-pu" style="'.$puSt.'">'.$hijHariBulan.'</td><td class="l-py l-pu" style="'.$puSt.';'.$pySt.'">'.$hijTahun.'</td></tr>'
+                .'<tr><td class="l-pk"></td><td class="l-pd" style="white-space:nowrap">'.$masHariBulan.'</td><td class="l-py" style="'.$pySt.'">'.$masTahun.'</td></tr>'
+                .'</table>';
+        }
+
+        return '<table class="l-close l-close-salam" style="width:100%">'
+            .'<colgroup><col style="width:'.$blokKananCm.'cm"><col style="width:'.$rightColW.'cm"></colgroup>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"></td><td class="l-cr" style="width:'.$rightColW.'cm">'.$penetapan.'</td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"></td><td class="l-cr" style="width:'.$rightColW.'cm"><div class="l-auth-wrap">'.$authHtml.'</div></td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"><div class="l-sign-gap" style="height:'.$tinggiTtdCm.'cm">'.$markSig1.'</div></td>'
+            .'<td class="l-cr" style="width:'.$rightColW.'cm"><div class="l-sign-gap" style="height:'.$tinggiTtdCm.'cm">'.$markSig2.$markStamp.'</div></td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"><b style="font-weight:bold"><u style="text-decoration:underline">'.$ketuaNama.'</u></b></td><td class="l-cr" style="width:'.$rightColW.'cm"><b style="font-weight:bold"><u style="text-decoration:underline">'.$sekNama.'</u></b></td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm">'.$ketuaJab.'</td><td class="l-cr" style="width:'.$rightColW.'cm">'.$sekJab.'</td></tr>'
             .'</table>';
     }
 
@@ -1881,6 +1931,7 @@ HTML;
         }
 
         $kopUnitBa = (string) ($konten['layout']['kop_tipe'] ?? ($konten['unit'] ?? WorkspaceDokumen::UNIT_BPL));
+        $konten['jenis'] = $jenis;
         $body = '<div class="l-title"><p>'.$judul.'</p></div>'
             .$nomorLine
             .$detailHtml
@@ -2127,17 +2178,50 @@ HTML;
         $tempat = $esc((string) ($konten['tempat_tetap'] ?? $hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
         $hijriah = $esc((string) ($konten['tanggal_hijriah'] ?? '1448 H'));
         $masehi = $esc((string) ($konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M'));
+        $pihakBarisDef = is_array($def['pihak_berwenang_baris'] ?? null) ? $def['pihak_berwenang_baris'] : [];
         $pihak = $esc((string) ($def['pihak_berwenang'] ?? 'PENGURUS'));
         $instansi = $esc((string) ($hf['baris3'] ?? $hf['penandatangan_instansi'] ?? 'HMI CABANG (P) KABUPATEN BEKASI'));
+        $pihakHtml = '';
+        if ($pihakBarisDef !== []) {
+            $teksSemua = array_values(array_filter(array_map(static fn (array $r): string => trim((string) ($r['teks'] ?? '')), $pihakBarisDef)));
+            if ($teksSemua !== [] && ! (count($teksSemua) === 1 && strtoupper($teksSemua[0]) === 'PENGURUS')) {
+                foreach ($pihakBarisDef as $pb) {
+                    $tPb = trim((string) ($pb['teks'] ?? ''));
+                    if ($tPb === '') {
+                        continue;
+                    }
+                    $st = ['margin: 0', 'line-height: 1.35', 'text-align: left'];
+                    if (! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0) {
+                        $st[] = 'font-size: '.round((float) $pb['ukuran'], 1).'pt';
+                    }
+                    if (! empty($pb['warna']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $pb['warna']) === 1) {
+                        $st[] = 'color: '.$pb['warna'];
+                    }
+                    $st[] = 'font-weight: '.((! array_key_exists('bold', $pb) || ! empty($pb['bold'])) ? 'bold' : 'normal');
+                    if (! empty($pb['italic'])) {
+                        $st[] = 'font-style: italic';
+                    }
+                    if (! empty($pb['underline'])) {
+                        $st[] = 'text-decoration: underline';
+                    }
+                    $pihakHtml .= '<p style="'.implode('; ', $st).'">'.$esc($tPb).'</p>';
+                }
+            }
+        }
+        if ($pihakHtml === '') {
+            $pihakHtml = '<p style="text-align: left; font-weight: bold; line-height: 1.35; margin: 4px 0 8px;">'.$pihak.'<br>'.$instansi.'</p>';
+        } else {
+            $pihakHtml = '<div style="margin: 4px 0 8px;">'.$pihakHtml.'</div>';
+        }
         $gayaTanggal = (string) ($def['gaya_tanggal'] ?? 'kota');
 
         $blokTanggal = $gayaTanggal === 'ditetapkan'
             ? '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 0 0 10px;"><tbody>'
                 .'<tr><td style="width: 96px; padding: 1px 2px;">Ditetapkan di</td><td style="width: 12px; padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$tempat.'</td></tr>'
-                .'<tr><td style="padding: 1px 2px;">Pada Tanggal</td><td style="padding: 1px 2px;">:</td><td style="padding: 1px 2px;"><u>'.$hijriah.'</u></td></tr>'
+                .'<tr><td style="padding: 1px 2px;">Pada Tanggal</td><td style="padding: 1px 2px;">:</td><td style="padding: 1px 2px;"><u style="text-decoration: underline;">'.$hijriah.'</u></td></tr>'
                 .'<tr><td style="padding: 1px 2px;"></td><td style="padding: 1px 2px;"></td><td style="padding: 2px 2px 1px;">'.$masehi.'</td></tr>'
                 .'</tbody></table>'
-            : '<p style="margin: 0 0 2px;">'.$tempat.', <u>'.$hijriah.'</u></p><p style="margin: 0 0 10px;">'.$masehi.'</p>';
+            : '<p style="margin: 0 0 2px;">'.$tempat.', <u style="text-decoration: underline;">'.$hijriah.'</u></p><p style="margin: 0 0 10px;">'.$masehi.'</p>';
 
         $salamHtml = $tanpaSalam
             ? ''
@@ -2148,7 +2232,7 @@ HTML;
             return $salamHtml.'<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 8px;"><tbody><tr>'
                 .'<td style="width: 48%;"></td>'
                 .'<td style="width: 52%; text-align: left; vertical-align: top;">'.$blokTanggal
-                .'<p style="font-weight: bold; margin: 4px 0 8px;">'.$pihak.'<br>'.$instansi.'</p>'
+                .$pihakHtml
                 .'<div style="position: relative; width: 100%; padding-top: 6px;">'.$imgStempel.'<div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd1.'</div>'
                 .'<p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; margin: 4px 0 0;">'.$ketuaNama.'</p>'
                 .'<p style="position: relative; z-index: 2; font-weight: bold; margin: 0;">'.$ketuaJab.'</p></div></td></tr></tbody></table>';
@@ -2156,7 +2240,7 @@ HTML;
 
         return $salamHtml.'<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin-top: 4px;"><tbody><tr>'
             .'<td style="width: 48%; text-align: left; vertical-align: bottom; padding-left: 16px;"><div style="position: relative; width: 100%; padding-top: 6px;"><div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd1.'</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">'.$ketuaNama.'</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">'.$ketuaJab.'</p></div></td>'
-            .'<td style="width: 52%; text-align: left; vertical-align: top;">'.$blokTanggal.'<p style="text-align: left; font-weight: bold; line-height: 1.35; margin: 4px 0 8px;">'.$pihak.'<br>'.$instansi.'</p><div style="position: relative; width: 100%; padding-top: 6px;">'.$imgStempel.'<div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd2.'</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">'.$sekNama.'</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">'.$sekJab.'</p></div></td>'
+            .'<td style="width: 52%; text-align: left; vertical-align: top;">'.$blokTanggal.$pihakHtml.'<div style="position: relative; width: 100%; padding-top: 6px;">'.$imgStempel.'<div style="min-height: '.$ttdBoxHeight.'px;">'.$imgTtd2.'</div><p style="position: relative; z-index: 2; font-weight: bold; text-decoration: underline; text-align: left; margin: 4px 0 0;">'.$sekNama.'</p><p style="position: relative; z-index: 2; font-weight: bold; text-align: left; margin: 0;">'.$sekJab.'</p></div></td>'
             .'</tr></tbody></table>';
     }
 
@@ -2254,7 +2338,7 @@ HTML;
                                     'l-salam', 'l-salam-buka', 'l-salam-tutup', 'l-title', 'l-title-sk', 'l-no',
                                     'l-tentang-k', 'l-tentang', 'l-sep', 'l-body', 'l-body-salam', 'l-body-rata',
                                     'l-close', 'l-close-center', 'l-close-salam', 'l-cl', 'l-cr',
-                                    'l-penetapan', 'l-sdate', 'l-sdate-t', 'l-pk', 'l-pc', 'l-pd', 'l-py', 'l-pu',
+                                    'l-penetapan', 'l-sdate', 'l-sdate-t', 'l-sdate-shift', 'l-pk', 'l-pc', 'l-pd', 'l-py', 'l-pu',
                                     'l-auth', 'l-auth-wrap', 'l-sign-gap', 'l-mark', 'l-mark-sig', 'l-mark-stamp',
                                     'l-cc', 'l-lamp-head', 'l-lk', 'l-lc', 'l-lv',
                                     'f-p', 'f-h2', 'f-list', 'f-quote', 'f-figure', 'f-img', 'f-caption',

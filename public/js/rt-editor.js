@@ -194,6 +194,7 @@
           sumber_tipe: doc.sumber_tipe,
           sumber_id: doc.sumber_id,
           judul_workspace: doc.title || doc.perihal || doc.typeLabel,
+          sinkron_pdf: 1,
           konten_json: JSON.stringify(buildKontenPayload()),
         }),
       });
@@ -834,10 +835,23 @@
 
   window.addEventListener('beforeprint', () => renderPreview(true));
 
+  // Pastikan perubahan & PDF tersinkronisasi penuh sebelum keluar lewat tombol Kembali
+  const btnBack = $('#btnBack') || document.querySelector('.ws-top a[href]');
+  if (btnBack) {
+    btnBack.addEventListener('click', async e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (!hasPendingDirty && !saveTimer) return;
+      e.preventDefault();
+      const dest = btnBack.getAttribute('href');
+      await saveNow(false, { sinkron_pdf: 1 });
+      if (dest) window.location.href = dest;
+    });
+  }
+
   // ---------- Pintasan Keyboard (Persis Ruang Tulis) ----------
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
-    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true); }
+    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true, { sinkron_pdf: 1 }); }
     else if (mod && !e.shiftKey && !e.altKey && k === 'p') { e.preventDefault(); renderPreview(true); saveNow(false).then(() => window.print()); }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }
     else if (mod && e.shiftKey && (k === 'd' || e.code === 'KeyD')) { e.preventDefault(); openData(); }

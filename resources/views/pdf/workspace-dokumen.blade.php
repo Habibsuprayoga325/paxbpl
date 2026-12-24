@@ -11,6 +11,11 @@
     $paraGapPt = isset($isiStyle['after']) && is_numeric($isiStyle['after'])
         ? max(0, min(72, (int) $isiStyle['after']))
         : max(0, min(24, (int) ($layout['gap_pt'] ?? 6)));
+    $isiFontSizePt = isset($isiStyle['size']) && is_numeric($isiStyle['size']) ? round(max(6.0, min(40.0, (float) $isiStyle['size'])), 1) : null;
+    $isiColorHex = isset($isiStyle['color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $isiStyle['color']) ? (string) $isiStyle['color'] : null;
+    $bismTopPt = isset($jenisDef['jarak_naskah']['bismillah']) && is_numeric($jenisDef['jarak_naskah']['bismillah'])
+        ? max(0, min(36, (int) $jenisDef['jarak_naskah']['bismillah']))
+        : 2;
     $pakaiKopTampil = (isset($pakaiKop) ? (bool) $pakaiKop : true) && ! empty($hf['tampilkan_kop']);
     $bismSizePt = max(10, min(60, (int) ($hf['bismillah_size_pt'] ?? 22)));
     $gutter = round(max(0.0, min(30.0, (float) ($layout['gutter'] ?? 0))), 1);
@@ -138,9 +143,9 @@
         @page { margin: {{ $mTop }}mm {{ $mRight }}mm {{ $mBottom }}mm {{ $mLeft }}mm; }
         * { box-sizing: border-box; }
         body {
-            font-family: {{ $fontStack }};
+            font-family: {!! $fontStack !!};
             font-size: {{ $fontSize }}pt;
-            color: #141A17;
+            color: #000000;
             line-height: {{ $lineHeight }};
             margin: 0;
             padding: 0;
@@ -151,16 +156,16 @@
         }
         .kop table { width: 100%; border-collapse: collapse; }
         .kop table td { border: 0; padding: 0; }
-        .kop-rich { font-family: {{ $headerFontStack }}; position: relative; z-index: 5; line-height: 1.2; }
+        .kop-rich { font-family: {!! $headerFontStack !!}; position: relative; z-index: 5; line-height: 1.2; }
         .kop-rich p { margin: 0 0 1.5pt; }
-        .kop-title { font-family: {{ $headerFontStack }}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
-        .kop-sub { font-family: {{ $headerFontStack }}; font-size: 10.5px; font-weight: bold; text-align: center; }
-        .kop-addr { font-family: {{ $headerFontStack }}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 1.5pt; }
+        .kop-title { font-family: {!! $headerFontStack !!}; font-size: {{ $headerTitleSize }}px; font-weight: bold; color: {{ $headerColor }}; text-align: center; }
+        .kop-sub { font-family: {!! $headerFontStack !!}; font-size: 10.5px; font-weight: bold; text-align: center; }
+        .kop-addr { font-family: {!! $headerFontStack !!}; font-size: 8.5px; color: #526058; text-align: center; margin-top: 1.5pt; }
         .kop-divider { margin-top: 4px; margin-left: {{ $garisKiriPx }}px; width: {{ $garisLebarPct }}%; }
         .kop-divider-top { border-top: {{ $garisAtasPx }}px solid {{ $garisWarna }}; height: 0; }
         .kop-divider-bot { border-top: {{ $garisBawahPx }}px solid {{ $garisWarna }}; margin-top: {{ $garisJarakPx }}px; height: 0; }
 
-        .bismillah { text-align: center; margin: 2pt 0 0; padding: 0; line-height: 1; }
+        .bismillah { text-align: center; margin: {{ $bismTopPt }}pt 0 0; padding: 0; line-height: 1; }
         .bismillah img {
             display: block;
             margin: 0 auto;
@@ -174,7 +179,8 @@
         }
         .bismillah-teks { font-size: {{ max(10, min(28, (int) round($bismSizePt * 0.65))) }}pt; font-style: italic; font-weight: bold; color: #141A17; line-height: 1; margin: 0; padding: 0; }
 
-        .ws-rich p { margin: 4px 0 6px; }
+        .ws-rich p { margin: 0; }
+        .ws-rich u, .ws-rich b u, .ws-rich strong u { text-decoration: underline !important; }
         .ws-rich h1 { font-size: {{ $fontSize + 4 }}pt; font-weight: bold; margin: 10px 0 6px; }
         .ws-rich h2 { font-size: {{ $fontSize + 2 }}pt; font-weight: bold; margin: 10px 0 5px; }
         .ws-rich h3 {
@@ -220,22 +226,19 @@
         .ws-rich .f-figure { text-align: center; margin: 6pt 0; }
         .ws-rich .f-caption { text-align: center; font-size: 9pt; margin-top: 3pt; }
         .ws-rich img { max-width: 100%; height: auto; }
-        .ws-rich table { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+        .ws-rich table { width: 100%; border-collapse: collapse; margin: 0; }
         .ws-rich table.ws-diktum td, .ws-rich table.ws-meta td {
             border: none;
             padding: 3px 3px;
             vertical-align: top;
         }
-        .ws-rich table.ws-table th, .ws-rich table.ws-table td,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) td {
+        .ws-rich table.ws-table th, .ws-rich table.ws-table td {
             border: 1px solid #9AA8A0;
             padding: 5px 7px;
             text-align: left;
             vertical-align: top;
         }
-        .ws-rich table.ws-table th,
-        .ws-rich table:not(.ws-diktum):not(.ws-meta):not(.l-meta):not(.f-detail):not(.f-items):not(.f-table):not(.l-close):not(.l-penetapan):not(.l-lamp-head) th {
+        .ws-rich table.ws-table th {
             background: #EAEFF6;
             color: #24344B;
             font-family: 'Tahoma', DejaVu Sans, sans-serif;
@@ -243,12 +246,16 @@
         }
 
         /* Sinkronisasi 1:1 Kelas Tata Letak Ruang Tulis pada DomPDF (Legal 21,59 x 35,56 cm / A4 / F4) */
+        .ws-rich .l-body {
+            @if($isiFontSizePt) font-size: {{ $isiFontSizePt }}pt; @endif
+            @if($isiColorHex) color: {{ $isiColorHex }}; @endif
+        }
         .ws-rich .l-meta, .ws-rich .f-detail, .ws-rich .f-items, .ws-rich .l-close, .ws-rich .l-penetapan, .ws-rich .l-lamp-head {
             border-collapse: collapse; margin-top: 0;
         }
         .ws-rich .l-meta td, .ws-rich .f-detail td, .ws-rich .f-items td,
-        .ws-rich .l-close td, .ws-rich .l-penetapan td, .ws-rich .l-lamp-head td {
-            border: 0 !important; background: transparent !important; padding: 1pt 3pt 1pt 0 !important; vertical-align: top;
+        .ws-rich .l-close td, .ws-rich .l-lamp-head td {
+            border: 0; background: transparent; padding: 1pt 3pt 1pt 0; vertical-align: top;
         }
         .ws-rich .l-meta { width: 100%; margin-bottom: 10pt; }
         .ws-rich .l-meta-salam { width: 100%; margin-bottom: 5.5em; }
@@ -286,19 +293,20 @@
         .ws-rich .f-table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }
         .ws-rich .f-table th, .ws-rich .f-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; }
         .ws-rich .f-table th { text-align: center; font-weight: bold; background: transparent; color: #000000; }
-        .ws-rich .l-close { width: 100%; border-collapse: collapse; margin-top: 14pt; line-height: 1.12; page-break-inside: avoid; }
-        .ws-rich .l-close td { padding: 0 !important; vertical-align: top; text-align: left; position: relative; line-height: 1.15; }
+        .ws-rich .l-close { width: 100%; border-collapse: collapse; margin-top: 16pt; line-height: 1.12; page-break-inside: avoid; }
+        .ws-rich .l-close td { padding: 0; vertical-align: top; text-align: left; position: relative; line-height: 1.15; }
         .ws-rich .l-close p, .ws-rich .l-close div { margin: 0; line-height: 1.15; }
         .ws-rich .l-close-salam { table-layout: fixed; }
         .ws-rich .l-close-center .l-cr { text-align: center; }
-        .ws-rich .l-penetapan { width: auto !important; border-collapse: collapse; margin: 0 0 6pt; }
-        .ws-rich .l-penetapan td { padding: 0 3pt 1pt 0 !important; white-space: nowrap; line-height: 1.15; }
-        .ws-rich .l-penetapan td.l-pk { width: 1%; white-space: nowrap; padding-right: 4pt !important; }
-        .ws-rich .l-penetapan td.l-pc { width: 1%; white-space: nowrap; padding-right: 5pt !important; }
-        .ws-rich .l-penetapan td.l-pd { white-space: nowrap; padding-right: 12pt !important; }
-        .ws-rich .l-penetapan td.l-py { text-align: right; white-space: nowrap; padding-right: 0 !important; }
-        .ws-rich .l-penetapan td.l-pu { border-bottom: 1px solid #000 !important; padding-bottom: 1.5pt !important; }
-        .ws-rich .l-auth { font-weight: bold; margin: 0; line-height: 1.2; }
+        .ws-rich .l-penetapan { width: 100% !important; border-collapse: collapse; margin: 0 0 6pt; }
+        .ws-rich .l-penetapan td { border: 0; background: transparent; padding: 0 3pt 1pt 0; white-space: nowrap; line-height: 1.15; vertical-align: top; }
+        .ws-rich .l-penetapan td.l-pk { width: 1%; white-space: nowrap; padding-right: 4pt; }
+        .ws-rich .l-penetapan td.l-pc { width: 1%; white-space: nowrap; padding-right: 5pt; }
+        .ws-rich .l-penetapan td.l-pd { white-space: nowrap; padding-right: 8pt; }
+        .ws-rich .l-penetapan td.l-py { text-align: right !important; white-space: nowrap; padding-right: 0; padding-left: 6pt; }
+        .ws-rich table.l-penetapan td.l-pu { border-bottom: 1px solid #000 !important; padding-bottom: 1.5pt !important; }
+        .ws-rich .l-auth { font-weight: bold; margin: 0; line-height: 1.2; text-align: left; }
+        .ws-rich .l-close-center .l-auth { text-align: center; }
         .ws-rich .l-auth-wrap { margin-bottom: 4pt; }
         .ws-rich .l-sign-gap { height: 2.2cm; position: relative; display: block; overflow: visible; }
         .ws-rich .l-mark { position: absolute; max-width: none; height: auto; }

@@ -100,18 +100,16 @@ class Revisi16PoinTest extends TestCase
             ->assertDontSee('id="tarikModal"', false)
             ->assertDontSee('Tarik Data');
 
-        // Poin 3: Pratinjau Pedoman Format & modal Perbesar memuat tanggal Hijriah/Masehi sejajar serta blok tanda tangan lengkap (tidak terpotong)
+        // Poin 3: Pratinjau Pedoman Format & modal Perbesar memuat tanggal Hijriah/Masehi sejajar serta blok tanda tangan lengkap via RTFormatter (tidak terpotong & dapat digeser manual)
         $resPedoman = $this->actingAs($pa)->get('/workspace/admin?tab=pedoman&unit=pa')->assertOk();
         $resPedoman->assertSee('x-show="perbesar"', false)
             ->assertSee('Pratinjau Pedoman:')
             ->assertSee('max-height: 76vh; overflow-y: auto;', false)
-            ->assertSee('Kabupaten Bekasi,')
-            ->assertSee('1448 H')
+            ->assertSee('data-drag-preview="pedoman"', false)
+            ->assertSee('data-drag-preview="pedoman-modal"', false)
+            ->assertSee('Kabupaten Bekasi')
+            ->assertSee('1448')
             ->assertSee('KETUA Bidang PA');
-        // Pastikan tanggal & tanda tangan benar-benar dirender di KEDUA tempat: pratinjau sticky & modal Perbesar
-        $htmlPedoman = (string) $resPedoman->getContent();
-        $this->assertGreaterThanOrEqual(2, substr_count($htmlPedoman, 'Kabupaten Bekasi,'));
-        $this->assertGreaterThanOrEqual(2, substr_count($htmlPedoman, 'KETUA Bidang PA'));
 
         // Poin 5: Kop Surat memiliki handle tarik garis interaktif dan menerima batas garis_kiri_px (0..450) & garis_lebar_pct (10..100)
         $this->actingAs($pa)->get('/workspace/admin?tab=kop_surat&unit=pa')

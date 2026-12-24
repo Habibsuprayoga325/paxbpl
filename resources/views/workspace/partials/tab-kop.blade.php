@@ -301,9 +301,36 @@
                     lineEl.appendChild(hr);
                     lineEl.addEventListener('pointerdown', ev => this.startLinePointer(ev, lineEl));
                 }
+                const bismEl = el.querySelector('.l-bismillah');
+                if (bismEl) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'rt-bism-center-wrap';
+                    bismEl.parentNode.insertBefore(wrap, bismEl);
+                    wrap.appendChild(bismEl);
+                    bismEl.classList.add('rt-bism-interactive');
+                    bismEl.title = 'Tarik kiri/kanan untuk mengatur ukuran Bismillah';
+                    bismEl.addEventListener('pointerdown', ev => this.startBismPointer(ev, bismEl));
+                }
             });
             this.markSelected();
             this.$nextTick(() => this.updateScale());
+        },
+        startBismPointer(ev, bismEl) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const paper = bismEl.closest('.rt-kop-stage-paper');
+            const isModal = paper && paper.classList.contains('modal-paper');
+            const scale = isModal ? 1 : Math.max(0.25, this.previewScale || 1);
+            bismEl.classList.add('aktif');
+            this.dragState = {
+                kind: 'bism',
+                bismEl,
+                hasImg: !!bismEl.querySelector('img'),
+                scale,
+                startX: ev.clientX,
+                origW: Number(this.bismillahWidthCm) || 5.5,
+                origPt: Number(this.bismillahSizePt) || 22,
+            };
         },
         resetGaris() {
             this.garis.kiri = 0;
@@ -369,6 +396,20 @@
         onPointerMove(ev) {
             if (!this.dragState) return;
             const st = this.dragState;
+            if (st.kind === 'bism') {
+                const dxPx = (ev.clientX - st.startX) / (st.scale || 1);
+                if (st.hasImg) {
+                    const newW = Math.round(Math.max(2.0, Math.min(14.0, st.origW + (dxPx / 37.795) * 2)) * 10) / 10;
+                    this.bismillahWidthCm = newW;
+                    const img = st.bismEl?.querySelector('img');
+                    if (img) img.style.width = newW + 'cm';
+                } else {
+                    const newPt = Math.round(Math.max(10, Math.min(60, st.origPt + dxPx / 4)));
+                    this.bismillahSizePt = newPt;
+                    if (st.bismEl) st.bismEl.style.fontSize = newPt + 'pt';
+                }
+                return;
+            }
             if (st.kind === 'line') {
                 const dxPx = (ev.clientX - st.startX) / (st.scale || 1);
                 const origW = (st.origLebar / 100) * st.containerW;
@@ -819,7 +860,7 @@
         </div>
 
         <div class="rt-kop-hint-bar">
-            <span>Tarik ujung kiri/kanan garis kop, geser logo, atau tarik sudut logo langsung pada kertas.</span>
+            <span>Geser langsung pada kertas: <strong>Logo</strong> (geser &amp; sudut), <strong>Garis kop</strong> (ujung kiri/kanan), &amp; <strong>Bismillah</strong> (tarik kiri/kanan).</span>
             <span class="font-mono text-hmi-800 font-semibold" x-text="'Garis: ' + garis.kiri + 'px · ' + garis.lebar + '%' + (selectedLogo ? ' · Logo: ' + metaOf(selectedLogo).w + ' cm' : '')"></span>
         </div>
 

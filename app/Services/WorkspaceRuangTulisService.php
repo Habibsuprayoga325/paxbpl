@@ -582,6 +582,7 @@ class WorkspaceRuangTulisService
                 'bentuk' => 'naskah',
                 'pedoman_id' => 'mandat',
                 'sistem_inti' => true,
+                'blok_kanan_cm' => 10.6,
                 'pakai_lampiran' => true,
                 'baris_lampiran' => '1 (satu) berkas',
                 'judul_baris' => [['teks' => 'BERITA ACARA KEGIATAN', 'ukuran' => 14, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => true]],
@@ -747,7 +748,7 @@ class WorkspaceRuangTulisService
     {
         $saved = Pengaturan::where('kunci', self::KUNCI_JENIS_SURAT)->first()?->nilai;
         if (! is_array($saved) || $saved === []) {
-            return $this->jenisSuratBawaan();
+            return array_values(array_map(fn (array $b): array => $this->normalisasiJenisItem($b), $this->jenisSuratBawaan()));
         }
 
         // Pastikan 4 jenis sistem inti selalu tersedia agar modul LK I / Mandat / Agenda tidak terputus
@@ -759,7 +760,7 @@ class WorkspaceRuangTulisService
         }
         foreach ($this->jenisSuratBawaan() as $bawaan) {
             if (($this->adalahJenisInti($bawaan['id']) || ! empty($bawaan['sistem_inti'])) && ! isset($byId[$bawaan['id']])) {
-                $byId[$bawaan['id']] = $bawaan;
+                $byId[$bawaan['id']] = $this->normalisasiJenisItem($bawaan);
             }
         }
 
@@ -800,6 +801,48 @@ class WorkspaceRuangTulisService
         }
         $jarak = is_array($j['jarak_naskah'] ?? null) ? $j['jarak_naskah'] : [];
 
+        $pihakBarisRaw = is_array($j['pihak_berwenang_baris'] ?? null) ? $j['pihak_berwenang_baris'] : [];
+        $pihakBarisClean = [];
+        foreach ($pihakBarisRaw as $pb) {
+            if (! is_array($pb)) {
+                continue;
+            }
+            $teksPb = trim((string) ($pb['teks'] ?? ($pb['text'] ?? '')));
+            if ($teksPb === '') {
+                continue;
+            }
+            $clrPb = (string) ($pb['warna'] ?? ($pb['color'] ?? '#000000'));
+            $pihakBarisClean[] = [
+                'teks' => mb_substr($teksPb, 0, 180),
+                'ukuran' => round(max(6.0, min(40.0, (float) ($pb['ukuran'] ?? ($pb['size'] ?? 11)))), 1),
+                'warna' => preg_match('/^#[0-9a-fA-F]{6}$/', $clrPb) === 1 ? $clrPb : '#000000',
+                'bold' => array_key_exists('bold', $pb) ? (bool) $pb['bold'] : true,
+                'italic' => (bool) ($pb['italic'] ?? false),
+                'underline' => (bool) ($pb['underline'] ?? false),
+            ];
+        }
+        $pihakTeksPlain = trim((string) ($j['pihak_berwenang'] ?? ''));
+        if ($pihakBarisClean === [] && $pihakTeksPlain !== '') {
+            foreach (preg_split('/\r\n|\r|\n/', $pihakTeksPlain) ?: [] as $lnPb) {
+                if (trim($lnPb) !== '') {
+                    $pihakBarisClean[] = [
+                        'teks' => mb_substr(trim($lnPb), 0, 180),
+                        'ukuran' => 11.0,
+                        'warna' => '#000000',
+                        'bold' => true,
+                        'italic' => false,
+                        'underline' => false,
+                    ];
+                }
+            }
+        }
+        if ($pihakTeksPlain === '' && $pihakBarisClean !== []) {
+            $pihakTeksPlain = implode("\n", array_column($pihakBarisClean, 'teks'));
+        }
+        if ($pihakTeksPlain === '') {
+            $pihakTeksPlain = 'PENGURUS';
+        }
+
         return [
             'id' => mb_substr($id, 0, 30),
             'nama' => mb_substr(trim((string) ($j['nama'] ?? 'Jenis Baru')), 0, 100) ?: 'Jenis Baru',
@@ -814,7 +857,7 @@ class WorkspaceRuangTulisService
             'sistem_inti' => $this->adalahJenisInti($id),
             'judul_baris' => is_array($j['judul_baris'] ?? null) ? array_values($j['judul_baris']) : [],
             'tentang_baris' => is_array($j['tentang_baris'] ?? null) ? array_values($j['tentang_baris']) : [],
-            'pihak_berwenang_baris' => is_array($j['pihak_berwenang_baris'] ?? null) ? array_values($j['pihak_berwenang_baris']) : [],
+            'pihak_berwenang_baris' => $pihakBarisClean,
             'lampiran_baris' => is_array($j['lampiran_baris'] ?? null) ? array_values($j['lampiran_baris']) : [],
             'perihal_bawaan' => (string) ($j['perihal_bawaan'] ?? ''),
             'kepada_bawaan' => (string) ($j['kepada_bawaan'] ?? ''),
@@ -832,7 +875,7 @@ class WorkspaceRuangTulisService
             'bubuhkan_ttd_1' => array_key_exists('bubuhkan_ttd_1', $j) ? (bool) $j['bubuhkan_ttd_1'] : true,
             'bubuhkan_ttd_2' => array_key_exists('bubuhkan_ttd_2', $j) ? (bool) $j['bubuhkan_ttd_2'] : true,
             'bubuhkan_stempel' => array_key_exists('bubuhkan_stempel', $j) ? (bool) $j['bubuhkan_stempel'] : true,
-            'pihak_berwenang' => (string) ($j['pihak_berwenang'] ?? 'PENGURUS'),
+            'pihak_berwenang' => $pihakTeksPlain,
             'blok_kanan_cm' => round(max(4.0, min(16.0, (float) ($j['blok_kanan_cm'] ?? 9.8))), 2),
             'jorok_kiri_cm' => round(max(0.0, min(8.0, (float) ($j['jorok_kiri_cm'] ?? 0.0))), 2),
             'tinggi_ttd_cm' => round(max(1.0, min(5.0, (float) ($j['tinggi_ttd_cm'] ?? 2.2))), 2),
@@ -2166,9 +2209,9 @@ class WorkspaceRuangTulisService
                     }
                 }
             }
-            $minRightTw = min(4850, (int) round($availWTw * 0.49));
+            $minRightTw = min(3850, (int) round($availWTw * 0.39));
             $leftTw = max(2800, min($availWTw - $minRightTw, (int) round($leftCm * 566.93)));
-            $colWidths = [$leftTw, max(3600, $availWTw - $leftTw)];
+            $colWidths = [$leftTw, max(3500, $availWTw - $leftTw)];
         } elseif ($isPenetapan) {
             // Hitung lebar kolom tetap proporsional (dxa) agar tanggal penetapan di Word tidak terpecah vertikal per huruf
             $maxLenPerCol = array_fill(0, $maxCols, 0);

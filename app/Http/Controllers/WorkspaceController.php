@@ -798,7 +798,8 @@ class WorkspaceController extends Controller
             'bubuhkan_ttd_1' => ['nullable', 'boolean'],
             'bubuhkan_ttd_2' => ['nullable', 'boolean'],
             'bubuhkan_stempel' => ['nullable', 'boolean'],
-            'pihak_berwenang' => ['nullable', 'string', 'max:180'],
+            'pihak_berwenang' => ['nullable', 'string', 'max:500'],
+            'pihak_berwenang_baris_json' => ['nullable', 'string', 'max:20000'],
             'blok_kanan_cm' => ['nullable', 'numeric', 'min:4', 'max:16'],
             'jorok_kiri_cm' => ['nullable', 'numeric', 'min:0', 'max:8'],
             'tinggi_ttd_cm' => ['nullable', 'numeric', 'min:1', 'max:5'],
@@ -818,22 +819,77 @@ class WorkspaceController extends Controller
             'isi_lampiran' => ['nullable', 'string', 'max:15000'],
         ]);
 
+        $lamaDef = ! empty($val['id']) ? $this->rt->detailJenis((string) $val['id']) : null;
+        $lamaJudul = is_array($lamaDef['judul_baris'] ?? null) ? array_values($lamaDef['judul_baris']) : [];
+        $lamaTentang = is_array($lamaDef['tentang_baris'] ?? null) ? array_values($lamaDef['tentang_baris']) : [];
+        $pakaiTentang = $request->boolean('pakai_tentang');
+
         $judulBaris = [];
+        $idxJ = 0;
         foreach (preg_split('/\r\n|\r|\n/', trim((string) ($val['judul_teks'] ?? ''))) ?: [] as $ln) {
             if (trim($ln) !== '') {
-                $judulBaris[] = ['teks' => trim($ln), 'ukuran' => 13, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false];
+                $prevJ = is_array($lamaJudul[$idxJ] ?? null) ? $lamaJudul[$idxJ] : ($lamaJudul[0] ?? null);
+                $judulBaris[] = [
+                    'teks' => trim($ln),
+                    'ukuran' => (float) ($prevJ['ukuran'] ?? 13),
+                    'warna' => (string) ($prevJ['warna'] ?? '#000000'),
+                    'bold' => is_array($prevJ) && array_key_exists('bold', $prevJ) ? (bool) $prevJ['bold'] : true,
+                    'italic' => (bool) ($prevJ['italic'] ?? false),
+                    'underline' => is_array($prevJ) && array_key_exists('underline', $prevJ) ? (bool) $prevJ['underline'] : ! $pakaiTentang,
+                ];
+                $idxJ++;
             }
         }
         $tentangBaris = [];
+        $idxT = 0;
         foreach (preg_split('/\r\n|\r|\n/', trim((string) ($val['tentang_teks'] ?? ''))) ?: [] as $ln) {
             if (trim($ln) !== '') {
-                $tentangBaris[] = ['teks' => trim($ln), 'ukuran' => 11, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false];
+                $prevT = is_array($lamaTentang[$idxT] ?? null) ? $lamaTentang[$idxT] : ($lamaTentang[0] ?? null);
+                $tentangBaris[] = [
+                    'teks' => trim($ln),
+                    'ukuran' => (float) ($prevT['ukuran'] ?? 11),
+                    'warna' => (string) ($prevT['warna'] ?? '#000000'),
+                    'bold' => is_array($prevT) && array_key_exists('bold', $prevT) ? (bool) $prevT['bold'] : true,
+                    'italic' => (bool) ($prevT['italic'] ?? false),
+                    'underline' => (bool) ($prevT['underline'] ?? false),
+                ];
+                $idxT++;
             }
         }
 
+        // Parse baris Pihak Berwenang bergaya per baris (paritas Ruang Tulis pajan)
+        $pihakBaris = [];
+        $rawPbJson = trim((string) ($val['pihak_berwenang_baris_json'] ?? ''));
+        if ($rawPbJson !== '') {
+            $decodedPb = json_decode($rawPbJson, true);
+            if (is_array($decodedPb)) {
+                foreach (array_slice($decodedPb, 0, 12) as $rowPb) {
+                    if (! is_array($rowPb)) {
+                        continue;
+                    }
+                    $teksPb = trim((string) ($rowPb['teks'] ?? ($rowPb['text'] ?? '')));
+                    if ($teksPb === '') {
+                        continue;
+                    }
+                    $clrPb = (string) ($rowPb['warna'] ?? ($rowPb['color'] ?? '#000000'));
+                    $pihakBaris[] = [
+                        'teks' => mb_substr($teksPb, 0, 180),
+                        'ukuran' => round(max(6.0, min(40.0, (float) ($rowPb['ukuran'] ?? ($rowPb['size'] ?? 12)))), 1),
+                        'warna' => preg_match('/^#[0-9a-fA-F]{6}$/', $clrPb) === 1 ? $clrPb : '#000000',
+                        'bold' => array_key_exists('bold', $rowPb) ? (bool) $rowPb['bold'] : true,
+                        'italic' => (bool) ($rowPb['italic'] ?? false),
+                        'underline' => (bool) ($rowPb['underline'] ?? false),
+                    ];
+                }
+            }
+        }
+        $pihakPlain = $pihakBaris !== []
+            ? implode("\n", array_column($pihakBaris, 'teks'))
+            : trim((string) ($val['pihak_berwenang'] ?? ''));
+
         $payload = array_merge($val, [
             'pakai_kop' => $request->boolean('pakai_kop'),
-            'pakai_tentang' => $request->boolean('pakai_tentang'),
+            'pakai_tentang' => $pakaiTentang,
             'rincian_sejajar' => $request->boolean('rincian_sejajar'),
             'bubuhkan_ttd_1' => $request->boolean('bubuhkan_ttd_1'),
             'bubuhkan_ttd_2' => $request->boolean('bubuhkan_ttd_2'),
@@ -842,6 +898,8 @@ class WorkspaceController extends Controller
             'tebal_kepala' => $request->boolean('tebal_kepala'),
             'judul_baris' => $judulBaris,
             'tentang_baris' => $tentangBaris,
+            'pihak_berwenang' => $pihakPlain,
+            'pihak_berwenang_baris' => $pihakBaris,
             'jarak_naskah' => [
                 'bismillah' => (int) ($val['jarak_bismillah'] ?? 6),
                 'judul' => (int) ($val['jarak_judul'] ?? 6),
@@ -1437,8 +1495,24 @@ class WorkspaceController extends Controller
 
         $lampirkan = $request->boolean('lampirkan');
         $terbitkanMandat = $request->boolean('terbitkan_mandat');
-        $paksaSinkronPdf = $lampirkan || $terbitkanMandat || ! $request->expectsJson();
-        $berkasTersinkron = $this->sinkronPdfSumberNyata($jenis, $sumberTipe, $sumberId, $konten, $user, $peran, $paksaSinkronPdf, $terbitkanMandat, $komisariatId);
+        $sudahTerlampir = $sumberId > 0 && $this->sudahPunyaBerkasTerlampir($sumberTipe, $sumberId);
+        $paksaSinkronPdf = $lampirkan
+            || $terbitkanMandat
+            || ! $request->expectsJson()
+            || ($sumberId > 0 && ($request->boolean('sinkron_pdf') || $sudahTerlampir));
+        $kirimNotif = $lampirkan || $terbitkanMandat;
+        $berkasTersinkron = $this->sinkronPdfSumberNyata(
+            $jenis,
+            $sumberTipe,
+            $sumberId,
+            $konten,
+            $user,
+            $peran,
+            $paksaSinkronPdf,
+            $terbitkanMandat,
+            $komisariatId,
+            $kirimNotif
+        );
 
         if (! $request->expectsJson() || $lampirkan || $terbitkanMandat) {
             $aksi = $terbitkanMandat
@@ -1788,19 +1862,45 @@ class WorkspaceController extends Controller
             $judulLines[] = strtoupper((string) ($jenisDef['nama'] ?? WorkspaceDokumen::labelJenis($jenis)));
         }
 
+        $pihakBarisDef = is_array($jenisDef['pihak_berwenang_baris'] ?? null) ? $jenisDef['pihak_berwenang_baris'] : [];
         $pihakTeks = trim((string) ($jenisDef['pihak_berwenang'] ?? ''));
-        if ($pihakTeks === '' || strtoupper($pihakTeks) === 'PENGURUS') {
-            $komObjAuth = ($kopTipe === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
-            $pihakTeks = match ($kopTipe) {
-                WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
-                WorkspaceDokumen::UNIT_KOMISARIAT => ($komObjAuth ? strtoupper('PENGURUS '.$komObjAuth->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
-                default => (string) ($hf['penandatangan_instansi'] ?? "PENGURUS BADAN PENGELOLA LATIHAN (BPL)\nHMI CABANG (P) KABUPATEN BEKASI"),
-            };
+        $pakaiKustomBaris = false;
+        if ($pihakBarisDef !== []) {
+            $teksSemua = array_values(array_filter(array_map(static fn (array $r): string => trim((string) ($r['teks'] ?? '')), $pihakBarisDef)));
+            if ($teksSemua !== [] && ! (count($teksSemua) === 1 && strtoupper($teksSemua[0]) === 'PENGURUS')) {
+                $pakaiKustomBaris = true;
+            }
         }
-        $authorityRows = array_values(array_map(
-            static fn (string $l): array => ['text' => $l, 'bold' => true, 'size' => 0, 'color' => '#000000'],
-            array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $pihakTeks) ?: []))
-        ));
+        if ($pakaiKustomBaris) {
+            $authorityRows = [];
+            foreach ($pihakBarisDef as $pb) {
+                $tPb = trim((string) ($pb['teks'] ?? ''));
+                if ($tPb === '') {
+                    continue;
+                }
+                $authorityRows[] = [
+                    'text' => $tPb,
+                    'size' => isset($pb['ukuran']) && (float) $pb['ukuran'] > 0 ? round((float) $pb['ukuran'], 1) : 0,
+                    'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($pb['warna'] ?? '')) === 1 ? (string) $pb['warna'] : '#000000',
+                    'bold' => array_key_exists('bold', $pb) ? (bool) $pb['bold'] : true,
+                    'italic' => (bool) ($pb['italic'] ?? false),
+                    'underline' => (bool) ($pb['underline'] ?? false),
+                ];
+            }
+        } else {
+            if ($pihakTeks === '' || strtoupper($pihakTeks) === 'PENGURUS') {
+                $komObjAuth = ($kopTipe === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
+                $pihakTeks = match ($kopTipe) {
+                    WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
+                    WorkspaceDokumen::UNIT_KOMISARIAT => ($komObjAuth ? strtoupper('PENGURUS '.$komObjAuth->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
+                    default => (string) ($hf['penandatangan_instansi'] ?? "PENGURUS BADAN PENGELOLA LATIHAN (BPL)\nHMI CABANG (P) KABUPATEN BEKASI"),
+                };
+            }
+            $authorityRows = array_values(array_map(
+                static fn (string $l): array => ['text' => $l, 'bold' => true, 'italic' => false, 'underline' => false, 'size' => 0, 'color' => '#000000'],
+                array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $pihakTeks) ?: []))
+            ));
+        }
 
         $perihalAwal = $pakaiTentang
             ? (string) ($konten['tentang'] ?? ($konten['perihal'] ?? ($jenisDef['perihal_bawaan'] ?? '')))
@@ -2810,6 +2910,40 @@ class WorkspaceController extends Controller
     }
 
     /**
+     * Cek apakah dokumen sumber ini sudah memiliki berkas PDF yang tertaut (agar edit lanjutan ikut memperbarui PDF).
+     */
+    private function sudahPunyaBerkasTerlampir(string $sumberTipe, int $sumberId): bool
+    {
+        if ($sumberId <= 0) {
+            return false;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
+            $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            if (! $slotInfo) {
+                return false;
+            }
+
+            return DokumenTahap::where('pengajuan_id', $slotInfo['pengajuan_id'])
+                ->where('jenis', $slotInfo['slot'])
+                ->whereNotNull('berkas_id')
+                ->exists();
+        }
+
+        return match ($sumberTipe) {
+            WorkspaceDokumen::SUMBER_SK_KELULUSAN => PengajuanLk1::whereKey($sumberId)->whereNotNull('sk_kelulusan_berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN => Agenda::whereKey($sumberId)->whereNotNull('lampiran_berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_SURAT_MASUK => SuratMasuk::whereKey($sumberId)->whereNotNull('berkas_balasan_id')->exists(),
+            WorkspaceDokumen::SUMBER_BALASAN_DELEGASI => BalasanDelegasiLk1::whereKey($sumberId)->whereNotNull('berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_SURAT_MANDAT => SuratMandat::whereKey($sumberId)->whereNotNull('berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_SK_LK1 => SkLk1::whereKey($sumberId)->whereNotNull('pdf_berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_AGENDA => Agenda::whereKey($sumberId)->whereNotNull('berita_acara_berkas_id')->exists(),
+            WorkspaceDokumen::SUMBER_PENGAJUAN_LK1 => PengajuanLk1::whereKey($sumberId)->whereNotNull('berita_acara_berkas_id')->exists(),
+            default => false,
+        };
+    }
+
+    /**
      * @param  array<string, mixed>  $konten
      */
     private function sinkronPdfSumberNyata(
@@ -2821,7 +2955,8 @@ class WorkspaceController extends Controller
         string $peran,
         bool $paksaLampirkan = false,
         bool $terbitkanMandat = false,
-        ?int $komisariatId = null
+        ?int $komisariatId = null,
+        bool $kirimNotif = true
     ): ?Berkas {
         if ($sumberId <= 0 || ! $paksaLampirkan) {
             return null;
@@ -2889,9 +3024,11 @@ class WorkspaceController extends Controller
                 $this->berkasService->hapusJikaTidakDipakai($lama);
             }
 
-            $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
-            $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_PA, "Koordinator MoT telah menerbitkan SK Kelulusan LK I {$namaKom} lewat Workspace. Tersedia di Arsip Dokumen.", '/arsip');
-            $this->notifikasi->kirimKeKomisariat($pengajuan->komisariat_id, 'SK Kelulusan LK I telah diterbitkan Koordinator MoT. Silakan unggah Sertifikat LK I bagi seluruh kader lulus dan kirim Laporan Pelaksanaan.', '/pengajuan-lk1');
+            if ($kirimNotif) {
+                $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
+                $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_PA, "Koordinator MoT telah menerbitkan SK Kelulusan LK I {$namaKom} lewat Workspace. Tersedia di Arsip Dokumen.", '/arsip');
+                $this->notifikasi->kirimKeKomisariat($pengajuan->komisariat_id, 'SK Kelulusan LK I telah diterbitkan Koordinator MoT. Silakan unggah Sertifikat LK I bagi seluruh kader lulus dan kirim Laporan Pelaksanaan.', '/pengajuan-lk1');
+            }
 
             return $baru;
         }
@@ -2945,16 +3082,17 @@ class WorkspaceController extends Controller
             $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $balasan->komisariatPengirim?->namaSingkat() ?? 'Komisariat');
             $lama = $balasan->berkas;
             $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Balasan_Delegasi_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
-            $balasan->update([
-                'berkas_id' => $baru->id,
-                'dikirim_at' => now(),
-            ]);
+            $updateBalasan = ['berkas_id' => $baru->id];
+            if (! $balasan->dikirim_at || $kirimNotif) {
+                $updateBalasan['dikirim_at'] = now();
+            }
+            $balasan->update($updateBalasan);
             if ($lama && $lama->id !== $baru->id) {
                 $this->berkasService->hapusJikaTidakDipakai($lama);
             }
 
             // Kirim notifikasi langsung ke Komisariat penyelenggara LK I
-            if ($balasan->pengajuan?->komisariat_id) {
+            if ($kirimNotif && $balasan->pengajuan?->komisariat_id) {
                 $jmlKader = count((array) $balasan->kader_ids);
                 $namaPengirim = $balasan->komisariatPengirim?->nama ?? 'Komisariat';
                 $this->notifikasi->kirimKeKomisariat(

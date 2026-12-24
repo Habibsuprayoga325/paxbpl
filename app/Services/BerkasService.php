@@ -162,7 +162,7 @@ class BerkasService
             || DB::table('agenda')->where('lampiran_berkas_id', $id)->orWhere('berita_acara_berkas_id', $id)->exists()
             || DB::table('surat_mandat')->where('berkas_id', $id)->exists()
             || DB::table('riwayat_pengelolaan')->where('sk_berkas_id', $id)->exists()
-            || DB::table('surat_masuk')->where('berkas_id', $id)->exists()
+            || DB::table('surat_masuk')->where('berkas_id', $id)->orWhere('berkas_balasan_id', $id)->exists()
             || DB::table('kader')->where('foto_berkas_id', $id)->exists()
             || DB::table('pengurus')->where('foto_berkas_id', $id)->exists();
 
