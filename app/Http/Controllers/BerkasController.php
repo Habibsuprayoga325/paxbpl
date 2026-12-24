@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agenda;
+use App\Models\BalasanDelegasiLk1;
 use App\Models\Berkas;
 use App\Models\DokumenTahap;
 use App\Models\Kader;
@@ -157,6 +158,20 @@ class BerkasController extends Controller
             }
 
             return false;
+        }
+
+        // 1b. Surat Balasan Pengajuan Delegasi antar Komisariat
+        $balasanDelegasi = BalasanDelegasiLk1::with('pengajuan')->where('berkas_id', $berkas->id)->first();
+        if ($balasanDelegasi) {
+            if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                return true;
+            }
+
+            return $peran === User::ROLE_KOMISARIAT
+                && (
+                    (int) $balasanDelegasi->komisariat_pengirim_id === (int) $user->komisariat_id
+                    || (int) ($balasanDelegasi->pengajuan?->komisariat_id ?? 0) === (int) $user->komisariat_id
+                );
         }
 
         // 2. Surat Mandat Training (dipisah sesuai wewenang: SC -> Admin BPL, LK II–LPP -> Admin PA)

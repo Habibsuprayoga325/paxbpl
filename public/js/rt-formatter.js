@@ -634,10 +634,10 @@ window.RTFormatter = (() => {
       }
     } else if (doc.salam) {
       const vw = Math.max(2, salamFit(doc, S).rs - SALAM_K - SALAM_C);
-      const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-mto">${right}</td></tr>`;
+      const row = (k, v, right = '') => `<tr><td class="l-mk" style="width:${cm(SALAM_K)}">${k}</td><td class="l-mc" style="width:${cm(SALAM_C)}">:</td><td class="l-mv" style="width:${cm(vw)}">${v}</td><td class="l-mto">${right}</td></tr>`;
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b><u>${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b>${inline(l)}</b>`).join('<br>');
-      const gapLines = numOr(doc.salamGap, 2);
+      const gapLines = numOr(doc.salamGap, 5);
       const mst = [(ka.match(/style="([^"]*)"/) || [])[1], `margin-bottom:${Math.round(gapLines * 1.15 * 1000) / 1000}em`].filter(Boolean).join(';');
       parts.push(`<table class="l-meta l-meta-salam" style="${mst}"><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
         ${row('Nomor', no)}

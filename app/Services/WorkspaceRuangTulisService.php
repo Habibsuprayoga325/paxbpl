@@ -2157,30 +2157,66 @@ class WorkspaceRuangTulisService
 
         $colWidths = [];
         if ($isClose && $maxCols === 2) {
-            $leftCm = 9.0;
+            $leftCm = 8.6;
             foreach ($table->childNodes as $ch) {
                 if ($ch instanceof DOMElement && strtolower($ch->tagName) === 'colgroup') {
                     $firstCol = $ch->getElementsByTagName('col')->item(0);
                     if ($firstCol) {
-                        $leftCm = $this->parseCssCm(strtolower($firstCol->getAttribute('style')), 'width', 9.0);
+                        $leftCm = $this->parseCssCm(strtolower($firstCol->getAttribute('style')), 'width', 8.6);
                     }
                 }
             }
-            $leftTw = max(2800, min($availWTw - 3200, (int) round($leftCm * 566.93)));
-            $colWidths = [$leftTw, max(3000, $availWTw - $leftTw)];
+            $minRightTw = min(4850, (int) round($availWTw * 0.49));
+            $leftTw = max(2800, min($availWTw - $minRightTw, (int) round($leftCm * 566.93)));
+            $colWidths = [$leftTw, max(3600, $availWTw - $leftTw)];
+        } elseif ($isPenetapan) {
+            // Hitung lebar kolom tetap proporsional (dxa) agar tanggal penetapan di Word tidak terpecah vertikal per huruf
+            $maxLenPerCol = array_fill(0, $maxCols, 0);
+            foreach ($trs as $trTmp) {
+                $ci = 0;
+                foreach ($trTmp->childNodes as $cTmp) {
+                    if ($cTmp instanceof DOMElement && in_array(strtolower($cTmp->tagName), ['td', 'th'], true)) {
+                        $txtLen = mb_strlen(trim(preg_replace('/\s+/', ' ', (string) $cTmp->textContent) ?? ''));
+                        $maxLenPerCol[$ci] = max($maxLenPerCol[$ci] ?? 0, $txtLen);
+                        $ci += max(1, (int) ($cTmp->getAttribute('colspan') ?: 1));
+                    }
+                }
+            }
+            if ($maxCols === 3) {
+                // Contoh: [Kab. Bekasi,] [21 Desember] [2026 M]
+                $w1 = max(1250, min(2250, (int) (($maxLenPerCol[0] ?: 12) * 115 + 180)));
+                $w3 = max(920, min(1250, (int) (($maxLenPerCol[2] ?: 6) * 125 + 180)));
+                $w2 = max(1450, $availWTw - $w1 - $w3);
+                if ($w1 + $w2 + $w3 > $availWTw && $availWTw > 3200) {
+                    $w2 = max(1200, $availWTw - $w1 - $w3);
+                }
+                $colWidths = [$w1, $w2, $w3];
+            } elseif ($maxCols === 4) {
+                // Contoh: [Ditetapkan di] [:] [Kab. Bekasi] [] / [Pada Tanggal] [:] [21 Desember] [2026 M]
+                $w1 = max(1450, min(1950, (int) (($maxLenPerCol[0] ?: 13) * 110 + 160)));
+                $w2 = 220;
+                $w4 = max(900, min(1200, (int) (($maxLenPerCol[3] ?: 6) * 125 + 160)));
+                $w3 = max(1200, $availWTw - $w1 - $w2 - $w4);
+                $colWidths = [$w1, $w2, $w3, $w4];
+            } else {
+                $each = max(900, (int) floor($availWTw / max(1, $maxCols)));
+                for ($i = 0; $i < $maxCols; $i++) {
+                    $colWidths[] = $each;
+                }
+            }
         } elseif ($isDetail && $maxCols === 3) {
             $c1 = min(3200, max(2100, (int) round($availWTw * 0.27)));
             $c2 = 220;
             $colWidths = [$c1, $c2, max(2000, $availWTw - $c1 - $c2)];
         } elseif ($isMeta && $maxCols >= 3) {
             if ($maxCols === 4) {
-                $colWidths = [1250, 200, max(2000, $availWTw - 4050), 2600];
+                $colWidths = [1100, 200, max(2400, $availWTw - 4300), 3000];
             } else {
-                $colWidths = [1250, 200, max(2000, $availWTw - 1450)];
+                $colWidths = [1100, 200, max(2000, $availWTw - 1300)];
             }
         } elseif ($isItems && $maxCols === 2) {
             $colWidths = [340, max(1500, $availWTw - 340)];
-        } elseif (! $isPenetapan) {
+        } else {
             $each = (int) floor($availWTw / $maxCols);
             for ($i = 0; $i < $maxCols; $i++) {
                 $colWidths[] = $each;
@@ -2232,8 +2268,8 @@ class WorkspaceRuangTulisService
                     $tcPr .= '<w:tcBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders>';
                 }
                 if ($isPenetapan) {
-                    $padR = str_contains($cCls, ' l-py ') ? 0 : (str_contains($cCls, ' l-pd ') ? 180 : 80);
-                    $tcPr .= '<w:tcMar><w:top w:w="15" w:type="dxa"/><w:bottom w:w="25" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="'.$padR.'" w:type="dxa"/></w:tcMar>';
+                    $padR = str_contains($cCls, ' l-py ') ? 0 : (str_contains($cCls, ' l-pd ') ? 140 : 70);
+                    $tcPr .= '<w:noWrap/><w:tcMar><w:top w:w="15" w:type="dxa"/><w:bottom w:w="25" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="'.$padR.'" w:type="dxa"/></w:tcMar>';
                 } elseif ($isClose) {
                     $tcPr .= '<w:tcMar><w:top w:w="10" w:type="dxa"/><w:bottom w:w="10" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tcMar>';
                 } elseif ($bordered) {
@@ -2281,7 +2317,17 @@ class WorkspaceRuangTulisService
         }
 
         if ($isPenetapan) {
-            return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>'.$bdrXml.'</w:tblPr>'.$rowsXml.'</w:tbl>';
+            $penGridXml = '';
+            $penSumW = 0;
+            foreach ($colWidths as $cw) {
+                $penGridXml .= '<w:gridCol w:w="'.$cw.'"/>';
+                $penSumW += $cw;
+            }
+            $penW = $penSumW > 0 ? $penSumW : $availWTw;
+
+            return '<w:tbl><w:tblPr><w:tblW w:w="'.$penW.'" w:type="dxa"/><w:tblLayout w:type="fixed"/>'.$bdrXml.'</w:tblPr>'
+                .($penGridXml !== '' ? '<w:tblGrid>'.$penGridXml.'</w:tblGrid>' : '')
+                .$rowsXml.'</w:tbl>';
         }
 
         $gridXml = '';

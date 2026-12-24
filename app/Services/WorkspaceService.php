@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Agenda;
+use App\Models\BalasanDelegasiLk1;
 use App\Models\Berkas;
 use App\Models\Komisariat;
 use App\Models\PengajuanLk1;
@@ -588,7 +589,7 @@ class WorkspaceService
      */
     public function tentukanKopOtomatis(string $jenis, string $sumberTipe = WorkspaceDokumen::SUMBER_TEMPLATE, int $sumberId = 0): string
     {
-        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
+        if (in_array($sumberTipe, [WorkspaceDokumen::SUMBER_DOKUMEN_LK1, WorkspaceDokumen::SUMBER_BALASAN_DELEGASI], true)) {
             return WorkspaceDokumen::UNIT_KOMISARIAT;
         }
         if ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK) {
@@ -1043,6 +1044,7 @@ class WorkspaceService
             $konten = array_merge($master, $saved->konten ?? []);
             $terintegrasi = in_array($sumberTipe, [
                 WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+                WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
                 WorkspaceDokumen::SUMBER_SK_KELULUSAN,
                 WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
                 WorkspaceDokumen::SUMBER_SURAT_MANDAT,
@@ -1131,6 +1133,19 @@ class WorkspaceService
 
             return [
                 'judul' => $slotInfo['label'].' — '.($pengajuan->komisariat?->namaSingkat() ?? 'Komisariat'),
+                'konten' => $konten,
+                'record' => null,
+            ];
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $sumberId > 0) {
+            $balasan = BalasanDelegasiLk1::with(['pengajuan.komisariat', 'komisariatPengirim'])->findOrFail($sumberId);
+            $konten = $this->hidrasiDariBalasanDelegasi($master, $balasan);
+            $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => $kopOtomatis]);
+            $konten = $this->pastikanHtmlTerisi($jenis, $konten, true, $kopOtomatis, (int) $balasan->komisariat_pengirim_id);
+
+            return [
+                'judul' => 'Balasan Delegasi LK I — '.($balasan->pengajuan?->komisariat?->namaSingkat() ?? 'Komisariat'),
                 'konten' => $konten,
                 'record' => null,
             ];
@@ -1927,21 +1942,22 @@ HTML;
             if ($jenis === WorkspaceDokumen::JENIS_KOSONG) {
                 $body = '<p style="text-align: justify; margin: 6px 0;">'.$esc($isiTeks ?: 'Tulis isi surat Anda di sini...').'</p>';
             } else {
-                $body .= '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 4px 0 12px;"><tbody><tr>';
-                $body .= '<td style="width: 56%; vertical-align: top;">'
+                $gapBawah = $bentuk === 'surat_bersalam' ? '5.5em' : '12px';
+                $body .= '<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 4px 0 '.$gapBawah.';"><tbody><tr>';
+                $body .= '<td style="width: 58%; vertical-align: top;">'
                     .'<table class="ws-meta" style="width: 100%; border-collapse: collapse;"><tbody>'
-                    .'<tr><td style="width: 72px; padding: 1px 2px;">Nomor</td><td style="width: 12px; padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$nomorTampil.'</td></tr>'
-                    .'<tr><td style="padding: 1px 2px;">Lamp.</td><td style="padding: 1px 2px;">:</td><td style="padding: 1px 2px;">'.$lampKet.'</td></tr>'
-                    .'<tr><td style="padding: 1px 2px; vertical-align: top;">Perihal</td><td style="padding: 1px 2px; vertical-align: top;">:</td><td style="padding: 1px 2px; font-weight: bold;">'.$perihal.'</td></tr>'
+                    .'<tr><td style="width: 56px; padding: 1px 2px; white-space: nowrap;">Nomor</td><td style="width: 10px; padding: 1px 2px; text-align: center;">:</td><td style="padding: 1px 2px;">'.$nomorTampil.'</td></tr>'
+                    .'<tr><td style="width: 56px; padding: 1px 2px; white-space: nowrap;">Lamp.</td><td style="width: 10px; padding: 1px 2px; text-align: center;">:</td><td style="padding: 1px 2px;">'.$lampKet.'</td></tr>'
+                    .'<tr><td style="width: 56px; padding: 1px 2px; vertical-align: top; white-space: nowrap;">Perihal</td><td style="width: 10px; padding: 1px 2px; vertical-align: top; text-align: center;">:</td><td style="padding: 1px 2px; font-weight: bold;">'.$perihal.'</td></tr>'
                     .'</tbody></table></td>';
-                $body .= '<td style="width: 44%; vertical-align: top; padding-left: 16px;">'
+                $body .= '<td style="width: 42%; vertical-align: top; padding-left: 14px;">'
                     .'<p style="margin: 0;">Kepada Yth.</p>'
                     .'<p style="margin: 2px 0 0; font-weight: bold;">'.$kepadaHtml.'</p>'
                     .'</td>';
                 $body .= '</tr></tbody></table>';
 
                 if ($bentuk === 'surat_bersalam') {
-                    $body .= '<p style="font-style: italic; font-weight: bold; margin: 10px 0 8px;">'.$salamBuka.'</p>';
+                    $body .= '<p style="font-style: italic; font-weight: bold; margin: 0 0 8px;">'.$salamBuka.'</p>';
                 }
                 $body .= $isiHtml;
                 if ($bentuk === 'surat_bersalam') {
@@ -2634,6 +2650,7 @@ HTML;
             'pengajuan_delegasi' => array_merge($base, [
                 'perihal' => "Permohonan Pengajuan Delegasi Peserta LK I {$komSingkat}",
                 'kepada' => "Ketua Umum Komisariat Se-Lingkungan\nHMI Cabang (P) Kabupaten Bekasi\ndi\nTempat",
+                'salam_gap' => 5,
                 'isi_teks' => "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat, taufik, dan hidayah-Nya kepada kita semua dalam menjalankan aktivitas sehari-hari. Aamiin.\n\nSehubungan dengan akan dilaksanakannya Latihan Kader I (Basic Training) oleh {$komNama}, maka bersama surat ini kami memohon kepada seluruh Pengurus Komisariat se-Cabang (P) Kabupaten Bekasi untuk berkenan mengirimkan delegasi calon peserta pada kegiatan yang insya Allah akan dilaksanakan pada:\n\nPelaksana : {$komNama}\nRencana Tanggal : {$tglRentang}\nRencana Tempat : {$tempat}\n\nDemikian surat pengajuan delegasi ini kami sampaikan. Atas perhatian dan kerja samanya kami ucapkan terima kasih.",
             ]),
             'permohonan_sk_sc_oc' => array_merge($base, [
@@ -2766,6 +2783,56 @@ HTML;
             'tempat_tetap' => 'Kabupaten Bekasi',
             'tanggal_iso' => now()->format('Y-m-d'),
             'tanggal_masehi' => now()->translatedFormat('d F Y').' M',
+        ]);
+    }
+
+    /**
+     * Hidrasi otomatis Surat Balasan Pengajuan Delegasi antar Komisariat (menarik data Kader dari Komisariat pengirim).
+     *
+     * @param  array<string, mixed>  $master
+     * @return array<string, mixed>
+     */
+    public function hidrasiDariBalasanDelegasi(array $master, BalasanDelegasiLk1 $balasan): array
+    {
+        $balasan->loadMissing(['pengajuan.komisariat', 'komisariatPengirim']);
+        $komPemohon = $balasan->pengajuan?->komisariat?->nama ?? 'Komisariat Penyelenggara';
+        $komPemohonSingkat = $balasan->pengajuan?->komisariat?->namaSingkat() ?? $komPemohon;
+        $komPengirim = $balasan->komisariatPengirim?->nama ?? 'Pengurus Komisariat';
+        $kaderList = $balasan->kaderDelegasi();
+
+        $tglRentang = $balasan->pengajuan?->tanggal_mulai && $balasan->pengajuan?->tanggal_selesai
+            ? $balasan->pengajuan->tanggal_mulai->translatedFormat('d F Y').' s.d. '.$balasan->pengajuan->tanggal_selesai->translatedFormat('d F Y')
+            : ($balasan->pengajuan?->tanggal_mulai?->translatedFormat('d F Y') ?? 'Menyesuaikan jadwal Rakor');
+
+        $barisTabel = "| No | Nama Lengkap | NIK | Fakultas / Prodi | No. HP |\n|---|---|---|---|---|\n";
+        foreach ($kaderList->values() as $idx => $k) {
+            $no = $idx + 1;
+            $nik = $k->nik ?: '-';
+            $prodi = trim(($k->fakultas ? $k->fakultas.' / ' : '').($k->jurusan ?: ''), ' /') ?: '-';
+            $hp = $k->hp ?: '-';
+            $barisTabel .= "| {$no} | {$k->nama} | {$nik} | {$prodi} | {$hp} |\n";
+        }
+        if ($kaderList->isEmpty()) {
+            $barisTabel .= "| 1 | .... | .... | .... | .... |\n";
+        }
+
+        $catatanTambahan = trim((string) ($balasan->catatan ?? ''));
+        $isi = "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat, taufik, dan hidayah-Nya kepada kita semua dalam menjalankan amanah organisasi. Aamiin.\n\n"
+            ."Menindaklanjuti surat permohonan pengajuan delegasi Latihan Kader I (Basic Training) dari {$komPemohon} (rencana pelaksanaan: {$tglRentang}), bersama ini {$komPengirim} mendelegasikan kader kami sebagai berikut:\n\n"
+            .$barisTabel."\n"
+            .($catatanTambahan !== '' ? "Catatan: {$catatanTambahan}\n\n" : '')
+            .'Demikian surat balasan delegasi ini kami sampaikan agar dapat ditindaklanjuti sebagaimana mestinya. Atas perhatian dan kerja samanya kami ucapkan terima kasih.';
+
+        return array_merge($master, [
+            'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+            'perihal' => "Balasan Pengajuan Delegasi LK I {$komPemohonSingkat}",
+            'kepada' => "Ketua Umum & Panitia Pelaksana LK I\n{$komPemohon}\ndi\nTempat",
+            'salam_gap' => 5,
+            'isi_teks' => $isi,
+            'body_text' => $isi,
+            'tanggal_iso' => now()->format('Y-m-d'),
+            'tanggal_masehi' => now()->translatedFormat('d F Y').' M',
+            'kode_instansi' => 'internal',
         ]);
     }
 

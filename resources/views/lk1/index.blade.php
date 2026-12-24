@@ -7,7 +7,7 @@
 
     <nav class="fg-tabs mb-6" aria-label="Tampilan LK I">
         <x-ui.tab :href="route('lk1.index', ['tab' => 'pengajuan'])" :aktif="$tab === 'pengajuan'">Pengajuan aktif</x-ui.tab>
-        <x-ui.tab :href="route('lk1.index', ['tab' => 'delegasi'])" :aktif="$tab === 'delegasi'">Pengajuan Delegasi ({{ $delegasiMasuk->count() }})</x-ui.tab>
+        <x-ui.tab :href="route('lk1.index', ['tab' => 'delegasi'])" :aktif="$tab === 'delegasi'">Pengajuan Delegasi ({{ $delegasiMasuk->count() + $balasanDelegasiMasuk->count() }})</x-ui.tab>
         <x-ui.tab :href="route('lk1.index', ['tab' => 'arsip'])" :aktif="$tab === 'arsip'">Arsip ({{ $pengajuanList->count() }})</x-ui.tab>
     </nav>
 
@@ -172,106 +172,119 @@
                         @php
                             $rkKe = str_contains($aktif->status, 'rakor1') ? 1 : 2;
                         @endphp
-                        <x-ui.kartu judul="Laporkan pelaksanaan Rakor {{ $rkKe }}"
-                                    x-data="{
-                                        hasil: '{{ old('hasil') === 'tidak_terlaksana' ? 'tidak_terlaksana' : 'terlaksana' }}',
-                                        ubahAgenda: {{ old('ubah_agenda') ? 'true' : 'false' }},
-                                        tglMulai: @js(old('tanggal_mulai', $aktif->tanggal_mulai?->format('Y-m-d') ?? '')),
-                                        tglSelesai: @js(old('tanggal_selesai', $aktif->tanggal_selesai?->format('Y-m-d') ?? '')),
-                                        tempatLk1: @js(old('tempat', $aktif->tempat ?? '')),
-                                        konfirmasiKirimRakor2(form) {
-                                            if (this.ubahAgenda && (!this.tglMulai || !this.tglSelesai || !this.tempatLk1.trim())) {
-                                                window.tampilPesan && window.tampilPesan({
-                                                    judul: 'Jadwal Perubahan Belum Lengkap',
-                                                    pesan: 'Lengkapi tanggal mulai, tanggal selesai, dan tempat pelaksanaan LK I jika agenda diubah.',
-                                                    tombol: 'Mengerti'
-                                                });
-                                                return;
-                                            }
-                                            if (this.ubahAgenda && this.tglSelesai < this.tglMulai) {
-                                                window.tampilPesan && window.tampilPesan({
-                                                    judul: 'Tanggal Tidak Valid',
-                                                    pesan: 'Tanggal selesai pelaksanaan LK I tidak boleh lebih awal dari tanggal mulai.',
-                                                    tombol: 'Mengerti'
-                                                });
-                                                return;
-                                            }
-                                            const pesan = this.ubahAgenda
-                                                ? 'Anda memilih MENGUBAH jadwal pelaksanaan LK I menjadi ' + this.tglMulai + ' s.d. ' + this.tglSelesai + ' (' + this.tempatLk1 + '). Kalender & Agenda publik akan ikut diperbarui. Lanjutkan kirim Berita Acara Rakor 2?'
-                                                : 'Apakah agenda pelaksanaan LK I TIDAK diubah dan tetap pada jadwal ' + (this.tglMulai || '-') + ' s.d. ' + (this.tglSelesai || '-') + '? Klik Lanjutkan jika jadwal tetap, atau klik Batal untuk mengubah agenda.';
-                                            window.dispatchEvent(new CustomEvent('pabpl:dialog', {
-                                                detail: {
-                                                    mode: 'konfirmasi',
-                                                    judul: this.ubahAgenda ? 'Konfirmasi Perubahan Agenda LK I' : 'Konfirmasi Agenda Pelaksanaan LK I',
-                                                    pesan: pesan,
-                                                    tombol: 'Ya, Kirim Berita Acara',
-                                                    jenis: 'utama',
-                                                    onConfirm: () => form.submit()
-                                                }
-                                            }));
+                        <x-ui.kartu judul="Laporkan pelaksanaan Rakor {{ $rkKe }}">
+                            <div x-data="{
+                                    hasil: 'terlaksana',
+                                    ubahAgenda: false,
+                                    tglMulai: '',
+                                    tglSelesai: '',
+                                    tempatLk1: '',
+                                    init() {
+                                        this.hasil = this.$el.dataset.hasil || 'terlaksana';
+                                        this.ubahAgenda = this.$el.dataset.ubah === '1';
+                                        this.tglMulai = this.$el.dataset.tglMulai || '';
+                                        this.tglSelesai = this.$el.dataset.tglSelesai || '';
+                                        this.tempatLk1 = this.$el.dataset.tempat || '';
+                                    },
+                                    konfirmasiKirimRakor2(form) {
+                                        if (this.ubahAgenda && (!this.tglMulai || !this.tglSelesai || !this.tempatLk1.trim())) {
+                                            window.tampilPesan && window.tampilPesan({
+                                                judul: 'Jadwal Perubahan Belum Lengkap',
+                                                pesan: 'Lengkapi tanggal mulai, tanggal selesai, dan tempat pelaksanaan LK I jika agenda diubah.',
+                                                tombol: 'Mengerti'
+                                            });
+                                            return;
                                         }
-                                    }">
-                            <div class="fg-tabs mb-5" role="group" aria-label="Hasil Rakor">
-                                <button type="button" class="fg-tab" @click="hasil = 'terlaksana'" x-bind:class="hasil === 'terlaksana' && 'aktif'" x-bind:aria-pressed="hasil === 'terlaksana'">Terlaksana</button>
-                                <button type="button" class="fg-tab" @click="hasil = 'tidak_terlaksana'" x-bind:class="hasil === 'tidak_terlaksana' && 'aktif'" x-bind:aria-pressed="hasil === 'tidak_terlaksana'">Tidak terlaksana</button>
-                            </div>
+                                        if (this.ubahAgenda && this.tglSelesai < this.tglMulai) {
+                                            window.tampilPesan && window.tampilPesan({
+                                                judul: 'Tanggal Tidak Valid',
+                                                pesan: 'Tanggal selesai pelaksanaan LK I tidak boleh lebih awal dari tanggal mulai.',
+                                                tombol: 'Mengerti'
+                                            });
+                                            return;
+                                        }
+                                        const pesan = this.ubahAgenda
+                                            ? 'Anda memilih MENGUBAH jadwal pelaksanaan LK I menjadi ' + this.tglMulai + ' s.d. ' + this.tglSelesai + ' (' + this.tempatLk1 + '). Kalender & Agenda publik akan ikut diperbarui. Lanjutkan kirim Berita Acara Rakor 2?'
+                                            : 'Apakah agenda pelaksanaan LK I TIDAK diubah dan tetap pada jadwal ' + (this.tglMulai || '-') + ' s.d. ' + (this.tglSelesai || '-') + '? Klik Lanjutkan jika jadwal tetap, atau klik Batal untuk mengubah agenda.';
+                                        window.dispatchEvent(new CustomEvent('pabpl:dialog', {
+                                            detail: {
+                                                mode: 'konfirmasi',
+                                                judul: this.ubahAgenda ? 'Konfirmasi Perubahan Agenda LK I' : 'Konfirmasi Agenda Pelaksanaan LK I',
+                                                pesan: pesan,
+                                                tombol: 'Ya, Kirim Berita Acara',
+                                                jenis: 'utama',
+                                                onConfirm: () => form.submit()
+                                            }
+                                        }));
+                                    }
+                                }"
+                                data-hasil="{{ old('hasil') === 'tidak_terlaksana' ? 'tidak_terlaksana' : 'terlaksana' }}"
+                                data-ubah="{{ old('ubah_agenda') ? '1' : '0' }}"
+                                data-tgl-mulai="{{ old('tanggal_mulai', $aktif->tanggal_mulai?->format('Y-m-d') ?? '') }}"
+                                data-tgl-selesai="{{ old('tanggal_selesai', $aktif->tanggal_selesai?->format('Y-m-d') ?? '') }}"
+                                data-tempat="{{ old('tempat', $aktif->tempat ?? '') }}">
+                                <div class="fg-tabs mb-5" role="group" aria-label="Hasil Rakor">
+                                    <button type="button" class="fg-tab" @click="hasil = 'terlaksana'" x-bind:class="hasil === 'terlaksana' && 'aktif'" x-bind:aria-pressed="hasil === 'terlaksana'">Terlaksana</button>
+                                    <button type="button" class="fg-tab" @click="hasil = 'tidak_terlaksana'" x-bind:class="hasil === 'tidak_terlaksana' && 'aktif'" x-bind:aria-pressed="hasil === 'tidak_terlaksana'">Tidak terlaksana</button>
+                                </div>
 
-                            <form x-show="hasil === 'terlaksana'" method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" enctype="multipart/form-data" class="space-y-4"
-                                  @if($rkKe === 2) novalidate @submit.prevent="konfirmasiKirimRakor2($el)" @endif>
-                                @csrf
-                                <input type="hidden" name="hasil" value="terlaksana">
-                                @error('dokumen_hasil')<x-ui.pemberitahuan nada="bahaya">{{ $message }}</x-ui.pemberitahuan>@enderror
-                                @include('lk1.partials.slot-workspace', [
-                                    'pengajuan' => $aktif,
-                                    'slot' => 'hasil_rakor'.$rkKe,
-                                    'inputName' => 'dokumen_hasil',
-                                    'label' => 'Berita Acara Rakor '.$rkKe,
-                                ])
-                                @if($rkKe === 1)
-                                    <div class="grid gap-4 sm:grid-cols-2">
-                                        <x-ui.isian nama="tanggal_mulai" type="date" label="Tanggal mulai LK I" :nilai="$aktif->tanggal_mulai?->format('Y-m-d')" required />
-                                        <x-ui.isian nama="tanggal_selesai" type="date" label="Tanggal selesai LK I" :nilai="$aktif->tanggal_selesai?->format('Y-m-d')" required />
-                                    </div>
-                                    <x-ui.isian nama="tempat" label="Tempat pelaksanaan LK I" :nilai="$aktif->tempat" required />
-                                @else
-                                    {{-- Fitur Kalender Opsional Ubah Agenda LK I di Rakor 2 --}}
-                                    <div class="fg-tile p-4 space-y-3">
-                                        <label class="flex items-start gap-3 cursor-pointer">
-                                            <input type="checkbox" name="ubah_agenda" value="1" x-model="ubahAgenda" class="mt-0.5 h-4 w-4 accent-hmi-700 shrink-0">
-                                            <span class="min-w-0">
-                                                <span class="block text-sm font-semibold text-ink-950">Ubah agenda / jadwal pelaksanaan LK I (opsional)</span>
-                                                <span class="block text-xs text-ink-600 mt-0.5">
-                                                    Jadwal saat ini: <strong class="tabular-nums">{{ $aktif->tanggal_mulai?->format('d/m/Y') ?? '-' }} – {{ $aktif->tanggal_selesai?->format('d/m/Y') ?? '-' }}</strong> ({{ $aktif->tempat ?? '-' }}). Centang hanya jika Rakor 2 memutuskan perubahan tanggal/tempat.
+                                <form x-show="hasil === 'terlaksana'" method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" enctype="multipart/form-data" class="space-y-4"
+                                      @if($rkKe === 2) novalidate @submit.prevent="konfirmasiKirimRakor2($el)" @endif>
+                                    @csrf
+                                    <input type="hidden" name="hasil" value="terlaksana">
+                                    @error('dokumen_hasil')<x-ui.pemberitahuan nada="bahaya">{{ $message }}</x-ui.pemberitahuan>@enderror
+                                    @include('lk1.partials.slot-workspace', [
+                                        'pengajuan' => $aktif,
+                                        'slot' => 'hasil_rakor'.$rkKe,
+                                        'inputName' => 'dokumen_hasil',
+                                        'label' => 'Berita Acara Rakor '.$rkKe,
+                                    ])
+                                    @if($rkKe === 1)
+                                        <div class="grid gap-4 sm:grid-cols-2">
+                                            <x-ui.isian nama="tanggal_mulai" type="date" label="Tanggal mulai LK I" :nilai="$aktif->tanggal_mulai?->format('Y-m-d')" required />
+                                            <x-ui.isian nama="tanggal_selesai" type="date" label="Tanggal selesai LK I" :nilai="$aktif->tanggal_selesai?->format('Y-m-d')" required />
+                                        </div>
+                                        <x-ui.isian nama="tempat" label="Tempat pelaksanaan LK I" :nilai="$aktif->tempat" required />
+                                    @else
+                                        {{-- Fitur Kalender Opsional Ubah Agenda LK I di Rakor 2 --}}
+                                        <div class="fg-tile p-4 space-y-3">
+                                            <label class="flex items-start gap-3 cursor-pointer">
+                                                <input type="checkbox" name="ubah_agenda" value="1" x-model="ubahAgenda" class="mt-0.5 h-4 w-4 accent-hmi-700 shrink-0">
+                                                <span class="min-w-0">
+                                                    <span class="block text-sm font-semibold text-ink-950">Ubah agenda / jadwal pelaksanaan LK I (opsional)</span>
+                                                    <span class="block text-xs text-ink-600 mt-0.5">
+                                                        Jadwal saat ini: <strong class="tabular-nums">{{ $aktif->tanggal_mulai?->format('d/m/Y') ?? '-' }} – {{ $aktif->tanggal_selesai?->format('d/m/Y') ?? '-' }}</strong> ({{ $aktif->tempat ?? '-' }}). Centang hanya jika Rakor 2 memutuskan perubahan tanggal/tempat.
+                                                    </span>
                                                 </span>
-                                            </span>
-                                        </label>
-                                        <div x-show="ubahAgenda" x-cloak class="space-y-3 pt-2 border-t border-line-200">
-                                            <div class="grid gap-3 sm:grid-cols-2">
-                                                <div>
-                                                    <label for="rk2-tanggal_mulai" class="fg-label">Tanggal mulai baru (Kalender)</label>
-                                                    <input id="rk2-tanggal_mulai" name="tanggal_mulai" type="date" x-model="tglMulai" class="fg-input">
+                                            </label>
+                                            <div x-show="ubahAgenda" x-cloak class="space-y-3 pt-2 border-t border-line-200">
+                                                <div class="grid gap-3 sm:grid-cols-2">
+                                                    <div>
+                                                        <label for="rk2-tanggal_mulai" class="fg-label">Tanggal mulai baru (Kalender)</label>
+                                                        <input id="rk2-tanggal_mulai" name="tanggal_mulai" type="date" x-model="tglMulai" class="fg-input">
+                                                    </div>
+                                                    <div>
+                                                        <label for="rk2-tanggal_selesai" class="fg-label">Tanggal selesai baru (Kalender)</label>
+                                                        <input id="rk2-tanggal_selesai" name="tanggal_selesai" type="date" x-model="tglSelesai" class="fg-input">
+                                                    </div>
                                                 </div>
                                                 <div>
-                                                    <label for="rk2-tanggal_selesai" class="fg-label">Tanggal selesai baru (Kalender)</label>
-                                                    <input id="rk2-tanggal_selesai" name="tanggal_selesai" type="date" x-model="tglSelesai" class="fg-input">
+                                                    <label for="rk2-tempat" class="fg-label">Tempat pelaksanaan LK I</label>
+                                                    <input id="rk2-tempat" name="tempat" type="text" x-model="tempatLk1" maxlength="200" class="fg-input">
                                                 </div>
-                                            </div>
-                                            <div>
-                                                <label for="rk2-tempat" class="fg-label">Tempat pelaksanaan LK I</label>
-                                                <input id="rk2-tempat" name="tempat" type="text" x-model="tempatLk1" maxlength="200" class="fg-input">
                                             </div>
                                         </div>
-                                    </div>
-                                @endif
-                                <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Berita Acara Rakor {{ $rkKe }}</x-ui.tombol>
-                            </form>
+                                    @endif
+                                    <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Berita Acara Rakor {{ $rkKe }}</x-ui.tombol>
+                                </form>
 
-                            <form x-show="hasil === 'tidak_terlaksana'" x-cloak method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" class="space-y-4">
-                                @csrf
-                                <input type="hidden" name="hasil" value="tidak_terlaksana">
-                                <x-ui.isian nama="alasan_tidak_terlaksana" type="textarea" label="Alasan tidak terlaksana" rows="3" minlength="5" maxlength="400" bantuan="Setelah dikirim, Anda diminta mengisi jadwal pengganti." required />
-                                <x-ui.tombol type="submit" varian="bahaya" class="max-sm:w-full">Laporkan tidak terlaksana</x-ui.tombol>
-                            </form>
+                                <form x-show="hasil === 'tidak_terlaksana'" x-cloak method="POST" action="{{ route('lk1.rakor.lapor', [$aktif, $rkKe]) }}" class="space-y-4">
+                                    @csrf
+                                    <input type="hidden" name="hasil" value="tidak_terlaksana">
+                                    <x-ui.isian nama="alasan_tidak_terlaksana" type="textarea" label="Alasan tidak terlaksana" rows="3" minlength="5" maxlength="400" bantuan="Setelah dikirim, Anda diminta mengisi jadwal pengganti." required />
+                                    <x-ui.tombol type="submit" varian="bahaya" class="max-sm:w-full">Laporkan tidak terlaksana</x-ui.tombol>
+                                </form>
+                            </div>
                         </x-ui.kartu>
 
                     {{-- TAHAP 4: PENDUKUNG RAKOR 2 --}}
@@ -509,40 +522,256 @@
         @endif
 
     @elseif($tab === 'delegasi')
-        {{-- TAB PENGAJUAN DELEGASI MASUK DARI KOMISARIAT LAIN --}}
-        <div class="space-y-4">
-            @forelse($delegasiMasuk as $dokDel)
-                <x-ui.kartu>
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <x-ui.status nada="berhasil">Pengajuan Delegasi LK I</x-ui.status>
-                                <span class="text-xs tabular-nums text-ink-500">{{ $dokDel->updated_at?->format('d/m/Y H:i') }} WIB</span>
-                            </div>
-                            <h2 class="fg-card-title mt-1.5">{{ $dokDel->pengajuan?->komisariat?->nama ?? 'Komisariat' }}</h2>
-                            <p class="fg-card-desc">
-                                @if($dokDel->pengajuan?->tanggal_mulai)
-                                    Jadwal LK I: <span class="tabular-nums">{{ $dokDel->pengajuan->tanggal_mulai->format('d/m/Y') }} – {{ $dokDel->pengajuan->tanggal_selesai?->format('d/m/Y') }}</span> &middot; {{ $dokDel->pengajuan->tempat ?? '-' }}
-                                @else
-                                    Permohonan delegasi calon peserta LK I dari komisariat penyelenggara.
-                                @endif
-                            </p>
-                        </div>
-                        @if($dokDel->berkas)
-                            <div class="flex flex-wrap gap-2 shrink-0">
-                                <a href="{{ route('berkas.dokumen', $dokDel->berkas) }}" data-pdf-preview data-pdf-judul="Pengajuan Delegasi — {{ $dokDel->pengajuan?->komisariat?->namaSingkat() }}" class="fg-btn-primary fg-btn-sm">Pratinjau Surat</a>
-                                <a href="{{ route('berkas.dokumen', [$dokDel->berkas, 'unduh' => 1]) }}" class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
-                            </div>
-                        @endif
+        {{-- TAB PENGAJUAN DELEGASI MASUK & BALASAN DELEGASI ANTAR KOMISARIAT --}}
+        @php
+            $kaderKomJson = $kaderKomisariatList->map(fn ($k) => [
+                'id' => (int) $k->id,
+                'nama' => (string) $k->nama,
+                'kampus' => (string) ($k->kampus ?? '-'),
+                'jurusan' => (string) ($k->jurusan ?? '-'),
+                'jenjang' => implode(', ', $k->jenjangUnik()) ?: 'Kader',
+            ])->values();
+        @endphp
+        <script type="application/json" id="lk1-kader-komisariat-json">@json($kaderKomJson)</script>
+
+        <div class="space-y-6"
+             x-data="{
+                 modalBalas: false,
+                 targetAction: '',
+                 targetKomisariat: '',
+                 cariKader: '',
+                 kaderList: [],
+                 kaderDipilih: [],
+                 catatanBalas: '',
+                 init() {
+                     try {
+                         const el = document.getElementById('lk1-kader-komisariat-json');
+                         this.kaderList = el ? JSON.parse(el.textContent || '[]') : [];
+                     } catch (_) {
+                         this.kaderList = [];
+                     }
+                 },
+                 bukaModalBalas(btn) {
+                     this.targetAction = btn.dataset.action || '';
+                     this.targetKomisariat = btn.dataset.komisariat || 'Komisariat Penyelenggara';
+                     this.cariKader = '';
+                     this.catatanBalas = btn.dataset.catatan || '';
+                     try {
+                         const arr = JSON.parse(btn.dataset.terpilih || '[]');
+                         this.kaderDipilih = Array.isArray(arr) ? arr.map(Number) : [];
+                     } catch (_) {
+                         this.kaderDipilih = [];
+                     }
+                     this.modalBalas = true;
+                 },
+                 kaderTersaring() {
+                     const q = this.cariKader.trim().toLowerCase();
+                     if (!q) return this.kaderList;
+                     return this.kaderList.filter(k =>
+                         (k.nama || '').toLowerCase().includes(q)
+                         || (k.kampus || '').toLowerCase().includes(q)
+                         || (k.jurusan || '').toLowerCase().includes(q)
+                     );
+                 },
+                 toggleKader(id) {
+                     const n = Number(id);
+                     if (this.kaderDipilih.includes(n)) {
+                         this.kaderDipilih = this.kaderDipilih.filter(x => x !== n);
+                     } else {
+                         this.kaderDipilih.push(n);
+                     }
+                 },
+                 pilihSemuaTersaring() {
+                     const ids = this.kaderTersaring().map(k => Number(k.id));
+                     const gabung = new Set([...this.kaderDipilih, ...ids]);
+                     this.kaderDipilih = Array.from(gabung);
+                 },
+                 kirimBalasan(form) {
+                     if (this.kaderDipilih.length === 0) {
+                         window.tampilPesan && window.tampilPesan({
+                             judul: 'Pilih Kader Delegasi',
+                             pesan: 'Pilih minimal satu kader dari Data Kader komisariat Anda sebelum menyusun surat balasan di Workspace.',
+                             tombol: 'Mengerti'
+                         });
+                         return;
+                     }
+                     form.submit();
+                 }
+             }">
+            {{-- 1. Permohonan Pengajuan Delegasi dari Komisariat Lain --}}
+            <section class="space-y-3" aria-label="Permohonan Pengajuan Delegasi dari Komisariat Lain">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-base font-semibold text-ink-950">Permohonan Delegasi dari Komisariat Lain ({{ $delegasiMasuk->count() }})</h2>
+                        <p class="text-xs text-ink-600 mt-0.5">Balas permohonan melalui Workspace dengan menarik langsung data kader komisariat Anda.</p>
                     </div>
-                </x-ui.kartu>
-            @empty
-                <div class="fg-card">
-                    <x-ui.kosong judul="Belum ada Pengajuan Delegasi masuk" gambar="amplop">
-                        Surat Pengajuan Delegasi LK I dari komisariat lain akan tampil otomatis di sini.
-                    </x-ui.kosong>
                 </div>
-            @endforelse
+
+                @forelse($delegasiMasuk as $dokDel)
+                    @php
+                        $balasanSaya = $balasanSayaMap->get($dokDel->pengajuan_id);
+                        $jmlBalasanKader = is_array($balasanSaya?->kader_ids) ? count($balasanSaya->kader_ids) : 0;
+                    @endphp
+                    <x-ui.kartu>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <x-ui.status nada="berhasil">Pengajuan Delegasi LK I</x-ui.status>
+                                    @if($balasanSaya?->berkas)
+                                        <x-ui.status nada="khusus">Balasan Terkirim ({{ $jmlBalasanKader }} kader)</x-ui.status>
+                                    @elseif($balasanSaya)
+                                        <x-ui.status nada="menunggu">Draf Balasan ({{ $jmlBalasanKader }} kader)</x-ui.status>
+                                    @endif
+                                    <span class="text-xs tabular-nums text-ink-500">{{ $dokDel->updated_at?->format('d/m/Y H:i') }} WIB</span>
+                                </div>
+                                <h3 class="fg-card-title mt-1.5">{{ $dokDel->pengajuan?->komisariat?->nama ?? 'Komisariat' }}</h3>
+                                <p class="fg-card-desc">
+                                    @if($dokDel->pengajuan?->tanggal_mulai)
+                                        Jadwal LK I: <span class="tabular-nums">{{ $dokDel->pengajuan->tanggal_mulai->format('d/m/Y') }} – {{ $dokDel->pengajuan->tanggal_selesai?->format('d/m/Y') }}</span> &middot; {{ $dokDel->pengajuan->tempat ?? '-' }}
+                                    @else
+                                        Permohonan delegasi calon peserta LK I dari komisariat penyelenggara.
+                                    @endif
+                                </p>
+                            </div>
+                            @if($dokDel->berkas)
+                                <div class="flex flex-wrap gap-2 shrink-0">
+                                    <a href="{{ route('berkas.dokumen', $dokDel->berkas) }}" data-pdf-preview data-pdf-judul="Pengajuan Delegasi — {{ $dokDel->pengajuan?->komisariat?->namaSingkat() }}" class="fg-btn-secondary fg-btn-sm">Pratinjau Surat</a>
+                                    <a href="{{ route('berkas.dokumen', [$dokDel->berkas, 'unduh' => 1]) }}" class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
+                                    <button type="button"
+                                            class="fg-btn-primary fg-btn-sm cursor-pointer"
+                                            data-action="{{ route('lk1.delegasi.balas', $dokDel->pengajuan_id) }}"
+                                            data-komisariat="{{ $dokDel->pengajuan?->komisariat?->nama ?? 'Komisariat Penyelenggara' }}"
+                                            data-terpilih="{{ json_encode($balasanSaya?->kader_ids ?? []) }}"
+                                            data-catatan="{{ $balasanSaya?->catatan ?? '' }}"
+                                            @click="bukaModalBalas($el)">
+                                        {{ $balasanSaya?->berkas ? 'Ubah Balasan di Workspace' : 'Balas di Workspace' }}
+                                    </button>
+                                    @if($balasanSaya?->berkas)
+                                        <a href="{{ route('berkas.dokumen', $balasanSaya->berkas) }}" data-pdf-preview data-pdf-judul="Balasan Delegasi — {{ $dokDel->pengajuan?->komisariat?->namaSingkat() }}" class="fg-btn-secondary fg-btn-sm text-hmi-800">Lihat Balasan</a>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    </x-ui.kartu>
+                @empty
+                    <div class="fg-card">
+                        <x-ui.kosong judul="Belum ada Pengajuan Delegasi masuk" gambar="amplop">
+                            Surat Pengajuan Delegasi LK I dari komisariat lain akan tampil otomatis di sini.
+                        </x-ui.kosong>
+                    </div>
+                @endforelse
+            </section>
+
+            {{-- 2. Balasan Delegasi Masuk untuk LK I Milik Komisariat Ini --}}
+            @if($balasanDelegasiMasuk->isNotEmpty() || $aktif)
+                <section class="space-y-3 pt-2 border-t border-line-200" aria-label="Balasan Delegasi Masuk untuk LK I Anda">
+                    <div>
+                        <h2 class="text-base font-semibold text-ink-950">Balasan Delegasi Masuk untuk LK I Anda ({{ $balasanDelegasiMasuk->count() }})</h2>
+                        <p class="text-xs text-ink-600 mt-0.5">Daftar surat balasan delegasi kader dari komisariat lain untuk agenda LK I komisariat Anda.</p>
+                    </div>
+
+                    @forelse($balasanDelegasiMasuk as $balasan)
+                        @php $kaderDel = $balasan->kaderDelegasi(); @endphp
+                        <x-ui.kartu>
+                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div class="min-w-0 space-y-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <x-ui.status nada="berhasil">Balasan Delegasi</x-ui.status>
+                                        <span class="text-xs font-semibold text-hmi-800">{{ $kaderDel->count() }} kader didelegasikan</span>
+                                        <span class="text-xs tabular-nums text-ink-500">{{ ($balasan->dikirim_at ?? $balasan->updated_at)?->format('d/m/Y H:i') }} WIB</span>
+                                    </div>
+                                    <h3 class="fg-card-title">{{ $balasan->komisariatPengirim?->nama ?? 'Komisariat Pengirim' }}</h3>
+                                    @if($kaderDel->isNotEmpty())
+                                        <div class="flex flex-wrap gap-1.5">
+                                            @foreach($kaderDel as $kd)
+                                                <span class="inline-flex items-center rounded-lg border border-hmi-200 bg-hmi-50 px-2.5 py-1 text-xs font-medium text-hmi-900">
+                                                    {{ $kd->nama }}@if($kd->kampus) <span class="text-ink-500 ml-1">({{ $kd->kampus }})</span>@endif
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    @if($balasan->catatan)
+                                        <p class="text-xs text-ink-600">Catatan: {{ $balasan->catatan }}</p>
+                                    @endif
+                                </div>
+                                @if($balasan->berkas)
+                                    <div class="flex flex-wrap gap-2 shrink-0">
+                                        <a href="{{ route('berkas.dokumen', $balasan->berkas) }}" data-pdf-preview data-pdf-judul="Balasan Delegasi — {{ $balasan->komisariatPengirim?->namaSingkat() }}" class="fg-btn-primary fg-btn-sm">Pratinjau Balasan</a>
+                                        <a href="{{ route('berkas.dokumen', [$balasan->berkas, 'unduh' => 1]) }}" class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
+                                    </div>
+                                @endif
+                            </div>
+                        </x-ui.kartu>
+                    @empty
+                        <div class="fg-card p-5 text-sm text-ink-600">
+                            Belum ada komisariat lain yang mengirimkan surat balasan delegasi untuk LK I Anda.
+                        </div>
+                    @endforelse
+                </section>
+            @endif
+
+            {{-- Modal Pilih Kader untuk Balasan Delegasi di Workspace --}}
+            <x-padat.modal tampil="modalBalas" tutup="modalBalas = false" judul="Balas Pengajuan Delegasi di Workspace" class="sm:max-w-2xl">
+                <form id="form-balas-delegasi-lk1" method="POST" :action="targetAction" class="space-y-4" novalidate @submit.prevent="kirimBalasan($el)">
+                    @csrf
+                    <div class="fg-tile p-3.5 text-sm text-ink-800">
+                        <div class="text-xs text-ink-500">Tujuan Surat Balasan</div>
+                        <div class="font-semibold text-ink-950 mt-0.5" x-text="targetKomisariat"></div>
+                        <p class="text-xs text-ink-600 mt-1">Pilih kader dari Data Kader komisariat Anda. Daftar kader yang dipilih akan otomatis masuk ke isi surat balasan di Workspace.</p>
+                    </div>
+
+                    @if($kaderKomisariatList->isEmpty())
+                        <x-ui.pemberitahuan nada="bahaya">
+                            Belum ada data kader aktif di komisariat Anda. Pastikan kader tercatat di menu <strong>Data Kader</strong> terlebih dahulu.
+                        </x-ui.pemberitahuan>
+                    @else
+                        <div class="space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label for="cari-kader-delegasi" class="fg-label mb-0">Pilih Kader yang Didelegasikan (<span class="tabular-nums font-semibold text-hmi-800" x-text="kaderDipilih.length"></span> dipilih)</label>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <button type="button" @click="pilihSemuaTersaring()" class="font-semibold text-hmi-700 hover:underline cursor-pointer">Pilih semua</button>
+                                    <span class="text-ink-400">&middot;</span>
+                                    <button type="button" @click="kaderDipilih = []" class="font-semibold text-ink-600 hover:underline cursor-pointer">Kosongkan</button>
+                                </div>
+                            </div>
+
+                            <input id="cari-kader-delegasi" type="search" x-model="cariKader" placeholder="Cari nama kader, kampus, atau jurusan..." class="fg-input">
+
+                            <div class="max-h-60 overflow-y-auto rounded-xl border border-line-200 divide-y divide-line-100 bg-white">
+                                <template x-for="k in kaderTersaring()" :key="k.id">
+                                    <label class="flex items-start gap-3 px-3.5 py-2.5 cursor-pointer hover:bg-canvas transition">
+                                        <input type="checkbox"
+                                               class="mt-0.5 h-4 w-4 accent-hmi-700 shrink-0"
+                                               :checked="kaderDipilih.includes(Number(k.id))"
+                                               @change="toggleKader(k.id)">
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm font-medium text-ink-950" x-text="k.nama"></span>
+                                            <span class="block text-xs text-ink-600" x-text="k.kampus + ' · ' + k.jurusan + ' (' + k.jenjang + ')'"></span>
+                                        </span>
+                                    </label>
+                                </template>
+                                <p x-show="kaderTersaring().length === 0" class="p-4 text-xs text-ink-500 text-center">Tidak ada kader yang cocok dengan pencarian.</p>
+                            </div>
+
+                            <template x-for="kid in kaderDipilih" :key="'hid-' + kid">
+                                <input type="hidden" name="kader_ids[]" :value="kid">
+                            </template>
+                        </div>
+
+                        <div>
+                            <label for="catatan-balas-delegasi" class="fg-label">Catatan pengantar (opsional)</label>
+                            <textarea id="catatan-balas-delegasi" name="catatan" rows="2" maxlength="500" x-model="catatanBalas" placeholder="Contoh: Seluruh delegasi siap mengikuti screening dan forum LK I sesuai jadwal." class="fg-input"></textarea>
+                        </div>
+                    @endif
+                </form>
+
+                <x-slot:kaki>
+                    <x-ui.tombol varian="sekunder" @click="modalBalas = false">Batal</x-ui.tombol>
+                    @if($kaderKomisariatList->isNotEmpty())
+                        <x-ui.tombol type="submit" form="form-balas-delegasi-lk1">Buka Workspace &amp; Susun Balasan</x-ui.tombol>
+                    @endif
+                </x-slot:kaki>
+            </x-padat.modal>
         </div>
 
     @else

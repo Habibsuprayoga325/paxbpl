@@ -142,6 +142,8 @@ class WorkspaceDokumen extends Model
 
     public const SUMBER_DOKUMEN_LK1 = 'dokumen_lk1';
 
+    public const SUMBER_BALASAN_DELEGASI = 'balasan_delegasi';
+
     public const SUMBER_SK_KELULUSAN = 'sk_kelulusan';
 
     public const SUMBER_AGENDA_LAMPIRAN = 'agenda_lampiran';

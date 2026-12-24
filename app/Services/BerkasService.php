@@ -157,6 +157,7 @@ class BerkasService
         $masihDipakai = DB::table('sertifikat')->where('berkas_id', $id)->exists()
             || DB::table('pengajuan_lk1')->where('sk_kelulusan_berkas_id', $id)->orWhere('berita_acara_berkas_id', $id)->exists()
             || DB::table('dokumen_tahap')->where('berkas_id', $id)->exists()
+            || DB::table('balasan_delegasi_lk1')->where('berkas_id', $id)->exists()
             || DB::table('sk_lk1')->where('pdf_berkas_id', $id)->orWhere('docx_berkas_id', $id)->exists()
             || DB::table('agenda')->where('lampiran_berkas_id', $id)->orWhere('berita_acara_berkas_id', $id)->exists()
             || DB::table('surat_mandat')->where('berkas_id', $id)->exists()

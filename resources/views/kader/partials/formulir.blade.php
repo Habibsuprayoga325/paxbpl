@@ -11,7 +11,7 @@
 @if($kader?->tanggal_lahir)<input type="hidden" name="tanggal_lahir" value="{{ \Carbon\Carbon::parse($kader->tanggal_lahir)->format('Y-m-d') }}">@endif
 <div class="grid gap-4 sm:grid-cols-2">
     <x-padat.kolom label="Nama lengkap" name="nama" :nilai="$isi('nama')" autocomplete="off" pembungkus="sm:col-span-2" wajib />
-    <x-padat.kolom label="NIK (16 digit)" name="nik" :nilai="$isi('nik')" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" autocomplete="off" placeholder="16 digit sesuai KTP (opsional)" />
+    <x-padat.kolom id="kader-input-nik" label="NIK (16 digit)" name="nik" :nilai="$isi('nik')" inputmode="numeric" maxlength="16" pattern="[0-9]{16}" autocomplete="off" placeholder="16 digit sesuai KTP (opsional)" oninput="this.value=this.value.replace(/\D/g,'').slice(0,16)" />
     <x-padat.kolom label="NIM" name="nim" :nilai="$isi('nim')" autocomplete="off" wajib />
     <x-padat.kolom label="Jenis kelamin" name="jenis_kelamin" jenis="select" wajib>
         <option value="L" @selected($isi('jenis_kelamin') === 'L')>Laki-laki</option>

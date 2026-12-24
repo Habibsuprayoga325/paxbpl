@@ -5,7 +5,7 @@
 @section('konten')
     <div class="mb-6">
         <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Profil & Biodata Kader</h1>
-        <p class="mt-1 text-sm text-ink-600 max-w-3xl">Biodata inti (nama, NIM, kampus, komisariat) dikelola oleh Bidang PA. Anda dapat memperbarui foto profil dan informasi kontak di bawah.</p>
+        <p class="mt-1 text-sm text-ink-600 max-w-3xl">Biodata inti (nama, NIM, kampus, komisariat) dikelola oleh Bidang PA. Anda dapat memperbarui foto profil, NIK (16 digit), dan informasi kontak di bawah.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -52,32 +52,52 @@
         {{-- Form Update Kontak & Keamanan --}}
         <div class="lg:col-span-7 space-y-5">
             <div class="fg-card p-4 sm:p-6">
-                <h2 class="text-lg font-semibold text-ink-950">Perbarui Informasi Kontak</h2>
-                <p class="text-[13px] text-ink-500 mt-0.5">Pastikan nomor HP, email, dan alamat domisili Anda selalu aktif agar mudah dihubungi pengurus.</p>
+                <h2 class="text-lg font-semibold text-ink-950">Perbarui NIK & Informasi Kontak</h2>
+                <p class="text-[13px] text-ink-500 mt-0.5">Lengkapi NIK 16 digit sesuai KTP serta pastikan nomor HP, email, dan alamat domisili Anda selalu aktif.</p>
 
                 <form method="POST" action="{{ route('profil.kontak') }}" class="mt-4 space-y-4">
                     @csrf
                     @method('PUT')
 
                     <div>
+                        <label for="profil-show-nik" class="fg-label">NIK (16 digit sesuai KTP)</label>
+                        <input id="profil-show-nik"
+                               name="nik"
+                               type="text"
+                               inputmode="numeric"
+                               maxlength="16"
+                               pattern="[0-9]{16}"
+                               autocomplete="off"
+                               oninput="this.value=this.value.replace(/\D/g,'').slice(0,16)"
+                               value="{{ old('nik', $kader->nik) }}"
+                               placeholder="Contoh: 321601xxxxxxxxxx"
+                               class="fg-input tabular-nums">
+                        <p class="fg-hint">Masukkan tepat 16 digit angka sesuai KTP. Tersinkron otomatis ke Data Kader.</p>
+                        @error('nik')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
                         <label for="profil-show-hp" class="fg-label">No. HP / WhatsApp</label>
                         <input id="profil-show-hp" name="hp" type="text" value="{{ old('hp', $kader->hp) }}" placeholder="08..."
                                class="fg-input">
+                        @error('hp')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
                         <label for="profil-show-email" class="fg-label">Email</label>
                         <input id="profil-show-email" name="email" type="email" value="{{ old('email', $kader->email) }}" placeholder="nama@email.com"
                                class="fg-input">
+                        @error('email')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
                         <label for="profil-show-alamat" class="fg-label">Alamat Domisili *</label>
                         <textarea id="profil-show-alamat" name="alamat" rows="3" required class="fg-input">{{ old('alamat', $kader->alamat) }}</textarea>
+                        @error('alamat')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
                     </div>
 
                     <button type="submit" class="fg-btn-primary">
-                        Simpan Perubahan Kontak
+                        Simpan Perubahan NIK & Kontak
                     </button>
                 </form>
             </div>

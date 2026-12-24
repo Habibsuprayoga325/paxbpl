@@ -7,6 +7,7 @@ use App\Services\AuditService;
 use App\Services\BerkasService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProfilController extends Controller
@@ -39,20 +40,24 @@ class ProfilController extends Controller
             abort(404, 'Data profil kader tidak ditemukan.');
         }
 
-        // Per Flowchart: Kader hanya boleh mengubah kontak & alamat, biodata inti bersifat read-only
+        // Kader boleh memperbarui NIK (16 digit) serta informasi kontak & alamat domisili
         $data = $request->validate([
+            'nik' => ['nullable', 'digits:16', Rule::unique('kader', 'nik')->ignore($kader->id)],
             'hp' => ['nullable', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:120'],
             'alamat' => ['required', 'string', 'max:500'],
         ], [
+            'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka sesuai KTP.',
+            'nik.unique' => 'NIK tersebut sudah terdaftar pada data kader lain.',
             'alamat.required' => 'Alamat domisili wajib diisi.',
         ]);
 
         $emailBaru = ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null;
-
         $hpBaru = ! empty($data['hp']) ? trim($data['hp']) : null;
+        $nikBaru = ! empty($data['nik']) ? trim((string) $data['nik']) : null;
 
         $kader->update([
+            'nik' => $nikBaru,
             'hp' => $hpBaru,
             'email' => $emailBaru,
             'alamat' => trim($data['alamat']),
@@ -64,9 +69,9 @@ class ProfilController extends Controller
         }
         $user->update($updateUser);
 
-        $this->audit->catat($request, 'Memperbarui kontak profil pribadi', $kader->nama);
+        $this->audit->catat($request, 'Memperbarui NIK & kontak profil pribadi', $kader->nama);
 
-        return redirect()->route('profil.show')->with('sukses', 'Informasi kontak berhasil diperbarui.');
+        return redirect()->route('profil.show')->with('sukses', 'NIK dan informasi kontak berhasil diperbarui.');
     }
 
     public function updateFoto(Request $request): RedirectResponse

@@ -699,35 +699,44 @@
                     <input id="kop-garis-bawah" type="number" min="0" max="6" x-model.number="garis.bawah" @input="renderPreviews()" class="rt-input">
                 </div>
             </div>
-            <div class="rt-row rt-row-3 mt-2">
-                <div class="rt-field">
+            <div class="rt-row rt-row-2 mt-2.5">
+                <div class="rt-field" style="margin-bottom: 0;">
                     <label for="kop-garis-jarak">Jarak antar garis (px)</label>
                     <input id="kop-garis-jarak" type="number" min="1" max="8" x-model.number="garis.jarak" @input="renderPreviews()" class="rt-input">
                 </div>
-                <div class="rt-field">
-                    <label for="kop-garis-lebar">Panjang garis (<span class="font-mono" x-text="garis.lebar + '%'"></span>)</label>
-                    <div class="flex items-center gap-2">
-                        <input id="kop-garis-lebar-range" aria-label="Geser panjang garis" type="range" min="10" max="100" step="1" x-model.number="garis.lebar" @input="renderPreviews()" class="flex-1 accent-hmi-700">
-                        <input id="kop-garis-lebar" type="number" min="10" max="100" x-model.number="garis.lebar" @input="renderPreviews()" class="rt-input" style="width: 74px;">
-                    </div>
-                </div>
-                <div class="rt-field">
+                <div class="rt-field" style="margin-bottom: 0;">
                     <label for="kop-garis-warna">Warna garis</label>
-                    <input id="kop-garis-warna" type="color" x-model="garis.warna" @input="renderPreviews()" style="width: 100%; height: 38px; border: 1px solid var(--color-line-300); border-radius: 8px; padding: 2px; cursor: pointer;">
+                    <div class="flex items-center gap-2">
+                        <input id="kop-garis-warna" type="color" x-model="garis.warna" @input="renderPreviews()" class="shrink-0" style="width: 48px; height: 38px; border: 1px solid var(--color-line-300); border-radius: 8px; padding: 2px; cursor: pointer;">
+                        <input type="text" aria-label="Kode warna garis" x-model="garis.warna" @input="renderPreviews()" maxlength="7" class="rt-input font-mono text-xs uppercase min-w-0 flex-1">
+                    </div>
                 </div>
             </div>
-            <div class="rt-row rt-row-2 mt-2 items-end">
+            <div class="mt-3 space-y-2.5">
                 <div class="rt-field" style="margin-bottom: 0;">
-                    <label for="kop-garis-kiri">Mulai dari kiri (<span class="font-mono" x-text="garis.kiri + ' px'"></span>)</label>
-                    <div class="flex items-center gap-2">
-                        <input id="kop-garis-kiri-range" aria-label="Geser posisi mulai garis dari kiri" type="range" min="0" max="450" step="2" x-model.number="garis.kiri" @input="renderPreviews()" class="flex-1 accent-hmi-700">
-                        <input id="kop-garis-kiri" type="number" min="0" max="450" x-model.number="garis.kiri" @input="renderPreviews()" class="rt-input" style="width: 78px;">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label for="kop-garis-lebar" style="margin: 0;">Panjang garis</label>
+                        <span class="text-xs font-mono font-semibold text-hmi-800" x-text="garis.lebar + '%'"></span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input id="kop-garis-lebar-range" aria-label="Geser panjang garis" type="range" min="10" max="100" step="1" x-model.number="garis.lebar" @input="renderPreviews()" class="min-w-0 flex-1 accent-hmi-700 cursor-pointer">
+                        <input id="kop-garis-lebar" type="number" min="10" max="100" x-model.number="garis.lebar" @input="renderPreviews()" class="rt-input shrink-0 text-center tabular-nums" style="width: 72px;">
                     </div>
                 </div>
-                <div class="flex items-center justify-between gap-2 text-xs text-ink-600">
-                    <span>Tarik langsung ujung kiri/kanan garis pada pratinjau kertas di samping.</span>
-                    <button type="button" @click="resetGaris()" class="rt-btn rt-btn-sm shrink-0">Reset Garis</button>
+                <div class="rt-field" style="margin-bottom: 0;">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label for="kop-garis-kiri" style="margin: 0;">Mulai dari kiri</label>
+                        <span class="text-xs font-mono font-semibold text-hmi-800" x-text="garis.kiri + ' px'"></span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <input id="kop-garis-kiri-range" aria-label="Geser posisi mulai garis dari kiri" type="range" min="0" max="450" step="2" x-model.number="garis.kiri" @input="renderPreviews()" class="min-w-0 flex-1 accent-hmi-700 cursor-pointer">
+                        <input id="kop-garis-kiri" type="number" min="0" max="450" x-model.number="garis.kiri" @input="renderPreviews()" class="rt-input shrink-0 text-center tabular-nums" style="width: 72px;">
+                    </div>
                 </div>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-line-200 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-600">
+                <span class="min-w-0 flex-1">Atau tarik langsung ujung kiri/kanan garis pada pratinjau kertas di samping.</span>
+                <button type="button" @click="resetGaris()" class="rt-btn rt-btn-sm shrink-0">Reset Garis</button>
             </div>
         </fieldset>
 

@@ -251,11 +251,13 @@
             border: 0 !important; background: transparent !important; padding: 1pt 3pt 1pt 0 !important; vertical-align: top;
         }
         .ws-rich .l-meta { width: 100%; margin-bottom: 10pt; }
-        .ws-rich .l-meta-salam { table-layout: fixed; }
-        .ws-rich .l-mk { width: 2.2cm; }
-        .ws-rich .l-mc { width: 10pt; }
+        .ws-rich .l-meta-salam { width: 100%; margin-bottom: 5.5em; }
+        .ws-rich .l-mk { width: 1.55cm; white-space: nowrap; padding-right: 2pt !important; }
+        .ws-rich .l-mc { width: 0.35cm; text-align: center; white-space: nowrap; padding: 1pt 2pt !important; }
+        .ws-rich .l-meta-salam td.l-mv { width: 6.4cm; padding-right: 12pt !important; }
+        .ws-rich .l-meta-salam td.l-mto { width: auto; padding-left: 8pt !important; }
         .ws-rich .l-md { text-align: right; white-space: nowrap; }
-        .ws-rich .l-to { margin: 0 0 10pt; }
+        .ws-rich .l-to { margin: 0 0 5.5em; }
         .ws-rich .l-to-place { padding-left: 1cm; }
         .ws-rich .l-salam p { font-weight: bold; font-style: italic; margin: 0; }
         .ws-rich .l-salam-buka { margin-bottom: 6pt; }

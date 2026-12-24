@@ -231,6 +231,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/kader/template', [KaderController::class, 'unduhTemplate'])->name('kader.template');
         Route::post('/kader/impor', [KaderController::class, 'impor'])->name('kader.impor');
         Route::post('/kader/ekspor', [KaderController::class, 'ekspor'])->name('kader.ekspor');
+        Route::match(['get', 'post'], '/kader/ekspor-pdf', [KaderController::class, 'eksporPdf'])->name('kader.ekspor-pdf');
         Route::match(['get', 'post'], '/kader/ekspor-csv', [KaderController::class, 'eksporCsv'])->name('kader.ekspor-csv');
         Route::post('/kader', [KaderController::class, 'store'])->name('kader.store');
     });
@@ -328,6 +329,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/pengajuan-lk1/sertifikat/{sertifikat}', [PengajuanLk1Controller::class, 'uploadSertifikatPeserta'])
             ->whereNumber('sertifikat')
             ->name('lk1.sertifikat-peserta');
+        Route::post('/pengajuan-lk1/delegasi/{pengajuan}/balas', [PengajuanLk1Controller::class, 'siapkanBalasanDelegasi'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.delegasi.balas');
 
         Route::get('/pendaftar-lk1', [PendaftarLk1Controller::class, 'index'])->name('pendaftar-lk1.index');
         Route::post('/pendaftar-lk1', [PendaftarLk1Controller::class, 'storeManual'])->name('pendaftar-lk1.store');

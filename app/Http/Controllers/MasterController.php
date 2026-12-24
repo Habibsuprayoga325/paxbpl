@@ -73,12 +73,12 @@ class MasterController extends Controller
         $aksi = $baru
             ? 'Mengaktifkan akses Tambah & Impor Data Kader oleh Komisariat'
             : 'Menonaktifkan akses Tambah & Impor Data Kader oleh Komisariat';
-        $this->audit->catat($request, $aksi, 'Ekspor CSV/Excel Komisariat tetap aktif.');
+        $this->audit->catat($request, $aksi, 'Ekspor PDF Komisariat tetap aktif.');
 
         return redirect()->route('master.index', ['tab' => 'komisariat'])
             ->with('sukses', $baru
                 ? 'Akses Tambah & Impor Data Kader oleh Komisariat berhasil DIAKTIFKAN.'
-                : 'Akses Tambah & Impor Data Kader oleh Komisariat berhasil DINONAKTIFKAN (Ekspor CSV/Excel tetap aktif).');
+                : 'Akses Tambah & Impor Data Kader oleh Komisariat berhasil DINONAKTIFKAN (Ekspor PDF tetap aktif).');
     }
 
     public function storeKomisariat(Request $request): RedirectResponse

@@ -32,7 +32,7 @@
                 <p class="text-[13px] text-ink-600 max-w-3xl">
                     Aktifkan sementara agar admin komisariat dapat membantu input dan impor data kader awal komisariatnya sendiri.
                     Saat dinonaktifkan, fitur <strong>Tambah Kader</strong> &amp; <strong>Impor Excel</strong> di dashboard Komisariat otomatis dikunci,
-                    sedangkan <strong>Ekspor CSV / Excel</strong> tetap selalu aktif.
+                    sedangkan <strong>Ekspor PDF</strong> tetap selalu aktif.
                 </p>
             </div>
             <form method="POST" action="{{ route('master.komisariat-kelola-kader.toggle') }}" class="shrink-0">

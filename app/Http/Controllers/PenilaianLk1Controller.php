@@ -520,6 +520,8 @@ class PenilaianLk1Controller extends Controller
                             'username' => $dibuat['user']->username,
                             'sandi' => $dibuat['sandi_sementara'],
                         ];
+                    } elseif (! $kader->nik && $pd->nik) {
+                        $kader->update(['nik' => $pd->nik]);
                     }
                     $kaderId = $kader->id;
                     $pd->update(['kader_id' => $kaderId]);

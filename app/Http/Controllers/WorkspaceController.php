@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agenda;
+use App\Models\BalasanDelegasiLk1;
 use App\Models\Berkas;
 use App\Models\DokumenTahap;
 use App\Models\Komisariat;
@@ -1263,6 +1264,7 @@ class WorkspaceController extends Controller
 
         $sumberTerintegrasi = in_array($sumberTipe, [
             WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
             WorkspaceDokumen::SUMBER_SK_KELULUSAN,
             WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
             WorkspaceDokumen::SUMBER_SURAT_MANDAT,
@@ -1445,7 +1447,9 @@ class WorkspaceController extends Controller
                     ? 'Menyimpan Draft Surat Mandat PDF dari Workspace'
                     : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $lampirkan
                         ? 'Menyimpan Surat Balasan PDF dari Workspace'
-                        : ($lampirkan ? 'Melampirkan dokumen PDF dari Workspace' : 'Menyimpan dokumen Workspace')));
+                        : ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $lampirkan
+                            ? 'Mengirim Surat Balasan Delegasi LK I dari Workspace'
+                            : ($lampirkan ? 'Melampirkan dokumen PDF dari Workspace' : 'Menyimpan dokumen Workspace'))));
             $this->audit->catat($request, $aksi, WorkspaceDokumen::labelJenis($jenis)." ({$sumberTipe}#{$sumberId}) — {$judul}");
         }
 
@@ -1459,7 +1463,9 @@ class WorkspaceController extends Controller
                 ? 'Draft Surat Mandat berhasil disimpan sebagai PDF. Silakan tinjau lalu klik "Kirim Surat Mandat" pada halaman sebelumnya.'
                 : ($sumberTipe === WorkspaceDokumen::SUMBER_SURAT_MASUK && $lampirkan
                     ? 'Surat balasan PDF berhasil disimpan dan ditautkan ke Surat Masuk. Silakan klik "Verifikasi & Kirim Balasan" untuk mengirim ke pengirim.'
-                    : ($lampirkan ? 'Dokumen berhasil disimpan sebagai PDF dan dilampirkan ke alur terkait.' : 'Perubahan tersimpan.')));
+                    : ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $lampirkan
+                        ? 'Surat Balasan Delegasi berhasil disimpan sebagai PDF dan dikirimkan ke Komisariat penyelenggara LK I.'
+                        : ($lampirkan ? 'Dokumen berhasil disimpan sebagai PDF dan dilampirkan ke alur terkait.' : 'Perubahan tersimpan.'))));
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -1650,6 +1656,12 @@ class WorkspaceController extends Controller
                 if ($komId) {
                     return (int) $komId;
                 }
+            }
+        }
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $sumberId > 0) {
+            $komId = BalasanDelegasiLk1::whereKey($sumberId)->value('komisariat_pengirim_id');
+            if ($komId) {
+                return (int) $komId;
             }
         }
         if (in_array($sumberTipe, [WorkspaceDokumen::SUMBER_AGENDA, WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN], true) && $sumberId > 0) {
@@ -1850,6 +1862,17 @@ class WorkspaceController extends Controller
                     'urlKembali' => $urlKembali,
                 ];
             }
+        } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $sumberId > 0) {
+            $balasanCek = BalasanDelegasiLk1::find($sumberId);
+            if ($balasanCek && $peran === User::ROLE_KOMISARIAT && $user
+                && (int) $balasanCek->komisariat_pengirim_id === (int) $user->komisariat_id) {
+                $workflowAction = [
+                    'mode' => 'lampirkan',
+                    'label' => 'Simpan & Kirim Balasan Delegasi',
+                    'hint' => 'Menyimpan PDF Surat Balasan Delegasi dan mengirimkannya langsung ke Komisariat penyelenggara LK I.',
+                    'urlKembali' => $urlKembali,
+                ];
+            }
         } elseif ($sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN && $sumberId > 0) {
             $pengSk = PengajuanLk1::with('sk')->find($sumberId);
             if ($pengSk && $peran === User::ROLE_INSTRUKTUR && $user
@@ -1965,7 +1988,7 @@ class WorkspaceController extends Controller
                 'salam' => $isSalam,
                 'salamBuka' => (string) ($jenisDef['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
                 'salamTutup' => implode("\n", $salamTutupArr),
-                'salamGap' => (int) ($jenisDef['baris_kosong_kepada'] ?? 2),
+                'salamGap' => (int) ($konten['salam_gap'] ?? max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5))),
                 'useTentang' => $pakaiTentang,
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
@@ -2122,6 +2145,7 @@ class WorkspaceController extends Controller
             WorkspaceDokumen::SUMBER_AGENDA,
             WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
             WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
             WorkspaceDokumen::SUMBER_SK_KELULUSAN,
             WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
         ];
@@ -2131,6 +2155,23 @@ class WorkspaceController extends Controller
 
         if ($peran === User::ROLE_KADER) {
             abort(403, 'Menu Workspace tidak tersedia untuk peran Kader.');
+        }
+
+        // Balasan Pengajuan Delegasi antar Komisariat (tulis khusus Komisariat pengirim; baca untuk Komisariat penyelenggara & Admin PA/SA)
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $sumberId > 0) {
+            $balasan = BalasanDelegasiLk1::with('pengajuan')->findOrFail($sumberId);
+            if ($peran === User::ROLE_KOMISARIAT && $user && (int) $balasan->komisariat_pengirim_id === (int) $user->komisariat_id) {
+                return;
+            }
+            if (! $untukTulis) {
+                if ($peran === User::ROLE_KOMISARIAT && $user && (int) ($balasan->pengajuan?->komisariat_id ?? 0) === (int) $user->komisariat_id) {
+                    return;
+                }
+                if (in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+                    return;
+                }
+            }
+            abort(403, 'Anda tidak berwenang mengakses atau mengubah surat balasan delegasi ini.');
         }
 
         // Balasan Surat Masuk (khusus Admin BPL & Super Admin)
@@ -2653,9 +2694,11 @@ class WorkspaceController extends Controller
         $rawKop = (string) ($rawLayout['kop_tipe'] ?? '');
         $sumberTerkunciKop = in_array($sumberTipe, [
             WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
             WorkspaceDokumen::SUMBER_SK_KELULUSAN,
             WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN,
             WorkspaceDokumen::SUMBER_SURAT_MANDAT,
+            WorkspaceDokumen::SUMBER_SURAT_MASUK,
             WorkspaceDokumen::SUMBER_SK_LK1,
             WorkspaceDokumen::SUMBER_AGENDA,
             WorkspaceDokumen::SUMBER_PENGAJUAN_LK1,
@@ -2887,6 +2930,38 @@ class WorkspaceController extends Controller
             $surat->update(['berkas_balasan_id' => $baru->id]);
             if ($lama && $lama->id !== $baru->id) {
                 $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            return $baru;
+        }
+
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI) {
+            $balasan = BalasanDelegasiLk1::with(['pengajuan.komisariat', 'komisariatPengirim', 'berkas'])->find($sumberId);
+            if (! $balasan) {
+                return null;
+            }
+            $komPengirimId = (int) $balasan->komisariat_pengirim_id;
+            $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_KOMISARIAT, $komPengirimId);
+            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $balasan->komisariatPengirim?->namaSingkat() ?? 'Komisariat');
+            $lama = $balasan->berkas;
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Balasan_Delegasi_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $balasan->update([
+                'berkas_id' => $baru->id,
+                'dikirim_at' => now(),
+            ]);
+            if ($lama && $lama->id !== $baru->id) {
+                $this->berkasService->hapusJikaTidakDipakai($lama);
+            }
+
+            // Kirim notifikasi langsung ke Komisariat penyelenggara LK I
+            if ($balasan->pengajuan?->komisariat_id) {
+                $jmlKader = count((array) $balasan->kader_ids);
+                $namaPengirim = $balasan->komisariatPengirim?->nama ?? 'Komisariat';
+                $this->notifikasi->kirimKeKomisariat(
+                    (int) $balasan->pengajuan->komisariat_id,
+                    "Balasan Pengajuan Delegasi LK I diterima dari {$namaPengirim} ({$jmlKader} kader didelegasikan). Buka tab Pengajuan Delegasi untuk melihat suratnya.",
+                    '/pengajuan-lk1?tab=delegasi'
+                );
             }
 
             return $baru;
@@ -3140,6 +3215,11 @@ class WorkspaceController extends Controller
 
     private function urlKembali(string $peran, string $sumberTipe, string $unit = 'bpl', int $sumberId = 0): string
     {
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI) {
+            return $peran === User::ROLE_KOMISARIAT
+                ? route('lk1.index', ['tab' => 'delegasi'])
+                : route('arsip.index');
+        }
         if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
             return match ($peran) {
                 User::ROLE_KOMISARIAT => route('lk1.index'),

@@ -424,7 +424,7 @@
                 <fieldset>
                     <legend class="judul">Data diri</legend>
                     <x-publik.kolom form="daftar_lk1" nama="nama" label="Nama lengkap" maxlength="150" autocomplete="name" lebar />
-                    <x-publik.kolom form="daftar_lk1" nama="nik" label="NIK (16 digit sesuai KTP)" maxlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" placeholder="Contoh: 321601xxxxxxxxxx" bantuan="Wajib 16 digit angka." lebar />
+                    <x-publik.kolom form="daftar_lk1" nama="nik" label="NIK (16 digit sesuai KTP)" minlength="16" maxlength="16" inputmode="numeric" pattern="[0-9]{16}" autocomplete="off" placeholder="Contoh: 321601xxxxxxxxxx" bantuan="Wajib 16 digit angka (tersimpan ke Data Kader apabila lulus LK I)." oninput="this.value=this.value.replace(/\D/g,'').slice(0,16)" lebar />
                     <div class="pb-kolom" role="radiogroup" aria-labelledby="label-jk">
                         <span class="label" id="label-jk">Jenis kelamin</span>
                         <div class="pb-pilihan">
@@ -488,6 +488,12 @@
                 this.pengajuanId = id;
                 this.komisariat = nama;
                 this.$refs.daftar.showModal();
+                this.$nextTick(() => {
+                    const badan = this.$refs.daftar.querySelector('.pb-dialog-badan');
+                    if (badan) badan.scrollTop = 0;
+                    const namaInput = this.$refs.daftar.querySelector('#daftar-lk1-nama');
+                    if (namaInput) namaInput.focus({ preventScroll: true });
+                });
             },
 
             geser(n) { this.bulan = new Date(this.bulan.getFullYear(), this.bulan.getMonth() + n, 1); },

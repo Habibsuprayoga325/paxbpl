@@ -6,41 +6,62 @@
     @php
         $adaSaring = ($peran !== 'komisariat' && $komisariatId > 0) || $jenjang !== '' || $jk !== '';
         $keteranganHalaman = $bolehKelola
-            ? 'Biodata (termasuk NIK), sertifikat, serta impor dan ekspor Excel/CSV untuk semua komisariat.'
+            ? 'Biodata (termasuk NIK), sertifikat, serta impor dan ekspor Excel/PDF untuk semua komisariat.'
             : ($peran === 'komisariat'
                 ? ($bolehTambahImpor
-                    ? 'Kader '.auth()->user()->komisariat?->nama.'. Akses sementara Tambah & Impor Kader sedang dibuka oleh Super Admin; Ekspor CSV selalu aktif.'
-                    : 'Kader '.auth()->user()->komisariat?->nama.'. Akses Tambah & Impor sementara dikunci Super Admin; Anda tetap dapat mengekspor CSV.')
+                    ? 'Kader '.auth()->user()->komisariat?->nama.'. Akses sementara Tambah & Impor Kader sedang dibuka oleh Super Admin; Ekspor PDF selalu aktif.'
+                    : 'Kader '.auth()->user()->komisariat?->nama.'. Akses Tambah & Impor sementara dikunci Super Admin; Anda tetap dapat mengekspor PDF.')
                 : 'Seluruh kader HMI Cabang (P) Kabupaten Bekasi. Hanya bisa dilihat.');
     @endphp
     <div x-data="{
         modalTambah: {{ old('_form') === 'tambah_kader' && $errors->any() ? 'true' : 'false' }},
         modalImpor: {{ old('_form') === 'impor_kader' && $errors->any() ? 'true' : 'false' }},
         modalEkspor: false,
+        modeEkspor: 'xlsx',
         sedangEkspor: false,
-        sedangEksporCsv: false,
         sedangImpor: false,
-        async unduhBerkas(url, formEl, mode) {
-            if (mode === 'csv' ? this.sedangEksporCsv : this.sedangEkspor) return;
-            if (mode === 'csv') this.sedangEksporCsv = true; else this.sedangEkspor = true;
+        bukaEkspor(mode) {
+            if (this.sedangEkspor) return;
+            this.modeEkspor = mode;
+            this.modalEkspor = true;
+        },
+        pilihSemuaKom(cek) {
+            document.querySelectorAll('#form-ekspor-kader input[name=\'komisariat_ids[]\']').forEach(el => { el.checked = cek; });
+        },
+        async unduhBerkas(formEl) {
+            if (this.sedangEkspor) return;
+            const cekKom = formEl.querySelectorAll('input[name=\'komisariat_ids[]\']');
+            if (cekKom.length > 0 && Array.from(cekKom).every(el => !el.checked)) {
+                if (window.tampilPesan) {
+                    window.tampilPesan({ judul: 'Pilih Minimal 1 Komisariat', pesan: 'Centang minimal satu komisariat terlebih dahulu sebelum mengekspor data kader.', tombol: 'Mengerti' });
+                }
+                return;
+            }
+            const url = this.modeEkspor === 'pdf'
+                ? '{{ route('kader.ekspor-pdf') }}'
+                : '{{ route('kader.ekspor') }}';
+            this.sedangEkspor = true;
             try {
-                const body = formEl ? new FormData(formEl) : (() => {
-                    const fd = new FormData();
-                    fd.append('_token', document.querySelector('meta[name=csrf-token]')?.content || '');
-                    return fd;
-                })();
+                const body = new FormData(formEl);
+                const csrfMeta = document.querySelector('meta[name=csrf-token]')?.content || '';
+                if (!body.get('_token') && csrfMeta) body.set('_token', csrfMeta);
                 const res = await fetch(url, {
                     method: 'POST',
                     body,
                     credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 });
-                if (!res.ok) {
-                    throw new Error('Gagal mengekspor data kader (HTTP ' + res.status + ').');
+                const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+                if (!res.ok || ct.includes('text/html')) {
+                    throw new Error('Gagal menyiapkan file ' + this.modeEkspor.toUpperCase() + ' (HTTP ' + res.status + '). Muat ulang halaman lalu coba lagi.');
+                }
+                if (this.modeEkspor === 'pdf' && !ct.includes('application/pdf')) {
+                    throw new Error('Respons server bukan file PDF yang valid.');
                 }
                 const blob = await res.blob();
                 const disp = res.headers.get('Content-Disposition') || '';
                 const m = disp.match(/filename\*?=(?:UTF-8''|\x22)?([^\x22;\r\n]+)/i);
-                const namaFile = m ? decodeURIComponent(m[1].replace(/\x22$/g, '')) : (mode === 'csv' ? 'Data_Kader.csv' : 'Data_Kader.xlsx');
+                const namaFile = m ? decodeURIComponent(m[1].replace(/\x22$/g, '')) : (this.modeEkspor === 'pdf' ? 'Data_Kader.pdf' : 'Data_Kader.xlsx');
                 const objUrl = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = objUrl;
@@ -49,13 +70,13 @@
                 a.click();
                 a.remove();
                 setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
-                if (mode !== 'csv') this.modalEkspor = false;
+                this.modalEkspor = false;
             } catch (err) {
                 if (window.tampilPesan) {
                     window.tampilPesan({ judul: 'Ekspor Gagal', pesan: err?.message || 'Tidak dapat mengunduh file data kader. Coba lagi.', tombol: 'Mengerti' });
                 }
             } finally {
-                if (mode === 'csv') this.sedangEksporCsv = false; else this.sedangEkspor = false;
+                this.sedangEkspor = false;
             }
         }
     }">
@@ -69,21 +90,12 @@
                     @if($bolehEkspor)
                         @if($peran === 'komisariat')
                             @if($bolehTambahImpor)
-                                <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEkspor" @click="unduhBerkas('{{ route('kader.ekspor') }}', null, 'xlsx')">
-                                    <span x-show="!sedangEkspor">Ekspor Excel</span>
-                                    <span x-show="sedangEkspor" x-cloak>Menyiapkan…</span>
-                                </x-ui.tombol>
+                                <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEkspor" @click="bukaEkspor('xlsx')">Ekspor Excel</x-ui.tombol>
                             @endif
-                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEksporCsv" @click="unduhBerkas('{{ route('kader.ekspor-csv') }}', null, 'csv')">
-                                <span x-show="!sedangEksporCsv">Ekspor CSV</span>
-                                <span x-show="sedangEksporCsv" x-cloak>Menyiapkan…</span>
-                            </x-ui.tombol>
+                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEkspor" @click="bukaEkspor('pdf')">Ekspor PDF</x-ui.tombol>
                         @else
-                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" @click="modalEkspor = true">Ekspor Excel</x-ui.tombol>
-                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEksporCsv" @click="unduhBerkas('{{ route('kader.ekspor-csv') }}', null, 'csv')">
-                                <span x-show="!sedangEksporCsv">Ekspor CSV</span>
-                                <span x-show="sedangEksporCsv" x-cloak>Menyiapkan…</span>
-                            </x-ui.tombol>
+                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEkspor" @click="bukaEkspor('xlsx')">Ekspor Excel</x-ui.tombol>
+                            <x-ui.tombol varian="sekunder" class="max-sm:flex-1" ::disabled="sedangEkspor" @click="bukaEkspor('pdf')">Ekspor PDF</x-ui.tombol>
                         @endif
                     @endif
                 </x-slot:aksi>
@@ -287,30 +299,67 @@
             </x-padat.modal>
         @endif
 
-        {{-- DIALOG EKSPOR EXCEL MULTI-KOMISARIAT (ADMIN PA) --}}
-        @if($bolehKelola)
-            <x-padat.modal tampil="modalEkspor" tutup="if (!sedangEkspor) modalEkspor = false" judul="Ekspor data kader" keterangan="Setiap komisariat menjadi satu sheet Excel." class="sm:max-w-md">
-                <form id="form-ekspor-kader" method="POST" action="{{ route('kader.ekspor') }}" @submit.prevent="unduhBerkas($event.target.action, $event.target, 'xlsx')">
+        {{-- DIALOG EKSPOR EXCEL / PDF DENGAN PILIHAN DATA (ADMIN PA & KOMISARIAT) --}}
+        @if($bolehEkspor)
+            <x-padat.modal tampil="modalEkspor" tutup="if (!sedangEkspor) modalEkspor = false" judulX="modeEkspor === 'pdf' ? 'Ekspor Data Kader (PDF)' : 'Ekspor Data Kader (Excel)'" class="sm:max-w-md">
+                <form id="form-ekspor-kader" method="POST" action="{{ route('kader.ekspor') }}" @submit.prevent="unduhBerkas($event.target)" class="space-y-4">
                     @csrf
-                    <fieldset>
-                        <legend class="fg-label">Komisariat</legend>
-                        <div class="divide-y divide-line-200 rounded-xl border border-line-300">
-                            @foreach($komisariatList as $kom)
-                                <label class="flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2 text-sm hover:bg-canvas">
-                                    <input type="checkbox" name="komisariat_ids[]" value="{{ $kom->id }}" checked class="h-4 w-4 shrink-0 accent-hmi-700">
-                                    <span>{{ $kom->nama }}</span>
-                                </label>
-                            @endforeach
+                    <p class="text-xs text-ink-600" x-text="modeEkspor === 'pdf' ? 'Pilih data yang ingin dicetak dalam laporan PDF resmi (landscape A4).' : 'Setiap komisariat yang dipilih menjadi satu sheet Excel (.xlsx).'"></p>
+
+                    @if($peran === 'komisariat')
+                        <input type="hidden" name="komisariat_ids[]" value="{{ auth()->user()->komisariat_id }}">
+                        <div class="fg-tile p-3 text-sm text-ink-800">
+                            Komisariat: <strong class="text-ink-950">{{ auth()->user()->komisariat?->nama ?? '-' }}</strong>
                         </div>
-                    </fieldset>
+                    @else
+                        <fieldset>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <legend class="fg-label m-0!">Pilih Komisariat</legend>
+                                <div class="flex items-center gap-2 text-xs">
+                                    <button type="button" @click="pilihSemuaKom(true)" class="text-hmi-700 font-semibold hover:underline cursor-pointer">Pilih semua</button>
+                                    <span class="text-line-300">|</span>
+                                    <button type="button" @click="pilihSemuaKom(false)" class="text-ink-600 hover:underline cursor-pointer">Kosongkan</button>
+                                </div>
+                            </div>
+                            <div class="max-h-56 overflow-y-auto divide-y divide-line-200 rounded-xl border border-line-300">
+                                @foreach($komisariatList as $kom)
+                                    <label class="flex min-h-10 cursor-pointer items-center gap-3 px-3.5 py-2 text-sm hover:bg-canvas">
+                                        <input type="checkbox" name="komisariat_ids[]" value="{{ $kom->id }}" checked class="h-4 w-4 shrink-0 accent-hmi-700">
+                                        <span>{{ $kom->nama }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </fieldset>
+                    @endif
+
+                    <div x-show="modeEkspor === 'pdf'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="ekspor-jenjang" class="fg-label">Filter Jenjang (opsional)</label>
+                            <select id="ekspor-jenjang" name="jenjang" class="fg-input">
+                                <option value="">Semua jenjang</option>
+                                @foreach($jenjangList as $j)
+                                    <option value="{{ $j }}">{{ $j }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="ekspor-status" class="fg-label">Filter Status (opsional)</label>
+                            <select id="ekspor-status" name="status" class="fg-input">
+                                <option value="">Semua status</option>
+                                <option value="aktif">Aktif</option>
+                                <option value="alumni">Alumni</option>
+                                <option value="nonaktif">Nonaktif</option>
+                            </select>
+                        </div>
+                    </div>
                 </form>
                 <x-slot:kaki>
                     <x-ui.tombol varian="sekunder" @click="if (!sedangEkspor) modalEkspor = false" ::disabled="sedangEkspor">Batal</x-ui.tombol>
                     <x-ui.tombol type="submit" form="form-ekspor-kader" ::disabled="sedangEkspor">
-                        <span x-show="!sedangEkspor">Unduh Excel</span>
+                        <span x-show="!sedangEkspor" x-text="modeEkspor === 'pdf' ? 'Unduh PDF' : 'Unduh Excel'">Unduh</span>
                         <span x-show="sedangEkspor" x-cloak class="inline-flex items-center gap-1.5">
                             <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
-                            Menyiapkan Excel…
+                            <span x-text="modeEkspor === 'pdf' ? 'Menyiapkan PDF…' : 'Menyiapkan Excel…'">Menyiapkan…</span>
                         </span>
                     </x-ui.tombol>
                 </x-slot:kaki>

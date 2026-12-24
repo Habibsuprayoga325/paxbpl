@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Agenda;
+use App\Models\BalasanDelegasiLk1;
 use App\Models\DokumenTahap;
 use App\Models\Kader;
 use App\Models\Komisariat;
@@ -92,7 +93,129 @@ class PengajuanLk1Controller extends Controller
             ->orderByDesc('updated_at')
             ->get();
 
-        return view('lk1.index', compact('tab', 'pengajuanList', 'aktif', 'menungguSertifikat', 'kaderMentorList', 'delegasiMasuk'));
+        // Data kader komisariat sendiri (untuk dipilih saat membalas Pengajuan Delegasi di Workspace)
+        $kaderKomisariatList = Kader::with('sertifikat')
+            ->where('komisariat_id', (int) $user->komisariat_id)
+            ->where('status', 'aktif')
+            ->orderBy('nama')
+            ->get();
+
+        // Balasan delegasi yang sudah dikirim oleh komisariat ini ke komisariat lain
+        $balasanSayaMap = BalasanDelegasiLk1::with('berkas')
+            ->where('komisariat_pengirim_id', (int) $user->komisariat_id)
+            ->get()
+            ->keyBy('pengajuan_id');
+
+        // Balasan delegasi yang masuk dari komisariat lain untuk LK I milik komisariat ini
+        $balasanDelegasiMasuk = BalasanDelegasiLk1::with(['komisariatPengirim', 'berkas', 'pengajuan'])
+            ->whereHas('pengajuan', fn ($q) => $q->where('komisariat_id', (int) $user->komisariat_id))
+            ->whereNotNull('berkas_id')
+            ->orderByDesc('dikirim_at')
+            ->orderByDesc('updated_at')
+            ->get();
+
+        return view('lk1.index', compact(
+            'tab',
+            'pengajuanList',
+            'aktif',
+            'menungguSertifikat',
+            'kaderMentorList',
+            'delegasiMasuk',
+            'kaderKomisariatList',
+            'balasanSayaMap',
+            'balasanDelegasiMasuk'
+        ));
+    }
+
+    /**
+     * Siapkan Surat Balasan Pengajuan Delegasi di Workspace dengan menarik data Kader milik Komisariat pengirim.
+     */
+    public function siapkanBalasanDelegasi(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $komPengirimId = (int) $user->komisariat_id;
+        if ($komPengirimId <= 0 || $komPengirimId === (int) $pengajuan->komisariat_id) {
+            abort(403, 'Komisariat tidak dapat membalas pengajuan delegasi miliknya sendiri.');
+        }
+
+        $adaSuratDelegasi = DokumenTahap::where('pengajuan_id', $pengajuan->id)
+            ->where('jenis', 'pengajuan_delegasi')
+            ->whereNotNull('berkas_id')
+            ->exists();
+        if (! $adaSuratDelegasi) {
+            return back()->with('galat', 'Surat Pengajuan Delegasi untuk LK I ini belum tersedia.');
+        }
+
+        $val = $request->validate([
+            'kader_ids' => ['required', 'array', 'min:1'],
+            'kader_ids.*' => ['integer'],
+            'catatan' => ['nullable', 'string', 'max:500'],
+        ], [
+            'kader_ids.required' => 'Pilih minimal 1 kader dari komisariat Anda yang akan didelegasikan.',
+            'kader_ids.min' => 'Pilih minimal 1 kader dari komisariat Anda yang akan didelegasikan.',
+        ]);
+
+        // Pastikan seluruh kader yang dipilih benar-benar milik komisariat pengirim (anti-IDOR)
+        $kaderValidIds = Kader::where('komisariat_id', $komPengirimId)
+            ->whereIn('id', array_map('intval', $val['kader_ids']))
+            ->orderBy('nama')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+
+        if ($kaderValidIds === []) {
+            return back()->with('galat', 'Kader yang dipilih tidak ditemukan pada data komisariat Anda.');
+        }
+
+        $balasan = BalasanDelegasiLk1::updateOrCreate(
+            [
+                'pengajuan_id' => $pengajuan->id,
+                'komisariat_pengirim_id' => $komPengirimId,
+            ],
+            [
+                'kader_ids' => $kaderValidIds,
+                'catatan' => ! empty($val['catatan']) ? trim((string) $val['catatan']) : null,
+                'created_by' => $user->id,
+            ]
+        );
+
+        // Segarkan konten Workspace agar daftar kader delegasi terbaru langsung terhidrasi di kanvas
+        $wsService = app(\App\Services\WorkspaceService::class);
+        $master = $wsService->templateUntukJenis(WorkspaceDokumen::JENIS_PEMBERITAHUAN);
+        $konten = $wsService->hidrasiDariBalasanDelegasi($master, $balasan->fresh(['pengajuan.komisariat', 'komisariatPengirim']));
+        $konten['unit'] = WorkspaceDokumen::UNIT_KOMISARIAT;
+        $konten['layout'] = array_merge(is_array($konten['layout'] ?? null) ? $konten['layout'] : [], ['kop_tipe' => WorkspaceDokumen::UNIT_KOMISARIAT]);
+        $konten = $wsService->pastikanHtmlTerisi(WorkspaceDokumen::JENIS_PEMBERITAHUAN, $konten, true, WorkspaceDokumen::UNIT_KOMISARIAT, $komPengirimId);
+
+        WorkspaceDokumen::updateOrCreate(
+            [
+                'jenis' => WorkspaceDokumen::JENIS_PEMBERITAHUAN,
+                'sumber_tipe' => WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
+                'sumber_id' => $balasan->id,
+            ],
+            [
+                'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+                'judul' => 'Balasan Delegasi LK I — '.($pengajuan->komisariat?->namaSingkat() ?? 'Komisariat'),
+                'konten' => $konten,
+                'created_by' => $user->id,
+                'updated_by' => $user->id,
+            ]
+        );
+
+        $this->audit->catat(
+            $request,
+            'Menyiapkan balasan pengajuan delegasi di Workspace',
+            'Tujuan: '.($pengajuan->komisariat?->nama ?? '#'.$pengajuan->id).' ('.count($kaderValidIds).' kader)'
+        );
+
+        return redirect()->route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_PEMBERITAHUAN,
+            'sumber' => WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
+            'id' => $balasan->id,
+            'kembali' => route('lk1.index', ['tab' => 'delegasi'], false),
+        ]);
     }
 
     /**

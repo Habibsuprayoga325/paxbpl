@@ -492,7 +492,7 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
             ->assertOk()
             ->assertSee('Tambah kader')
             ->assertSee('Impor Excel')
-            ->assertSee('Ekspor CSV')
+            ->assertSee('Ekspor PDF')
             ->assertSee('NIK');
 
         // Komisariat 1 menambah kader (meski mencoba kirim komisariat_id = kom2, tetap dipaksa ke kom1!)
@@ -565,12 +565,12 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
         $this->assertStringContainsString('3216011111040001', $csvBody);
         $this->assertStringContainsString('Kader Baru Komisariat', $csvBody);
 
-        // UI Komisariat saat nonaktif: sembunyikan Tambah & Impor, tetap tampilkan Ekspor CSV
+        // UI Komisariat saat nonaktif: sembunyikan Tambah & Impor, tetap tampilkan Ekspor PDF
         $this->actingAs($uKom1)->get('/kader')
             ->assertOk()
             ->assertDontSee('Tambah kader')
             ->assertDontSee('Impor Excel')
-            ->assertSee('Ekspor CSV');
+            ->assertSee('Ekspor PDF');
     }
 
     public function test_surat_masuk_publik_masuk_ke_admin_bpl_bukan_admin_pa(): void

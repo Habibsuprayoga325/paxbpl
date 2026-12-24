@@ -171,8 +171,17 @@
                     <dl class="grid grid-cols-2 gap-x-4 gap-y-3.5 text-sm lg:grid-cols-1">
                         @foreach($biodata as $lbl => $isiBiodata)
                             <div class="{{ in_array($lbl, ['Kampus', 'Email', 'Alamat'], true) ? 'col-span-2 lg:col-span-1' : '' }}">
-                                <dt class="text-[13px] text-ink-600">{{ $lbl }}</dt>
-                                <dd class="mt-0.5 break-words font-medium text-ink-950">{{ $isiBiodata }}</dd>
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-[13px] text-ink-600">{{ $lbl }}</dt>
+                                    @if($lbl === 'NIK' && $bolehKelola)
+                                        <button type="button"
+                                                @click="modalEdit = true; $nextTick(() => document.getElementById('kader-input-nik')?.focus())"
+                                                class="text-xs font-semibold text-hmi-700 hover:text-hmi-800 underline cursor-pointer">
+                                            {{ $kader->nik ? 'Ubah NIK' : 'Isi NIK' }}
+                                        </button>
+                                    @endif
+                                </div>
+                                <dd class="mt-0.5 break-words font-medium text-ink-950 {{ $lbl === 'NIK' ? 'tabular-nums' : '' }}">{{ $isiBiodata }}</dd>
                             </div>
                         @endforeach
                     </dl>

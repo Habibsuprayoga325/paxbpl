@@ -11,8 +11,10 @@ use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\ExcelService;
 use App\Services\NotifikasiService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -419,6 +421,71 @@ class KaderController extends Controller
         $this->audit->catat($request, 'Ekspor data kader ke Excel', 'Jumlah komisariat dipilih: '.count($ids));
 
         return $this->excelService->eksporDataKader($ids);
+    }
+
+    public function eksporPdf(Request $request): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($peran === User::ROLE_KOMISARIAT) {
+            $ids = [(int) $user->komisariat_id];
+            $sembunyikanNim = true;
+        } else {
+            $ids = array_values(array_filter(array_map('intval', (array) $request->input('komisariat_ids', []))));
+            if ($ids === []) {
+                $ids = Komisariat::where('aktif', true)->orderBy('nomor')->pluck('id')->all();
+            }
+            $sembunyikanNim = false;
+        }
+
+        $jenjang = trim((string) $request->input('jenjang', ''));
+        $status = trim((string) $request->input('status', ''));
+
+        $komisariatList = Komisariat::whereIn('id', $ids)->orderBy('nomor')->get();
+        $query = Kader::with(['komisariat', 'sertifikat'])
+            ->whereIn('komisariat_id', $komisariatList->pluck('id'))
+            ->orderBy('komisariat_id')
+            ->orderBy('nama');
+
+        $filterBagian = [];
+        if ($jenjang !== '' && in_array($jenjang, config('pabpl.urutan_jenjang'), true)) {
+            $query->whereHas('sertifikat', fn ($s) => $s->where('jenjang', $jenjang));
+            $filterBagian[] = "Jenjang {$jenjang}";
+        }
+        if (in_array($status, ['aktif', 'alumni', 'nonaktif'], true)) {
+            $query->where('status', $status);
+            $filterBagian[] = 'Status '.ucfirst($status);
+        }
+
+        $kaderList = $query->get();
+        $ringkasanKomisariat = $komisariatList->count() === 1
+            ? ($komisariatList->first()?->nama ?? 'Komisariat')
+            : ($komisariatList->count() === Komisariat::where('aktif', true)->count()
+                ? 'Semua Komisariat ('.$komisariatList->count().')'
+                : $komisariatList->map(fn ($k) => $k->namaSingkat())->implode(', '));
+        $filterRingkas = implode(' · ', $filterBagian);
+
+        if (! is_dir(storage_path('fonts'))) {
+            @mkdir(storage_path('fonts'), 0755, true);
+        }
+
+        $pdfBytes = Pdf::loadView('pdf.data-kader', [
+            'kaderList' => $kaderList,
+            'sembunyikanNim' => $sembunyikanNim,
+            'ringkasanKomisariat' => $ringkasanKomisariat,
+            'filterRingkas' => $filterRingkas,
+        ])->setPaper('a4', 'landscape')->output();
+
+        $this->audit->catat($request, 'Ekspor data kader ke PDF', 'Komisariat: '.count($ids).', Total kader: '.$kaderList->count());
+
+        return response($pdfBytes, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="Data_Kader_'.now()->format('Y-m-d').'.pdf"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     public function eksporCsv(Request $request): StreamedResponse

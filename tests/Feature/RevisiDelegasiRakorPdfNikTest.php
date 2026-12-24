@@ -1,0 +1,389 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BalasanDelegasiLk1;
+use App\Models\Berkas;
+use App\Models\DokumenTahap;
+use App\Models\Kader;
+use App\Models\Komisariat;
+use App\Models\Notifikasi;
+use App\Models\PengajuanLk1;
+use App\Models\User;
+use App\Models\WorkspaceDokumen;
+use App\Services\WorkspaceRuangTulisService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+use ZipArchive;
+
+class RevisiDelegasiRakorPdfNikTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function buatKomisariat(string $nama, int $nomor = 1): Komisariat
+    {
+        return Komisariat::create([
+            'nomor' => $nomor,
+            'nama' => $nama,
+            'kampus' => 'Kampus '.$nama,
+            'aktif' => true,
+        ]);
+    }
+
+    private function buatUser(string $role, array $extra = []): User
+    {
+        $idx = User::count() + 1;
+
+        return User::create(array_merge([
+            'username' => $role.'_rev_'.$idx,
+            'nama' => 'Pengguna '.$role.' '.$idx,
+            'email' => $role.'_rev_'.$idx.'@example.test',
+            'password' => Hash::make('SandiRahasia123!'),
+            'role' => $role,
+            'aktif' => true,
+            'wajib_ganti_sandi' => false,
+        ], $extra));
+    }
+
+    private function buatKader(Komisariat $kom, array $extra = []): Kader
+    {
+        $idx = Kader::count() + 1;
+
+        return Kader::create(array_merge([
+            'nama' => 'Kader Uji '.$idx,
+            'nim' => '2409'.str_pad((string) $idx, 4, '0', STR_PAD_LEFT),
+            'nik' => null,
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Cikarang Utara',
+            'kampus' => 'Kampus '.$kom->nama,
+            'fakultas' => 'Fakultas Teknik',
+            'jurusan' => 'Teknik Informatika',
+            'komisariat_id' => $kom->id,
+            'status' => 'aktif',
+        ], $extra));
+    }
+
+    public function test_ekspor_word_tanggal_penetapan_memiliki_lebar_kolom_tetap_dan_nowrap(): void
+    {
+        /** @var WorkspaceRuangTulisService $rt */
+        $rt = app(WorkspaceRuangTulisService::class);
+
+        $html = <<<'HTML'
+<table class="l-close">
+  <tr>
+    <td></td>
+    <td>
+      <table class="l-penetapan">
+        <tr><td class="l-pd-pre">Kab. Bekasi,</td><td class="l-pd-hij">12 Rajab</td><td class="l-pd-yr">1448 H</td></tr>
+        <tr><td></td><td class="l-pd-mas">21 Desember</td><td class="l-pd-yr">2026 M</td></tr>
+      </table>
+      <div class="l-sorg">BADAN PENGELOLA LATIHAN</div>
+    </td>
+  </tr>
+</table>
+HTML;
+
+        $docxBytes = $rt->bangunDocxBytes('berita_acara', [
+            'body_html' => $html,
+            'layout' => [
+                'paper' => 'legal',
+                'orientation' => 'portrait',
+                'margin_top' => 1.5,
+                'margin_right' => 2.0,
+                'margin_bottom' => 2.0,
+                'margin_left' => 2.5,
+            ],
+        ], ['tampilkan_kop' => false]);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'docx_test_');
+        file_put_contents($tmp, $docxBytes);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($tmp) === true);
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmp);
+
+        $this->assertStringContainsString('Kab. Bekasi,', $xml);
+        $this->assertStringContainsString('21 Desember', $xml);
+        $this->assertStringContainsString('<w:noWrap/>', $xml);
+        $this->assertStringNotContainsString('<w:tblW w:w="0" w:type="auto"/>', $xml);
+    }
+
+    public function test_data_kader_ekspor_pdf_dengan_pilihan_komisariat_dan_meta_csrf(): void
+    {
+        $kom1 = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $kom2 = $this->buatKomisariat('KOMISARIAT STEBI GLOBAL MULIA', 2);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $uKom1 = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom1->id]);
+
+        $this->buatKader($kom1, ['nama' => 'Aulia Rahma', 'nik' => '3216011001040001']);
+        $this->buatKader($kom2, ['nama' => 'Budi Santoso', 'nik' => '3216011001040002']);
+
+        $this->actingAs($pa)->get('/kader')
+            ->assertOk()
+            ->assertSee('<meta name="csrf-token"', false)
+            ->assertSee('Ekspor PDF')
+            ->assertDontSee('Ekspor CSV');
+
+        // Admin PA mengekspor PDF khusus Komisariat 1
+        $resPa = $this->actingAs($pa)->post('/kader/ekspor-pdf', [
+            'komisariat_ids' => [$kom1->id],
+        ])->assertOk();
+
+        $this->assertStringContainsString('application/pdf', (string) $resPa->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $resPa->getContent());
+        $this->assertStringNotContainsString('<!DOCTYPE html>', (string) $resPa->getContent());
+
+        // Komisariat 1 mengekspor PDF (otomatis terkunci ke komisariatnya sendiri)
+        $resKom = $this->actingAs($uKom1)->post('/kader/ekspor-pdf', [
+            'komisariat_ids' => [$kom2->id],
+        ])->assertOk();
+
+        $this->assertStringContainsString('application/pdf', (string) $resKom->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $resKom->getContent());
+    }
+
+    public function test_admin_surat_kop_garis_pembatas_dan_pdf_delegasi_spasi_rapi(): void
+    {
+        $kom = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+
+        $this->actingAs($pa)->get('/workspace/admin?tab=kop_surat')
+            ->assertOk()
+            ->assertSee('Garis pembatas kop')
+            ->assertSee('Panjang garis')
+            ->assertSee('Mulai dari kiri')
+            ->assertSee('Reset Garis');
+
+        // Render Blade PDF workspace untuk pengajuan_delegasi
+        $html = view('pdf.workspace-dokumen', [
+            'jenis' => 'pengajuan_delegasi',
+            'judul' => 'Permohonan Pengajuan Delegasi Peserta LK I',
+            'konten' => [
+                'body_html' => '<table class="l-meta-salam"><tr><td class="l-mk">Nomor</td><td class="l-mc">:</td><td class="l-mv">001/A/SEK/01/1448</td><td class="l-mto">Kepada Yth.<br>Ketua Umum<br>di Tempat</td></tr></table><p class="l-salam">Assalamu\'alaikum Wr. Wb.</p>',
+                'layout' => ['paper' => 'legal', 'orientation' => 'portrait'],
+            ],
+            'hf' => app(\App\Services\WorkspaceService::class)->headerFooter('komisariat', $kom->id),
+            'logoKiriDataUri' => null,
+            'logoKananDataUri' => null,
+            'stempelDataUri' => null,
+            'bismillahDataUri' => null,
+            'ttdDataUris' => [],
+        ])->render();
+
+        $this->assertStringContainsString('margin-bottom: 5.5em', $html);
+        $this->assertStringContainsString('.ws-rich .l-mk { width: 1.55cm;', $html);
+        $this->assertStringContainsString('.ws-rich .l-mc { width: 0.35cm;', $html);
+        $this->assertStringNotContainsString('table-layout: fixed', substr($html, strpos($html, '.ws-rich .l-meta-salam'), 120));
+    }
+
+    public function test_alur_balasan_delegasi_dua_arah_lewat_workspace_dan_anti_idor(): void
+    {
+        Storage::fake('private_docs');
+
+        $komA = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $komB = $this->buatKomisariat('KOMISARIAT STEBI GLOBAL MULIA', 2);
+        $komC = $this->buatKomisariat('KOMISARIAT PELITA BANGSA', 3);
+
+        $uKomA = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $komA->id]);
+        $uKomB = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $komB->id]);
+        $uKomC = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $komC->id]);
+
+        $kaderA = $this->buatKader($komA, ['nama' => 'Kader At-Taqwa']);
+        $kaderB1 = $this->buatKader($komB, ['nama' => 'Delegasi Stebi Satu']);
+        $kaderB2 = $this->buatKader($komB, ['nama' => 'Delegasi Stebi Dua']);
+
+        $pengajuanA = PengajuanLk1::create([
+            'komisariat_id' => $komA->id,
+            'status' => PengajuanLk1::STATUS_RAKOR1_DISETUJUI,
+            'diajukan_oleh' => $uKomA->id,
+        ]);
+
+        Storage::disk('private_docs')->put('delegasi_a.pdf', '%PDF-1.4 dummy');
+        $berkasDelA = Berkas::create([
+            'kategori' => 'dokumen',
+            'nama_asli' => 'Pengajuan_Delegasi_AtTaqwa.pdf',
+            'path' => 'delegasi_a.pdf',
+            'mime' => 'application/pdf',
+            'ukuran' => 14,
+            'sha256' => hash('sha256', '%PDF-1.4 dummy'),
+            'diunggah_oleh' => $uKomA->id,
+        ]);
+
+        DokumenTahap::create([
+            'pengajuan_id' => $pengajuanA->id,
+            'tahap' => 2,
+            'jenis' => 'pengajuan_delegasi',
+            'berkas_id' => $berkasDelA->id,
+            'diunggah_oleh' => $uKomA->id,
+        ]);
+
+        // Komisariat B melihat surat pengajuan delegasi A & tombol Balas di Workspace
+        $this->actingAs($uKomB)->get('/pengajuan-lk1?tab=delegasi')
+            ->assertOk()
+            ->assertSee('KOMISARIAT (P) AT-TAQWA')
+            ->assertSee('Balas di Workspace')
+            ->assertSee('Delegasi Stebi Satu');
+
+        // Anti-IDOR: Komisariat B tidak boleh memilih kader milik Komisariat A
+        $this->actingAs($uKomB)->post("/pengajuan-lk1/delegasi/{$pengajuanA->id}/balas", [
+            'kader_ids' => [$kaderA->id],
+        ])->assertRedirect();
+        $this->assertSame(0, BalasanDelegasiLk1::count());
+
+        // Komisariat B memilih 2 kadernya -> diarahkan ke Workspace editor dengan data kader terhidrasi
+        $resMulai = $this->actingAs($uKomB)->post("/pengajuan-lk1/delegasi/{$pengajuanA->id}/balas", [
+            'kader_ids' => [$kaderB1->id, $kaderB2->id],
+            'catatan' => 'Siap mengikuti LK I sesuai jadwal.',
+        ])->assertRedirect();
+
+        $balasan = BalasanDelegasiLk1::firstOrFail();
+        $this->assertSame($pengajuanA->id, $balasan->pengajuan_id);
+        $this->assertSame($komB->id, $balasan->komisariat_pengirim_id);
+
+        $wsUrl = (string) $resMulai->headers->get('Location');
+        $this->assertStringContainsString('/workspace/editor/pemberitahuan', $wsUrl);
+        $this->assertStringContainsString('sumber=balasan_delegasi', $wsUrl);
+
+        // Buka editor Workspace untuk balasan delegasi -> nama kader B otomatis terhidrasi
+        $this->actingAs($uKomB)->get($wsUrl)
+            ->assertOk()
+            ->assertSee('Delegasi Stebi Satu')
+            ->assertSee('Delegasi Stebi Dua')
+            ->assertSee('Simpan & Kirim Balasan Delegasi');
+
+        // Komisariat B menyimpan & melampirkan PDF balasan dari Workspace
+        $this->actingAs($uKomB)->postJson('/workspace/editor/pemberitahuan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_BALASAN_DELEGASI,
+            'sumber_id' => $balasan->id,
+            'judul' => 'Surat Balasan Delegasi Peserta LK I',
+            'konten_json' => json_encode([
+                'nomor' => '012/A/SEK/01/1448',
+                'perihal' => 'Balasan Delegasi Peserta LK I',
+                'kepada' => 'Ketua Umum HMI KOMISARIAT (P) AT-TAQWA',
+                'body_html' => '<p>Mengirimkan delegasi: Delegasi Stebi Satu dan Delegasi Stebi Dua.</p>',
+                'body_text' => 'Mengirimkan delegasi: Delegasi Stebi Satu dan Delegasi Stebi Dua.',
+            ]),
+            'lampirkan' => true,
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $balasan->refresh();
+        $this->assertNotNull($balasan->berkas_id);
+        $this->assertNotNull($balasan->dikirim_at);
+
+        // Notifikasi terkirim ke Komisariat A
+        $this->assertTrue(
+            Notifikasi::where('user_id', $uKomA->id)
+                ->where('tautan', '/pengajuan-lk1?tab=delegasi')
+                ->exists()
+        );
+
+        // Komisariat A melihat balasan masuk di tab Pengajuan Delegasi & bisa pratinjau PDF
+        $this->actingAs($uKomA)->get('/pengajuan-lk1?tab=delegasi')
+            ->assertOk()
+            ->assertSee('Balasan Delegasi Masuk untuk LK I Anda')
+            ->assertSee('KOMISARIAT STEBI GLOBAL MULIA')
+            ->assertSee('Delegasi Stebi Satu')
+            ->assertSee('Pratinjau Balasan');
+
+        $this->actingAs($uKomA)->get("/berkas/dokumen/{$balasan->berkas_id}")
+            ->assertOk();
+
+        // Anti-IDOR: Komisariat C tidak boleh mengakses PDF balasan antara Kom B & Kom A
+        $this->actingAs($uKomC)->get("/berkas/dokumen/{$balasan->berkas_id}")
+            ->assertForbidden();
+    }
+
+    public function test_tahap_rakor1_merender_alpine_tanpa_directive_js_mentah_dan_bisa_dilaporkan(): void
+    {
+        $kom = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $uKom = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom->id]);
+
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_RAKOR1_DISETUJUI,
+            'diajukan_oleh' => $uKom->id,
+        ]);
+
+        // Pastikan HTML tidak mengandung literal '@js(' yang dulu mematahkan Alpine x-data di tombol Terlaksana/Tidak terlaksana
+        $this->actingAs($uKom)->get('/pengajuan-lk1')
+            ->assertOk()
+            ->assertSee('Laporkan pelaksanaan Rakor 1')
+            ->assertSee('Terlaksana')
+            ->assertSee('Tidak terlaksana')
+            ->assertSee('data-hasil="terlaksana"', false)
+            ->assertSee('Kirim Berita Acara Rakor 1')
+            ->assertDontSee('@js(');
+
+        // Submit Tidak terlaksana bekerja normal
+        $this->actingAs($uKom)->post("/pengajuan-lk1/{$pengajuan->id}/rakor/1/lapor", [
+            'hasil' => 'tidak_terlaksana',
+            'alasan_tidak_terlaksana' => 'Ruangan sekretariat digunakan rapat mendadak.',
+        ])->assertRedirect();
+
+        $pengajuan->refresh();
+        $this->assertSame(PengajuanLk1::STATUS_REVISI_RAKOR1, $pengajuan->status);
+    }
+
+    public function test_kader_dan_admin_pa_dapat_mengedit_nik_serta_form_publik_wajib_nik_16_digit(): void
+    {
+        $kom = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $kader = $this->buatKader($kom, ['nama' => 'Aulia Rahma', 'nik' => null]);
+        $uKader = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kader->id, 'komisariat_id' => $kom->id]);
+
+        // Halaman publik memuat kolom NIK 16 digit
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('NIK (16 digit sesuai KTP)')
+            ->assertSee('minlength="16"', false);
+
+        // Kader membuka /profil -> ada kolom edit NIK
+        $this->actingAs($uKader)->get('/profil')
+            ->assertOk()
+            ->assertSee('Perbarui NIK & Informasi Kontak', false)
+            ->assertSee('name="nik"', false);
+
+        // Validasi: NIK bukan 16 digit ditolak
+        $this->actingAs($uKader)->put('/profil/kontak', [
+            'nik' => '12345',
+            'alamat' => 'Cikarang Selatan',
+        ])->assertSessionHasErrors('nik');
+
+        // Kader menyimpan NIK 16 digit -> tersimpan di tabel kader
+        $this->actingAs($uKader)->put('/profil/kontak', [
+            'nik' => '3216015505040001',
+            'hp' => '081234567890',
+            'alamat' => 'Cikarang Selatan',
+        ])->assertRedirect('/profil');
+
+        $kader->refresh();
+        $this->assertSame('3216015505040001', $kader->nik);
+
+        // Admin PA melihat tombol Ubah NIK di Detail Kader & dapat memperbarui NIK
+        $this->actingAs($pa)->get("/kader/{$kader->id}")
+            ->assertOk()
+            ->assertSee('3216015505040001')
+            ->assertSee('Ubah NIK')
+            ->assertSee('id="kader-input-nik"', false);
+
+        $this->actingAs($pa)->put("/kader/{$kader->id}", [
+            'nama' => $kader->nama,
+            'nik' => '3216015505040009',
+            'nim' => $kader->nim,
+            'jenis_kelamin' => $kader->jenis_kelamin,
+            'alamat' => $kader->alamat,
+            'kampus' => $kader->kampus,
+            'fakultas' => $kader->fakultas,
+            'jurusan' => $kader->jurusan,
+            'komisariat_id' => $kom->id,
+            'status' => 'aktif',
+        ])->assertRedirect("/kader/{$kader->id}");
+
+        $kader->refresh();
+        $this->assertSame('3216015505040009', $kader->nik);
+    }
+}
