@@ -206,16 +206,18 @@
                                         const pesan = this.ubahAgenda
                                             ? 'Anda memilih MENGUBAH jadwal pelaksanaan LK I menjadi ' + this.tglMulai + ' s.d. ' + this.tglSelesai + ' (' + this.tempatLk1 + '). Kalender & Agenda publik akan ikut diperbarui. Lanjutkan kirim Berita Acara Rakor 2?'
                                             : 'Apakah agenda pelaksanaan LK I TIDAK diubah dan tetap pada jadwal ' + (this.tglMulai || '-') + ' s.d. ' + (this.tglSelesai || '-') + '? Klik Lanjutkan jika jadwal tetap, atau klik Batal untuk mengubah agenda.';
-                                        window.dispatchEvent(new CustomEvent('pabpl:dialog', {
-                                            detail: {
-                                                mode: 'konfirmasi',
+                                        const kirimAsli = () => HTMLFormElement.prototype.submit.call(form);
+                                        if (typeof window.tampilKonfirmasi === 'function') {
+                                            window.tampilKonfirmasi({
                                                 judul: this.ubahAgenda ? 'Konfirmasi Perubahan Agenda LK I' : 'Konfirmasi Agenda Pelaksanaan LK I',
                                                 pesan: pesan,
                                                 tombol: 'Ya, Kirim Berita Acara',
                                                 jenis: 'utama',
-                                                onConfirm: () => form.submit()
-                                            }
-                                        }));
+                                                aksi: kirimAsli,
+                                            });
+                                        } else {
+                                            kirimAsli();
+                                        }
                                     }
                                 }"
                                 data-hasil="{{ old('hasil') === 'tidak_terlaksana' ? 'tidak_terlaksana' : 'terlaksana' }}"

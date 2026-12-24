@@ -10,7 +10,9 @@ window.tampilKonfirmasi = (opsi = {}) => {
             pesan: opsi.pesan || 'Lanjutkan tindakan ini?',
             tombol: opsi.tombol || 'Ya, Lanjutkan',
             jenis: opsi.jenis || 'utama',
-            aksi: typeof opsi.aksi === 'function' ? opsi.aksi : null,
+            aksi: typeof opsi.aksi === 'function'
+                ? opsi.aksi
+                : (typeof opsi.onConfirm === 'function' ? opsi.onConfirm : null),
         },
     }));
 };

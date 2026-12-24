@@ -477,4 +477,86 @@ HTML;
         $this->assertStringContainsString('onwheel="event.preventDefault(); this.blur();"', (string) $html);
         $this->assertStringContainsString("event.key==='ArrowUp'||event.key==='ArrowDown'", (string) $html);
     }
+
+    public function test_rakor2_dialog_konfirmasi_memakai_aksi_dan_sinkron_agenda_serta_smoke_semua_menu(): void
+    {
+        Storage::fake('private_docs');
+
+        $kom = $this->buatKomisariat('KOMISARIAT (P) AT-TAQWA', 1);
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $uKom = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom->id]);
+        $kader = $this->buatKader($kom, ['nama' => 'Kader Smoke', 'is_instruktur' => true, 'instruktur_aktif' => true]);
+        $uInst = $this->buatUser(User::ROLE_INSTRUKTUR, ['kader_id' => $kader->id]);
+        $kaderBiasa = $this->buatKader($kom, ['nama' => 'Kader Biasa']);
+        $uKader = $this->buatUser(User::ROLE_KADER, ['kader_id' => $kaderBiasa->id]);
+
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_RAKOR2_DISETUJUI,
+            'tanggal_mulai' => '2027-01-16',
+            'tanggal_selesai' => '2027-01-23',
+            'tempat' => 'Cikpos',
+            'diajukan_oleh' => $uKom->id,
+        ]);
+
+        Storage::disk('private_docs')->put('ba_rk2.pdf', '%PDF-1.4 dummy');
+        $berkasRk2 = Berkas::create([
+            'kategori' => 'dokumen',
+            'nama_asli' => 'Berita_Acara_Rakor2.pdf',
+            'path' => 'ba_rk2.pdf',
+            'mime' => 'application/pdf',
+            'ukuran' => 14,
+            'sha256' => hash('sha256', '%PDF-1.4 dummy'),
+            'diunggah_oleh' => $uKom->id,
+        ]);
+        DokumenTahap::create([
+            'pengajuan_id' => $pengajuan->id,
+            'tahap' => 5,
+            'jenis' => 'hasil_rakor2',
+            'berkas_id' => $berkasRk2->id,
+            'diunggah_oleh' => $uKom->id,
+        ]);
+
+        // Halaman Rakor 2 memakai window.tampilKonfirmasi dengan key 'aksi' (bukan 'onConfirm')
+        $this->actingAs($uKom)->get('/pengajuan-lk1')
+            ->assertOk()
+            ->assertSee('Laporkan pelaksanaan Rakor 2')
+            ->assertSee('window.tampilKonfirmasi')
+            ->assertSee('aksi: kirimAsli', false)
+            ->assertDontSee('onConfirm: () => form.submit()', false);
+
+        // Submit Berita Acara Rakor 2 + perubahan jadwal LK I (persis skenario screenshot)
+        $this->actingAs($uKom)->post("/pengajuan-lk1/{$pengajuan->id}/rakor/2/lapor", [
+            'hasil' => 'terlaksana',
+            'ubah_agenda' => '1',
+            'tanggal_mulai' => '2027-01-21',
+            'tanggal_selesai' => '2027-01-23',
+            'tempat' => 'Cikpos',
+        ])->assertRedirect('/pengajuan-lk1');
+
+        $pengajuan->refresh();
+        $this->assertSame(PengajuanLk1::STATUS_TINJAU_HASIL_RAKOR2, $pengajuan->status);
+        $this->assertSame('2027-01-21', $pengajuan->tanggal_mulai?->format('Y-m-d'));
+        $this->assertSame('2027-01-23', $pengajuan->tanggal_selesai?->format('Y-m-d'));
+
+        // Smoke test seluruh menu utama lintas semua peran: wajib 200 OK (nol error 500)
+        $matriks = [
+            [$sa, ['/beranda', '/akun', '/master', '/workspace', '/workspace/admin', '/arsip', '/log', '/backup']],
+            [$pa, ['/beranda', '/tugas', '/kader', '/agenda', '/agenda?tampilan=kalender', '/surat-mandat', '/workspace', '/workspace/admin', '/arsip', '/profil-struktur']],
+            [$bpl, ['/beranda', '/tugas', '/instruktur', '/agenda', '/agenda?tampilan=kalender', '/surat-masuk', '/surat-mandat', '/workspace', '/workspace/admin', '/arsip', '/profil-struktur']],
+            [$uKom, ['/beranda', '/pengajuan-lk1', '/pengajuan-lk1?tab=delegasi', '/pendaftar-lk1', '/kader', '/agenda', '/agenda?tampilan=kalender', '/workspace', '/workspace/admin']],
+            [$uInst, ['/beranda', '/agenda', '/agenda?tampilan=kalender', '/jadwal-memandu', '/absensi-nilai', '/profil']],
+            [$uKader, ['/beranda', '/profil', '/sertifikat', '/agenda', '/agenda?tampilan=kalender', '/surat-mandat', '/follow-up']],
+        ];
+        foreach ($matriks as [$aktor, $urls]) {
+            foreach ($urls as $url) {
+                $res = $this->actingAs($aktor)->get($url);
+                $this->assertSame(200, $res->getStatusCode(), "Smoke test gagal pada {$aktor->role} GET {$url}");
+            }
+        }
+        // Instruktur yang belum memiliki SK MoT memang ditolak (403) pada /peserta-lk1
+        $this->actingAs($uInst)->get('/peserta-lk1')->assertForbidden();
+    }
 }

@@ -343,7 +343,9 @@
                 this.pesan = d.pesan || '';
                 this.tombol = d.tombol || (this.mode === 'konfirmasi' ? 'Ya, Lanjutkan' : 'Tutup');
                 this.jenis = d.jenis || 'utama';
-                this.aksi = d.aksi || null;
+                this.aksi = typeof d.aksi === 'function'
+                    ? d.aksi
+                    : (typeof d.onConfirm === 'function' ? d.onConfirm : null);
                 this.buka = true;
                 this.$nextTick(() => this.$refs.tombolUtama?.focus());
             },
