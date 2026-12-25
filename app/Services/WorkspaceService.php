@@ -1228,14 +1228,43 @@ class WorkspaceService
             $lampJudul = "Daftar Susunan Tim Screener Latihan Kader I (LK I) {$komNama} ({$tglPelaksanaan}, {$pengajuan->tempat}):";
         }
 
-        return array_merge($master, [
+        $rt = app(WorkspaceRuangTulisService::class);
+        $ped = $rt->pedomanUntukJenis($wsJenis);
+        $layoutPed = [
+            'paper_size' => (string) ($ped['paper_size'] ?? 'legal'),
+            'orientation' => 'portrait',
+            'font_family' => (string) ($ped['font_family'] ?? 'tahoma'),
+            'font_size' => (float) ($ped['font_size'] ?? 11),
+            'judul_size' => (float) ($ped['judul_size'] ?? 13),
+            'line_height' => (float) ($ped['line_height'] ?? 1.15),
+            'align' => (string) ($ped['align'] ?? 'justify'),
+            'indent_cm' => (float) ($ped['indent_cm'] ?? 0),
+            'gap_pt' => (int) ($ped['gap_pt'] ?? 6),
+            'margin_top' => round(((float) ($ped['margin_top_cm'] ?? 1.8)) * 10, 1),
+            'margin_right' => round(((float) ($ped['margin_right_cm'] ?? 2.0)) * 10, 1),
+            'margin_bottom' => round(((float) ($ped['margin_bottom_cm'] ?? 1.8)) * 10, 1),
+            'margin_left' => round(((float) ($ped['margin_left_cm'] ?? 2.0)) * 10, 1),
+            'gutter' => 0,
+            'gutter_pos' => 'left',
+            'margin_unit' => 'mm',
+            'kop_tipe' => WorkspaceDokumen::UNIT_BPL,
+        ];
+
+        $hasil = array_merge($master, [
+            'unit' => WorkspaceDokumen::UNIT_BPL,
             'nomor' => $nomorSk,
             'tentang' => $tentang,
             'memperhatikan' => "1. Surat permohonan penerbitan SK dari {$komNama} untuk pelaksanaan LK I tanggal {$tglPelaksanaan} di ".($pengajuan->tempat ?? '-').".\n2. Saran dan pendapat yang berkembang pada rapat koordinasi Badan Pengelola Latihan HMI Cabang (P) Kabupaten Bekasi.",
+            'tanggal_iso' => now()->toDateString(),
             'tanggal_masehi' => now()->translatedFormat('d F Y').' M',
             'lampiran_judul' => $lampJudul,
             'lampiran_rows' => $rows,
+            'layout' => $layoutPed,
         ]);
+        // Hapus HTML warisan dari master agar pastikanHtmlTerisi selalu membangun HTML Ruang Tulis 1:1
+        unset($hasil['body_html'], $hasil['lampiran_html']);
+
+        return $hasil;
     }
 
     /**
@@ -1793,38 +1822,50 @@ HTML;
 
         if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER], true)) {
             $judul = $esc((string) ($konten['judul_dokumen'] ?? 'SURAT KEPUTUSAN'));
-            $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
             $nomor = $esc((string) ($konten['nomor'] ?? '-'));
             $tentang = $esc((string) ($konten['tentang'] ?? ''));
             $pembuka = $esc((string) ($konten['pembuka'] ?? ''));
-            $menimbang = $nl((string) ($konten['menimbang'] ?? '-'));
-            $mengingat = $nl((string) ($konten['mengingat'] ?? '-'));
-            $memperhatikan = $nl((string) ($konten['memperhatikan'] ?? '-'));
-            $menetapkan = $nl((string) ($konten['menetapkan'] ?? '-'));
+            $pecahButir = static function (string $teks) use ($esc): string {
+                $baris = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $teks) ?: [])));
+                if (count($baris) <= 1) {
+                    return $esc($baris[0] ?? '-');
+                }
+                $tr = '';
+                foreach ($baris as $b) {
+                    if (preg_match('/^([0-9]+\.|[a-z]\.)\s+(.*)$/iu', $b, $m) === 1) {
+                        $tr .= '<tr><td class="f-im">'.$esc($m[1]).'</td><td class="f-it">'.$esc($m[2]).'</td></tr>';
+                    } else {
+                        $tr .= '<tr><td class="f-im"></td><td class="f-it">'.$esc($b).'</td></tr>';
+                    }
+                }
 
-            $body = <<<HTML
-<p style="text-align: center; font-weight: bold; letter-spacing: 2px; font-size: 13px; margin: 0 0 2px;">{$judul}</p>
-<p style="text-align: center; font-weight: bold; margin: 0 0 4px;">{$sub}</p>
-<p style="text-align: center; margin: 0 0 8px;">Nomor : {$nomor}</p>
-<p style="text-align: center; margin: 0 0 2px;">Tentang:</p>
-<p style="text-align: center; font-weight: bold; margin: 0 0 12px;">{$tentang}</p>
-<p style="text-align: justify; margin: 6px 0 10px;">{$pembuka}</p>
-<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 4px 0 8px;">
-<tbody>
-<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENIMBANG</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$menimbang}</td></tr>
-<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENGINGAT</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$mengingat}</td></tr>
-<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MEMPERHATIKAN</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$memperhatikan}</td></tr>
-</tbody>
-</table>
-<p style="text-align: center; font-weight: bold; letter-spacing: 2px; margin: 12px 0 6px;">MEMUTUSKAN</p>
-<table class="ws-diktum" style="width: 100%; border-collapse: collapse; margin: 4px 0 8px;">
-<tbody>
-<tr><td style="width: 118px; font-weight: bold; vertical-align: top;">MENETAPKAN</td><td style="width: 14px; text-align: center; vertical-align: top;">:</td><td style="text-align: justify; vertical-align: top;">{$menetapkan}</td></tr>
-</tbody>
-</table>
-HTML;
+                return '<table class="f-items">'.$tr.'</table>';
+            };
 
-            $body .= "\n".$this->buatFooterEditableHtml($konten);
+            $menimbang = $pecahButir((string) ($konten['menimbang'] ?? '-'));
+            $mengingat = $pecahButir((string) ($konten['mengingat'] ?? '-'));
+            $memperhatikan = $pecahButir((string) ($konten['memperhatikan'] ?? '-'));
+            $menetapkan = $pecahButir((string) ($konten['menetapkan'] ?? '-'));
+
+            $kontenSk = $konten;
+            $kontenSk['jenis'] = $jenis;
+            $kopUnitSk = (string) ($konten['layout']['kop_tipe'] ?? ($konten['unit'] ?? WorkspaceDokumen::UNIT_BPL));
+
+            $body = '<div class="l-title l-title-sk" style="margin-top: 6pt;"><p style="font-size: 13pt; font-weight: bold; text-decoration: none;">'.$judul.'</p></div>'
+                .'<p class="l-no" style="margin: 6pt 0 0;">Nomor: '.$nomor.'</p>'
+                .'<p class="l-tentang-k" style="margin-top: 8pt;">TENTANG</p>'
+                .'<div class="l-tentang"><p style="font-size: 11pt; font-weight: bold; text-decoration: none;">'.$tentang.'</p></div>'
+                .'<div class="l-sep" style="margin: 6pt 0 6pt;"></div>'
+                .'<div class="l-body l-body-rata">'
+                .'<p class="f-p">'.$pembuka.'</p>'
+                .'<table class="f-detail f-kons">'
+                .'<tr><td class="f-dk">Menimbang</td><td class="f-dc">:</td><td class="f-dv">'.$menimbang.'</td></tr>'
+                .'<tr><td class="f-dk">Mengingat</td><td class="f-dc">:</td><td class="f-dv">'.$mengingat.'</td></tr>'
+                .'<tr><td class="f-dk">Memperhatikan</td><td class="f-dc">:</td><td class="f-dv">'.$memperhatikan.'</td></tr>'
+                .'<tr class="f-kons-mid"><td colspan="3"><p class="f-p f-center"><strong>MEMUTUSKAN</strong></p></td></tr>'
+                .'<tr><td class="f-dk">Menetapkan</td><td class="f-dc">:</td><td class="f-dv">'.$menetapkan.'</td></tr>'
+                .'</table></div>'
+                ."\n".$this->buatFooterRuangTulisHtml($kontenSk, $kopUnitSk, $komisariatId);
 
             $rows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
             $lampJudul = $esc((string) ($konten['lampiran_judul'] ?? 'Daftar Lampiran:'));
@@ -1833,10 +1874,13 @@ HTML;
                 $no = $i + 1;
                 $nm = $esc((string) ($r['nama'] ?? '-'));
                 $pr = $esc((string) ($r['peran'] ?? '-'));
-                $trHtml .= "<tr><td style=\"width: 40px;\">{$no}.</td><td>{$nm}</td><td style=\"width: 185px;\">{$pr}</td></tr>";
+                $trHtml .= "<tr><td style=\"width: 10%;\">{$no}.</td><td>{$nm}</td><td style=\"width: 35%;\">{$pr}</td></tr>";
             }
             $lampiran = $rows !== []
-                ? "<p style=\"font-weight: bold; margin: 0 0 4px;\">Lampiran</p><p style=\"margin: 0 0 10px;\">{$lampJudul}</p><table class=\"ws-table\" style=\"width: 100%; border-collapse: collapse;\"><thead><tr><th style=\"width: 40px;\">No</th><th>Nama</th><th style=\"width: 185px;\">Jabatan / Peran</th></tr></thead><tbody>{$trHtml}</tbody></table>"
+                ? '<table class="l-lamp-head" style="font-weight: bold; width: 100%;"><tr><td class="l-lk" style="white-space:nowrap;width:1%;padding-right:4pt;">Lampiran</td><td class="l-lc" style="white-space:nowrap;width:1%;padding-right:6pt;">:</td><td class="l-lv" style="text-align:left;">'.$judul.' Nomor: '.$nomor.' Tentang '.$tentang.'</td></tr></table>'
+                    .'<div class="l-body l-body-rata"><p class="f-p">'.$lampJudul.'</p>'
+                    .'<table class="f-table"><colgroup><col style="width: 10%;"><col style="width: 55%;"><col style="width: 35%;"></colgroup>'
+                    .'<tr><th>No</th><th>Nama</th><th>Jabatan / Peran</th></tr>'.$trHtml.'</table></div>'
                 : '';
 
             return ['body_html' => $body, 'lampiran_html' => $lampiran];
@@ -1844,7 +1888,6 @@ HTML;
 
         if ($jenis === WorkspaceDokumen::JENIS_SURAT_MANDAT) {
             $judul = $esc((string) ($konten['judul_dokumen'] ?? 'SURAT MANDAT'));
-            $sub = $esc((string) ($konten['sub_instansi'] ?? ''));
             $nomor = $esc((string) ($konten['nomor'] ?? '-'));
             $pembuka = $esc((string) ($konten['pembuka'] ?? ''));
             $nama = $esc((string) ($konten['nama_kader'] ?? '-'));
@@ -1856,26 +1899,26 @@ HTML;
             $isi = $nl((string) ($konten['isi_mandat'] ?? ''));
             $penutup = $nl((string) ($konten['penutup'] ?? ''));
 
-            $body = <<<HTML
-<p style="text-align: center; font-weight: bold; text-decoration: underline; letter-spacing: 2px; font-size: 13px; margin: 0 0 2px;">{$judul}</p>
-<p style="text-align: center; font-weight: bold; margin: 0 0 4px;">{$sub}</p>
-<p style="text-align: center; margin: 0 0 14px;">Nomor : {$nomor}</p>
-<p style="text-align: justify; margin: 6px 0 10px;">{$pembuka}</p>
-<table class="ws-meta" style="width: 100%; border-collapse: collapse; margin: 8px 0 12px;">
-<tbody>
-<tr><td style="width: 165px; font-weight: bold;">Nama Lengkap</td><td style="width: 14px;">:</td><td style="font-weight: bold;">{$nama}</td></tr>
-<tr><td style="width: 165px; font-weight: bold;">Komisariat</td><td style="width: 14px;">:</td><td>{$kom}</td></tr>
-<tr><td style="width: 165px; font-weight: bold;">Asal Kampus / NIM</td><td style="width: 14px;">:</td><td>{$kampus}</td></tr>
-<tr><td style="width: 165px; font-weight: bold;">Jenjang Pelatihan</td><td style="width: 14px;">:</td><td>{$jenjang}</td></tr>
-<tr><td style="width: 165px; font-weight: bold;">Penyelenggara</td><td style="width: 14px;">:</td><td>{$peny}</td></tr>
-<tr><td style="width: 165px; font-weight: bold;">Tanggal Pelaksanaan</td><td style="width: 14px;">:</td><td>{$tgl}</td></tr>
-</tbody>
-</table>
-<p style="text-align: justify; margin: 8px 0;">{$isi}</p>
-<p style="text-align: justify; margin: 8px 0;">{$penutup}</p>
-HTML;
+            $kontenSm = $konten;
+            $kontenSm['jenis'] = $jenis;
+            $kopUnitSm = (string) ($konten['layout']['kop_tipe'] ?? ($konten['unit'] ?? WorkspaceDokumen::UNIT_PA));
 
-            $body .= "\n".$this->buatFooterEditableHtml($konten);
+            $body = '<div class="l-title"><p>'.$judul.'</p></div>'
+                .'<p class="l-no">Nomor: '.$nomor.'</p>'
+                .'<div class="l-body l-body-rata">'
+                .'<p class="f-p">'.$pembuka.'</p>'
+                .'<table class="f-detail" style="margin-left: 0;"><tbody>'
+                .'<tr><td class="f-dk" style="width: 4.5cm;">Nama Lengkap</td><td class="f-dc">:</td><td class="f-dv"><strong>'.$nama.'</strong></td></tr>'
+                .'<tr><td class="f-dk">Komisariat</td><td class="f-dc">:</td><td class="f-dv">'.$kom.'</td></tr>'
+                .'<tr><td class="f-dk">Asal Kampus / NIM</td><td class="f-dc">:</td><td class="f-dv">'.$kampus.'</td></tr>'
+                .'<tr><td class="f-dk">Jenjang Pelatihan</td><td class="f-dc">:</td><td class="f-dv">'.$jenjang.'</td></tr>'
+                .'<tr><td class="f-dk">Penyelenggara</td><td class="f-dc">:</td><td class="f-dv">'.$peny.'</td></tr>'
+                .'<tr><td class="f-dk">Tanggal Pelaksanaan</td><td class="f-dc">:</td><td class="f-dv">'.$tgl.'</td></tr>'
+                .'</tbody></table>'
+                .'<p class="f-p">'.$isi.'</p>'
+                .'<p class="f-p">'.$penutup.'</p>'
+                .'</div>'
+                ."\n".$this->buatFooterRuangTulisHtml($kontenSm, $kopUnitSm, $komisariatId);
 
             return ['body_html' => $body, 'lampiran_html' => ''];
         }

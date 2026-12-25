@@ -228,7 +228,7 @@ class PenilaianLk1Controller extends Controller
                     $p->id,
                     $idx + 1,
                     $nama,
-                    $nim,
+                    $this->teksCsvExcel($nim),
                     $prodi,
                     $fakUniv ?: '-',
                     $afM['spi_sph'] ?? 0,
@@ -328,7 +328,8 @@ class PenilaianLk1Controller extends Controller
                 if (! $p) {
                     $nimVal = $ambil($row, ['nim']);
                     if ($nimVal !== null && $nimVal !== '') {
-                        $p = $byNim->get(mb_strtolower($nimVal));
+                        $nimBersih = preg_replace('/^="(.*)"$/', '$1', $nimVal) ?? $nimVal;
+                        $p = $byNim->get(mb_strtolower(trim($nimBersih)));
                     }
                 }
                 if (! $p) {
@@ -442,8 +443,8 @@ class PenilaianLk1Controller extends Controller
                 fputcsv($out, [
                     $idx + 1,
                     $nama,
-                    $nim,
-                    $nik,
+                    $this->teksCsvExcel($nim),
+                    $this->teksCsvExcel($nik),
                     $prodi,
                     $fakUniv ?: '-',
                     $af,
@@ -626,8 +627,8 @@ class PenilaianLk1Controller extends Controller
                 fputcsv($out, [
                     $i + 1,
                     $ak['nama'] ?? '-',
-                    $ak['nim'] ?? '-',
-                    $ak['nik'] ?? '-',
+                    $this->teksCsvExcel((string) ($ak['nim'] ?? '-')),
+                    $this->teksCsvExcel((string) ($ak['nik'] ?? '-')),
                     $ak['kampus'] ?? '-',
                     $ak['username'] ?? '-',
                     $ak['sandi'] ?? '-',
@@ -722,5 +723,26 @@ class PenilaianLk1Controller extends Controller
         }
 
         return [];
+    }
+
+    /**
+     * Format angka panjang/nol-depan (NIK 16 digit, NIM seperti 0000000) agar Excel membacanya sebagai teks utuh
+     * dan tidak memotongnya ke notasi ilmiah (2.65418E+15) atau menghilangkan angka 0 di depan.
+     */
+    private function teksCsvExcel(?string $nilai): string
+    {
+        $teks = trim((string) $nilai);
+        if ($teks === '' || $teks === '-') {
+            return '-';
+        }
+        $aman = ltrim($teks, "=+-@\t\r\n");
+        if ($aman === '') {
+            return '-';
+        }
+        if (preg_match('/^\d+$/', $aman) === 1 && (strlen($aman) >= 10 || str_starts_with($aman, '0'))) {
+            return '="'.str_replace('"', '""', $aman).'"';
+        }
+
+        return $aman;
     }
 }

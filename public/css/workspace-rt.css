@@ -685,8 +685,11 @@
 .rt-paper-host .l-mark-stamp { z-index: 3; opacity: 0.92; }
 .rt-paper-host .l-cc { margin-top: 14pt; }
 .rt-paper-host .l-cc ol { margin: 0; padding-left: 0.7cm; }
-.rt-paper-host .l-lamp-head { border-collapse: collapse; margin-bottom: 14pt; width: 100%; }
-.rt-paper-host .l-lamp-head td { padding: 0; vertical-align: top; }
+.rt-paper-host .l-lamp-head { border-collapse: collapse; margin-bottom: 14pt; width: 100%; text-align: left; }
+.rt-paper-host .l-lamp-head td { padding: 0; vertical-align: top; text-align: left; }
+.rt-paper-host .l-lamp-head .l-lk { white-space: nowrap; width: 1%; padding-right: 4pt; }
+.rt-paper-host .l-lamp-head .l-lc { white-space: nowrap; width: 1%; padding-right: 6pt; }
+.rt-paper-host .l-lamp-head .l-lv { width: 100%; text-align: left; }
 
 /* Zona Drag & Edit Langsung di Pratinjau Jenis Surat & Pedoman Format */
 .rt-paper-host [data-rt-drag]:not(.rt-col-rail):not(.rt-v-handle) {

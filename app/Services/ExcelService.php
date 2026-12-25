@@ -429,11 +429,21 @@ class ExcelService
             fputcsv($out, $headers);
             foreach ($kaderList->values() as $idx => $k) {
                 /** @var Kader $k */
+                $teksAngkaCsv = static function (?string $v): string {
+                    $s = ltrim(trim((string) $v), "=+-@\t\r\n");
+                    if ($s === '') {
+                        return '';
+                    }
+
+                    return (preg_match('/^\d+$/', $s) === 1 && (strlen($s) >= 10 || str_starts_with($s, '0')))
+                        ? '="'.str_replace('"', '""', $s).'"'
+                        : $s;
+                };
                 $kol = [
                     $idx + 1,
                     $this->amanSel($k->nama),
-                    $this->amanSel($k->nik ?? ''),
-                    $this->amanSel($k->nim ?? ''),
+                    $teksAngkaCsv($k->nik ?? ''),
+                    $teksAngkaCsv($k->nim ?? ''),
                     $k->jenis_kelamin === 'P' ? 'Perempuan' : 'Laki-laki',
                     $this->amanSel($k->alamat ?? ''),
                     $this->amanSel($k->jurusan ?? ''),

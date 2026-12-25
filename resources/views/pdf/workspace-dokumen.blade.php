@@ -20,10 +20,23 @@
     $bismSizePt = max(10, min(60, (int) ($hf['bismillah_size_pt'] ?? 22)));
     $gutter = round(max(0.0, min(30.0, (float) ($layout['gutter'] ?? 0))), 1);
     $gutterPos = ($layout['gutter_pos'] ?? 'left') === 'top' ? 'top' : 'left';
-    $mTop = round(max(2.0, min(60.0, (float) ($layout['margin_top'] ?? 18))) + ($gutterPos === 'top' ? $gutter : 0), 1);
-    $mRight = round(max(2.0, min(60.0, (float) ($layout['margin_right'] ?? 20))), 1);
-    $mBottom = round(max(2.0, min(60.0, (float) ($layout['margin_bottom'] ?? 18))), 1);
-    $mLeft = round(max(2.0, min(60.0, (float) ($layout['margin_left'] ?? 20))) + ($gutterPos === 'left' ? $gutter : 0), 1);
+    $mUnit = strtolower((string) ($layout['margin_unit'] ?? 'mm'));
+    $toMm = static function ($raw, float $defaultMm) use ($mUnit): float {
+        if ($raw === null || $raw === '' || ! is_numeric($raw)) {
+            return $defaultMm;
+        }
+        $v = (float) $raw;
+        // Lindungi dokumen lama yang menyimpan satuan cm (<= 6) agar tidak terbaca 2 mm
+        if ($mUnit === 'cm' && $v > 0 && $v <= 6.0) {
+            $v *= 10.0;
+        }
+
+        return round(max(5.0, min(60.0, $v)), 1);
+    };
+    $mTop = round($toMm($layout['margin_top'] ?? null, 18.0) + ($gutterPos === 'top' ? $gutter : 0), 1);
+    $mRight = $toMm($layout['margin_right'] ?? null, 20.0);
+    $mBottom = $toMm($layout['margin_bottom'] ?? null, 18.0);
+    $mLeft = round($toMm($layout['margin_left'] ?? null, 20.0) + ($gutterPos === 'left' ? $gutter : 0), 1);
 
     $fontStack = match ($layout['font_family'] ?? 'serif') {
         'bookman' => "'Bookman Old Style', Georgia, DejaVu Serif, serif",
@@ -322,9 +335,11 @@
         .ws-rich .l-mark-stamp { z-index: 1; opacity: 0.85; }
         .ws-rich .l-mark-sig { z-index: 2; }
         .ws-rich .l-cc { margin-top: 14pt; }
-        .ws-rich .l-lamp-head { width: 100%; margin-bottom: 12pt; }
-        .ws-rich .l-lk, .ws-rich .l-lc { white-space: nowrap; }
-        .ws-rich .l-lv { width: 100%; text-align: justify; }
+        .ws-rich .l-lamp-head { width: 100%; margin-bottom: 12pt; text-align: left; }
+        .ws-rich .l-lamp-head td { text-align: left !important; }
+        .ws-rich .l-lk { width: 1%; white-space: nowrap; padding-right: 4pt !important; }
+        .ws-rich .l-lc { width: 1%; white-space: nowrap; padding-right: 6pt !important; }
+        .ws-rich .l-lv { width: 100%; text-align: left !important; }
 
         .page-break, .ws-rich hr.ws-page-break { page-break-before: always; border: 0; height: 0; margin: 0; }
     </style>

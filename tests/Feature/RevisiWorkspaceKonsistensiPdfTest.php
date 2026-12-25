@@ -456,4 +456,75 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertSame('2027-01-16', $pengajuan->tanggal_mulai->format('Y-m-d'));
         $this->assertSame('2027-01-23', $pengajuan->tanggal_selesai->format('Y-m-d'));
     }
+
+    public function test_sk_mot_pdf_2_halaman_lampiran_rata_kiri_afektif_langsung_dan_publik_sembunyikan_dashboard(): void
+    {
+        $kom = Komisariat::create(['nomor' => 88, 'nama' => 'KOMISARIAT STEBI GLOBAL MULIA', 'kampus' => 'STEBI']);
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_MENUNGGU_SK,
+            'tanggal_mulai' => '2027-01-29',
+            'tanggal_selesai' => '2027-01-30',
+            'tempat' => 'Cikpos',
+            'data' => [],
+        ]);
+
+        // 1. SK MoT hasil susunKontenSkBaru memakai format Ruang Tulis 1:1 (tanpa ws-meta lama) dan pas tepat 2 halaman (1 SK + 1 Lampiran)
+        $ws = app(WorkspaceService::class);
+        $kontenMot = $ws->susunKontenSkBaru($pengajuan, 'mot', '01/KPTS/BPL-HMI/2026', [
+            'koordinator_nama' => 'Fajar Ramadhan',
+            'anggota_nama' => ['Yoga Prasetyo'],
+        ]);
+        $kontenMot = $ws->pastikanHtmlTerisi(WorkspaceDokumen::JENIS_SK_MOT, $kontenMot, true, WorkspaceDokumen::UNIT_BPL);
+
+        $this->assertStringNotContainsString('ws-meta', (string) $kontenMot['body_html']);
+        $this->assertStringNotContainsString('ws-diktum', (string) $kontenMot['body_html']);
+        $this->assertStringContainsString('class="l-close l-close-salam"', (string) $kontenMot['body_html']);
+        $this->assertStringContainsString('class="l-penetapan"', (string) $kontenMot['body_html']);
+        $this->assertStringContainsString('text-align:left', (string) $kontenMot['lampiran_html']);
+
+        $pdfBytes = $ws->renderPdfBytes(WorkspaceDokumen::JENIS_SK_MOT, $kontenMot, WorkspaceDokumen::UNIT_BPL);
+        $pages = preg_match_all('/\/Type\s*\/Page\b(?!s)/', $pdfBytes);
+        $this->assertSame(2, $pages, 'SK MoT + Lampiran harus tepat 2 halaman (halaman 1 SK + TTD, halaman 2 Lampiran).');
+
+        // 2. Lampiran PDF tidak lagi memakai text-align: justify pada .l-lv
+        $htmlPdf = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_SK_KELULUSAN,
+            'konten' => $kontenMot,
+            'hf' => $ws->headerFooter(WorkspaceDokumen::UNIT_BPL),
+            'pakaiKop' => true,
+            'jenisDef' => app(WorkspaceRuangTulisService::class)->detailJenis(WorkspaceDokumen::JENIS_SK_KELULUSAN) ?? [],
+        ])->render();
+        $this->assertStringContainsString('.ws-rich .l-lv { width: 100%; text-align: left !important; }', $htmlPdf);
+        $this->assertStringNotContainsString('.ws-rich .l-lv { width: 100%; text-align: justify; }', $htmlPdf);
+
+        // 3. Rumus Afektif langsung 0-100: nol semua = 0 (bukan 100), dan [91,80,70,100,89] = rata-rata 86 -> konv 50% = 43
+        $afNol = \App\Models\PenilaianLk1::susunNilaiSpreadsheet([
+            'afektif_materi' => ['spi_sph' => 0, 'ndp' => 0, 'mission' => 0, 'konstitusi' => 0, 'kmo' => 0],
+        ]);
+        $this->assertSame(0.0, (float) $afNol['afektif']);
+        $this->assertSame(0.0, (float) $afNol['afektif_konversi']);
+
+        $afIsi = \App\Models\PenilaianLk1::susunNilaiSpreadsheet([
+            'afektif_materi' => ['spi_sph' => 91, 'ndp' => 80, 'mission' => 70, 'konstitusi' => 100, 'kmo' => 89],
+        ]);
+        $this->assertSame(86.0, (float) $afIsi['afektif']);
+        $this->assertSame(43.0, (float) $afIsi['afektif_konversi']);
+
+        // 4. Halaman publik menyembunyikan tombol Buka Dashboard / Masuk (hanya bisa diakses langsung via /masuk)
+        $resPubTamu = $this->get('/');
+        $resPubTamu->assertOk()
+            ->assertDontSee('Buka dashboard')
+            ->assertDontSee('pb-masuk')
+            ->assertDontSee(route('login'), false);
+
+        // Akses langsung URL /masuk tetap tersedia untuk tamu
+        $this->get('/masuk')->assertOk();
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $resPubLogin = $this->actingAs($sa)->get('/');
+        $resPubLogin->assertOk()
+            ->assertDontSee('Buka dashboard')
+            ->assertDontSee('pb-masuk');
+    }
 }

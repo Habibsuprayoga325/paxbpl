@@ -684,7 +684,7 @@ window.RTFormatter = (() => {
     let lampInner = '';
     if (doc.lampiranOn) {
       const bold = doc.lampiranTebal !== false ? 'font-weight:bold;' : '';
-      const head = `<table class="l-lamp-head" style="${bold}width:100%"><tr><td class="l-lk">Lampiran</td><td class="l-lc">:</td><td class="l-lv">${lampHeadText(doc, plain, no)}</td></tr></table>`;
+      const head = `<table class="l-lamp-head" style="${bold}width:100%"><tr><td class="l-lk" style="white-space:nowrap;width:1%;padding-right:4pt">Lampiran</td><td class="l-lc" style="white-space:nowrap;width:1%;padding-right:6pt">:</td><td class="l-lv" style="text-align:left">${lampHeadText(doc, plain, no)}</td></tr></table>`;
       const filled = lampSlots(doc.lampiranIsi, doc.lampiranFill || [], !plain).text;
       let lBody = String(doc.lampiranIsi || '').trim()
         ? renderBody(filled, doc.images || {})

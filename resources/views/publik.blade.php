@@ -75,16 +75,12 @@
             <nav class="pb-menu" aria-label="Menu utama">
                 @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}">{{ $nama }}</a>@endforeach
             </nav>
-            <a href="{{ auth()->check() ? route('beranda') : route('login') }}" class="pb-tombol garis ringkas pb-masuk">{{ auth()->check() ? 'Buka dashboard' : 'Masuk' }}</a>
             <button type="button" class="pb-buka-menu" @click="menu = !menu" :aria-expanded="menu" aria-expanded="false" aria-controls="menu-hp" aria-label="Menu">
                 <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path x-show="!menu" d="M4 7h16M4 12h16M4 17h16"/><path x-show="menu" x-cloak d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
         </div>
         <nav id="menu-hp" class="pb-menu-hp" aria-label="Menu utama" x-show="menu" x-cloak @click="menu = false">
             @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}">{{ $nama }}</a>@endforeach
-            <div>
-                <a href="{{ auth()->check() ? route('beranda') : route('login') }}" class="pb-tombol garis penuh">{{ auth()->check() ? 'Buka dashboard' : 'Masuk untuk pengurus, instruktur, dan kader' }}</a>
-            </div>
         </nav>
     </header>
 

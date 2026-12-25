@@ -65,13 +65,21 @@ class DokumenGeneratorService
                 ->first()
             : null;
 
-        if ($wsTersimpan && is_array($wsTersimpan->konten) && ! empty($wsTersimpan->konten['body_html'])) {
+        $bodyWs = is_array($wsTersimpan?->konten ?? null) ? (string) ($wsTersimpan->konten['body_html'] ?? '') : '';
+        $pakaiWs = $wsTersimpan && $bodyWs !== '' && ! str_contains($bodyWs, 'ws-meta') && ! str_contains($bodyWs, 'ws-diktum');
+
+        if ($pakaiWs) {
             $kontenWs = $wsTersimpan->konten;
             if ($nomorSk !== '' && empty($kontenWs['nomor'])) {
                 $kontenWs['nomor'] = $nomorSk;
             }
         } else {
             $kontenWs = $this->workspaceService->susunKontenSkBaru($pengajuan, $jenis, $nomorSk, $anggotaData);
+            if ($wsTersimpan) {
+                $kontenSegar = $this->workspaceService->pastikanHtmlTerisi($wsJenis, $kontenWs, true, WorkspaceDokumen::UNIT_BPL);
+                $wsTersimpan->update(['konten' => $kontenSegar, 'nomor_surat' => $nomorSk ?: $wsTersimpan->nomor_surat]);
+                $kontenWs = $kontenSegar;
+            }
         }
 
         $pdfBytes = $this->workspaceService->renderPdfBytes($wsJenis, $kontenWs, WorkspaceDokumen::UNIT_BPL);

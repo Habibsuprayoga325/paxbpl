@@ -480,15 +480,15 @@ class WorkspaceTest extends TestCase
             'anggota' => ['koordinator_nama' => 'Fajar Ramadhan', 'anggota_nama' => ['Intan Permata']],
         ]);
 
-        // 1. Default kertas Legal + Footer bebas diedit langsung di kanvas (Sekretaris sejajar kiri di kolom kanan & TANPA garis horizontal sel pada tanggal Hijriah)
+        // 1. Default kertas Legal + Footer Ruang Tulis 1:1 (blok penutup sejajar kiri di kolom kanan + tanggal Hijriah/Masehi presisi)
         $muatanAwal = app(WorkspaceService::class)->muatKonten('sk_mot');
         $this->assertSame('legal', $muatanAwal['konten']['layout']['paper_size']);
         $this->assertSame('portrait', $muatanAwal['konten']['layout']['orientation']);
-        $this->assertStringContainsString('Billahittaufiq wal hidayah', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('class="l-close l-close-salam"', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringContainsString('Ditetapkan di', (string) $muatanAwal['konten']['body_html']);
-        $this->assertStringContainsString('width: 52%; text-align: left', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('class="l-penetapan"', (string) $muatanAwal['konten']['body_html']);
         $this->assertStringNotContainsString('border-bottom: 1px solid #141A17', (string) $muatanAwal['konten']['body_html']);
-        $this->assertStringContainsString('<u>', (string) $muatanAwal['konten']['body_html']);
+        $this->assertStringContainsString('<u style="text-decoration:underline">', (string) $muatanAwal['konten']['body_html']);
         $this->assertTrue((bool) ($muatanAwal['konten']['footer_di_kanvas'] ?? false));
 
         // Editor Super Admin memuat font Tahoma & Bookman Old Style, kertas Legal presisi, drawer Format, Panduan Menulis Ruang Tulis, & dialog konfirmasi sistem

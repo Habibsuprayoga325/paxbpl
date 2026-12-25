@@ -57,7 +57,7 @@ class PenilaianLk1 extends Model
 
     /**
      * Susun & hitung nilai lengkap dari format Spreadsheet CSV:
-     * - Afektif (50%): 100 dikurangi total catatan pengurangan di 5 materi wajib.
+     * - Afektif (50%): rata-rata nilai langsung (0–100) dari 5 materi wajib (0 semua = 0).
      * - Kognitif (20%): rata-rata dari (Rata-rata Tugas 5 materi, Nilai Tes 1, Nilai Tes 2).
      * - Psikomotorik (30%): jumlah total keaktifan di 5 materi wajib.
      * Lulus jika total >= 60.
@@ -68,15 +68,15 @@ class PenilaianLk1 extends Model
     public static function susunNilaiSpreadsheet(array $input): array
     {
         $afektifMateri = [];
-        $totalPenguranganAfektif = 0.0;
+        $sumAfektif = 0.0;
         foreach (array_keys(self::MATERI_WAJIB) as $k) {
-            $v = max(0.0, (float) ($input['afektif_materi'][$k] ?? 0));
+            $v = max(0.0, min(100.0, (float) ($input['afektif_materi'][$k] ?? 0)));
             $afektifMateri[$k] = $v;
-            $totalPenguranganAfektif += $v;
+            $sumAfektif += $v;
         }
         $afektifTotal = array_key_exists('afektif_materi', $input)
-            ? max(0.0, round(100.0 - $totalPenguranganAfektif, 2))
-            : max(0.0, min(100.0, (float) ($input['afektif'] ?? 100)));
+            ? round($sumAfektif / count(self::MATERI_WAJIB), 2)
+            : max(0.0, min(100.0, (float) ($input['afektif'] ?? 0)));
 
         $tugasMateri = [];
         $sumTugas = 0.0;

@@ -438,10 +438,10 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 
 /* Halaman Lampiran & Slot "...." */
 .l-lamp-head { border-collapse: collapse; margin-bottom: 18pt; text-align: left; }
-.l-lamp-head td { padding: 0; vertical-align: top; }
-.l-lk { white-space: nowrap; padding-right: 4pt !important; }
-.l-lc { padding-right: 6pt !important; }
-.l-lamp-head .l-lv { width: 100%; text-align: justify; }
+.l-lamp-head td { padding: 0; vertical-align: top; text-align: left; }
+.l-lk { white-space: nowrap; width: 1%; padding-right: 4pt !important; }
+.l-lc { white-space: nowrap; width: 1%; padding-right: 6pt !important; }
+.l-lamp-head .l-lv { width: 100%; text-align: left; }
 .l-slot { background: #e1e8e3; box-shadow: 0 0 0 1px #3d4f45 inset; border-radius: 2px; cursor: pointer; }
 .l-slot-ok { background: none; box-shadow: none; border-bottom: 1px dotted #becac2; }
 .l-cc { margin-top: 18pt; }
