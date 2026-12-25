@@ -20,6 +20,10 @@ class ContohSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->environment('production')) {
+            throw new \RuntimeException('ContohSeeder dilarang keras dijalankan di environment production (berisi data demo & sandi contoh). Gunakan IntiSeeder saja.');
+        }
+
         $this->call(IntiSeeder::class);
 
         if (Kader::count() > 0) {

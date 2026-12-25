@@ -498,18 +498,19 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('.ws-rich .l-lv { width: 100%; text-align: left !important; }', $htmlPdf);
         $this->assertStringNotContainsString('.ws-rich .l-lv { width: 100%; text-align: justify; }', $htmlPdf);
 
-        // 3. Rumus Afektif langsung 0-100: nol semua = 0 (bukan 100), dan [91,80,70,100,89] = rata-rata 86 -> konv 50% = 43
+        // 3. Rumus Afektif sesuai Excel Penilaian_LK_I_Kom_PB.xlsx (poin pengurangan dari dasar 100):
+        //    0 semua = 100 (Konv 50% = 50), pengurangan [5,5,10,0,0] = 80 (Konv 50% = 40)
         $afNol = \App\Models\PenilaianLk1::susunNilaiSpreadsheet([
             'afektif_materi' => ['spi_sph' => 0, 'ndp' => 0, 'mission' => 0, 'konstitusi' => 0, 'kmo' => 0],
         ]);
-        $this->assertSame(0.0, (float) $afNol['afektif']);
-        $this->assertSame(0.0, (float) $afNol['afektif_konversi']);
+        $this->assertSame(100.0, (float) $afNol['afektif']);
+        $this->assertSame(50.0, (float) $afNol['afektif_konversi']);
 
-        $afIsi = \App\Models\PenilaianLk1::susunNilaiSpreadsheet([
-            'afektif_materi' => ['spi_sph' => 91, 'ndp' => 80, 'mission' => 70, 'konstitusi' => 100, 'kmo' => 89],
+        $afKurang = \App\Models\PenilaianLk1::susunNilaiSpreadsheet([
+            'afektif_materi' => ['spi_sph' => 5, 'ndp' => 5, 'mission' => 10, 'konstitusi' => 0, 'kmo' => 0],
         ]);
-        $this->assertSame(86.0, (float) $afIsi['afektif']);
-        $this->assertSame(43.0, (float) $afIsi['afektif_konversi']);
+        $this->assertSame(80.0, (float) $afKurang['afektif']);
+        $this->assertSame(40.0, (float) $afKurang['afektif_konversi']);
 
         // 4. Halaman publik menyembunyikan tombol Buka Dashboard / Masuk (hanya bisa diakses langsung via /masuk)
         $resPubTamu = $this->get('/');

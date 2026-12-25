@@ -8,10 +8,14 @@
             <img src="{{ asset('images/3d/perisai.webp') }}" alt="" class="fg-gambar-kepala">
             <div class="min-w-0">
                 <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Backup &amp; Pemulihan Data (.json)</h1>
-                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Unduh salinan data sistem secara berkala. Untuk VPS produksi, jalankan pula script <code class="font-mono">deploy/backup-vps.sh</code> untuk backup penuh PostgreSQL &amp; file PDF.</p>
+                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Cadangan JSON mencakup 17 tabel data inti organisasi. Untuk backup penuh server produksi, gunakan skrip VPS <code class="font-mono">deploy/backup-vps.sh</code>.</p>
             </div>
         </div>
     </div>
+
+    <x-ui.pemberitahuan nada="peringatan" class="mb-5">
+        <strong>Catatan Penting Produksi:</strong> File <code>.json</code> dari dasbor ini <strong>tidak mencakup</strong> tabel akun login (<code>users</code>) maupun file fisik PDF &amp; foto privat. Di VPS produksi, selalu jalankan backup penuh harian via <code>deploy/backup-vps.sh</code> (<code>pg_dump</code> + arsip <code>storage/app/private/dokumen</code> + salinan off-site ke Object Storage) dan lakukan uji pemulihan berkala dengan <code>deploy/restore-test.sh</code>.
+    </x-ui.pemberitahuan>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
         <div class="fg-card lg:col-span-6 p-4 sm:p-6 space-y-4">

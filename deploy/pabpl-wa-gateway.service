@@ -1,0 +1,45 @@
+# Unit Systemd — WhatsApp Gateway Lokal (Baileys) Dashboard PA × BPL
+# Mengikat HANYA ke 127.0.0.1:3001 (TIDAK PERNAH diekspos ke internet)
+# Salin ke: /etc/systemd/system/pabpl-wa-gateway.service
+# Aktifkan: sudo systemctl daemon-reload && sudo systemctl enable --now pabpl-wa-gateway
+
+[Unit]
+Description=Dashboard PA x BPL WhatsApp Gateway (Baileys Localhost)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/dashboard-pa-bpl/wa-gateway
+Environment=NODE_ENV=production
+Environment=WA_GATEWAY_PORT=3001
+Environment=WA_SEND_DELAY_MS=1000
+# Buat file /var/www/dashboard-pa-bpl/wa-gateway/.env (chmod 600, milik www-data) berisi:
+#   WA_GATEWAY_TOKEN=<token-acak-sama-dengan-WHATSAPP_TOKEN-di-Laravel>
+EnvironmentFile=-/var/www/dashboard-pa-bpl/wa-gateway/.env
+ExecStart=/usr/bin/node /var/www/dashboard-pa-bpl/wa-gateway/server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+# Sandboxing systemd modern (membatasi akses sistem berkas & eskalasi hak)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/www/dashboard-pa-bpl/wa-gateway/auth_info
+MemoryMax=512M
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pabpl-wa-gateway
+
+[Install]
+WantedBy=multi-user.target

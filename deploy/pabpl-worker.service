@@ -1,0 +1,38 @@
+# Unit Systemd — Laravel Queue Worker Dashboard PA × BPL
+# Salin ke: /etc/systemd/system/pabpl-worker.service
+# Aktifkan: sudo systemctl daemon-reload && sudo systemctl enable --now pabpl-worker
+
+[Unit]
+Description=Dashboard PA x BPL Laravel Queue Worker
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/dashboard-pa-bpl
+ExecStart=/usr/bin/php /var/www/dashboard-pa-bpl/artisan queue:work --sleep=3 --tries=3 --max-time=3600 --timeout=120
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+# Sandboxing systemd modern
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/www/dashboard-pa-bpl/storage /var/www/dashboard-pa-bpl/bootstrap/cache
+MemoryMax=512M
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=pabpl-worker
+
+[Install]
+WantedBy=multi-user.target

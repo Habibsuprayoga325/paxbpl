@@ -24,7 +24,8 @@ class IntiSeeder extends Seeder
     public function run(): void
     {
         $akunService = app(AkunService::class);
-        $sandiDemo = env('PABPL_SEED_DEMO_PASSWORD'); // kosong di produksi → buat sandi acak aman!
+        // Di production, PABPL_SEED_DEMO_PASSWORD SELALU diabaikan agar seluruh akun memakai sandi acak kuat & wajib ganti sandi saat login pertama
+        $sandiDemo = app()->environment('production') ? null : (env('PABPL_SEED_DEMO_PASSWORD') ?: null);
         $daftarAkunBaru = [];
 
         // 1. Jenis Pelatihan (sinkron Flowchart)

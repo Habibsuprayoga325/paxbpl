@@ -17,11 +17,14 @@
             $punyaTgMateri = isset($n['tugas_materi']) && is_array($n['tugas_materi']);
             $punyaPsMateri = isset($n['psiko_materi']) && is_array($n['psiko_materi']);
             foreach (array_keys($materiKeys) as $mk) {
-                $afM[$mk] = $punyaAfMateri ? (float) ($n['afektif_materi'][$mk] ?? 0) : (float) ($n['afektif'] ?? 0);
+                $afM[$mk] = $punyaAfMateri ? (float) ($n['afektif_materi'][$mk] ?? 0) : 0;
                 $tgM[$mk] = $punyaTgMateri ? (float) ($n['tugas_materi'][$mk] ?? 0) : (float) ($n['tugas'] ?? 0);
                 $psM[$mk] = $punyaPsMateri ? (float) ($n['psiko_materi'][$mk] ?? 0) : 0;
                 $sesiRaw = (isset($n['psiko_sesi'][$mk]) && is_array($n['psiko_sesi'][$mk])) ? $n['psiko_sesi'][$mk] : array_fill(0, 10, 0);
                 $psSesi[$mk] = array_map(fn ($v) => (float) $v, array_pad(array_slice($sesiRaw, 0, 10), 10, 0));
+            }
+            if (! $punyaAfMateri && isset($n['afektif']) && (float) $n['afektif'] < 100 && (float) $n['afektif'] > 0) {
+                $afM['spi_sph'] = round(100 - (float) $n['afektif'], 2);
             }
             if (! $punyaPsMateri && isset($n['psikomotorik']) && (float) $n['psikomotorik'] > 0) {
                 $psM['spi_sph'] = (float) $n['psikomotorik'];
@@ -197,8 +200,8 @@
                  num(v) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; },
                  afektifJumlah(r) {
                      const m = r.afektif_materi || {};
-                     const total = this.num(m.spi_sph) + this.num(m.ndp) + this.num(m.mission) + this.num(m.konstitusi) + this.num(m.kmo);
-                     return Math.min(100, Number((total / 5).toFixed(2)));
+                     const kurang = this.num(m.spi_sph) + this.num(m.ndp) + this.num(m.mission) + this.num(m.konstitusi) + this.num(m.kmo);
+                     return Math.max(0, Number((100 - kurang).toFixed(2)));
                  },
                  afektifKonv(r) { return Number((this.afektifJumlah(r) * 0.5).toFixed(2)); },
                  tugasJumlah(r) {
@@ -295,7 +298,7 @@
                 {{-- SHEET 1: AFEKTIF KUANTITATIF (50%) --}}
                 <div x-show="sheet === 'afektif'" class="space-y-2">
                     <p class="text-xs text-ink-600">
-                        <strong>Afektif (Kuantitatif · 50%):</strong> Isi nilai langsung <strong>0–100</strong> pada 5 materi wajib (SPI/SPH, NDP, Mission HMI, Konstitusi, KMO). Total otomatis dihitung dari rata-rata 5 materi (rumus: <code>Rata² 5 Materi × 50%</code>).
+                        <strong>Afektif (Kuantitatif · 50% · Sistem Poin Pengurangan BPL):</strong> Nilai dasar <strong>100</strong> dikurangi total poin pengurangan/pelanggaran pada 5 materi wajib (SPI/SPH, NDP, Mission HMI, Konstitusi, KMO). Isi <strong>0</strong> bila tidak ada pengurangan (nilai tetap 100), atau isi angka pengurangan (mis. 5 / 10).
                     </p>
                     <div class="overflow-x-auto border border-line-200 rounded-xl">
                         <table class="w-full border-collapse text-xs sm:text-[13px]">
@@ -307,7 +310,7 @@
                                     @foreach($materiKeys as $mk => $mLabel)
                                         <th class="px-2 py-2 text-center w-22 border-r border-line-200">{{ $mLabel }}</th>
                                     @endforeach
-                                    <th class="px-2.5 py-2 text-center w-20 border-r border-line-200 bg-hmi-50/70 text-hmi-900">Rata²</th>
+                                    <th class="px-2.5 py-2 text-center w-20 border-r border-line-200 bg-hmi-50/70 text-hmi-900">Jumlah</th>
                                     <th class="px-2.5 py-2 text-center w-24 bg-hmi-50/70 text-hmi-900">Konv. 50%</th>
                                 </tr>
                             </thead>
@@ -326,7 +329,7 @@
                                         <template x-for="mk in ['spi_sph','ndp','mission','konstitusi','kmo']" :key="'afc-' + r.id + '-' + mk">
                                             <td class="p-1 border-r border-line-200">
                                                 <input type="number" step="0.5" min="0" max="100"
-                                                       :aria-label="'Nilai Afektif ' + mk + ' ' + r.nama"
+                                                       :aria-label="'Pengurangan Afektif ' + mk + ' ' + r.nama"
                                                        x-model.number="r.afektif_materi[mk]"
                                                        @input="adaPerubahan = true"
                                                        @wheel.prevent

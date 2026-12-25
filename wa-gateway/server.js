@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,12 +12,40 @@ import QRCode from 'qrcode';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_DIR = path.join(__dirname, 'auth_info');
-const HOST = '127.0.0.1';
+const HOST = '127.0.0.1'; // Terkunci khusus localhost — jangan pernah diekspos ke internet!
 const PORT = Number(process.env.WA_GATEWAY_PORT || 3001);
+const GATEWAY_TOKEN = String(process.env.WA_GATEWAY_TOKEN || '').trim();
+const SEND_DELAY_MS = Math.max(0, Number(process.env.WA_SEND_DELAY_MS || 900));
 
 let sock = null;
 let isConnected = false;
 let lastQr = null;
+let sendQueue = Promise.resolve();
+let lastSentAt = 0;
+
+function tokenValid(req) {
+    if (!GATEWAY_TOKEN) return true;
+    const auth = String(req.headers.authorization || '').trim();
+    const provided = auth.startsWith('Bearer ') ? auth.slice(7).trim() : auth;
+    const a = Buffer.from(provided, 'utf8');
+    const b = Buffer.from(GATEWAY_TOKEN, 'utf8');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+}
+
+function kirimAntrean(fn) {
+    const task = sendQueue.then(async () => {
+        const tunggu = Math.max(0, SEND_DELAY_MS - (Date.now() - lastSentAt));
+        if (tunggu > 0) await new Promise((r) => setTimeout(r, tunggu));
+        try {
+            return await fn();
+        } finally {
+            lastSentAt = Date.now();
+        }
+    });
+    sendQueue = task.catch(() => undefined);
+    return task;
+}
 
 function normalisasiNomor(raw) {
     let digits = String(raw || '').replace(/[^0-9]/g, '');
@@ -91,6 +120,10 @@ function kirimJson(res, status, data) {
 
 const server = http.createServer((req, res) => {
     if (req.method === 'GET' && req.url === '/status') {
+        if (!tokenValid(req)) {
+            return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
+        }
+
         return kirimJson(res, 200, {
             ok: true,
             connected: isConnected,
@@ -100,14 +133,23 @@ const server = http.createServer((req, res) => {
     }
 
     if (req.method === 'POST' && req.url === '/send') {
+        if (!tokenValid(req)) {
+            return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
+        }
+
         let body = '';
+        let terlaluBesar = false;
         req.on('data', (chunk) => {
+            if (terlaluBesar) return;
             body += chunk;
             if (body.length > 32768) {
+                terlaluBesar = true;
+                kirimJson(res, 413, { ok: false, error: 'Ukuran payload melebihi batas 32 KB.' });
                 req.destroy();
             }
         });
         req.on('end', async () => {
+            if (terlaluBesar) return;
             try {
                 const data = JSON.parse(body || '{}');
                 const nomor = normalisasiNomor(data.phone || data.target || data.chatId || '');
@@ -119,15 +161,18 @@ const server = http.createServer((req, res) => {
                 if (!isConnected || !sock) {
                     return kirimJson(res, 503, {
                         ok: false,
-                        error: 'WhatsApp belum terhubung. Jalankan Hubungkan-WhatsApp.bat lalu scan QR sekali.',
+                        error: 'WhatsApp belum terhubung. Scan QR sekali untuk menautkan perangkat.',
                     });
                 }
 
-                const jid = `${nomor}@s.whatsapp.net`;
-                const [cek] = await sock.onWhatsApp(jid).catch(() => [null]);
-                const targetJid = cek?.jid || jid;
+                const targetJid = await kirimAntrean(async () => {
+                    const jid = `${nomor}@s.whatsapp.net`;
+                    const [cek] = await sock.onWhatsApp(jid).catch(() => [null]);
+                    const resolvedJid = cek?.jid || jid;
+                    await sock.sendMessage(resolvedJid, { text });
+                    return resolvedJid;
+                });
 
-                await sock.sendMessage(targetJid, { text });
                 console.log(`[WA Gateway] Terkirim ke ${nomor}`);
                 return kirimJson(res, 200, { ok: true, jid: targetJid });
             } catch (err) {
@@ -141,7 +186,24 @@ const server = http.createServer((req, res) => {
     kirimJson(res, 404, { ok: false, error: 'Endpoint tidak ditemukan.' });
 });
 
+function matikanDenganAman(sinyal) {
+    console.log(`[WA Gateway] Menerima ${sinyal}, menutup server dengan aman...`);
+    server.close(() => {
+        try {
+            sock?.end(undefined);
+        } catch {
+            // abaikan galat penutupan soket
+        }
+        process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+}
+
+process.on('SIGTERM', () => matikanDenganAman('SIGTERM'));
+process.on('SIGINT', () => matikanDenganAman('SIGINT'));
+
 server.listen(PORT, HOST, () => {
     console.log(`[WA Gateway] Server aktif di http://${HOST}:${PORT} (khusus localhost)`);
+    console.log(`[WA Gateway] Proteksi Bearer token: ${GATEWAY_TOKEN ? 'AKTIF' : 'nonaktif (disarankan isi WA_GATEWAY_TOKEN di VPS)'}`);
     mulaiBaileys().catch((err) => console.error('[WA Gateway] Gagal inisialisasi Baileys:', err?.message || err));
 });

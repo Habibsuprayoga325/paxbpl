@@ -401,8 +401,8 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
             ->assertSee('Template CSV')
             ->assertDontSee('Atau unggah PDF pindaian eksternal');
 
-        // 2. Uji rumus spreadsheet kuantitatif (nilai langsung 0-100):
-        //    Afektif: rata-rata [80,80,80,80,80] = 80 -> 50% = 40.00
+        // 2. Uji rumus spreadsheet persis referensi CSV Penilaian_LK_I_Kom_PB.xlsx:
+        //    Afektif: 100 - (5+5+0+5+5) = 80 -> 50% = 40.00
         //    Kognitif: tugas [80,90,70,80,80] avg 80, tes1 70, tes2 90 -> (80+70+90)/3 = 80 -> 20% = 16.00
         //    Psikomotorik: total keaktifan 80 (16 per materi) -> 30% = 24.00
         //    Total = 80.00 -> Predikat BAIK -> LULUS
@@ -410,7 +410,7 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
             ->post("/peserta-lk1/{$p->id}/simpan-massal", [
                 'baris' => [
                     $pen->id => [
-                        'afektif_materi' => ['spi_sph' => 80, 'ndp' => 80, 'mission' => 80, 'konstitusi' => 80, 'kmo' => 80],
+                        'afektif_materi' => ['spi_sph' => 5, 'ndp' => 5, 'mission' => 0, 'konstitusi' => 5, 'kmo' => 5],
                         'tugas_materi' => ['spi_sph' => 80, 'ndp' => 90, 'mission' => 70, 'konstitusi' => 80, 'kmo' => 80],
                         'tes1' => 70,
                         'tes2' => 90,
@@ -432,7 +432,7 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
 
         // 4. Impor CSV memperbarui nilai
         $csvContent = "ID,No,Nama Peserta,NIM,Program Studi,Fakultas/Universitas,Afektif_SPI_SPH,Afektif_NDP,Afektif_MISSION,Afektif_KONSTITUSI,Afektif_KMO,Tugas_SPI_SPH,Tugas_NDP,Tugas_MISSION,Tugas_KONSTITUSI,Tugas_KMO,Nilai_Tes_1,Nilai_Tes_2,Psiko_SPI_SPH,Psiko_NDP,Psiko_MISSION,Psiko_KONSTITUSI,Psiko_KMO,Catatan_Rekomendasi\n"
-            ."{$pen->id},1,Habib Spreadsheet,2500999,TI,FT / UPB,100,100,100,100,100,90,90,90,90,90,90,90,18,18,18,18,18,Lulus sangat baik\n";
+            ."{$pen->id},1,Habib Spreadsheet,2500999,TI,FT / UPB,0,0,0,0,0,90,90,90,90,90,90,90,18,18,18,18,18,Lulus sangat baik\n";
         $csvFile = UploadedFile::fake()->createWithContent('nilai.csv', $csvContent);
 
         $this->actingAs($uKoord)->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])

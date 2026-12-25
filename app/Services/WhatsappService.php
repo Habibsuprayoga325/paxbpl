@@ -33,7 +33,7 @@ class WhatsappService
         $endpoint = trim((string) config('pabpl.whatsapp.endpoint', 'http://127.0.0.1:3001/send'));
 
         if ($provider === '' || ! array_key_exists($provider, self::PROVIDERS)) {
-            if ($token !== '' && ($endpoint === '' || str_contains($endpoint, '127.0.0.1:3001'))) {
+            if ($token !== '' && $endpoint === '') {
                 $provider = 'fonnte';
                 $endpoint = 'https://api.fonnte.com/send';
             } else {
@@ -41,7 +41,7 @@ class WhatsappService
             }
         }
 
-        if ($endpoint === '') {
+        if ($endpoint === '' || (in_array($provider, ['fonnte', 'wablas'], true) && str_contains($endpoint, '127.0.0.1:3001'))) {
             $endpoint = match ($provider) {
                 'fonnte' => 'https://api.fonnte.com/send',
                 'wablas' => 'https://pati.wablas.com/api/send-message',
@@ -141,7 +141,7 @@ class WhatsappService
         }
 
         try {
-            $req = Http::timeout(3)->connectTimeout(1)->acceptJson();
+            $req = Http::timeout(10)->connectTimeout(2)->acceptJson();
 
             if ($provider === 'fonnte') {
                 if ($token !== '') {

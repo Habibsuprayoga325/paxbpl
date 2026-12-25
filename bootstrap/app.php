@@ -21,7 +21,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->trustProxies(at: '*');
+        // Batasi proxy tepercaya (default hanya localhost Nginx di VPS; jangan pernah '*' di produksi agar IP tak bisa dipalsukan)
+        $rawProxies = trim((string) env('TRUSTED_PROXIES', '127.0.0.1,::1'));
+        $trustedProxies = $rawProxies === '*'
+            ? '*'
+            : array_values(array_filter(array_map('trim', explode(',', $rawProxies))));
+        $middleware->trustProxies(at: $trustedProxies !== [] ? $trustedProxies : ['127.0.0.1', '::1']);
 
         $middleware->web(append: [
             SecurityHeaders::class,

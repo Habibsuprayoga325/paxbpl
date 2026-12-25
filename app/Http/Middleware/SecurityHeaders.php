@@ -19,14 +19,16 @@ class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=()');
         $response->headers->set('X-Permitted-Cross-Domain-Policies', 'none');
+        $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin');
+        $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
 
-        // CSP ramah Alpine.js + Vite dev server di lokal, ketat di produksi
+        // CSP ramah Alpine.js + Vite dev server di lokal, ketat + upgrade HTTPS di produksi
         $isLocal = app()->environment('local');
         $viteSrc = $isLocal ? ' http://127.0.0.1:5173 http://localhost:5173 ws://127.0.0.1:5173 ws://localhost:5173' : '';
 
-        $csp = implode('; ', [
+        $cspDirectives = [
             "default-src 'self'",
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'{$viteSrc}",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com{$viteSrc}",
@@ -37,11 +39,14 @@ class SecurityHeaders
             "form-action 'self'",
             "base-uri 'self'",
             "connect-src 'self'{$viteSrc}",
-        ]);
-        $response->headers->set('Content-Security-Policy', $csp);
+        ];
+        if (! $isLocal && $request->isSecure()) {
+            $cspDirectives[] = 'upgrade-insecure-requests';
+        }
+        $response->headers->set('Content-Security-Policy', implode('; ', $cspDirectives));
 
         if ($request->isSecure()) {
-            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+            $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
         }
 
         return $response;
