@@ -1587,7 +1587,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             'jenis' => Agenda::JENIS_KAJIAN,
             'sub' => 'Kajian',
             'judul' => 'Kajian Menunggu BPL',
-            'tanggal' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal' => now()->endOfMonth()->format('Y-m-d'),
             'jam_mulai' => '13:00',
             'jam_selesai' => '15:00',
             'tempat' => 'Ruang BPL',

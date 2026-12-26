@@ -244,6 +244,248 @@ class PengajuanLk1 extends Model
     }
 
     /**
+     * Daftar baku 47 Indikator Kesiapan Latihan Kader I (9 divisi) sesuai pedoman teknis komisariat.
+     *
+     * @return array<int, array{id: string, divisi: string, divisi_label: string, judul: string, opsional: bool}>
+     */
+    public static function definisiChecklistKesiapan(): array
+    {
+        $grup = [
+            'pengurus_komisariat' => [
+                'label' => 'Pengurus Komisariat',
+                'items' => [
+                    'Berita Acara Pengenalan HMI Kepada Calon Kader',
+                    'Berita Acara Rahar Komisariat LK I',
+                    'Susunan Panitia Penyelenggara (SC & OC)',
+                    'Surat Pemberitahuan & Permohonan SK (SC dan OC)',
+                    'Time Line Kegiatan',
+                    'Undangan Rakor 1 (Komisariat, BPL, Cabang)',
+                    'Proposal Latihan Kader 1',
+                ],
+            ],
+            'acara' => [
+                'label' => 'Acara',
+                'items' => [
+                    'Rundown Training',
+                    'Susunan Pengisi Acara Pembukaan dan Penutupan Training',
+                    'Rundown Pembukaan dan Penutupan Training',
+                    'Susunan Pemateri',
+                    'Komposisi PJ Forum (Perhari/Pemateri)',
+                ],
+            ],
+            'kesekretariatan' => [
+                'label' => 'Kesekretariatan',
+                'items' => [
+                    'Data Peserta Screening',
+                    'Surat Undangan Pemateri',
+                    'Surat Permohonan MoT',
+                    'Surat Permohonan Screener',
+                    'Surat Undangan Pembukaan oleh Pengurus Cabang',
+                    'Surat Undangan Penutupan oleh Pengurus Cabang',
+                    'Surat Peminjaman Tempat',
+                    'Surat Peminjaman Barang (Opsional)',
+                    'Surat Undangan Rakor 2 (Komisariat, BPL, Cabang)',
+                    'Berita Acara Rakor 2',
+                    'Surat Undangan Senior',
+                    'Surat Izin Orang Tua (Opsional)',
+                    'Surat Undangan LPP',
+                    'Formulir CV Pemateri',
+                    'Formulir Presensi Kehadiran Peserta di Forum',
+                    'Formulir Registrasi Keberangkatan Peserta',
+                    'Formulir Penilaian Screening Calon Peserta',
+                    'List Nama-Nama Kelompok Mentor',
+                    'Kartu Screening Calon Peserta',
+                ],
+            ],
+            'konsumsi' => [
+                'label' => 'Konsumsi',
+                'items' => [
+                    'Menu Makan Peserta/Panitia',
+                    'Jadwal Masuk',
+                ],
+            ],
+            'humas' => [
+                'label' => 'Humas',
+                'items' => [
+                    'Susunan PIC Pemateri (Follow Up dan LO)',
+                    'Kirim Surat Pemateri',
+                    'Kirim Surat Undangan MoT (Masing-masing MoT)',
+                    'Kirim Surat Izin Setempat kepada RT atau RW (Opsional)',
+                ],
+            ],
+            'perlengkapan' => [
+                'label' => 'Perlengkapan',
+                'items' => [
+                    'List Kebutuhan Barang Training',
+                    'Akomodasi Peserta (Keberangkatan & Kepulangan)',
+                ],
+            ],
+            'pdd' => [
+                'label' => 'PDD',
+                'items' => [
+                    'Template Desain Live Report',
+                    'Sertifikat Pemateri & MoT',
+                    'Poster/Flyer Latihan Kader I',
+                    'Desain Banner',
+                    'List Nama PJ Dokumentasi Forum (Perhari/Pemateri)',
+                    'Formulir Registrasi LK I',
+                ],
+            ],
+            'umum' => [
+                'label' => 'Umum',
+                'items' => [
+                    'Jadwal Tugas',
+                ],
+            ],
+            'k3' => [
+                'label' => 'Keamanan, Kebersihan dan Kesehatan',
+                'items' => [
+                    'Data Obat-obatan',
+                ],
+            ],
+        ];
+
+        $hasil = [];
+        foreach ($grup as $kode => $cfg) {
+            foreach ($cfg['items'] as $idx => $judul) {
+                $hasil[] = [
+                    'id' => $kode.'_'.($idx + 1),
+                    'divisi' => $kode,
+                    'divisi_label' => $cfg['label'],
+                    'judul' => $judul,
+                    'opsional' => str_contains(mb_strtolower($judul), '(opsional)'),
+                ];
+            }
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Daftar divisi resmi pada papan Kanban Kesiapan LK I.
+     *
+     * @return array<string, string>
+     */
+    public static function daftarDivisiKesiapan(): array
+    {
+        return [
+            'pengurus_komisariat' => 'Pengurus Komisariat',
+            'acara' => 'Acara',
+            'kesekretariatan' => 'Kesekretariatan',
+            'konsumsi' => 'Konsumsi',
+            'humas' => 'Humas',
+            'perlengkapan' => 'Perlengkapan',
+            'pdd' => 'PDD',
+            'umum' => 'Umum',
+            'k3' => 'Keamanan, Kebersihan dan Kesehatan',
+        ];
+    }
+
+    /**
+     * Gabungkan 47 indikator baku + status tersimpan + item tambahan kustom komisariat.
+     *
+     * @return array<int, array{id: string, divisi: string, divisi_label: string, judul: string, opsional: bool, status: string, catatan: string, kustom: bool, updated_at: string|null}>
+     */
+    public function checklistKesiapan(): array
+    {
+        $data = is_array($this->data) ? $this->data : [];
+        $tersimpan = is_array($data['checklist_kesiapan'] ?? null) ? $data['checklist_kesiapan'] : [];
+        $statusValid = ['belum', 'proses', 'selesai'];
+        $divisiMap = self::daftarDivisiKesiapan();
+
+        $hasil = [];
+        foreach (self::definisiChecklistKesiapan() as $item) {
+            $saved = is_array($tersimpan[$item['id']] ?? null) ? $tersimpan[$item['id']] : [];
+            $status = (string) ($saved['status'] ?? 'belum');
+            if (! in_array($status, $statusValid, true)) {
+                $status = 'belum';
+            }
+            $hasil[] = [
+                'id' => $item['id'],
+                'divisi' => $item['divisi'],
+                'divisi_label' => $item['divisi_label'],
+                'judul' => $item['judul'],
+                'opsional' => $item['opsional'],
+                'status' => $status,
+                'catatan' => trim((string) ($saved['catatan'] ?? '')),
+                'kustom' => false,
+                'updated_at' => $saved['updated_at'] ?? null,
+            ];
+        }
+
+        $kustomList = is_array($data['checklist_kesiapan_kustom'] ?? null) ? $data['checklist_kesiapan_kustom'] : [];
+        foreach ($kustomList as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $id = trim((string) ($row['id'] ?? ''));
+            $judul = trim((string) ($row['judul'] ?? ''));
+            if ($id === '' || $judul === '') {
+                continue;
+            }
+            $div = array_key_exists((string) ($row['divisi'] ?? ''), $divisiMap) ? (string) $row['divisi'] : 'umum';
+            $status = (string) ($row['status'] ?? 'belum');
+            if (! in_array($status, $statusValid, true)) {
+                $status = 'belum';
+            }
+            $hasil[] = [
+                'id' => $id,
+                'divisi' => $div,
+                'divisi_label' => $divisiMap[$div],
+                'judul' => $judul,
+                'opsional' => false,
+                'status' => $status,
+                'catatan' => trim((string) ($row['catatan'] ?? '')),
+                'kustom' => true,
+                'updated_at' => $row['updated_at'] ?? null,
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Ringkasan progres papan Kanban Kesiapan LK I.
+     *
+     * @return array{total: int, belum: int, proses: int, selesai: int, persen: int}
+     */
+    public function ringkasanKesiapan(): array
+    {
+        $items = $this->checklistKesiapan();
+        $total = count($items);
+        $selesai = 0;
+        $proses = 0;
+        foreach ($items as $it) {
+            if ($it['status'] === 'selesai') {
+                $selesai++;
+            } elseif ($it['status'] === 'proses') {
+                $proses++;
+            }
+        }
+        $belum = max(0, $total - $selesai - $proses);
+
+        return [
+            'total' => $total,
+            'belum' => $belum,
+            'proses' => $proses,
+            'selesai' => $selesai,
+            'persen' => $total > 0 ? (int) round(($selesai / $total) * 100) : 0,
+        ];
+    }
+
+    /**
+     * Kanban Kesiapan LK I selalu tampil mulai dari Tahap 1 (Ajuan Awal / Draf) hingga Tahap 7 (Pelaksanaan).
+     */
+    public function tampilkanKanbanKesiapan(): bool
+    {
+        if (in_array($this->status, [self::STATUS_SELESAI, self::STATUS_DITOLAK], true)) {
+            return false;
+        }
+
+        return $this->nomorTahap() >= 1 && $this->nomorTahap() <= 7;
+    }
+
+    /**
      * Cek apakah kader berstatus lulus LK I ini semuanya sudah diperbarui dari sk_kelulusan -> sertifikat.
      */
     public function semuaPesertaLulusBersertifikat(): bool

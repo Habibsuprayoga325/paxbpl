@@ -335,6 +335,15 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/pengajuan-lk1/delegasi/{pengajuan}/balas', [PengajuanLk1Controller::class, 'siapkanBalasanDelegasi'])
             ->whereNumber('pengajuan')
             ->name('lk1.delegasi.balas');
+        Route::post('/pengajuan-lk1/{pengajuan}/checklist-kesiapan', [PengajuanLk1Controller::class, 'simpanChecklistKesiapan'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.checklist.simpan');
+        Route::post('/pengajuan-lk1/{pengajuan}/materi-konsep', [PengajuanLk1Controller::class, 'simpanMateriKonsep'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.materi-konsep.simpan');
+        Route::post('/pengajuan-lk1/{pengajuan}/undangan-pemateri', [PengajuanLk1Controller::class, 'buatUndanganPemateri'])
+            ->whereNumber('pengajuan')
+            ->name('lk1.undangan-pemateri.buat');
 
         Route::get('/pendaftar-lk1', [PendaftarLk1Controller::class, 'index'])->name('pendaftar-lk1.index');
         Route::post('/pendaftar-lk1', [PendaftarLk1Controller::class, 'storeManual'])->name('pendaftar-lk1.store');

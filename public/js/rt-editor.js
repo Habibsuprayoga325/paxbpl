@@ -113,6 +113,8 @@
       tanggal_hijriah: F.tanggalH(doc.tanggal, N.hijriOffset) || '',
       tanggal_masehi: doc.tanggal ? (F.tanggal(doc.tanggal) + ' M') : '',
       penanda_tangan_nama: (doc.ttd && doc.ttd.nama) || '',
+      baris_lampiran: doc.lampiran || '-',
+      lampiran_ket: doc.lampiran || '-',
       body_text: doc.body || '',
       lampiran_text: doc.lampiranIsi || '',
       lampiran_fill: doc.lampiranFill || [],
@@ -330,11 +332,49 @@
 
   function openData(focusName) {
     fillMeta();
+    const selMateri = $('#mMateriLk1');
+    if (selMateri) {
+      const st = doc.sumber_terhubung || {};
+      selMateri.value = (st.tipe === 'materi_konsep_lk1' && st.pengajuan_id && st.materi_key)
+        ? `${st.pengajuan_id}:${st.materi_key}`
+        : '';
+    }
     renderChecklist();
     $('#dataModal').classList.add('open');
     const el = focusName && mf.elements[focusName];
     const target = (el && !el.closest('[hidden]')) ? el : mf.querySelector('input:not([type=hidden])');
     if (target) target.focus();
+  }
+
+  const selMateriLk1 = $('#mMateriLk1');
+  if (selMateriLk1) {
+    selMateriLk1.addEventListener('change', () => {
+      const val = String(selMateriLk1.value || '').trim();
+      if (!val) return;
+      const list = Array.isArray(PAYLOAD.materiKonsepLk1) ? PAYLOAD.materiKonsepLk1 : [];
+      const found = list.find(m => `${m.pengajuan_id}:${m.key}` === val);
+      if (!found) return;
+      doc.lampiranOn = true;
+      doc.lampiran = found.baris_lampiran || '1 (Satu) Berkas Kerangka Acuan Materi';
+      doc.lampiranIsi = found.lampiran_text || '';
+      doc.lampiranFill = [];
+      if (!doc.perihal || doc.perihal === 'Undangan Kegiatan') {
+        doc.perihal = found.perihal || doc.perihal;
+        if (mf.elements.perihal) mf.elements.perihal.value = doc.perihal;
+      }
+      doc.sumber_terhubung = {
+        tipe: 'materi_konsep_lk1',
+        pengajuan_id: Number(found.pengajuan_id),
+        materi_key: String(found.key),
+        judul: String(found.judul || ''),
+        kategori: String(found.kategori || 'wajib'),
+        label: 'Materi LK I: ' + String(found.judul || ''),
+      };
+      markDirty();
+      updateLampBtn();
+      renderPreview();
+      toast('Lampiran materi "' + found.judul + '" disinkronkan dari Konsep Pelaksanaan LK I.');
+    });
   }
 
   $('#btnData').addEventListener('click', () => openData());

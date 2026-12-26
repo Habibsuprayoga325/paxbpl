@@ -17,7 +17,10 @@ use App\Models\WorkspaceDokumen;
 use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\DokumenGeneratorService;
+use App\Services\KonsepLk1MateriService;
 use App\Services\NotifikasiService;
+use App\Services\WorkspaceRuangTulisService;
+use App\Services\WorkspaceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,6 +118,43 @@ class PengajuanLk1Controller extends Controller
             ->orderByDesc('updated_at')
             ->get();
 
+        // Kanban Indikator Kesiapan LK I (47 indikator baku dari 9 divisi, aktif dari Tahap 1 sampai Tahap 7 Pelaksanaan)
+        $checklistKesiapan = ($aktif && $aktif->tampilkanKanbanKesiapan()) ? $aktif->checklistKesiapan() : [];
+        $ringkasanKesiapan = ($aktif && $aktif->tampilkanKanbanKesiapan()) ? $aktif->ringkasanKesiapan() : null;
+        $daftarDivisiKesiapan = PengajuanLk1::daftarDivisiKesiapan();
+
+        // Daftar Materi Konsep Pelaksanaan LK I (Bagian A: Wajib & Muatan Lokal) untuk sinkronisasi Lampiran Surat Undangan Pemateri
+        $materiService = app(KonsepLk1MateriService::class);
+        $materiKonsepList = ($aktif && $aktif->nomorTahap() >= 4)
+            ? $materiService->daftarMateriUntukPengajuan($aktif)
+            : [];
+
+        // Peta dokumen Surat Undangan Pemateri yang sudah dibuat di Workspace untuk tiap materi pengajuan aktif
+        $undanganMateriMap = [];
+        if ($aktif && $materiKonsepList !== []) {
+            $undanganDocs = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_UNDANGAN)
+                ->where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+                ->where('unit', WorkspaceDokumen::UNIT_KOMISARIAT)
+                ->where('created_by', $user->id)
+                ->orderByDesc('updated_at')
+                ->get();
+
+            foreach ($undanganDocs as $doc) {
+                $st = is_array($doc->konten['sumber_terhubung'] ?? null) ? $doc->konten['sumber_terhubung'] : [];
+                if (($st['tipe'] ?? '') === 'materi_konsep_lk1' && (int) ($st['pengajuan_id'] ?? 0) === (int) $aktif->id) {
+                    $mKey = (string) ($st['materi_key'] ?? '');
+                    if ($mKey !== '' && ! isset($undanganMateriMap[$mKey])) {
+                        $undanganMateriMap[$mKey] = [
+                            'sumber_id' => (int) $doc->sumber_id,
+                            'nomor' => $doc->nomor_surat ?: null,
+                            'status' => $doc->status_surat,
+                            'updated_at' => $doc->updated_at?->format('d/m/Y H:i').' WIB',
+                        ];
+                    }
+                }
+            }
+        }
+
         return view('lk1.index', compact(
             'tab',
             'pengajuanList',
@@ -124,7 +164,12 @@ class PengajuanLk1Controller extends Controller
             'delegasiMasuk',
             'kaderKomisariatList',
             'balasanSayaMap',
-            'balasanDelegasiMasuk'
+            'balasanDelegasiMasuk',
+            'checklistKesiapan',
+            'ringkasanKesiapan',
+            'daftarDivisiKesiapan',
+            'materiKonsepList',
+            'undanganMateriMap'
         ));
     }
 
@@ -1453,6 +1498,300 @@ class PengajuanLk1Controller extends Controller
         $this->audit->catat($request, 'Menerbitkan SK MoT & SK Screener LK I', "{$namaKom} — Koordinator: {$koordinator->nama}");
 
         return redirect()->route('tugas.index')->with('sukses', "SK MoT dan SK Screener untuk {$namaKom} berhasil diterbitkan (PDF & Word).");
+    }
+
+    /**
+     * Simpan perubahan papan Kanban Indikator Kesiapan LK I (ubah status ceklis, catatan, tambah/hapus item kustom).
+     */
+    public function simpanChecklistKesiapan(Request $request, PengajuanLk1 $pengajuan): JsonResponse|RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+        if (! $pengajuan->tampilkanKanbanKesiapan()) {
+            $pesan = 'Papan kesiapan hanya dapat diperbarui mulai Tahap 1 hingga Tahap Pelaksanaan LK I.';
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => $pesan], 422);
+            }
+
+            return back()->with('galat', $pesan);
+        }
+
+        $aksi = (string) $request->input('aksi', 'ubah_status');
+        $divisiValid = array_keys(PengajuanLk1::daftarDivisiKesiapan());
+        $data = is_array($pengajuan->data) ? $pengajuan->data : [];
+        $tersimpan = is_array($data['checklist_kesiapan'] ?? null) ? $data['checklist_kesiapan'] : [];
+        $kustomList = is_array($data['checklist_kesiapan_kustom'] ?? null) ? $data['checklist_kesiapan_kustom'] : [];
+
+        if ($aksi === 'tambah_kustom') {
+            $val = $request->validate([
+                'divisi' => ['required', Rule::in($divisiValid)],
+                'judul' => ['required', 'string', 'max:180'],
+                'catatan' => ['nullable', 'string', 'max:300'],
+            ], [
+                'judul.required' => 'Tuliskan nama item kesiapan terlebih dahulu.',
+            ]);
+
+            $kustomList[] = [
+                'id' => 'kustom_'.now()->format('YmdHis').'_'.substr(bin2hex(random_bytes(3)), 0, 6),
+                'divisi' => (string) $val['divisi'],
+                'judul' => trim((string) $val['judul']),
+                'status' => 'belum',
+                'catatan' => trim((string) ($val['catatan'] ?? '')),
+                'updated_at' => now()->format('d/m/Y H:i').' WIB',
+            ];
+            $data['checklist_kesiapan_kustom'] = array_values($kustomList);
+        } elseif ($aksi === 'hapus_kustom') {
+            $itemId = trim((string) $request->input('item_id', ''));
+            $data['checklist_kesiapan_kustom'] = array_values(array_filter(
+                $kustomList,
+                static fn ($r): bool => is_array($r) && (string) ($r['id'] ?? '') !== $itemId
+            ));
+        } else {
+            $val = $request->validate([
+                'item_id' => ['required', 'string', 'max:80'],
+                'status' => ['required', Rule::in(['belum', 'proses', 'selesai'])],
+                'catatan' => ['nullable', 'string', 'max:300'],
+            ]);
+
+            $itemId = trim((string) $val['item_id']);
+            $status = (string) $val['status'];
+            $catatanInput = $request->has('catatan') ? trim((string) ($val['catatan'] ?? '')) : null;
+            $waktu = now()->format('d/m/Y H:i').' WIB';
+
+            $ketemuKustom = false;
+            foreach ($kustomList as &$row) {
+                if (is_array($row) && (string) ($row['id'] ?? '') === $itemId) {
+                    $row['status'] = $status;
+                    if ($catatanInput !== null) {
+                        $row['catatan'] = $catatanInput;
+                    }
+                    $row['updated_at'] = $waktu;
+                    $ketemuKustom = true;
+                    break;
+                }
+            }
+            unset($row);
+
+            if ($ketemuKustom) {
+                $data['checklist_kesiapan_kustom'] = array_values($kustomList);
+            } else {
+                $bakuIds = array_column(PengajuanLk1::definisiChecklistKesiapan(), 'id');
+                if (! in_array($itemId, $bakuIds, true)) {
+                    if ($request->expectsJson()) {
+                        return response()->json(['ok' => false, 'message' => 'Indikator kesiapan tidak ditemukan.'], 404);
+                    }
+
+                    return back()->with('galat', 'Indikator kesiapan tidak ditemukan.');
+                }
+
+                $prev = is_array($tersimpan[$itemId] ?? null) ? $tersimpan[$itemId] : [];
+                $tersimpan[$itemId] = [
+                    'status' => $status,
+                    'catatan' => $catatanInput !== null ? $catatanInput : (string) ($prev['catatan'] ?? ''),
+                    'updated_at' => $waktu,
+                ];
+                $data['checklist_kesiapan'] = $tersimpan;
+            }
+        }
+
+        $pengajuan->forceFill(['data' => $data])->save();
+        $pengajuan->refresh();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'items' => $pengajuan->checklistKesiapan(),
+                'ringkasan' => $pengajuan->ringkasanKesiapan(),
+            ]);
+        }
+
+        return back()->with('sukses', 'Progres indikator kesiapan LK I berhasil diperbarui.');
+    }
+
+    /**
+     * Perbarui detail TOR / sub-bahasan / pemateri / jadwal untuk satu materi Konsep Pelaksanaan LK I.
+     */
+    public function simpanMateriKonsep(Request $request, PengajuanLk1 $pengajuan): JsonResponse|RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+
+        $val = $request->validate([
+            'materi_key' => ['required', 'string', 'max:120'],
+            'kategori' => ['nullable', Rule::in([KonsepLk1MateriService::KATEGORI_WAJIB, KonsepLk1MateriService::KATEGORI_MUATAN_LOKAL])],
+            'sub_bahasan' => ['nullable', 'string', 'max:2500'],
+            'tujuan' => ['nullable', 'string', 'max:1200'],
+            'alokasi_waktu' => ['nullable', 'string', 'max:120'],
+            'hari_tanggal' => ['nullable', 'string', 'max:120'],
+            'nama_pemateri' => ['nullable', 'string', 'max:160'],
+        ]);
+
+        $materiService = app(KonsepLk1MateriService::class);
+        $updated = $materiService->perbaruiDetailMateri($pengajuan, (string) $val['materi_key'], $val);
+
+        if (! $updated) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Materi tidak ditemukan dalam Konsep Pelaksanaan LK I.'], 404);
+            }
+
+            return back()->with('galat', 'Materi tidak ditemukan dalam Konsep Pelaksanaan LK I.');
+        }
+
+        $this->audit->catat($request, 'Memperbarui TOR materi Konsep Pelaksanaan LK I', (string) ($updated['judul'] ?? ''));
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'materi' => $updated,
+                'daftar' => $materiService->daftarMateriUntukPengajuan($pengajuan->fresh()),
+            ]);
+        }
+
+        return back()->with('sukses', 'Detail TOR & pokok bahasan materi "'.$updated['judul'].'" berhasil disimpan.');
+    }
+
+    /**
+     * Buat atau buka Surat Undangan Pemateri di Workspace dengan Lampiran TOR otomatis dari Konsep Pelaksanaan LK I.
+     * Surat ini diunduh PDF/Word dan dikirim secara pribadi oleh panitia/user kepada pemateri masing-masing.
+     */
+    public function buatUndanganPemateri(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
+    {
+        $this->pastikanMilikKomisariat($request, $pengajuan);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $val = $request->validate([
+            'materi_key' => ['required', 'string', 'max:120'],
+            'sinkron_ulang' => ['nullable', 'boolean'],
+            'nama_pemateri' => ['nullable', 'string', 'max:160'],
+            'hari_tanggal' => ['nullable', 'string', 'max:120'],
+            'alokasi_waktu' => ['nullable', 'string', 'max:120'],
+            'sub_bahasan' => ['nullable', 'string', 'max:2500'],
+            'tujuan' => ['nullable', 'string', 'max:1200'],
+        ]);
+
+        $materiService = app(KonsepLk1MateriService::class);
+        $materiKey = (string) $val['materi_key'];
+
+        // Bila user turut mengisi pembaruan detail inline saat menekan Buat Undangan, simpan dulu ke materi konsep
+        $adaUpdateInline = collect(['nama_pemateri', 'hari_tanggal', 'alokasi_waktu', 'sub_bahasan', 'tujuan'])
+            ->contains(fn (string $k): bool => $request->has($k));
+        if ($adaUpdateInline) {
+            $materiService->perbaruiDetailMateri($pengajuan, $materiKey, $val);
+            $pengajuan->refresh();
+        }
+
+        $materi = $materiService->cariMateri($pengajuan, $materiKey);
+        if (! $materi) {
+            return back()->with('galat', 'Materi belum ditemukan. Pastikan Anda sudah menyimpan dokumen Konsep Pelaksanaan LK I terlebih dahulu.');
+        }
+
+        $komId = (int) $pengajuan->komisariat_id;
+        $wsService = app(WorkspaceService::class);
+        $rtService = app(WorkspaceRuangTulisService::class);
+
+        // Cek apakah dokumen Surat Undangan Pemateri untuk pengajuan + materi ini sudah pernah dibuat
+        $existingDoc = WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_UNDANGAN)
+            ->where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+            ->where('unit', WorkspaceDokumen::UNIT_KOMISARIAT)
+            ->where('created_by', $user->id)
+            ->orderByDesc('updated_at')
+            ->get()
+            ->first(static function (WorkspaceDokumen $d) use ($pengajuan, $materiKey): bool {
+                $st = is_array($d->konten['sumber_terhubung'] ?? null) ? $d->konten['sumber_terhubung'] : [];
+
+                return ($st['tipe'] ?? '') === 'materi_konsep_lk1'
+                    && (int) ($st['pengajuan_id'] ?? 0) === (int) $pengajuan->id
+                    && (string) ($st['materi_key'] ?? '') === $materiKey;
+            });
+
+        $paket = $materiService->bangunPaketUndanganPemateri($pengajuan, $materi);
+
+        if ($existingDoc) {
+            if ($request->boolean('sinkron_ulang') || $adaUpdateInline) {
+                $kontenLama = is_array($existingDoc->konten) ? $existingDoc->konten : [];
+                $kontenLama['lampiran_text'] = $paket['lampiran_text'];
+                $kontenLama['isi_lampiran_teks'] = $paket['lampiran_text'];
+                $kontenLama['baris_lampiran'] = $paket['baris_lampiran'];
+                $kontenLama['lampiran_ket'] = $paket['baris_lampiran'];
+                if ($adaUpdateInline && ! empty($val['nama_pemateri'])) {
+                    $kontenLama['kepada'] = $paket['kepada'];
+                }
+                $kontenLama = $wsService->pastikanHtmlTerisi(WorkspaceDokumen::JENIS_UNDANGAN, $kontenLama, true, WorkspaceDokumen::UNIT_KOMISARIAT, $komId);
+                $existingDoc->update([
+                    'konten' => $kontenLama,
+                    'updated_by' => $user->id,
+                ]);
+            }
+
+            return redirect()->route('workspace.editor', [
+                'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+                'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+                'id' => $existingDoc->sumber_id,
+                'kembali' => route('lk1.index', [], false),
+            ]);
+        }
+
+        $penomoran = $rtService->konfigurasiPenomoran(WorkspaceDokumen::UNIT_KOMISARIAT, $komId);
+        $hfUnit = $wsService->headerFooter(WorkspaceDokumen::UNIT_KOMISARIAT, $komId);
+        $pedoman = $rtService->pedomanUntukJenis(WorkspaceDokumen::JENIS_UNDANGAN);
+        $tgl = now();
+        $hij = $rtService->tanggalHijriah($tgl, (int) ($penomoran['koreksi_hijriah'] ?? 0));
+
+        $konten = $wsService->kontenBawaan(WorkspaceDokumen::JENIS_UNDANGAN);
+        $konten['unit'] = WorkspaceDokumen::UNIT_KOMISARIAT;
+        $konten['tempat_tetap'] = (string) ($hfUnit['kota'] ?? $hfUnit['tempat_default'] ?? 'Kabupaten Bekasi');
+        $konten['tanggal_iso'] = $tgl->format('Y-m-d');
+        $konten['tanggal_hijriah'] = $hij['teks'];
+        $konten['tanggal_masehi'] = $tgl->translatedFormat('d F Y').' M';
+        $konten['nomor'] = '';
+        $konten['perihal'] = $paket['perihal'];
+        $konten['kepada'] = $paket['kepada'];
+        $konten['baris_lampiran'] = $paket['baris_lampiran'];
+        $konten['lampiran_ket'] = $paket['baris_lampiran'];
+        $konten['body_text'] = $paket['body_text'];
+        $konten['isi_teks'] = $paket['body_text'];
+        $konten['lampiran_text'] = $paket['lampiran_text'];
+        $konten['isi_lampiran_teks'] = $paket['lampiran_text'];
+        $konten['lampiran_fill'] = [];
+        $konten['sumber_terhubung'] = [
+            'tipe' => 'materi_konsep_lk1',
+            'pengajuan_id' => (int) $pengajuan->id,
+            'materi_key' => $materiKey,
+            'judul' => (string) ($materi['judul'] ?? ''),
+            'kategori' => (string) ($materi['kategori'] ?? KonsepLk1MateriService::KATEGORI_WAJIB),
+        ];
+        $konten['layout'] = array_merge(
+            $rtService->pedomanKeLayout($pedoman),
+            ['kop_tipe' => WorkspaceDokumen::UNIT_KOMISARIAT, 'gutter' => 0.0, 'gutter_pos' => 'left', 'margin_unit' => 'mm']
+        );
+        $konten = $wsService->pastikanHtmlTerisi(WorkspaceDokumen::JENIS_UNDANGAN, $konten, true, WorkspaceDokumen::UNIT_KOMISARIAT, $komId);
+
+        $nextId = ((int) WorkspaceDokumen::where('jenis', WorkspaceDokumen::JENIS_UNDANGAN)
+            ->where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
+            ->max('sumber_id')) + 1;
+
+        WorkspaceDokumen::create([
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $nextId,
+            'judul' => mb_substr($paket['judul_dok'], 0, 220),
+            'nomor_surat' => null,
+            'tanggal_surat' => $tgl->toDateString(),
+            'status_surat' => WorkspaceDokumen::STATUS_DRAF,
+            'konten' => $konten,
+            'created_by' => $user->id,
+            'updated_by' => $user->id,
+        ]);
+
+        $this->audit->catat($request, 'Membuat Surat Undangan Pemateri LK I di Workspace', (string) ($materi['judul'] ?? ''));
+
+        return redirect()->route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $nextId,
+            'kembali' => route('lk1.index', [], false),
+        ]);
     }
 
     /**

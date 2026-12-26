@@ -386,6 +386,23 @@
                     <textarea id="partials-tab-dashboard-kepada" name="kepada" x-model="kepada" rows="2" class="rt-textarea" placeholder="Ketua Umum ...&#10;di Tempat"></textarea>
                 </div>
 
+                @if(! empty($materiKonsepLk1))
+                    <div class="rt-field mt-2" x-show="jenisPilih === 'undangan'" x-cloak>
+                        <label for="partials-tab-dashboard-materi-lk1">Lampirkan Materi dari Konsep Pelaksanaan LK I (opsional)</label>
+                        <select id="partials-tab-dashboard-materi-lk1" name="materi_konsep_pilih" class="rt-input">
+                            <option value="">— Tanpa lampiran materi Konsep Pelaksanaan —</option>
+                            @foreach($materiKonsepLk1 as $mk)
+                                <option value="{{ $mk['pengajuan_id'] }}:{{ $mk['key'] }}">
+                                    [{{ $mk['kategori_label'] }}] {{ $mk['judul'] }} — {{ $mk['komisariat'] }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <p class="text-xs text-ink-500 mt-1">
+                            Otomatis menarik materi Wajib / Muatan Lokal dari Bagian A Konsep Pelaksanaan LK I sebagai halaman Lampiran (TOR) Surat Undangan Pemateri untuk dikirim pribadi.
+                        </p>
+                    </div>
+                @endif
+
                 <div class="text-xs text-ink-600 bg-canvas border border-line-200 rounded-xl px-3.5 py-2.5 mt-2">
                     Penanda tangan: <strong>{{ $penandaTangan[0]['nama'] ?? $hf['ketua_nama'] }}</strong>.
                     Kop surat, tanda tangan, stempel, dan pedoman format mengikuti pengaturan Admin Surat unit <strong>{{ \App\Models\WorkspaceDokumen::labelUnit($unitAktif) }}</strong>.

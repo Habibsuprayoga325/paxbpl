@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\WorkspaceDokumen;
 use App\Services\AuditService;
 use App\Services\BerkasService;
+use App\Services\KonsepLk1MateriService;
 use App\Services\NotifikasiService;
 use App\Services\WorkspaceDataHydratorService;
 use App\Services\WorkspaceRuangTulisService;
@@ -221,6 +222,7 @@ class WorkspaceController extends Controller
         // Data sumber nyata lintas modul untuk modal + Surat Baru (tarik otomatis pembuat & subjek terkait)
         $profilPembuat = $this->hydrator->profilPembuat($user, $peran);
         $sumberDataSistem = $this->hydrator->daftarSumberData($user, $peran);
+        $materiKonsepLk1 = app(KonsepLk1MateriService::class)->daftarPilihanUntukUser($komisariatId);
         $prefillBaru = [
             'buka' => $request->boolean('baru'),
             'jenis' => (string) $request->query('baru_jenis', ''),
@@ -254,6 +256,7 @@ class WorkspaceController extends Controller
             'daftarKodeNomor',
             'profilPembuat',
             'sumberDataSistem',
+            'materiKonsepLk1',
             'prefillBaru',
             'filterQ',
             'filterJenis',
@@ -445,6 +448,7 @@ class WorkspaceController extends Controller
             'tanggal' => ['nullable', 'date'],
             'sumber_data_tipe' => ['nullable', 'in:saya,kader,pengurus,pengajuan_lk1,agenda,surat_mandat,surat_masuk'],
             'sumber_data_id' => ['nullable', 'integer', 'min:0'],
+            'materi_konsep_pilih' => ['nullable', 'string', 'max:160'],
         ]);
 
         $jenis = (string) $val['jenis'];
@@ -510,6 +514,42 @@ class WorkspaceController extends Controller
             'id' => $dataTerpilih['id'] ?? $sumberDataId,
             'label' => $dataTerpilih['label'] ?? '',
         ] : null;
+
+        // Sinkronisasi opsional Lampiran Materi dari Konsep Pelaksanaan LK I (khusus Surat Undangan Pemateri)
+        $materiPilihRaw = trim((string) ($val['materi_konsep_pilih'] ?? ''));
+        if ($jenis === WorkspaceDokumen::JENIS_UNDANGAN && $materiPilihRaw !== '' && str_contains($materiPilihRaw, ':')) {
+            [$pIdStr, $mKey] = explode(':', $materiPilihRaw, 2);
+            $pengLk1 = PengajuanLk1::with('komisariat')->find((int) $pIdStr);
+            $bolehPakaiPengajuan = $pengLk1 && ($this->bolehPilihSemuaUnit($peran) || (int) $pengLk1->komisariat_id === (int) $komisariatId);
+            if ($bolehPakaiPengajuan) {
+                $materiSvc = app(KonsepLk1MateriService::class);
+                $materiItem = $materiSvc->cariMateri($pengLk1, trim($mKey));
+                if ($materiItem) {
+                    $paket = $materiSvc->bangunPaketUndanganPemateri($pengLk1, $materiItem);
+                    if ($perihalInput === '') {
+                        $konten['perihal'] = $paket['perihal'];
+                        $perihalAuto = $paket['perihal'];
+                    }
+                    if ($kepadaInput === '') {
+                        $konten['kepada'] = $paket['kepada'];
+                    }
+                    $konten['body_text'] = $paket['body_text'];
+                    $konten['isi_teks'] = $paket['body_text'];
+                    $konten['baris_lampiran'] = $paket['baris_lampiran'];
+                    $konten['lampiran_ket'] = $paket['baris_lampiran'];
+                    $konten['lampiran_text'] = $paket['lampiran_text'];
+                    $konten['isi_lampiran_teks'] = $paket['lampiran_text'];
+                    $konten['sumber_terhubung'] = [
+                        'tipe' => 'materi_konsep_lk1',
+                        'pengajuan_id' => (int) $pengLk1->id,
+                        'materi_key' => (string) ($materiItem['key'] ?? ''),
+                        'judul' => (string) ($materiItem['judul'] ?? ''),
+                        'kategori' => (string) ($materiItem['kategori'] ?? KonsepLk1MateriService::KATEGORI_WAJIB),
+                        'label' => 'Materi LK I: '.(string) ($materiItem['judul'] ?? ''),
+                    ];
+                }
+            }
+        }
 
         $konten['layout'] = array_merge(
             $this->rt->pedomanKeLayout($pedoman),
@@ -1507,6 +1547,17 @@ class WorkspaceController extends Controller
             ]
         );
 
+        // Otomatis sinkronkan daftar Materi Wajib & Muatan Lokal dari Bagian A saat Konsep Pelaksanaan LK I disimpan
+        if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1 && $sumberId > 0) {
+            $slotKonsep = WorkspaceDokumen::decodeSlotLk1($sumberId);
+            if ($slotKonsep && ($slotKonsep['slot'] ?? '') === 'konsep_lk1') {
+                $pengLk1Konsep = PengajuanLk1::find((int) $slotKonsep['pengajuan_id']);
+                if ($pengLk1Konsep) {
+                    app(KonsepLk1MateriService::class)->sinkronkanDariKonten($pengLk1Konsep, $konten);
+                }
+            }
+        }
+
         $lampirkan = $request->boolean('lampirkan');
         $terbitkanMandat = $request->boolean('terbitkan_mandat');
         $sudahTerlampir = $sumberId > 0 && $this->sudahPunyaBerkasTerlampir($sumberTipe, $sumberId);
@@ -2077,8 +2128,31 @@ class WorkspaceController extends Controller
         $logoLeftMeta = is_array($kopUnit['logo_left_meta'] ?? null) ? $kopUnit['logo_left_meta'] : [];
         $logoRightMeta = is_array($kopUnit['logo_right_meta'] ?? null) ? $kopUnit['logo_right_meta'] : [];
 
+        // Daftar materi dari Konsep Pelaksanaan LK I (untuk tombol sinkron Lampiran TOR pada Surat Undangan)
+        $materiKonsepLk1 = [];
+        if ($jenis === WorkspaceDokumen::JENIS_UNDANGAN) {
+            $materiSvc = app(KonsepLk1MateriService::class);
+            $komFilter = $this->bolehPilihSemuaUnit($peran) ? null : $komisariatId;
+            $pilihan = $materiSvc->daftarPilihanUntukUser($komFilter);
+            $pengCache = [];
+            foreach ($pilihan as $mk) {
+                $pid = (int) $mk['pengajuan_id'];
+                $pengCache[$pid] ??= PengajuanLk1::with('komisariat')->find($pid);
+                if (! $pengCache[$pid]) {
+                    continue;
+                }
+                $pkt = $materiSvc->bangunPaketUndanganPemateri($pengCache[$pid], $mk);
+                $materiKonsepLk1[] = array_merge($mk, [
+                    'perihal' => $pkt['perihal'],
+                    'baris_lampiran' => $pkt['baris_lampiran'],
+                    'lampiran_text' => $pkt['lampiran_text'],
+                ]);
+            }
+        }
+
         return [
             'workflowAction' => $workflowAction,
+            'materiKonsepLk1' => $materiKonsepLk1,
             'doc' => [
                 'jenis' => $jenis,
                 'type' => $jenis,
@@ -2106,7 +2180,7 @@ class WorkspaceController extends Controller
                 'useTentang' => $pakaiTentang,
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
-                'lampiran' => (string) ($jenisDef['baris_lampiran'] ?? '-'),
+                'lampiran' => (string) ($konten['baris_lampiran'] ?? ($konten['lampiran_ket'] ?? ($jenisDef['baris_lampiran'] ?? '-'))),
                 'lampiranOn' => (bool) ($jenisDef['pakai_lampiran'] ?? false) || trim($lampiranText) !== '',
                 'lampiranJudul' => (string) ($jenisDef['kepala_lampiran'] ?? ''),
                 'lampiranTebal' => (bool) ($jenisDef['tebal_kepala'] ?? true),
@@ -2718,7 +2792,7 @@ class WorkspaceController extends Controller
         }
 
         // Metadata & struktur teks polos Ruang Tulis
-        foreach (['nomor', 'kode_instansi', 'perihal', 'kepada', 'judul_dokumen', 'tentang', 'tempat_tetap', 'tanggal_iso', 'tanggal_hijriah', 'tanggal_masehi', 'penanda_tangan_nama'] as $kMeta) {
+        foreach (['nomor', 'kode_instansi', 'perihal', 'kepada', 'judul_dokumen', 'tentang', 'tempat_tetap', 'tanggal_iso', 'tanggal_hijriah', 'tanggal_masehi', 'penanda_tangan_nama', 'baris_lampiran', 'lampiran_ket'] as $kMeta) {
             if (array_key_exists($kMeta, $decoded)) {
                 $hasil[$kMeta] = mb_substr(trim((string) $decoded[$kMeta]), 0, 1000);
             }
@@ -2728,6 +2802,7 @@ class WorkspaceController extends Controller
         }
         if (array_key_exists('lampiran_text', $decoded)) {
             $hasil['lampiran_text'] = mb_substr((string) $decoded['lampiran_text'], 0, 60000);
+            $hasil['isi_lampiran_teks'] = $hasil['lampiran_text'];
         }
         if (is_array($decoded['lampiran_fill'] ?? null)) {
             $hasil['lampiran_fill'] = array_values(array_map(
@@ -2784,11 +2859,16 @@ class WorkspaceController extends Controller
             $hasil['rt_images'] = $cleanImgs;
         }
         if (is_array($decoded['sumber_terhubung'] ?? null)) {
-            $hasil['sumber_terhubung'] = [
-                'tipe' => mb_substr(preg_replace('/[^a-z0-9_]/', '', (string) ($decoded['sumber_terhubung']['tipe'] ?? '')), 0, 30),
-                'id' => max(0, (int) ($decoded['sumber_terhubung']['id'] ?? 0)),
-                'label' => mb_substr(trim((string) ($decoded['sumber_terhubung']['label'] ?? '')), 0, 180),
-            ];
+            $stRaw = $decoded['sumber_terhubung'];
+            $hasil['sumber_terhubung'] = array_filter([
+                'tipe' => mb_substr(preg_replace('/[^a-z0-9_]/', '', (string) ($stRaw['tipe'] ?? '')), 0, 30),
+                'id' => max(0, (int) ($stRaw['id'] ?? 0)),
+                'label' => mb_substr(trim((string) ($stRaw['label'] ?? '')), 0, 180),
+                'pengajuan_id' => isset($stRaw['pengajuan_id']) ? max(0, (int) $stRaw['pengajuan_id']) : null,
+                'materi_key' => isset($stRaw['materi_key']) ? mb_substr(preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $stRaw['materi_key']), 0, 120) : null,
+                'judul' => isset($stRaw['judul']) ? mb_substr(trim((string) $stRaw['judul']), 0, 180) : null,
+                'kategori' => isset($stRaw['kategori']) ? mb_substr(preg_replace('/[^a-z_]/', '', (string) $stRaw['kategori']), 0, 30) : null,
+            ], static fn ($v) => $v !== null);
         }
 
         $rawLayout = is_array($decoded['layout'] ?? null) ? $decoded['layout'] : [];

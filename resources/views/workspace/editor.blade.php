@@ -181,6 +181,20 @@
                             <label for="mKepada">Kepada Yth.</label>
                             <textarea id="mKepada" name="kepada" rows="4" placeholder="Ketua Umum ...&#10;di&#10;Tempat"></textarea>
                         </div>
+                        @if($jenis === \App\Models\WorkspaceDokumen::JENIS_UNDANGAN && ! empty($rtPayload['materiKonsepLk1']))
+                            <div class="field" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8e4">
+                                <label for="mMateriLk1">Lampiran Materi Konsep Pelaksanaan LK I</label>
+                                <select id="mMateriLk1" name="materi_lk1_lampiran">
+                                    <option value="">— Pilih materi untuk dijadikan Lampiran (TOR) —</option>
+                                    @foreach($rtPayload['materiKonsepLk1'] as $mk)
+                                        <option value="{{ $mk['pengajuan_id'] }}:{{ $mk['key'] }}">
+                                            [{{ $mk['kategori_label'] }}] {{ $mk['judul'] }} ({{ $mk['komisariat'] }})
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <span class="hint-small">Memilih materi langsung mengisi halaman Lampiran (TOR) &amp; baris Lampiran surat ini dari Konsep Pelaksanaan LK I.</span>
+                            </div>
+                        @endif
                     </div>
                     <div data-layout="naskah">
                         <div class="lp-title">Judul naskah</div>

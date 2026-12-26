@@ -668,6 +668,16 @@
                     @endif
                 </x-ui.kartu>
             </div>
+
+            {{-- Panel Surat Undangan Pemateri (sinkron otomatis dari Bagian A Konsep Pelaksanaan LK I mulai Tahap 4 s.d. Pelaksanaan) --}}
+            @if($aktif->nomorTahap() >= 4 && $aktif->nomorTahap() <= 7)
+                @include('lk1.partials.undangan-materi')
+            @endif
+
+            {{-- Papan Kanban 3 Kolom Indikator Kesiapan LK I (47 item / 9 divisi — selalu tampil mulai Tahap 1 hingga Tahap 7 Pelaksanaan) --}}
+            @if($aktif->tampilkanKanbanKesiapan())
+                @include('lk1.partials.kanban-kesiapan')
+            @endif
         @endif
 
     @elseif($tab === 'delegasi')

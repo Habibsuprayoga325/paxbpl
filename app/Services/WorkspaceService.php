@@ -2020,7 +2020,7 @@ HTML;
         $nomor = trim((string) ($konten['nomor'] ?? ''));
         $nomorTampil = $nomor !== '' ? $esc($nomor) : '(nomor belum diambil)';
         $perihal = $esc((string) ($konten['perihal'] ?? ($def['perihal_bawaan'] ?? '')));
-        $lampKet = $esc((string) ($konten['lampiran_ket'] ?? ($def['baris_lampiran'] ?? '-')));
+        $lampKet = $esc((string) ($konten['lampiran_ket'] ?? ($konten['baris_lampiran'] ?? ($def['baris_lampiran'] ?? '-'))));
         $kepada = trim((string) ($konten['kepada'] ?? ($def['kepada_bawaan'] ?? '')));
         $kepadaHtml = nl2br($esc($kepada));
         $isiTeks = (string) ($konten['body_text'] ?? ($konten['isi_teks'] ?? ($def['isi_baku'] ?? '')));
@@ -2090,7 +2090,8 @@ HTML;
 
         $lampiranHtml = '';
         $lampRows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
-        if (! empty($def['pakai_lampiran']) || trim((string) ($konten['isi_lampiran_teks'] ?? '')) !== '' || $lampRows !== []) {
+        $teksLampSumber = trim((string) ($konten['isi_lampiran_teks'] ?? ($konten['lampiran_text'] ?? '')));
+        if (! empty($def['pakai_lampiran']) || $teksLampSumber !== '' || $lampRows !== []) {
             $kepalaLamp = (string) ($def['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}');
             $kepalaLamp = (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', $kepalaLamp);
             $kepalaLamp = 'Lampiran : '.strtr($kepalaLamp, [
@@ -2119,7 +2120,7 @@ HTML;
                     $lampiranHtml .= '</tbody></table>';
                 }
             } else {
-                $isiLamp = trim((string) ($konten['isi_lampiran_teks'] ?? ($def['isi_lampiran'] ?? '')));
+                $isiLamp = $teksLampSumber !== '' ? $teksLampSumber : trim((string) ($def['isi_lampiran'] ?? ''));
                 if ($isiLamp !== '') {
                     $lampiranHtml = '<p style="font-weight: bold; margin: 0 0 8px;">'.$esc($kepalaLamp).'</p>'
                         .$this->formatParagrafDanRincian($isiLamp);
@@ -2810,7 +2811,7 @@ HTML;
             ]),
             'konsep_lk1' => array_merge($base, [
                 'judul_dokumen' => "KONSEP PELAKSANAAN\nLATIHAN KADER I (LK I)",
-                'isi_teks' => "## A. Konsep Umum & Kurikulum\nPelaksanaan Latihan Kader I (Basic Training) {$komNama} mengacu pada Pedoman Perkaderan HMI dengan lima materi wajib:\n1. Nilai-Nilai Dasar Perjuangan (NDP).\n2. Sejarah Peradaban Islam & Sejarah Perjuangan HMI (SPI & SPH).\n3. Konstitusi HMI.\n4. Mission HMI.\n5. Kepemimpinan dan Manajemen Organisasi (KMO).\n\n## B. Jadwal & Lokasi\nTanggal Pelaksanaan : {$tglRentang}\nTempat : {$tempat}\nSkema Screening : ....\n\n## C. Rancangan Rundown\nHari ke-1 : Pembukaan & Kontrak Belajar\nHari ke-2 : Penyampaian Materi & Forum Group Discussion\nHari ke-3 : Evaluasi & Penutupan",
+                'isi_teks' => "## A. Konsep Umum & Kurikulum\nPelaksanaan Latihan Kader I (Basic Training) {$komNama} mengacu pada Pedoman Perkaderan HMI.\n\n### Materi Wajib:\n1. Nilai-Nilai Dasar Perjuangan (NDP).\n2. Sejarah Peradaban Islam & Sejarah Perjuangan HMI (SPI & SPH).\n3. Konstitusi HMI.\n4. Mission HMI.\n5. Kepemimpinan dan Manajemen Organisasi (KMO).\n\n### Materi Muatan Lokal:\n1. .... (Tambahkan materi muatan lokal sesuai kebutuhan komisariat)\n\n## B. Jadwal & Lokasi\nTanggal Pelaksanaan : {$tglRentang}\nTempat : {$tempat}\nSkema Screening : ....\n\n## C. Rancangan Rundown\nHari ke-1 : Pembukaan & Kontrak Belajar\nHari ke-2 : Penyampaian Materi & Forum Group Discussion\nHari ke-3 : Evaluasi & Penutupan",
             ]),
             'surat_permohonan_mot' => array_merge($base, [
                 'perihal' => "Permohonan SK Master of Training (MoT) LK I {$komSingkat}",
