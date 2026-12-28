@@ -793,6 +793,8 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             ->assertSee('Line &amp; Paragraph Spacing', false)
             ->assertSee('Add Space Before Paragraph')
             ->assertSee('Add Space After Paragraph')
+            ->assertSee('novalidate', false)
+            ->assertSee(':disabled="!(pb.line_spacing_mode === \'exact\' || pb.line_spacing_mode === \'at_least\')"', false)
             ->assertSee('PENGURUS KOMISARIAT HUMTEK UPB');
 
         $barisKustom = [

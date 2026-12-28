@@ -716,7 +716,7 @@
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.spacing_mode !== 'normal'">
                                 <span>By</span>
-                                <input aria-label="Besar jarak huruf (pt)" type="number" step="0.5" min="0" max="30" x-model.number="b.spacing_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
+                                <input aria-label="Besar jarak huruf (pt)" type="number" step="0.5" min="0" max="30" :disabled="b.spacing_mode === 'normal'" x-model.number="b.spacing_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium">
@@ -734,7 +734,7 @@
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.position_mode !== 'normal'">
                                 <span>By</span>
-                                <input aria-label="Besar posisi vertikal huruf (pt)" type="number" step="0.5" min="0" max="20" x-model.number="b.position_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
+                                <input aria-label="Besar posisi vertikal huruf (pt)" type="number" step="0.5" min="0" max="20" :disabled="b.position_mode === 'normal'" x-model.number="b.position_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
                         </div>
@@ -822,7 +822,7 @@
 
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.line_spacing_mode === 'exact' || b.line_spacing_mode === 'at_least'" title="Tinggi spasi baris dalam satuan point (6–72 pt)">
                                 <span>At</span>
-                                <input aria-label="Nilai spasi vertikal / Line Spacing (pt)" type="number" step="0.5" min="6" max="72" :value="b.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(b, $event.target, false)" @change="onLineSpacingInput(b, $event.target, true)" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;">
+                                <input aria-label="Nilai spasi vertikal / Line Spacing (pt)" type="number" step="0.5" min="6" max="72" :disabled="!(b.line_spacing_mode === 'exact' || b.line_spacing_mode === 'at_least')" :value="b.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(b, $event.target, false)" @change="onLineSpacingInput(b, $event.target, true)" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Paragraph Spacing: jarak sebelum baris ini (pt)">

@@ -272,7 +272,8 @@
     }" class="rt-grid-2 mt-4">
 
     {{-- KIRI: EDITOR BARIS PIHAK BERWENANG --}}
-    <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" class="rt-card space-y-3">
+    <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" class="rt-card space-y-3" novalidate
+          @submit="if (!baris.some(r => String(r.teks || '').trim() !== '')) { $event.preventDefault(); window.tampilPesan?.({ judul: 'Isi Pihak Berwenang', pesan: 'Isi minimal satu baris teks Pihak Berwenang sebelum menyimpan.', tombol: 'Mengerti' }); } else { const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; } }">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
         <input type="hidden" name="pihak_berwenang_baris_json" :value="JSON.stringify(baris)">
@@ -308,7 +309,7 @@
                     <div class="flex flex-wrap items-center gap-2 text-xs">
                         <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Ukuran huruf (pt)">
                             <input aria-label="Ukuran huruf pihak berwenang (pt)" type="number"
-                                   x-model.number="pb.ukuran" min="8" max="24" step="0.5"
+                                   x-model.number="pb.ukuran" min="6" max="40" step="0.5" @wheel.prevent
                                    class="rt-input tabular-nums" style="width: 66px; padding: 5px 7px;">
                             <span>pt</span>
                         </label>
@@ -402,7 +403,7 @@
 
                         <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="pb.line_spacing_mode === 'exact' || pb.line_spacing_mode === 'at_least'" title="Tinggi spasi baris dalam satuan point (6–72 pt)">
                             <span>At</span>
-                            <input aria-label="Nilai spasi vertikal pihak berwenang (pt)" type="number" step="0.5" min="6" max="72" :value="pb.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(pb, $event.target, false)" @change="onLineSpacingInput(pb, $event.target, true)" class="rt-input tabular-nums" style="width: 64px; padding: 4px 6px;">
+                            <input aria-label="Nilai spasi vertikal pihak berwenang (pt)" type="number" step="0.5" min="6" max="72" :disabled="!(pb.line_spacing_mode === 'exact' || pb.line_spacing_mode === 'at_least')" :value="pb.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(pb, $event.target, false)" @change="onLineSpacingInput(pb, $event.target, true)" class="rt-input tabular-nums" style="width: 64px; padding: 4px 6px;">
                             <span>pt</span>
                         </label>
                         <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Paragraph Spacing: jarak sebelum baris ini (pt)">
