@@ -1,15 +1,7 @@
 {{-- Pratinjau Kop Surat Langsung (tersinkron dengan Kop Surat unit aktif via RTFormatter) --}}
 @php
     $kopDataPrv = [
-        'rows' => array_map(static fn (array $b): array => [
-            'text' => (string) ($b['teks'] ?? ''),
-            'font' => (string) ($b['font'] ?? 'Bookman Old Style'),
-            'size' => (float) ($b['ukuran'] ?? 13),
-            'color' => (string) ($b['warna'] ?? '#000000'),
-            'bold' => ! array_key_exists('bold', $b) || ! empty($b['bold']),
-            'italic' => ! empty($b['italic']),
-            'underline' => ! empty($b['underline']),
-        ], is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []),
+        'rows' => app(\App\Services\WorkspaceService::class)->barisInstansiUntukJs(is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []),
         'alamat' => (string) ($hf['alamat'] ?? ''),
         'kontak' => (string) ($hf['kontak'] ?? ''),
         'logoLeft' => ! empty($hf['logo_base64']) ? array_merge(

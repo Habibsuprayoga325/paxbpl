@@ -35,6 +35,8 @@ class WorkspaceRuangTulisService
 
     public const KUNCI_PENANDA_TANGAN = 'WORKSPACE_PENANDA_TANGAN';
 
+    public const KUNCI_PIHAK_BERWENANG = 'WORKSPACE_PIHAK_BERWENANG';
+
     public const KUNCI_PENOMORAN = 'WORKSPACE_PENOMORAN';
 
     public const BULAN_HIJRIAH = [
@@ -1175,6 +1177,235 @@ class WorkspaceRuangTulisService
     }
 
     // =========================================================================
+    // 4B. PIHAK BERWENANG PER UNIT (DI BAWAH TANGGAL, DI ATAS TANDA TANGAN)
+    // =========================================================================
+
+    /**
+     * Normalisasi daftar baris Pihak Berwenang (teks, ukuran pt, warna hex, bold, italic, underline).
+     *
+     * @param  array<int, mixed>  $rows
+     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
+     */
+    public function normalisasiBarisPihakBerwenang(array $rows): array
+    {
+        $clean = [];
+        foreach (array_slice($rows, 0, 12) as $pb) {
+            if (! is_array($pb)) {
+                continue;
+            }
+            $teks = trim((string) ($pb['teks'] ?? ($pb['text'] ?? '')));
+            if ($teks === '') {
+                continue;
+            }
+            $warnaRaw = (string) ($pb['warna'] ?? ($pb['color'] ?? '#000000'));
+            $ukuranRaw = (float) ($pb['ukuran'] ?? ($pb['size'] ?? 11));
+            $clean[] = [
+                'teks' => mb_substr($teks, 0, 180),
+                'ukuran' => round(max(6.0, min(40.0, $ukuranRaw > 0 ? $ukuranRaw : 11.0)), 1),
+                'warna' => preg_match('/^#[0-9a-fA-F]{6}$/', $warnaRaw) === 1 ? $warnaRaw : '#000000',
+                'bold' => ! array_key_exists('bold', $pb) || ! empty($pb['bold']),
+                'italic' => ! empty($pb['italic']),
+                'underline' => ! empty($pb['underline']),
+            ];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Baris bawaan Pihak Berwenang otomatis berdasarkan unit & komisariat aktif.
+     *
+     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
+     */
+    public function pihakBerwenangBawaanUnit(string $unit = 'bpl', ?int $komisariatId = null): array
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $komObj = ($unit === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId)
+            ? Komisariat::find($komisariatId)
+            : null;
+        $hf = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
+
+        $teks = match ($unit) {
+            WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
+            WorkspaceDokumen::UNIT_KOMISARIAT => ($komObj ? strtoupper('PENGURUS '.$komObj->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
+            default => trim((string) ($hf['penandatangan_instansi'] ?? '')) !== ''
+                ? (string) $hf['penandatangan_instansi']
+                : "PENGURUS BADAN PENGELOLA LATIHAN (BPL)\nHMI CABANG (P) KABUPATEN BEKASI",
+        };
+
+        $rows = [];
+        foreach (preg_split('/\r\n|\r|\n/', $teks) ?: [] as $ln) {
+            if (trim($ln) !== '') {
+                $rows[] = [
+                    'teks' => mb_substr(trim($ln), 0, 180),
+                    'ukuran' => 11.0,
+                    'warna' => '#000000',
+                    'bold' => true,
+                    'italic' => false,
+                    'underline' => false,
+                ];
+            }
+        }
+
+        return $rows !== [] ? $rows : [[
+            'teks' => 'PENGURUS',
+            'ukuran' => 11.0,
+            'warna' => '#000000',
+            'bold' => true,
+            'italic' => false,
+            'underline' => false,
+        ]];
+    }
+
+    /**
+     * Ambil Pihak Berwenang kustom milik unit jika pernah disimpan eksplisit (null jika belum pernah dikustom).
+     *
+     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>|null
+     */
+    public function pihakBerwenangUnitKustom(string $unit = 'bpl', ?int $komisariatId = null): ?array
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+
+        $raw = is_array($semua[$unitKey] ?? null) ? $semua[$unitKey] : null;
+        if ($raw === null && $unitKey !== $unit && is_array($semua[$unit] ?? null)) {
+            $raw = $semua[$unit];
+        }
+        if ($raw === null) {
+            return null;
+        }
+        $clean = $this->normalisasiBarisPihakBerwenang($raw);
+
+        return $clean !== [] ? $clean : null;
+    }
+
+    /**
+     * Konfigurasi Pihak Berwenang untuk tampilan Admin Surat → Penanda Tangan (beserta penanda apakah sudah kustom).
+     *
+     * @return array{baris: array<int, array<string, mixed>>, kustom: bool}
+     */
+    public function pihakBerwenangUnit(string $unit = 'bpl', ?int $komisariatId = null): array
+    {
+        $kustom = $this->pihakBerwenangUnitKustom($unit, $komisariatId);
+        if ($kustom !== null) {
+            return ['baris' => $kustom, 'kustom' => true];
+        }
+
+        return ['baris' => $this->pihakBerwenangBawaanUnit($unit, $komisariatId), 'kustom' => false];
+    }
+
+    /**
+     * Simpan pengaturan Pihak Berwenang khusus unit (BPL, Bidang PA, atau per-Komisariat).
+     *
+     * @param  array<int, mixed>  $baris
+     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
+     */
+    public function simpanPihakBerwenangUnit(string $unit, array $baris, User $aktor, ?int $komisariatId = null): array
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $clean = $this->normalisasiBarisPihakBerwenang($baris);
+        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+
+        if ($clean === []) {
+            unset($semua[$unitKey]);
+        } else {
+            $semua[$unitKey] = $clean;
+        }
+        $this->tulisPengaturan(self::KUNCI_PIHAK_BERWENANG, $semua, $aktor);
+
+        return $clean !== [] ? $clean : $this->pihakBerwenangBawaanUnit($unit, $komisariatId);
+    }
+
+    public function resetPihakBerwenangUnit(string $unit, User $aktor, ?int $komisariatId = null): void
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+        unset($semua[$unitKey]);
+        $this->tulisPengaturan(self::KUNCI_PIHAK_BERWENANG, $semua, $aktor);
+    }
+
+    /**
+     * Resolusi terpadu Pihak Berwenang (di bawah tanggal, di atas tanda tangan):
+     * 1. Override per dokumen (konten['pihak_berwenang_baris']) jika diisi di Workspace → Data Surat.
+     * 2. Pengaturan kustom per unit (Admin Surat → Penanda Tangan) jika unit menyimpannya.
+     * 3. Pengaturan kustom per jenis surat (Admin Surat → Jenis Surat → Tanda Tangan) jika bukan bawaan 'PENGURUS'.
+     * 4. Bawaan otomatis unit aktif (BPL / Bidang PA / Komisariat spesifik).
+     *
+     * @param  array<string, mixed>|null  $jenisDef
+     * @param  array<string, mixed>  $konten
+     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
+     */
+    public function resolusiPihakBerwenang(?array $jenisDef, string $unit = 'bpl', ?int $komisariatId = null, array $konten = []): array
+    {
+        // 1. Override per-dokumen (Workspace → Data Surat)
+        if (is_array($konten['pihak_berwenang_baris'] ?? null) && $konten['pihak_berwenang_baris'] !== []) {
+            $dokRows = $this->normalisasiBarisPihakBerwenang($konten['pihak_berwenang_baris']);
+            if ($dokRows !== []) {
+                return $dokRows;
+            }
+        }
+
+        // 2. Pengaturan kustom khusus unit (Admin Surat → Penanda Tangan)
+        $unitKustom = $this->pihakBerwenangUnitKustom($unit, $komisariatId);
+        if ($unitKustom !== null) {
+            return $unitKustom;
+        }
+
+        // 3. Pengaturan kustom pada Jenis Surat (Admin Surat → Jenis Surat → Tanda Tangan)
+        $pihakBarisDef = is_array($jenisDef['pihak_berwenang_baris'] ?? null) ? $jenisDef['pihak_berwenang_baris'] : [];
+        $pihakTeksDef = trim((string) ($jenisDef['pihak_berwenang'] ?? ''));
+        if ($pihakBarisDef !== []) {
+            $normJenis = $this->normalisasiBarisPihakBerwenang($pihakBarisDef);
+            $hanyaDefault = count($normJenis) === 1 && strtoupper(trim($normJenis[0]['teks'])) === 'PENGURUS';
+            if ($normJenis !== [] && ! $hanyaDefault) {
+                return $normJenis;
+            }
+        }
+        if ($pihakTeksDef !== '' && strtoupper($pihakTeksDef) !== 'PENGURUS') {
+            $fromPlain = [];
+            foreach (preg_split('/\r\n|\r|\n/', $pihakTeksDef) ?: [] as $ln) {
+                if (trim($ln) !== '') {
+                    $fromPlain[] = [
+                        'teks' => mb_substr(trim($ln), 0, 180),
+                        'ukuran' => 11.0,
+                        'warna' => '#000000',
+                        'bold' => true,
+                        'italic' => false,
+                        'underline' => false,
+                    ];
+                }
+            }
+            if ($fromPlain !== []) {
+                return $fromPlain;
+            }
+        }
+
+        // 4. Bawaan otomatis unit
+        return $this->pihakBerwenangBawaanUnit($unit, $komisariatId);
+    }
+
+    /**
+     * Ubah baris Pihak Berwenang ke format payload JS RTFormatter (doc.authority).
+     *
+     * @param  array<int, array<string, mixed>>  $baris
+     * @return array<int, array{text: string, size: float, color: string, bold: bool, italic: bool, underline: bool}>
+     */
+    public function pihakBerwenangUntukJs(array $baris): array
+    {
+        return array_values(array_map(static fn (array $pb): array => [
+            'text' => (string) ($pb['teks'] ?? ''),
+            'size' => isset($pb['ukuran']) && (float) $pb['ukuran'] > 0 ? round((float) $pb['ukuran'], 1) : 0.0,
+            'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($pb['warna'] ?? '')) === 1 ? (string) $pb['warna'] : '#000000',
+            'bold' => ! array_key_exists('bold', $pb) || ! empty($pb['bold']),
+            'italic' => ! empty($pb['italic']),
+            'underline' => ! empty($pb['underline']),
+        ], $this->normalisasiBarisPihakBerwenang($baris)));
+    }
+
+    // =========================================================================
     // 5. PENOMORAN OTOMATIS PER UNIT (BPL, BIDANG PA, KOMISARIAT)
     // =========================================================================
 
@@ -1421,6 +1652,7 @@ class WorkspaceRuangTulisService
                 'pa' => array_map(fn ($p) => ['id' => $p['id'], 'nama' => $p['nama'], 'jabatan' => $p['jabatan']], $this->daftarPenandaTangan('pa')),
                 'komisariat' => array_map(fn ($p) => ['id' => $p['id'], 'nama' => $p['nama'], 'jabatan' => $p['jabatan']], $this->daftarPenandaTangan('komisariat')),
             ],
+            'pihak_berwenang_unit' => Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [],
             'kop_surat' => [
                 'bpl' => collect($ws->kopSuratBidang('bpl'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64', 'bismillah_base64'])->all(),
                 'pa' => collect($ws->kopSuratBidang('pa'))->except(['logo_base64', 'logo_kanan_base64', 'stempel_base64', 'bismillah_base64'])->all(),
@@ -1502,6 +1734,22 @@ class WorkspaceRuangTulisService
             $diimpor[] = 'Penanda Tangan';
         }
 
+        if (is_array($payload['pihak_berwenang_unit'] ?? null)) {
+            $cleanUnitPb = [];
+            foreach ($payload['pihak_berwenang_unit'] as $uKey => $rows) {
+                if (is_string($uKey) && is_array($rows)) {
+                    $normRows = $this->normalisasiBarisPihakBerwenang($rows);
+                    if ($normRows !== []) {
+                        $cleanUnitPb[$uKey] = $normRows;
+                    }
+                }
+            }
+            if ($cleanUnitPb !== []) {
+                $this->tulisPengaturan(self::KUNCI_PIHAK_BERWENANG, $cleanUnitPb, $aktor);
+                $diimpor[] = 'Pihak Berwenang Unit';
+            }
+        }
+
         if (is_array($payload['kop_surat'] ?? null)) {
             foreach (WorkspaceDokumen::SEMUA_UNIT as $u) {
                 if (is_array($payload['kop_surat'][$u] ?? null)) {
@@ -1520,6 +1768,7 @@ class WorkspaceRuangTulisService
             self::KUNCI_PEDOMAN,
             self::KUNCI_JENIS_SURAT,
             self::KUNCI_PENANDA_TANGAN,
+            self::KUNCI_PIHAK_BERWENANG,
             self::KUNCI_PENOMORAN,
         ])->delete();
     }
@@ -1632,8 +1881,30 @@ class WorkspaceRuangTulisService
                     $bBold = (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? '<w:b/>' : '';
                     $bItal = ! empty($bi['italic']) ? '<w:i/>' : '';
                     $bUnd = ! empty($bi['underline']) ? '<w:u w:val="single"/>' : '';
-                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="15" w:line="240" w:lineRule="auto"/></w:pPr>'
-                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($bFont).'" w:hAnsi="'.$esc($bFont).'"/>'.$bBold.$bItal.$bUnd.'<w:color w:val="'.$bColor.'"/><w:sz w:val="'.$sz.'"/></w:rPr>'
+                    $scaleVal = max(50, min(200, (int) round((float) ($bi['scale'] ?? 100))));
+                    $bScale = $scaleVal !== 100 ? '<w:w w:val="'.$scaleVal.'"/>' : '';
+                    $spMode = strtolower((string) ($bi['spacing_mode'] ?? 'normal'));
+                    $spBy = max(0.0, min(30.0, (float) ($bi['spacing_by'] ?? 0)));
+                    $bSpacing = '';
+                    if ($spMode === 'expanded' && $spBy > 0) {
+                        $bSpacing = '<w:spacing w:val="'.((int) round($spBy * 20)).'"/>';
+                    } elseif ($spMode === 'condensed' && $spBy > 0) {
+                        $bSpacing = '<w:spacing w:val="'.(-((int) round($spBy * 20))).'"/>';
+                    }
+                    $posMode = strtolower((string) ($bi['position_mode'] ?? 'normal'));
+                    $posBy = max(0.0, min(20.0, (float) ($bi['position_by'] ?? 0)));
+                    $bPos = '';
+                    if ($posMode === 'raised' && $posBy > 0) {
+                        $bPos = '<w:position w:val="'.((int) round($posBy * 2)).'"/>';
+                    } elseif ($posMode === 'lowered' && $posBy > 0) {
+                        $bPos = '<w:position w:val="'.(-((int) round($posBy * 2))).'"/>';
+                    }
+                    $lsPt = round(max(0.0, min(60.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
+                    $pSpacingXml = $lsPt > 0
+                        ? '<w:spacing w:before="0" w:after="0" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="exact"/>'
+                        : '<w:spacing w:before="0" w:after="15" w:line="240" w:lineRule="auto"/>';
+                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/>'.$pSpacingXml.'</w:pPr>'
+                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($bFont).'" w:hAnsi="'.$esc($bFont).'"/>'.$bBold.$bItal.'<w:color w:val="'.$bColor.'"/>'.$bSpacing.$bScale.$bPos.'<w:sz w:val="'.$sz.'"/>'.$bUnd.'</w:rPr>'
                         .'<w:t xml:space="preserve">'.$esc($teks).'</w:t></w:r></w:p>';
                 }
             } else {
@@ -2113,9 +2384,13 @@ class WorkspaceRuangTulisService
                 $isH2 = str_contains($cls, ' f-h2 ') || in_array($tag, ['h1', 'h2', 'h3', 'h4'], true);
                 $isTentang = str_contains($cls, ' l-tentang-k ') || str_contains($parentCls, ' l-tentang ');
                 $szUse = $isTitle ? $judulHalfPt : $fontHalfPt;
+                if ($isAuth && preg_match('/font-size\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*pt/i', $style, $mSz) === 1) {
+                    $szUse = max(12, min(80, (int) round(((float) $mSz[1]) * 2)));
+                }
+                $authNormalWeight = $isAuth && preg_match('/font-weight\s*:\s*normal/i', $style) === 1;
 
                 $runs = $this->inlineKeWordRuns($child, $fontName, $szUse, [
-                    'bold' => $isTitle || $isAuth || $isSalam || $isH2 || $isTentang || str_contains($style, 'font-weight: bold') || str_contains($style, 'font-weight:bold') || str_contains($style, '700'),
+                    'bold' => $isTitle || ($isAuth && ! $authNormalWeight) || $isSalam || $isH2 || $isTentang || str_contains($style, 'font-weight: bold') || str_contains($style, 'font-weight:bold') || str_contains($style, '700'),
                     'italic' => $isSalam || str_contains($style, 'font-style: italic') || str_contains($style, 'font-style:italic'),
                     'underline' => ($isTitle && ! $isSkTitle) || str_contains($style, 'underline'),
                 ]);

@@ -171,6 +171,9 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
             ->where('id', '[a-z0-9_-]{2,40}')
             ->name('workspace.pejabat.hapus');
 
+        Route::post('/workspace/pihak-berwenang', [WorkspaceController::class, 'simpanPihakBerwenangUnit'])->name('workspace.pihak-berwenang.simpan');
+        Route::post('/workspace/pihak-berwenang/reset', [WorkspaceController::class, 'resetPihakBerwenangUnit'])->name('workspace.pihak-berwenang.reset');
+
         Route::post('/workspace/penomoran/pola', [WorkspaceController::class, 'simpanPolaPenomoran'])->name('workspace.penomoran.pola');
         Route::post('/workspace/penomoran/terakhir', [WorkspaceController::class, 'simpanNomorTerakhir'])->name('workspace.penomoran.terakhir');
     });

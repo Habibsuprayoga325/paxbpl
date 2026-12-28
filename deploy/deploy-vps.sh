@@ -41,7 +41,11 @@ npm run build
 
 if [ -f "${APP_DIR}/wa-gateway/package.json" ]; then
     echo "=== [4/8] Perbarui dependensi wa-gateway (Node.js) ==="
-    (cd "${APP_DIR}/wa-gateway" && npm ci --omit=dev --no-audit --no-fund)
+    if [ -f "${APP_DIR}/wa-gateway/package-lock.json" ]; then
+        (cd "${APP_DIR}/wa-gateway" && npm ci --omit=dev --no-audit --no-fund)
+    else
+        (cd "${APP_DIR}/wa-gateway" && npm install --omit=dev --no-audit --no-fund)
+    fi
 else
     echo "=== [4/8] Lewati wa-gateway (package.json tidak ditemukan) ==="
 fi
@@ -64,7 +68,10 @@ sudo -u "${APP_USER}" php artisan view:cache
 sudo -u "${APP_USER}" php artisan storage:link || true
 
 echo "=== [7/8] Muat ulang PHP-FPM, Queue Worker, WA Gateway, & Nginx ==="
-systemctl reload php8.3-fpm
+PHP_FPM_SVC="$(systemctl list-unit-files 'php*-fpm.service' --no-legend 2>/dev/null | awk '{print $1}' | sort -V | tail -n 1)"
+if [ -n "${PHP_FPM_SVC}" ]; then
+    systemctl reload "${PHP_FPM_SVC}"
+fi
 systemctl is-active --quiet pabpl-worker && systemctl restart pabpl-worker || true
 systemctl is-active --quiet pabpl-wa-gateway && systemctl restart pabpl-wa-gateway || true
 nginx -t && systemctl reload nginx

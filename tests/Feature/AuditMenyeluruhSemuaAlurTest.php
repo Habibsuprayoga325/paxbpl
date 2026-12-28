@@ -1474,10 +1474,12 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         // 8: Admin PA membuat agenda Upgrading dengan Fajar sebagai Pemateri -> Fajar tidak masuk penerima & tidak dapat box konfirmasi
         Notifikasi::query()->delete();
         $this->flushSession();
+        $tglKalender1 = now()->copy()->addMonthNoOverflow()->startOfMonth()->addDays(5);
+        $tglKalender2 = $tglKalender1->copy()->addDay();
         $this->actingAs($pa)->post('/agenda', [
             'jenis' => Agenda::JENIS_UPGRADING,
             'sub' => 'Ideopolitorstratak',
-            'tanggal' => now()->addDays(2)->format('Y-m-d'),
+            'tanggal' => $tglKalender1->format('Y-m-d'),
             'jam_mulai' => '14:00',
             'jam_selesai' => '16:30',
             'tempat' => 'Cikpos',
@@ -1505,7 +1507,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->actingAs($pa)->post('/agenda', [
             'jenis' => Agenda::JENIS_DISKUSI,
             'judul' => 'Diskusi Kebangsaan',
-            'tanggal' => now()->addDays(3)->format('Y-m-d'),
+            'tanggal' => $tglKalender2->format('Y-m-d'),
             'jam_mulai' => '19:00',
             'jam_selesai' => '21:00',
             'tempat' => 'Sekretariat',
@@ -1574,7 +1576,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             'jenis' => Agenda::JENIS_KAJIAN,
             'sub' => 'Kajian',
             'judul' => 'Kajian Dibatalkan',
-            'tanggal' => now()->addDays(2)->format('Y-m-d'),
+            'tanggal' => $tglKalender1->format('Y-m-d'),
             'jam_mulai' => '10:00',
             'jam_selesai' => '12:00',
             'tempat' => 'Aula',
@@ -1587,7 +1589,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
             'jenis' => Agenda::JENIS_KAJIAN,
             'sub' => 'Kajian',
             'judul' => 'Kajian Menunggu BPL',
-            'tanggal' => now()->addDays(2)->format('Y-m-d'),
+            'tanggal' => $tglKalender2->format('Y-m-d'),
             'jam_mulai' => '13:00',
             'jam_selesai' => '15:00',
             'tempat' => 'Ruang BPL',
@@ -1604,7 +1606,7 @@ class AuditMenyeluruhSemuaAlurTest extends TestCase
         $this->assertEquals('terjadwal', $agLain->kategoriKalender()['kode']);
 
         $this->flushSession();
-        $this->actingAs($pa)->get('/agenda?tampilan=kalender&bulan='.now()->addDays(2)->format('Y-m'))
+        $this->actingAs($pa)->get('/agenda?tampilan=kalender&bulan='.$tglKalender1->format('Y-m'))
             ->assertOk()
             ->assertSee('Hijau: Terlaksana')
             ->assertSee('Kuning: Proses')

@@ -134,3 +134,177 @@
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
     </form>
 </div>
+
+{{-- BAGIAN 2: PIHAK BERWENANG PER UNIT (DI BAWAH TANGGAL, DI ATAS TANDA TANGAN — AKTIF UNTUK SEMUA PERAN TERMASUK KOMISARIAT) --}}
+@php
+    $pbData = $pihakBerwenangUnit ?? ['baris' => [], 'kustom' => false];
+    $pbBarisAwal = $pbData['baris'] ?? [];
+    $pbKustom = (bool) ($pbData['kustom'] ?? false);
+    $p1Prv = $penandaTangan[0] ?? ['nama' => 'KETUA UMUM', 'jabatan' => 'KETUA UMUM'];
+    $p2Prv = $penandaTangan[1] ?? ['nama' => 'SEKRETARIS UMUM', 'jabatan' => 'SEKRETARIS UMUM'];
+@endphp
+
+<div x-data="{
+        baris: @js($pbBarisAwal),
+        init() {
+            if (!Array.isArray(this.baris) || !this.baris.length) {
+                this.baris = [{ teks: 'PENGURUS', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false }];
+            } else {
+                this.baris = this.baris.map(r => ({
+                    teks: String(r.teks || ''),
+                    ukuran: Number(r.ukuran) > 0 ? Number(r.ukuran) : 11,
+                    warna: /^#[0-9a-fA-F]{6}$/.test(String(r.warna || '')) ? String(r.warna) : '#000000',
+                    bold: r.bold !== false,
+                    italic: Boolean(r.italic),
+                    underline: Boolean(r.underline)
+                }));
+            }
+        },
+        tambahBaris() {
+            this.baris.push({ teks: '', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false });
+        },
+        hapusBaris(idx) {
+            if (this.baris.length <= 1) {
+                this.baris[0].teks = '';
+            } else {
+                this.baris.splice(idx, 1);
+            }
+        },
+        geserBaris(idx, arah) {
+            const target = idx + arah;
+            if (target < 0 || target >= this.baris.length) return;
+            const tmp = this.baris[target];
+            this.baris[target] = this.baris[idx];
+            this.baris[idx] = tmp;
+        },
+        gayaBaris(pb) {
+            let st = 'margin:0;line-height:1.25;';
+            st += 'font-size:' + Math.max(8, Math.min(24, Number(pb.ukuran) || 11)) + 'pt;';
+            st += 'color:' + (/^#[0-9a-fA-F]{6}$/.test(String(pb.warna || '')) ? pb.warna : '#000000') + ';';
+            st += 'font-weight:' + (pb.bold === false ? 'normal' : 'bold') + ';';
+            if (pb.italic) st += 'font-style:italic;';
+            if (pb.underline) st += 'text-decoration:underline;';
+            return st;
+        }
+    }" class="rt-grid-2 mt-4">
+
+    {{-- KIRI: EDITOR BARIS PIHAK BERWENANG --}}
+    <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" class="rt-card space-y-3">
+        @csrf
+        <input type="hidden" name="unit" value="{{ $unitAktif }}">
+        <input type="hidden" name="pihak_berwenang_baris_json" :value="JSON.stringify(baris)">
+
+        <div class="rt-card-head" style="margin-bottom: 0;">
+            <div>
+                <h2 class="rt-card-title">Pihak berwenang — {{ $labelUnit }}</h2>
+                <span class="text-xs text-ink-500">Tampil di bawah tanggal surat dan di atas tanda tangan pada seluruh dokumen, PDF, &amp; Word unit {{ $labelUnit }}.</span>
+            </div>
+            @if($pbKustom)
+                <span class="fg-status berhasil">Kustom unit</span>
+            @else
+                <span class="fg-status menunggu">Bawaan unit</span>
+            @endif
+        </div>
+
+        <div class="space-y-2">
+            <template x-for="(pb, idx) in baris" :key="idx">
+                <div class="rt-line-row">
+                    <div class="flex items-center gap-2">
+                        <input aria-label="Teks baris pihak berwenang unit" type="text"
+                               x-model="pb.teks"
+                               class="rt-input font-semibold"
+                               placeholder="Contoh: PENGURUS KOMISARIAT / PANITIA PELAKSANA">
+                        <div class="rt-line-move-btns">
+                            <button type="button" @click="geserBaris(idx, -1)" :disabled="idx === 0" class="rt-mini-icon-btn" title="Naikkan baris" aria-label="Naikkan baris pihak berwenang">&uarr;</button>
+                            <button type="button" @click="geserBaris(idx, 1)" :disabled="idx === baris.length - 1" class="rt-mini-icon-btn" title="Turunkan baris" aria-label="Turunkan baris pihak berwenang">&darr;</button>
+                        </div>
+                        <button type="button" @click="hapusBaris(idx)" class="rt-icon-x" title="Hapus baris" aria-label="Hapus baris pihak berwenang">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                        <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Ukuran huruf (pt)">
+                            <input aria-label="Ukuran huruf pihak berwenang (pt)" type="number"
+                                   x-model.number="pb.ukuran" min="8" max="24" step="0.5"
+                                   class="rt-input tabular-nums" style="width: 66px; padding: 5px 7px;">
+                            <span>pt</span>
+                        </label>
+                        <input aria-label="Warna teks pihak berwenang" type="color"
+                               x-model="pb.warna"
+                               style="width: 34px; height: 32px; border: 1px solid var(--color-line-300); border-radius: 6px; padding: 1px; cursor: pointer;">
+                        <button type="button" @click="pb.bold = !pb.bold" :class="pb.bold ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Tebal"><strong>B</strong></button>
+                        <button type="button" @click="pb.italic = !pb.italic" :class="pb.italic ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Miring"><em>I</em></button>
+                        <button type="button" @click="pb.underline = !pb.underline" :class="pb.underline ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Garis bawah"><u>U</u></button>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <button type="button" @click="tambahBaris()" class="rt-btn rt-btn-sm">+ Tambah baris</button>
+
+        <div class="rt-form-footer">
+            <div>
+                @if($pbKustom)
+                    <button type="button"
+                            @click="window.tampilKonfirmasi({ judul: 'Kembalikan Pihak Berwenang', pesan: 'Kembalikan teks Pihak Berwenang unit {{ $labelUnit }} ke format bawaan?', tombol: 'Ya, Kembalikan', aksi: () => document.getElementById('formResetPihakBerwenang').submit() })"
+                            class="rt-btn rt-btn-sm">
+                        Kembalikan Bawaan
+                    </button>
+                @endif
+            </div>
+            <button type="submit" class="rt-btn rt-btn-sm rt-btn-primary">Simpan Pihak Berwenang</button>
+        </div>
+    </form>
+
+    {{-- KANAN: PRATINJAU LANGSUNG LETAK TANGGAL → PIHAK BERWENANG → TANDA TANGAN --}}
+    <div class="rt-card space-y-3">
+        <div class="rt-card-head" style="margin-bottom: 0;">
+            <div>
+                <h2 class="rt-card-title">Pratinjau blok pengesahan</h2>
+                <span class="text-xs text-ink-500">Posisi tepat di bawah tanggal dan di atas tanda tangan</span>
+            </div>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid var(--color-line-200); border-radius: 12px; padding: 20px 24px; font-family: Tahoma, Verdana, sans-serif; color: #000000; font-size: 11pt;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <tr>
+                    <td style="width: 46%;"></td>
+                    <td style="width: 54%; vertical-align: top;">
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
+                            <tr>
+                                <td style="white-space: nowrap; padding-right: 6px;">{{ $hf['kota'] ?? 'Kabupaten Bekasi' }},</td>
+                                <td style="border-bottom: 1px solid #000; padding-bottom: 1px; white-space: nowrap;">{{ $hijriahHariIni['hari'] }} {{ $hijriahHariIni['bulan_nama'] }}</td>
+                                <td style="border-bottom: 1px solid #000; padding-bottom: 1px; text-align: right; white-space: nowrap;">{{ $hijriahHariIni['tahun'] }} H</td>
+                            </tr>
+                            <tr>
+                                <td></td>
+                                <td style="padding-top: 2px; white-space: nowrap;">{{ now()->translatedFormat('j F') }}</td>
+                                <td style="padding-top: 2px; text-align: right; white-space: nowrap;">{{ now()->format('Y') }} M</td>
+                            </tr>
+                        </table>
+                        <div style="margin: 6px 0 14px;">
+                            <template x-for="(pb, idx) in baris" :key="'prv-' + idx">
+                                <p x-show="String(pb.teks || '').trim() !== ''" :style="gayaBaris(pb)" x-text="pb.teks"></p>
+                            </template>
+                        </div>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding-top: 36px; vertical-align: bottom;">
+                        <div style="font-weight: bold; text-decoration: underline;">{{ $p1Prv['nama'] }}</div>
+                        <div>{{ $p1Prv['jabatan'] }}</div>
+                    </td>
+                    <td style="padding-top: 36px; vertical-align: bottom;">
+                        <div style="font-weight: bold; text-decoration: underline;">{{ $p2Prv['nama'] }}</div>
+                        <div>{{ $p2Prv['jabatan'] }}</div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+        <p class="text-xs text-ink-500">Anda juga dapat mengubah teks Pihak Berwenang khusus untuk 1 surat tertentu melalui tombol <strong>Data Surat</strong> di dalam editor Workspace.</p>
+    </div>
+
+    <form id="formResetPihakBerwenang" method="POST" action="{{ route('workspace.pihak-berwenang.reset') }}" class="hidden">
+        @csrf
+        <input type="hidden" name="unit" value="{{ $unitAktif }}">
+    </form>
+</div>

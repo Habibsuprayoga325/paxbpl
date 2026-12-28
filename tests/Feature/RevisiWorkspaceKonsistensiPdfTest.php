@@ -622,4 +622,195 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringNotContainsString('Nomor :', $built['body_html']);
         $this->assertStringNotContainsString('Nomor:', $built['lampiran_html']);
     }
+
+    public function test_kop_surat_character_spacing_dan_line_spacing_pt_sinkron_di_admin_pdf_dan_word(): void
+    {
+        $kom = Komisariat::create(['nomor' => 78, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+
+        // 1. Halaman Admin Surat → Tab Kop Surat menampilkan Character Spacing (Normal/Expanded/Condensed, Scale %, Position) & Line Spacing (pt)
+        $this->actingAs($userKom)
+            ->get(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'komisariat']))
+            ->assertOk()
+            ->assertSee('Character Spacing')
+            ->assertSee('Expanded')
+            ->assertSee('Condensed')
+            ->assertSee('Line Spacing')
+            ->assertSee('Penanda Tangan &amp; Pihak Berwenang', false);
+
+        // 2. Simpan Kop Surat dengan ketiga mode Character Spacing + Scale + Position + Line Spacing (pt)
+        $barisInstansi = [
+            [
+                'teks' => 'PENGURUS KOMISARIAT HUMTEK UPB',
+                'font' => 'Bookman Old Style',
+                'ukuran' => 15,
+                'warna' => '#0B3B21',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'scale' => 110,
+                'spacing_mode' => 'expanded',
+                'spacing_by' => 2.0,
+                'position_mode' => 'raised',
+                'position_by' => 1.5,
+                'line_spacing_pt' => 18.5,
+            ],
+            [
+                'teks' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+                'font' => 'Bookman Old Style',
+                'ukuran' => 13,
+                'warna' => '#141A17',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'scale' => 95,
+                'spacing_mode' => 'condensed',
+                'spacing_by' => 0.5,
+                'position_mode' => 'lowered',
+                'position_by' => 1.0,
+                'line_spacing_pt' => 14.0,
+            ],
+            [
+                'teks' => 'CABANG (P) KABUPATEN BEKASI',
+                'font' => 'Tahoma',
+                'ukuran' => 11,
+                'warna' => '#141A17',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'scale' => 100,
+                'spacing_mode' => 'normal',
+                'spacing_by' => 0,
+                'position_mode' => 'normal',
+                'position_by' => 0,
+                'line_spacing_pt' => 0,
+            ],
+        ];
+
+        $this->actingAs($userKom)
+            ->post(route('workspace.kop-surat'), [
+                'bidang' => 'komisariat',
+                'baris_instansi_json' => json_encode($barisInstansi, JSON_THROW_ON_ERROR),
+                'alamat' => 'Jl. Inspeksi Kalimalang No. 9, Cikarang',
+                'kontak' => 'Email: humtek@hmikabupatenbekasi.org',
+                'kota' => 'Kabupaten Bekasi',
+            ])
+            ->assertRedirect();
+
+        $ws = app(WorkspaceService::class);
+        $hf = $ws->kopSuratBidang('komisariat', $kom->id);
+        $this->assertSame('expanded', $hf['baris_instansi'][0]['spacing_mode']);
+        $this->assertSame(2.0, $hf['baris_instansi'][0]['spacing_by']);
+        $this->assertSame(110, $hf['baris_instansi'][0]['scale']);
+        $this->assertSame('raised', $hf['baris_instansi'][0]['position_mode']);
+        $this->assertSame(1.5, $hf['baris_instansi'][0]['position_by']);
+        $this->assertSame(18.5, $hf['baris_instansi'][0]['line_spacing_pt']);
+        $this->assertSame('condensed', $hf['baris_instansi'][1]['spacing_mode']);
+        $this->assertSame(0.5, $hf['baris_instansi'][1]['spacing_by']);
+        $this->assertSame(14.0, $hf['baris_instansi'][1]['line_spacing_pt']);
+        $this->assertSame('normal', $hf['baris_instansi'][2]['spacing_mode']);
+        $this->assertSame(0.0, $hf['baris_instansi'][2]['line_spacing_pt']);
+
+        // 3. Verifikasi hasil render HTML PDF memuat letter-spacing, transform scaleX, top, & line-height dalam pt
+        $hfPdf = $ws->headerFooter('komisariat', $kom->id);
+        $pdfHtml = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'judul' => 'Undangan Uji Spasi',
+            'konten' => [
+                'body_html' => '<p>Isi surat uji.</p>',
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ],
+            'hf' => $hfPdf,
+        ])->render();
+
+        $this->assertStringContainsString('letter-spacing: 2pt;', $pdfHtml);
+        $this->assertStringContainsString('letter-spacing: -0.5pt;', $pdfHtml);
+        $this->assertStringContainsString('line-height: 18.5pt;', $pdfHtml);
+        $this->assertStringContainsString('line-height: 14pt;', $pdfHtml);
+        $this->assertStringContainsString('scaleX(1.1)', $pdfHtml);
+        $this->assertStringContainsString('top: -1.5pt;', $pdfHtml);
+        $this->assertStringContainsString('top: 1pt;', $pdfHtml);
+
+        // 4. Verifikasi ekspor Word (.docx) menyertakan OpenXML character spacing, scale, position, & exact line spacing (twips)
+        $rt = app(WorkspaceRuangTulisService::class);
+        $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_UNDANGAN, [
+            'body_html' => '<p>Isi surat uji Word.</p>',
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+        ], $hfPdf);
+
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'test_kop_');
+        file_put_contents($tmpDocx, $docxBytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($tmpDocx) === true);
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmpDocx);
+
+        $this->assertStringContainsString('<w:spacing w:val="40"/>', $docXml);      // Expanded 2pt = 40 twips
+        $this->assertStringContainsString('<w:spacing w:val="-10"/>', $docXml);     // Condensed 0.5pt = -10 twips
+        $this->assertStringContainsString('<w:w w:val="110"/>', $docXml);           // Scale 110%
+        $this->assertStringContainsString('<w:position w:val="3"/>', $docXml);      // Raised 1.5pt = 3 half-pt
+        $this->assertStringContainsString('w:line="370" w:lineRule="exact"', $docXml); // 18.5pt * 20 = 370 twips
+        $this->assertStringContainsString('w:line="280" w:lineRule="exact"', $docXml); // 14pt * 20 = 280 twips
+    }
+
+    public function test_pihak_berwenang_unit_komisariat_dan_override_workspace_sinkron_penuh(): void
+    {
+        $kom = Komisariat::create(['nomor' => 79, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+
+        // 1. Komisariat dapat melihat & menyimpan Pihak Berwenang pada Admin Surat → Penanda Tangan & Pihak Berwenang
+        $this->actingAs($userKom)
+            ->get(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']))
+            ->assertOk()
+            ->assertSee('Pihak berwenang')
+            ->assertSee('PENGURUS KOMISARIAT HUMTEK UPB');
+
+        $barisKustom = [
+            ['teks' => 'PANITIA PELAKSANA LATIHAN KADER I', 'ukuran' => 11.5, 'warna' => '#0B3B21', 'bold' => true, 'italic' => false, 'underline' => false],
+            ['teks' => 'HMI KOMISARIAT HUMTEK UPB CABANG (P) KAB. BEKASI', 'ukuran' => 10.5, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+        ];
+        $this->actingAs($userKom)
+            ->post(route('workspace.pihak-berwenang.simpan'), [
+                'unit' => 'komisariat',
+                'pihak_berwenang_baris_json' => json_encode($barisKustom, JSON_THROW_ON_ERROR),
+            ])
+            ->assertRedirect(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']));
+
+        // 2. Editor Workspace (surat mandiri milik komisariat) otomatis menarik Pihak Berwenang unit yang baru disimpan (authorityCustom = false)
+        $resBuat = $this->actingAs($userKom)->post(route('workspace.surat-baru'), [
+            'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+            'unit' => 'komisariat',
+        ]);
+        $resBuat->assertRedirect();
+        $docMandiri = WorkspaceDokumen::where('created_by', $userKom->id)->latest('id')->firstOrFail();
+
+        $resEditor = $this->actingAs($userKom)
+            ->get(route('workspace.editor', [
+                'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
+                'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+                'id' => $docMandiri->sumber_id,
+            ]));
+        $resEditor->assertOk()
+            ->assertSee('PANITIA PELAKSANA LATIHAN KADER I')
+            ->assertSee('HMI KOMISARIAT HUMTEK UPB CABANG (P) KAB. BEKASI')
+            ->assertSee('"authorityCustom":false', false)
+            ->assertSee('id="mPihakBerwenang"', false);
+
+        // 3. Footer Ruang Tulis (PDF) otomatis memuat Pihak Berwenang unit
+        $ws = app(WorkspaceService::class);
+        $footerHtml = $ws->buatFooterRuangTulisHtml(['jenis' => WorkspaceDokumen::JENIS_UNDANGAN], WorkspaceDokumen::UNIT_KOMISARIAT, $kom->id);
+        $this->assertStringContainsString('PANITIA PELAKSANA LATIHAN KADER I', $footerHtml);
+        $this->assertStringContainsString('font-size:11.5pt', $footerHtml);
+        $this->assertStringContainsString('color:#0B3B21', $footerHtml);
+
+        // 4. Reset Pihak Berwenang mengembalikan ke bawaan otomatis komisariat
+        $this->actingAs($userKom)
+            ->post(route('workspace.pihak-berwenang.reset'), ['unit' => 'komisariat'])
+            ->assertRedirect(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']));
+
+        $footerSetelahReset = $ws->buatFooterRuangTulisHtml(['jenis' => WorkspaceDokumen::JENIS_UNDANGAN], WorkspaceDokumen::UNIT_KOMISARIAT, $kom->id);
+        $this->assertStringContainsString('PENGURUS KOMISARIAT HUMTEK UPB', $footerSetelahReset);
+        $this->assertStringNotContainsString('PANITIA PELAKSANA LATIHAN KADER I', $footerSetelahReset);
+    }
 }

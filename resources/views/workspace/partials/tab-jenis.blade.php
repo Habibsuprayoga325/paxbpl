@@ -5,15 +5,7 @@
     $judulTeksAwal = implode("\n", array_column($jenisAwal['judul_baris'] ?? [], 'teks'));
     $tentangTeksAwal = implode("\n", array_column($jenisAwal['tentang_baris'] ?? [], 'teks'));
 
-    $kopRowsPrv = array_map(static fn (array $b): array => [
-        'text' => (string) ($b['teks'] ?? ''),
-        'font' => (string) ($b['font'] ?? ''),
-        'size' => (float) ($b['ukuran'] ?? 12),
-        'color' => (string) ($b['warna'] ?? '#000000'),
-        'bold' => ! array_key_exists('bold', $b) || ! empty($b['bold']),
-        'italic' => ! empty($b['italic']),
-        'underline' => ! empty($b['underline']),
-    ], is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []);
+    $kopRowsPrv = app(\App\Services\WorkspaceService::class)->barisInstansiUntukJs(is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []);
 
     $logoLeftSrcPrv = ! empty($hf['logo_berkas_id'])
         ? '/workspace/aset/'.((int) $hf['logo_berkas_id'])

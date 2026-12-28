@@ -21,12 +21,12 @@
             'kop_surat' => [
                 'eyebrow' => 'Admin Surat',
                 'judul' => 'Kop Surat',
-                'desk' => 'Nama instansi per baris, alamat, kontak, logo kiri/kanan (wrap text, pangkas, geser), garis kop, Bismillah, & stempel unit.',
+                'desk' => 'Nama instansi per baris (font, ukuran, Character Spacing, & Line Spacing pt), alamat, kontak, logo kiri/kanan (wrap text, pangkas, geser), garis kop, Bismillah, & stempel unit.',
             ],
             'pejabat' => [
                 'eyebrow' => 'Admin Surat',
-                'judul' => 'Penanda Tangan',
-                'desk' => 'Daftar pejabat penanda tangan dan gambar tanda tangan per unit (terhubung data Pengurus & Komisariat).',
+                'judul' => 'Penanda Tangan & Pihak Berwenang',
+                'desk' => 'Daftar pejabat penanda tangan, gambar tanda tangan, serta teks Pihak Berwenang (di bawah tanggal, di atas tanda tangan) per unit.',
             ],
             'penomoran' => [
                 'eyebrow' => 'Admin Surat',
@@ -91,7 +91,7 @@
             <a href="{{ route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unitAktif]) }}"
                class="rt-tab {{ $tampilan === 'pejabat' ? 'aktif' : '' }}" @if($tampilan === 'pejabat') aria-current="page" @endif>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-4 5 2 8-2s4-6 5-3-2 6 1 6 4-2 4-2"/><path d="M3 21h18"/></svg>
-                Penanda Tangan
+                Penanda Tangan &amp; Pihak Berwenang
             </a>
             <a href="{{ route('workspace.admin', ['tab' => 'penomoran', 'unit' => $unitAktif]) }}"
                class="rt-tab {{ $tampilan === 'penomoran' ? 'aktif' : '' }}" @if($tampilan === 'penomoran') aria-current="page" @endif>

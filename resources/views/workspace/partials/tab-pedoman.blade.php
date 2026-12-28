@@ -11,15 +11,7 @@
         $pemakaiPerPedoman[$pid][] = $dj['nama'];
     }
 
-    $kopRowsPrv = array_map(static fn (array $b): array => [
-        'text' => (string) ($b['teks'] ?? ''),
-        'font' => (string) ($b['font'] ?? ''),
-        'size' => (float) ($b['ukuran'] ?? 12),
-        'color' => (string) ($b['warna'] ?? '#000000'),
-        'bold' => ! array_key_exists('bold', $b) || ! empty($b['bold']),
-        'italic' => ! empty($b['italic']),
-        'underline' => ! empty($b['underline']),
-    ], is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []);
+    $kopRowsPrv = app(\App\Services\WorkspaceService::class)->barisInstansiUntukJs(is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []);
 
     $logoLeftSrcPrv = ! empty($hf['logo_berkas_id'])
         ? '/workspace/aset/'.((int) $hf['logo_berkas_id'])
@@ -68,6 +60,9 @@
     $kotaPrv = trim((string) ($hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
     $pejabat1 = $penandaTangan[0] ?? ['nama' => $hf['ketua_nama'] ?? 'Ketua Umum', 'jabatan' => $hf['ketua_jabatan'] ?? 'Ketua Umum'];
     $pejabat2 = $penandaTangan[1] ?? null;
+    $pihakPrvRows = app(\App\Services\WorkspaceRuangTulisService::class)->pihakBerwenangUntukJs(
+        is_array($pihakBerwenangUnit['baris'] ?? null) ? $pihakBerwenangUnit['baris'] : []
+    );
     $instansiPrv = trim((string) ($hf['penandatangan_instansi'] ?? 'PENGURUS'));
     $masehiIsoPrv = now()->format('Y-m-d');
     $hijriOffsetPrv = (int) ($penomoran['koreksi_hijriah'] ?? 0);
@@ -79,6 +74,7 @@
         kopPrv: @js($kopPrvPed),
         kotaPrv: @js($kotaPrv),
         instansiPrv: @js($instansiPrv),
+        pihakPrvRows: @js($pihakPrvRows),
         p1: @js(['nama' => (string) ($pejabat1['nama'] ?? 'Ketua Umum'), 'jabatan' => (string) ($pejabat1['jabatan'] ?? 'Ketua Umum')]),
         p2: @js($pejabat2 ? ['nama' => (string) ($pejabat2['nama'] ?? 'Sekretaris Umum'), 'jabatan' => (string) ($pejabat2['jabatan'] ?? 'Sekretaris Umum')] : null),
         tanggalIsoPrv: @js($masehiIsoPrv),
@@ -147,8 +143,10 @@
             const F = window.RTFormatter;
             if (!F) return '';
             const fmt = this.currentFormatObj();
-            const authLines = String(this.instansiPrv || 'PENGURUS').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
-                .map(text => ({ text, bold: true, size: 0, color: '#000000' }));
+            const authLines = (Array.isArray(this.pihakPrvRows) && this.pihakPrvRows.length)
+                ? this.pihakPrvRows
+                : String(this.instansiPrv || 'PENGURUS').split(/\r?\n/).map(s => s.trim()).filter(Boolean)
+                    .map(text => ({ text, bold: true, size: 0, color: '#000000' }));
 
             const docObj = {
                 layout: 'naskah',

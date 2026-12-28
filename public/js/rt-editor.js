@@ -124,6 +124,18 @@
       rt_style: doc.style || {},
       rt_marks: doc.marks || {},
       rt_images: doc.images || {},
+      pihak_berwenang_baris: (doc.authorityCustom && Array.isArray(doc.authority))
+        ? doc.authority
+            .filter(r => r && String(r.text || '').trim() !== '')
+            .map(r => ({
+              teks: String(r.text || '').trim(),
+              ukuran: Number(r.size) > 0 ? Number(r.size) : 11,
+              warna: /^#[0-9a-fA-F]{6}$/.test(String(r.color || '')) ? String(r.color) : '#000000',
+              bold: r.bold !== false,
+              italic: !!r.italic,
+              underline: !!r.underline,
+            }))
+        : [],
       sumber_terhubung: doc.sumber_terhubung || null,
       body_html: rendered.bodyInner,
       lampiran_html: rendered.lampInner,
@@ -305,6 +317,11 @@
     e.perihal2.value = doc.perihal || '';
     e.kepada.value = doc.kepada || '';
     e.judul.value = doc.judul || '';
+    if (e.pihak_berwenang) {
+      e.pihak_berwenang.value = Array.isArray(doc.authority)
+        ? doc.authority.map(r => String(r.text || '').trim()).filter(Boolean).join('\n')
+        : '';
+    }
     e.tujuan.value = doc.tujuan === 'eksternal' ? 'eksternal' : 'internal';
     document.querySelectorAll('[data-layout]').forEach(g => { g.hidden = g.dataset.layout !== (doc.layout || 'surat'); });
     $('#typeChip').textContent = doc.typeLabel || '';
@@ -360,7 +377,7 @@
     selMateriLk1.addEventListener('change', () => {
       const val = String(selMateriLk1.value || '').trim();
       if (!val) return;
-      const list = Array.isArray(PAYLOAD.materiKonsepLk1) ? PAYLOAD.materiKonsepLk1 : [];
+      const list = Array.isArray(payload.materiKonsepLk1) ? payload.materiKonsepLk1 : [];
       const found = list.find(m => `${m.pengajuan_id}:${m.key}` === val);
       if (!found) return;
       doc.lampiranOn = true;
@@ -404,6 +421,26 @@
     } else if (k === 'nomor') {
       doc.nomor = v.trim();
       renderNomorHint();
+    } else if (k === 'pihak_berwenang') {
+      const prev = Array.isArray(doc.authority) ? doc.authority : [];
+      const lines = String(v || '').replace(/\r/g, '').split('\n').map(s => s.trim()).filter(Boolean);
+      if (lines.length === 0) {
+        doc.authorityCustom = false;
+        doc.authority = Array.isArray(doc.authorityDefault) ? JSON.parse(JSON.stringify(doc.authorityDefault)) : [];
+      } else {
+        doc.authorityCustom = true;
+        doc.authority = lines.map((text, idx) => {
+          const ref = prev[idx] || prev[prev.length - 1] || {};
+          return {
+            text,
+            size: Number(ref.size) > 0 ? Number(ref.size) : 0,
+            color: ref.color || '#000000',
+            bold: ref.bold !== false,
+            italic: !!ref.italic,
+            underline: !!ref.underline,
+          };
+        });
+      }
     } else if (['tempat', 'tanggal', 'kepada', 'judul', 'tujuan'].includes(k)) {
       doc[k] = v;
     } else return;

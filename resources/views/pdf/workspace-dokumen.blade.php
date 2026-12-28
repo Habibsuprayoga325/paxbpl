@@ -397,7 +397,9 @@
                             : 'Georgia, DejaVu Serif, serif';
                         $bSz = max(9, min(40, (int) ($bi['ukuran'] ?? 12)));
                         $bClr = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($bi['warna'] ?? '')) === 1 ? (string) $bi['warna'] : '#141A17';
-                        $bSt = "text-align: center; margin: 0; font-family: '{$bFont}', {$bFallback}; font-size: {$bSz}pt; color: {$bClr}; line-height: 1.02;";
+                        $lsPt = round(max(0.0, min(60.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
+                        $lineCss = $lsPt > 0 ? "{$lsPt}pt" : '1.02';
+                        $bSt = "text-align: center; margin: 0; font-family: '{$bFont}', {$bFallback}; font-size: {$bSz}pt; color: {$bClr}; line-height: {$lineCss};";
                         $bSt .= (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? ' font-weight: bold;' : ' font-weight: normal;';
                         if (! empty($bi['italic'])) {
                             $bSt .= ' font-style: italic;';
@@ -405,7 +407,27 @@
                         if (! empty($bi['underline'])) {
                             $bSt .= ' text-decoration: underline;';
                         }
-                        $html .= '<p style="'.$bSt.'">'.$teks.'</p>';
+                        $spMode = strtolower((string) ($bi['spacing_mode'] ?? 'normal'));
+                        $spBy = round(max(0.0, min(30.0, (float) ($bi['spacing_by'] ?? 0))), 1);
+                        if ($spMode === 'expanded' && $spBy > 0) {
+                            $bSt .= " letter-spacing: {$spBy}pt;";
+                        } elseif ($spMode === 'condensed' && $spBy > 0) {
+                            $bSt .= " letter-spacing: -{$spBy}pt;";
+                        }
+                        $posMode = strtolower((string) ($bi['position_mode'] ?? 'normal'));
+                        $posBy = round(max(0.0, min(20.0, (float) ($bi['position_by'] ?? 0))), 1);
+                        if ($posMode === 'raised' && $posBy > 0) {
+                            $bSt .= " position: relative; top: -{$posBy}pt;";
+                        } elseif ($posMode === 'lowered' && $posBy > 0) {
+                            $bSt .= " position: relative; top: {$posBy}pt;";
+                        }
+                        $scaleVal = max(50, min(200, (int) round((float) ($bi['scale'] ?? 100))));
+                        $teksHtml = $teks;
+                        if ($scaleVal !== 100) {
+                            $sx = round($scaleVal / 100, 3);
+                            $teksHtml = '<span style="display: inline-block; transform: scaleX('.$sx.'); transform-origin: center center;">'.$teks.'</span>';
+                        }
+                        $html .= '<p style="'.$bSt.'">'.$teksHtml.'</p>';
                     }
                     foreach (['alamat', 'kontak'] as $metaKey) {
                         $metaLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($hf[$metaKey] ?? '')) ?: []));

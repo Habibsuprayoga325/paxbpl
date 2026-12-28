@@ -150,10 +150,34 @@ window.RTFormatter = (() => {
     if (r.italic) st.push('font-style:italic');
     if (r.underline === true) st.push('text-decoration:underline');
     else if (r.underline === false) st.push('text-decoration:none');
+    if (kop) {
+      const spMode = String(r.spacingMode ?? r.spacing_mode ?? 'normal').toLowerCase();
+      const spBy = Math.max(0, Math.min(30, Number(r.spacingBy ?? r.spacing_by ?? 0) || 0));
+      if (spMode === 'expanded' && spBy > 0) st.push(`letter-spacing:${spBy}pt`);
+      else if (spMode === 'condensed' && spBy > 0) st.push(`letter-spacing:-${spBy}pt`);
+
+      const posMode = String(r.positionMode ?? r.position_mode ?? 'normal').toLowerCase();
+      const posBy = Math.max(0, Math.min(20, Number(r.positionBy ?? r.position_by ?? 0) || 0));
+      if (posMode === 'raised' && posBy > 0) st.push(`position:relative;top:-${posBy}pt`);
+      else if (posMode === 'lowered' && posBy > 0) st.push(`position:relative;top:${posBy}pt`);
+
+      const lsPt = Math.max(0, Math.min(60, Number(r.lineSpacingPt ?? r.line_spacing_pt ?? 0) || 0));
+      if (lsPt > 0) st.push(`line-height:${lsPt}pt`);
+    }
     return st.join(';');
   }
   const rowsHtml = (rows, cls, kop) => (rows || []).filter(r => r && String(r.text || '').trim())
-    .map(r => `<p class="${cls}" style="${rowStyle(r, kop)}">${escapeHtml(r.text)}</p>`).join('');
+    .map(r => {
+      let inner = escapeHtml(r.text);
+      if (kop) {
+        const sc = Math.max(50, Math.min(200, Math.round(Number(r.scale || 100))));
+        if (sc !== 100) {
+          const sx = Math.round((sc / 100) * 1000) / 1000;
+          inner = `<span style="display:inline-block;transform:scaleX(${sx});transform-origin:center center">${inner}</span>`;
+        }
+      }
+      return `<p class="${cls}" style="${rowStyle(r, kop)}">${inner}</p>`;
+    }).join('');
 
   // ---------- Blok Isi Surat ----------
   const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;

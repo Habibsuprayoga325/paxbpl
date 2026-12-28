@@ -323,6 +323,7 @@ class WorkspaceController extends Controller
         $pedoman = $this->rt->pedomanFormat();
         $daftarJenis = $this->rt->daftarJenisSurat();
         $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif, $komisariatId);
+        $pihakBerwenangUnit = $this->rt->pihakBerwenangUnit($unitAktif, $komisariatId);
         $kandidatPejabat = $this->hydrator->kandidatPenandaTangan($unitAktif, $user, $peran);
         $penomoran = $this->rt->konfigurasiPenomoran($unitAktif, $komisariatId);
         $hijriahHariIni = $this->rt->tanggalHijriah(now(), (int) ($penomoran['koreksi_hijriah'] ?? 0));
@@ -389,6 +390,7 @@ class WorkspaceController extends Controller
             'pedoman',
             'daftarJenis',
             'penandaTangan',
+            'pihakBerwenangUnit',
             'kandidatPejabat',
             'penomoran',
             'hijriahHariIni',
@@ -1020,6 +1022,48 @@ class WorkspaceController extends Controller
             ->with('sukses', 'Pejabat penanda tangan berhasil dihapus.');
     }
 
+    public function simpanPihakBerwenangUnit(Request $request): RedirectResponse
+    {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
+        $val = $request->validate([
+            'unit' => ['required', 'in:bpl,pa,komisariat'],
+            'pihak_berwenang_baris_json' => ['required', 'string', 'max:20000'],
+        ]);
+        $unit = WorkspaceDokumen::normalisasiUnit($val['unit']);
+        $this->pastikanBolehKelolaUnit($peran, $unit);
+
+        $decoded = json_decode((string) $val['pihak_berwenang_baris_json'], true);
+        if (! is_array($decoded)) {
+            return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+                ->with('galat', 'Format baris Pihak Berwenang tidak valid.');
+        }
+
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $tersimpan = $this->rt->simpanPihakBerwenangUnit($unit, $decoded, $request->user(), $komId);
+        $ringkas = implode(' / ', array_column($tersimpan, 'teks'));
+        $this->audit->catat($request, 'Memperbarui Pihak Berwenang Unit ('.strtoupper($unit).')', mb_substr($ringkas, 0, 200));
+
+        return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+            ->with('sukses', 'Pihak Berwenang unit '.WorkspaceDokumen::labelUnit($unit).' berhasil disimpan dan langsung tersinkron ke seluruh surat & PDF.');
+    }
+
+    public function resetPihakBerwenangUnit(Request $request): RedirectResponse
+    {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
+        $val = $request->validate([
+            'unit' => ['required', 'in:bpl,pa,komisariat'],
+        ]);
+        $unit = WorkspaceDokumen::normalisasiUnit($val['unit']);
+        $this->pastikanBolehKelolaUnit($peran, $unit);
+
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $this->rt->resetPihakBerwenangUnit($unit, $request->user(), $komId);
+        $this->audit->catat($request, 'Mengembalikan Pihak Berwenang Unit ke Bawaan ('.strtoupper($unit).')', $unit);
+
+        return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+            ->with('sukses', 'Pihak Berwenang unit '.WorkspaceDokumen::labelUnit($unit).' dikembalikan ke format bawaan.');
+    }
+
     public function simpanPolaPenomoran(Request $request): RedirectResponse
     {
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
@@ -1128,7 +1172,7 @@ class WorkspaceController extends Controller
             'baris1' => ['nullable', 'string', 'max:150'],
             'baris2' => ['nullable', 'string', 'max:150'],
             'baris3' => ['nullable', 'string', 'max:180'],
-            'baris_instansi_json' => ['nullable', 'string', 'max:20000'],
+            'baris_instansi_json' => ['nullable', 'string', 'max:40000'],
             'alamat' => ['required', 'string', 'max:250'],
             'kontak' => ['required', 'string', 'max:180'],
             'kota' => ['nullable', 'string', 'max:100'],
@@ -1931,45 +1975,14 @@ class WorkspaceController extends Controller
             $judulLines[] = strtoupper((string) ($jenisDef['nama'] ?? WorkspaceDokumen::labelJenis($jenis)));
         }
 
-        $pihakBarisDef = is_array($jenisDef['pihak_berwenang_baris'] ?? null) ? $jenisDef['pihak_berwenang_baris'] : [];
-        $pihakTeks = trim((string) ($jenisDef['pihak_berwenang'] ?? ''));
-        $pakaiKustomBaris = false;
-        if ($pihakBarisDef !== []) {
-            $teksSemua = array_values(array_filter(array_map(static fn (array $r): string => trim((string) ($r['teks'] ?? '')), $pihakBarisDef)));
-            if ($teksSemua !== [] && ! (count($teksSemua) === 1 && strtoupper($teksSemua[0]) === 'PENGURUS')) {
-                $pakaiKustomBaris = true;
-            }
-        }
-        if ($pakaiKustomBaris) {
-            $authorityRows = [];
-            foreach ($pihakBarisDef as $pb) {
-                $tPb = trim((string) ($pb['teks'] ?? ''));
-                if ($tPb === '') {
-                    continue;
-                }
-                $authorityRows[] = [
-                    'text' => $tPb,
-                    'size' => isset($pb['ukuran']) && (float) $pb['ukuran'] > 0 ? round((float) $pb['ukuran'], 1) : 0,
-                    'color' => preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($pb['warna'] ?? '')) === 1 ? (string) $pb['warna'] : '#000000',
-                    'bold' => array_key_exists('bold', $pb) ? (bool) $pb['bold'] : true,
-                    'italic' => (bool) ($pb['italic'] ?? false),
-                    'underline' => (bool) ($pb['underline'] ?? false),
-                ];
-            }
-        } else {
-            if ($pihakTeks === '' || strtoupper($pihakTeks) === 'PENGURUS') {
-                $komObjAuth = ($kopTipe === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
-                $pihakTeks = match ($kopTipe) {
-                    WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
-                    WorkspaceDokumen::UNIT_KOMISARIAT => ($komObjAuth ? strtoupper('PENGURUS '.$komObjAuth->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
-                    default => (string) ($hf['penandatangan_instansi'] ?? "PENGURUS BADAN PENGELOLA LATIHAN (BPL)\nHMI CABANG (P) KABUPATEN BEKASI"),
-                };
-            }
-            $authorityRows = array_values(array_map(
-                static fn (string $l): array => ['text' => $l, 'bold' => true, 'italic' => false, 'underline' => false, 'size' => 0, 'color' => '#000000'],
-                array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $pihakTeks) ?: []))
-            ));
-        }
+        $authorityDefaultRows = $this->rt->pihakBerwenangUntukJs(
+            $this->rt->resolusiPihakBerwenang($jenisDef, $kopTipe, $komisariatId, [])
+        );
+        $authorityCustom = is_array($konten['pihak_berwenang_baris'] ?? null)
+            && $this->rt->normalisasiBarisPihakBerwenang($konten['pihak_berwenang_baris']) !== [];
+        $authorityRows = $this->rt->pihakBerwenangUntukJs(
+            $this->rt->resolusiPihakBerwenang($jenisDef, $kopTipe, $komisariatId, $konten)
+        );
 
         $perihalAwal = $pakaiTentang
             ? (string) ($konten['tentang'] ?? ($konten['perihal'] ?? ($jenisDef['perihal_bawaan'] ?? '')))
@@ -2007,15 +2020,9 @@ class WorkspaceController extends Controller
             WorkspaceDokumen::UNIT_KOMISARIAT => $hf['kop_komisariat'] ?? [],
             default => $hf['kop_bpl'] ?? [],
         };
-        $kopRows = array_map(static fn (array $b): array => [
-            'text' => (string) ($b['teks'] ?? ''),
-            'font' => (string) ($b['font'] ?? 'Bookman Old Style'),
-            'size' => (float) ($b['ukuran'] ?? 13),
-            'color' => (string) ($b['warna'] ?? '#000000'),
-            'bold' => (bool) ($b['bold'] ?? true),
-            'italic' => (bool) ($b['italic'] ?? false),
-            'underline' => (bool) ($b['underline'] ?? false),
-        ], is_array($kopUnit['baris_instansi'] ?? null) ? $kopUnit['baris_instansi'] : []);
+        $kopRows = $this->workspace->barisInstansiUntukJs(
+            is_array($kopUnit['baris_instansi'] ?? null) ? $kopUnit['baris_instansi'] : []
+        );
 
         $workflowAction = null;
         if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1 && $sumberId > 0) {
@@ -2198,6 +2205,8 @@ class WorkspaceController extends Controller
                 'jabatanPos' => (string) ($jenisDef['letak_jabatan'] ?? 'bawah'),
                 'tanggalGaya' => ($jenisDef['gaya_tanggal'] ?? 'kota') === 'ditetapkan' ? 'penetapan' : 'kota',
                 'authority' => $authorityRows,
+                'authorityDefault' => $authorityDefaultRows,
+                'authorityCustom' => $authorityCustom,
                 'ttd' => [
                     'nama' => (string) ($p1['nama'] ?? ''),
                     'jabatan' => (string) ($p1['jabatan'] ?? ''),
@@ -2814,6 +2823,16 @@ class WorkspaceController extends Controller
                 static fn ($v): string => mb_substr(trim((string) $v), 0, 500),
                 array_slice($decoded['lampiran_fill'], 0, 200)
             ));
+        }
+        if (array_key_exists('pihak_berwenang_baris', $decoded)) {
+            $cleanPb = is_array($decoded['pihak_berwenang_baris'])
+                ? $this->rt->normalisasiBarisPihakBerwenang($decoded['pihak_berwenang_baris'])
+                : [];
+            if ($cleanPb !== []) {
+                $hasil['pihak_berwenang_baris'] = $cleanPb;
+            } else {
+                unset($hasil['pihak_berwenang_baris']);
+            }
         }
         if (is_array($decoded['rt_style'] ?? null)) {
             $cleanStyle = [];

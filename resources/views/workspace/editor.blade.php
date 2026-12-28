@@ -201,6 +201,11 @@
                         <div class="field"><label for="mJudul">Judul naskah</label><textarea id="mJudul" name="judul" rows="2" placeholder="SURAT KETERANGAN"></textarea></div>
                         <div class="field"><label for="mPerihal2" id="lblPerihal2">Perihal (untuk daftar, tidak dicetak)</label><textarea id="mPerihal2" name="perihal2" rows="2"></textarea></div>
                     </div>
+                    <div class="field" style="margin-top:8px;padding-top:8px;border-top:1px solid #e2e8e4">
+                        <label for="mPihakBerwenang">Pihak berwenang (di bawah tanggal, di atas tanda tangan)</label>
+                        <textarea id="mPihakBerwenang" name="pihak_berwenang" rows="2" placeholder="PENGURUS KOMISARIAT ...&#10;HMI CABANG (P) KABUPATEN BEKASI"></textarea>
+                        <span class="hint-small">Satu baris per tingkat. Kosongkan untuk mengikuti bawaan unit di Admin Surat &rarr; Penanda Tangan &amp; Pihak Berwenang.</span>
+                    </div>
                     <div class="lp-style">
                         <span>Huruf &amp; spasi kelengkapan surat</span>
                         <div class="sb-wrap" id="sbKel" role="toolbar" aria-label="Gaya huruf dan spasi kelengkapan surat"></div>
