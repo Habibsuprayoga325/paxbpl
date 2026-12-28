@@ -785,16 +785,41 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $kom = Komisariat::create(['nomor' => 79, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
         $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
 
-        // 1. Komisariat dapat melihat & menyimpan Pihak Berwenang pada Admin Surat → Penanda Tangan & Pihak Berwenang
+        // 1. Komisariat dapat melihat & menyimpan Pihak Berwenang (termasuk Line & Paragraph Spacing) pada Admin Surat → Penanda Tangan & Pihak Berwenang
         $this->actingAs($userKom)
             ->get(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']))
             ->assertOk()
             ->assertSee('Pihak berwenang')
+            ->assertSee('Line &amp; Paragraph Spacing', false)
+            ->assertSee('Add Space Before Paragraph')
+            ->assertSee('Add Space After Paragraph')
             ->assertSee('PENGURUS KOMISARIAT HUMTEK UPB');
 
         $barisKustom = [
-            ['teks' => 'PANITIA PELAKSANA LATIHAN KADER I', 'ukuran' => 11.5, 'warna' => '#0B3B21', 'bold' => true, 'italic' => false, 'underline' => false],
-            ['teks' => 'HMI KOMISARIAT HUMTEK UPB CABANG (P) KAB. BEKASI', 'ukuran' => 10.5, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => false],
+            [
+                'teks' => 'PANITIA PELAKSANA LATIHAN KADER I',
+                'ukuran' => 11.5,
+                'warna' => '#0B3B21',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'line_spacing_mode' => 'multiple',
+                'line_spacing_mult' => 1.5,
+                'space_before_pt' => 4.0,
+                'space_after_pt' => 6.0,
+            ],
+            [
+                'teks' => 'HMI KOMISARIAT HUMTEK UPB CABANG (P) KAB. BEKASI',
+                'ukuran' => 10.5,
+                'warna' => '#000000',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'line_spacing_mode' => 'exact',
+                'line_spacing_pt' => 18.0,
+                'space_before_pt' => 0.0,
+                'space_after_pt' => 3.0,
+            ],
         ];
         $this->actingAs($userKom)
             ->post(route('workspace.pihak-berwenang.simpan'), [
@@ -803,7 +828,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             ])
             ->assertRedirect(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']));
 
-        // 2. Editor Workspace (surat mandiri milik komisariat) otomatis menarik Pihak Berwenang unit yang baru disimpan (authorityCustom = false)
+        // 2. Editor Workspace (surat mandiri milik komisariat) otomatis menarik Pihak Berwenang + Line & Paragraph Spacing unit
         $resBuat = $this->actingAs($userKom)->post(route('workspace.surat-baru'), [
             'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
             'unit' => 'komisariat',
@@ -820,15 +845,38 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $resEditor->assertOk()
             ->assertSee('PANITIA PELAKSANA LATIHAN KADER I')
             ->assertSee('HMI KOMISARIAT HUMTEK UPB CABANG (P) KAB. BEKASI')
+            ->assertSee('"lineSpacingMode":"multiple"', false)
+            ->assertSee('"lineSpacingMult":1.5', false)
+            ->assertSee('"spaceBeforePt":4', false)
+            ->assertSee('"spaceAfterPt":6', false)
             ->assertSee('"authorityCustom":false', false)
             ->assertSee('id="mPihakBerwenang"', false);
 
-        // 3. Footer Ruang Tulis (PDF) otomatis memuat Pihak Berwenang unit
+        // 3. Footer Ruang Tulis (PDF) & Word (.docx) otomatis memuat Line & Paragraph Spacing Pihak Berwenang unit
         $ws = app(WorkspaceService::class);
         $footerHtml = $ws->buatFooterRuangTulisHtml(['jenis' => WorkspaceDokumen::JENIS_UNDANGAN], WorkspaceDokumen::UNIT_KOMISARIAT, $kom->id);
         $this->assertStringContainsString('PANITIA PELAKSANA LATIHAN KADER I', $footerHtml);
         $this->assertStringContainsString('font-size:11.5pt', $footerHtml);
         $this->assertStringContainsString('color:#0B3B21', $footerHtml);
+        $this->assertStringContainsString('line-height:1.5', $footerHtml);
+        $this->assertStringContainsString('margin-top:4pt', $footerHtml);
+        $this->assertStringContainsString('margin-bottom:6pt', $footerHtml);
+        $this->assertStringContainsString('line-height:18pt', $footerHtml);
+
+        $rt = app(WorkspaceRuangTulisService::class);
+        $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_UNDANGAN, [
+            'body_html' => $footerHtml,
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+        ], $ws->headerFooter('komisariat', $kom->id));
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'test_pb_');
+        file_put_contents($tmpDocx, $docxBytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($tmpDocx) === true);
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmpDocx);
+        $this->assertStringContainsString('w:before="80" w:after="120" w:line="360" w:lineRule="auto"', $docXml);
+        $this->assertStringContainsString('w:before="0" w:after="60" w:line="360" w:lineRule="exact"', $docXml);
 
         // 4. Reset Pihak Berwenang mengembalikan ke bawaan otomatis komisariat
         $this->actingAs($userKom)

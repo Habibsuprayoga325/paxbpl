@@ -1902,21 +1902,7 @@ HTML;
             if ($tPb === '') {
                 continue;
             }
-            $st = [];
-            if (! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0) {
-                $st[] = 'font-size:'.round((float) $pb['ukuran'], 1).'pt';
-            }
-            if (! empty($pb['warna']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $pb['warna']) === 1) {
-                $st[] = 'color:'.$pb['warna'];
-            }
-            $st[] = 'font-weight:'.((! array_key_exists('bold', $pb) || ! empty($pb['bold'])) ? 'bold' : 'normal');
-            if (! empty($pb['italic'])) {
-                $st[] = 'font-style:italic';
-            }
-            if (! empty($pb['underline'])) {
-                $st[] = 'text-decoration:underline';
-            }
-            $authHtml .= '<p class="l-auth" style="'.implode(';', $st).'">'.$esc($tPb).'</p>';
+            $authHtml .= '<p class="l-auth" style="'.$this->gayaCssBarisPihakBerwenang($pb, false).'">'.$esc($tPb).'</p>';
         }
 
         $puSt = 'border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap';
@@ -2329,6 +2315,52 @@ HTML;
      * @param  array<string, mixed>  $hf
      * @param  array<int, array<string, mixed>>  $pejabatList
      */
+    /**
+     * Susun deklarasi CSS inline untuk satu baris Pihak Berwenang (font-size, warna, B/I/U, Line & Paragraph Spacing).
+     *
+     * @param  array<string, mixed>  $pb
+     */
+    private function gayaCssBarisPihakBerwenang(array $pb, bool $denganDasar = false): string
+    {
+        $st = $denganDasar ? ['margin:0', 'text-align:left'] : [];
+        $sz = ! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0 ? round((float) $pb['ukuran'], 1) : 11.0;
+        if (! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0) {
+            $st[] = 'font-size:'.$sz.'pt';
+        }
+        if (! empty($pb['warna']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $pb['warna']) === 1) {
+            $st[] = 'color:'.$pb['warna'];
+        }
+        $st[] = 'font-weight:'.((! array_key_exists('bold', $pb) || ! empty($pb['bold'])) ? 'bold' : 'normal');
+        if (! empty($pb['italic'])) {
+            $st[] = 'font-style:italic';
+        }
+        if (! empty($pb['underline'])) {
+            $st[] = 'text-decoration:underline';
+        }
+
+        $lsPt = round(max(0.0, min(72.0, (float) ($pb['line_spacing_pt'] ?? 0))), 1);
+        $lsMult = round(max(0.0, min(4.0, (float) ($pb['line_spacing_mult'] ?? 0))), 2);
+        $lsMode = strtolower((string) ($pb['line_spacing_mode'] ?? ($lsMult >= 0.8 ? 'multiple' : ($lsPt >= 6.0 ? 'exact' : 'auto'))));
+        if ($lsMode === 'multiple' && $lsMult >= 0.8) {
+            $st[] = 'line-height:'.$lsMult;
+        } elseif ($lsMode === 'exact' && $lsPt >= 6.0) {
+            $st[] = 'line-height:'.$lsPt.'pt';
+        } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
+            $st[] = 'line-height:'.max(round($sz * 1.05, 1), $lsPt).'pt';
+        } elseif ($denganDasar) {
+            $st[] = 'line-height:1.25';
+        }
+
+        $spBefore = round(max(0.0, min(36.0, (float) ($pb['space_before_pt'] ?? 0))), 1);
+        $spAfter = round(max(0.0, min(36.0, (float) ($pb['space_after_pt'] ?? 0))), 1);
+        if ($spBefore > 0 || $spAfter > 0) {
+            $st[] = 'margin-top:'.$spBefore.'pt';
+            $st[] = 'margin-bottom:'.$spAfter.'pt';
+        }
+
+        return implode(';', $st);
+    }
+
     private function buatFooterDariPengaturan(
         array $konten,
         ?array $def,
@@ -2382,21 +2414,7 @@ HTML;
             if ($tPb === '') {
                 continue;
             }
-            $st = ['margin: 0', 'line-height: 1.35', 'text-align: left'];
-            if (! empty($pb['ukuran']) && (float) $pb['ukuran'] > 0) {
-                $st[] = 'font-size: '.round((float) $pb['ukuran'], 1).'pt';
-            }
-            if (! empty($pb['warna']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $pb['warna']) === 1) {
-                $st[] = 'color: '.$pb['warna'];
-            }
-            $st[] = 'font-weight: '.((! array_key_exists('bold', $pb) || ! empty($pb['bold'])) ? 'bold' : 'normal');
-            if (! empty($pb['italic'])) {
-                $st[] = 'font-style: italic';
-            }
-            if (! empty($pb['underline'])) {
-                $st[] = 'text-decoration: underline';
-            }
-            $pihakHtml .= '<p style="'.implode('; ', $st).'">'.$esc($tPb).'</p>';
+            $pihakHtml .= '<p class="l-auth" style="'.$this->gayaCssBarisPihakBerwenang($pb, true).'">'.$esc($tPb).'</p>';
         }
         $pihakHtml = $pihakHtml !== ''
             ? '<div style="margin: 4px 0 8px;">'.$pihakHtml.'</div>'

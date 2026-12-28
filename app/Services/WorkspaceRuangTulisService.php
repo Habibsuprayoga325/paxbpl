@@ -804,39 +804,16 @@ class WorkspaceRuangTulisService
         $jarak = is_array($j['jarak_naskah'] ?? null) ? $j['jarak_naskah'] : [];
 
         $pihakBarisRaw = is_array($j['pihak_berwenang_baris'] ?? null) ? $j['pihak_berwenang_baris'] : [];
-        $pihakBarisClean = [];
-        foreach ($pihakBarisRaw as $pb) {
-            if (! is_array($pb)) {
-                continue;
-            }
-            $teksPb = trim((string) ($pb['teks'] ?? ($pb['text'] ?? '')));
-            if ($teksPb === '') {
-                continue;
-            }
-            $clrPb = (string) ($pb['warna'] ?? ($pb['color'] ?? '#000000'));
-            $pihakBarisClean[] = [
-                'teks' => mb_substr($teksPb, 0, 180),
-                'ukuran' => round(max(6.0, min(40.0, (float) ($pb['ukuran'] ?? ($pb['size'] ?? 11)))), 1),
-                'warna' => preg_match('/^#[0-9a-fA-F]{6}$/', $clrPb) === 1 ? $clrPb : '#000000',
-                'bold' => array_key_exists('bold', $pb) ? (bool) $pb['bold'] : true,
-                'italic' => (bool) ($pb['italic'] ?? false),
-                'underline' => (bool) ($pb['underline'] ?? false),
-            ];
-        }
+        $pihakBarisClean = $this->normalisasiBarisPihakBerwenang($pihakBarisRaw);
         $pihakTeksPlain = trim((string) ($j['pihak_berwenang'] ?? ''));
         if ($pihakBarisClean === [] && $pihakTeksPlain !== '') {
+            $dariTeks = [];
             foreach (preg_split('/\r\n|\r|\n/', $pihakTeksPlain) ?: [] as $lnPb) {
                 if (trim($lnPb) !== '') {
-                    $pihakBarisClean[] = [
-                        'teks' => mb_substr(trim($lnPb), 0, 180),
-                        'ukuran' => 11.0,
-                        'warna' => '#000000',
-                        'bold' => true,
-                        'italic' => false,
-                        'underline' => false,
-                    ];
+                    $dariTeks[] = ['teks' => trim($lnPb)];
                 }
             }
+            $pihakBarisClean = $this->normalisasiBarisPihakBerwenang($dariTeks);
         }
         if ($pihakTeksPlain === '' && $pihakBarisClean !== []) {
             $pihakTeksPlain = implode("\n", array_column($pihakBarisClean, 'teks'));
@@ -1181,10 +1158,10 @@ class WorkspaceRuangTulisService
     // =========================================================================
 
     /**
-     * Normalisasi daftar baris Pihak Berwenang (teks, ukuran pt, warna hex, bold, italic, underline).
+     * Normalisasi daftar baris Pihak Berwenang (teks, ukuran pt, warna hex, bold, italic, underline, Line & Paragraph Spacing).
      *
      * @param  array<int, mixed>  $rows
-     * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
+     * @return array<int, array<string, mixed>>
      */
     public function normalisasiBarisPihakBerwenang(array $rows): array
     {
@@ -1199,13 +1176,42 @@ class WorkspaceRuangTulisService
             }
             $warnaRaw = (string) ($pb['warna'] ?? ($pb['color'] ?? '#000000'));
             $ukuranRaw = (float) ($pb['ukuran'] ?? ($pb['size'] ?? 11));
+            $ukuran = round(max(6.0, min(40.0, $ukuranRaw > 0 ? $ukuranRaw : 11.0)), 1);
+
+            $lsPtRaw = (float) ($pb['line_spacing_pt'] ?? ($pb['lineSpacingPt'] ?? 0));
+            $lsMultRaw = (float) ($pb['line_spacing_mult'] ?? ($pb['lineSpacingMult'] ?? 0));
+            $lsModeRaw = strtolower(trim((string) ($pb['line_spacing_mode'] ?? ($pb['lineSpacingMode'] ?? ''))));
+            if (! in_array($lsModeRaw, ['auto', 'multiple', 'exact', 'at_least'], true)) {
+                if ($lsMultRaw >= 0.8) {
+                    $lsModeRaw = 'multiple';
+                } elseif ($lsPtRaw >= 6.0) {
+                    $lsModeRaw = 'exact';
+                } else {
+                    $lsModeRaw = 'auto';
+                }
+            }
+            $lsMult = $lsModeRaw === 'multiple'
+                ? round(max(0.8, min(4.0, $lsMultRaw >= 0.8 ? $lsMultRaw : 1.15)), 2)
+                : 0.0;
+            $lsPt = in_array($lsModeRaw, ['exact', 'at_least'], true)
+                ? round(max(6.0, min(72.0, $lsPtRaw >= 6.0 ? $lsPtRaw : round($ukuran * 1.2, 1))), 1)
+                : 0.0;
+
+            $spBefore = round(max(0.0, min(36.0, (float) ($pb['space_before_pt'] ?? ($pb['spaceBeforePt'] ?? 0)))), 1);
+            $spAfter = round(max(0.0, min(36.0, (float) ($pb['space_after_pt'] ?? ($pb['spaceAfterPt'] ?? 0)))), 1);
+
             $clean[] = [
                 'teks' => mb_substr($teks, 0, 180),
-                'ukuran' => round(max(6.0, min(40.0, $ukuranRaw > 0 ? $ukuranRaw : 11.0)), 1),
+                'ukuran' => $ukuran,
                 'warna' => preg_match('/^#[0-9a-fA-F]{6}$/', $warnaRaw) === 1 ? $warnaRaw : '#000000',
                 'bold' => ! array_key_exists('bold', $pb) || ! empty($pb['bold']),
                 'italic' => ! empty($pb['italic']),
                 'underline' => ! empty($pb['underline']),
+                'line_spacing_mode' => $lsModeRaw,
+                'line_spacing_mult' => $lsMult,
+                'line_spacing_pt' => $lsPt,
+                'space_before_pt' => $spBefore,
+                'space_after_pt' => $spAfter,
             ];
         }
 
@@ -1391,7 +1397,7 @@ class WorkspaceRuangTulisService
      * Ubah baris Pihak Berwenang ke format payload JS RTFormatter (doc.authority).
      *
      * @param  array<int, array<string, mixed>>  $baris
-     * @return array<int, array{text: string, size: float, color: string, bold: bool, italic: bool, underline: bool}>
+     * @return array<int, array<string, mixed>>
      */
     public function pihakBerwenangUntukJs(array $baris): array
     {
@@ -1402,6 +1408,11 @@ class WorkspaceRuangTulisService
             'bold' => ! array_key_exists('bold', $pb) || ! empty($pb['bold']),
             'italic' => ! empty($pb['italic']),
             'underline' => ! empty($pb['underline']),
+            'lineSpacingMode' => (string) ($pb['line_spacing_mode'] ?? 'auto'),
+            'lineSpacingMult' => (float) ($pb['line_spacing_mult'] ?? 0.0),
+            'lineSpacingPt' => (float) ($pb['line_spacing_pt'] ?? 0.0),
+            'spaceBeforePt' => (float) ($pb['space_before_pt'] ?? 0.0),
+            'spaceAfterPt' => (float) ($pb['space_after_pt'] ?? 0.0),
         ], $this->normalisasiBarisPihakBerwenang($baris)));
     }
 
@@ -2409,7 +2420,23 @@ class WorkspaceRuangTulisService
                 $beforeTw = $isH2 ? 120 : ($isTitle ? 20 : 0);
                 $afterTw = ($isTitle || $isAuth || $isTentang) ? 20 : (str_contains($cls, ' l-no ') ? 140 : 80);
                 $lsUse = ($isTitle || $isAuth) ? 240 : $lineSpacing;
-                $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indentXml.'<w:spacing w:before="'.$beforeTw.'" w:after="'.$afterTw.'" w:line="'.$lsUse.'" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p>';
+                $lsRule = 'auto';
+                if ($isAuth) {
+                    if (preg_match('/margin-top\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*pt/i', $style, $mMt) === 1) {
+                        $beforeTw = (int) round(max(0.0, min(36.0, (float) $mMt[1])) * 20);
+                    }
+                    if (preg_match('/margin-bottom\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*pt/i', $style, $mMb) === 1) {
+                        $afterTw = (int) round(max(0.0, min(36.0, (float) $mMb[1])) * 20);
+                    }
+                    if (preg_match('/line-height\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*pt/i', $style, $mLhPt) === 1) {
+                        $lsUse = (int) round(max(6.0, min(72.0, (float) $mLhPt[1])) * 20);
+                        $lsRule = 'exact';
+                    } elseif (preg_match('/line-height\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*(?:;|$)/i', $style, $mLhMult) === 1) {
+                        $lsUse = (int) round(max(0.8, min(4.0, (float) $mLhMult[1])) * 240);
+                        $lsRule = 'auto';
+                    }
+                }
+                $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indentXml.'<w:spacing w:before="'.$beforeTw.'" w:after="'.$afterTw.'" w:line="'.$lsUse.'" w:lineRule="'.$lsRule.'"/></w:pPr>'.$runs.'</w:p>';
             } else {
                 $out .= $this->konversiBlokKeWordXml($child, $ctx, $media, $docPrId, $availWTw);
             }

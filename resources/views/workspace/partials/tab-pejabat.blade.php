@@ -146,22 +146,44 @@
 
 <div x-data="{
         baris: @js($pbBarisAwal),
+        openSpacingIdx: null,
+        normalisasiBaris(r) {
+            const sz = Number(r?.ukuran) > 0 ? Math.max(6, Math.min(40, Number(r.ukuran))) : 11;
+            const lsRaw = Number(r?.line_spacing_pt ?? r?.lineSpacingPt ?? 0);
+            const lsMultRaw = Number(r?.line_spacing_mult ?? r?.lineSpacingMult ?? 0);
+            const lsModeIn = String(r?.line_spacing_mode ?? r?.lineSpacingMode ?? '').toLowerCase();
+            const lsMode = ['auto', 'multiple', 'exact', 'at_least'].includes(lsModeIn)
+                ? lsModeIn
+                : (lsMultRaw >= 0.8 ? 'multiple' : (lsRaw >= 6 ? 'exact' : 'auto'));
+            const lsMult = lsMode === 'multiple'
+                ? Math.max(0.8, Math.min(4, Math.round((lsMultRaw >= 0.8 ? lsMultRaw : 1.15) * 100) / 100))
+                : 0;
+            const lsPt = (lsMode === 'exact' || lsMode === 'at_least')
+                ? Math.max(6, Math.min(72, Math.round((lsRaw >= 6 ? lsRaw : Math.round(sz * 1.2 * 2) / 2) * 10) / 10))
+                : 0;
+            return {
+                teks: String(r?.teks || ''),
+                ukuran: sz,
+                warna: /^#[0-9a-fA-F]{6}$/.test(String(r?.warna || '')) ? String(r.warna) : '#000000',
+                bold: r?.bold !== false,
+                italic: Boolean(r?.italic),
+                underline: Boolean(r?.underline),
+                line_spacing_mode: lsMode,
+                line_spacing_mult: lsMult,
+                line_spacing_pt: lsPt,
+                space_before_pt: Math.max(0, Math.min(36, Math.round((Number(r?.space_before_pt ?? r?.spaceBeforePt ?? 0) || 0) * 10) / 10)),
+                space_after_pt: Math.max(0, Math.min(36, Math.round((Number(r?.space_after_pt ?? r?.spaceAfterPt ?? 0) || 0) * 10) / 10)),
+            };
+        },
         init() {
             if (!Array.isArray(this.baris) || !this.baris.length) {
-                this.baris = [{ teks: 'PENGURUS', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false }];
+                this.baris = [this.normalisasiBaris({ teks: 'PENGURUS' })];
             } else {
-                this.baris = this.baris.map(r => ({
-                    teks: String(r.teks || ''),
-                    ukuran: Number(r.ukuran) > 0 ? Number(r.ukuran) : 11,
-                    warna: /^#[0-9a-fA-F]{6}$/.test(String(r.warna || '')) ? String(r.warna) : '#000000',
-                    bold: r.bold !== false,
-                    italic: Boolean(r.italic),
-                    underline: Boolean(r.underline)
-                }));
+                this.baris = this.baris.map(r => this.normalisasiBaris(r));
             }
         },
         tambahBaris() {
-            this.baris.push({ teks: '', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false });
+            this.baris.push(this.normalisasiBaris({ teks: '' }));
         },
         hapusBaris(idx) {
             if (this.baris.length <= 1) {
@@ -177,9 +199,70 @@
             this.baris[target] = this.baris[idx];
             this.baris[idx] = tmp;
         },
+        ubahLineSpacingMode(pb, mode) {
+            pb.line_spacing_mode = mode;
+            if (mode === 'auto') {
+                pb.line_spacing_mult = 0;
+                pb.line_spacing_pt = 0;
+            } else if (mode === 'multiple') {
+                pb.line_spacing_pt = 0;
+                if (!Number(pb.line_spacing_mult) || Number(pb.line_spacing_mult) < 0.8) pb.line_spacing_mult = 1.15;
+            } else {
+                pb.line_spacing_mult = 0;
+                if (!Number(pb.line_spacing_pt) || Number(pb.line_spacing_pt) < 6) {
+                    const sz = Math.max(6, Math.min(40, Number(pb.ukuran) || 11));
+                    pb.line_spacing_pt = Math.max(6, Math.round(sz * 1.2 * 2) / 2);
+                }
+            }
+        },
+        pilihLineSpacingMult(pb, mult) {
+            pb.line_spacing_mode = 'multiple';
+            pb.line_spacing_mult = mult;
+            pb.line_spacing_pt = 0;
+            this.openSpacingIdx = null;
+        },
+        onLineSpacingInput(pb, el, commit = false) {
+            const s = String(el?.value ?? '').trim();
+            if (!commit && (s === '' || s.endsWith('.'))) return;
+            const n = Number(s);
+            if (!Number.isFinite(n) || (!commit && n < 6)) {
+                if (commit && el) el.value = String(pb.line_spacing_pt);
+                return;
+            }
+            pb.line_spacing_pt = Math.max(6, Math.min(72, Math.round(n * 10) / 10));
+            if (commit && el) el.value = String(pb.line_spacing_pt);
+        },
+        toggleSpaceBefore(pb) {
+            pb.space_before_pt = Number(pb.space_before_pt) > 0 ? 0 : 6;
+            this.openSpacingIdx = null;
+        },
+        toggleSpaceAfter(pb) {
+            pb.space_after_pt = Number(pb.space_after_pt) > 0 ? 0 : 6;
+            this.openSpacingIdx = null;
+        },
+        labelLineSpacing(pb) {
+            if (pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) >= 0.8) {
+                const n = Number(pb.line_spacing_mult);
+                return Number.isInteger(n) ? n.toFixed(1) : String(n);
+            }
+            if (pb.line_spacing_mode === 'exact') return 'Tepat ' + (pb.line_spacing_pt || 12) + ' pt';
+            if (pb.line_spacing_mode === 'at_least') return 'Min ' + (pb.line_spacing_pt || 12) + ' pt';
+            return '1.05 (Oto)';
+        },
         gayaBaris(pb) {
-            let st = 'margin:0;line-height:1.25;';
-            st += 'font-size:' + Math.max(8, Math.min(24, Number(pb.ukuran) || 11)) + 'pt;';
+            const sz = Math.max(6, Math.min(40, Number(pb.ukuran) || 11));
+            const spBefore = Math.max(0, Math.min(36, Number(pb.space_before_pt) || 0));
+            const spAfter = Math.max(0, Math.min(36, Number(pb.space_after_pt) || 0));
+            let lh = '1.25';
+            if (pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) >= 0.8) {
+                lh = String(Number(pb.line_spacing_mult));
+            } else if (pb.line_spacing_mode === 'exact' && Number(pb.line_spacing_pt) >= 6) {
+                lh = Number(pb.line_spacing_pt) + 'pt';
+            } else if (pb.line_spacing_mode === 'at_least' && Number(pb.line_spacing_pt) >= 6) {
+                lh = Math.max(Math.round(sz * 1.05 * 10) / 10, Number(pb.line_spacing_pt)) + 'pt';
+            }
+            let st = 'margin:' + spBefore + 'pt 0 ' + spAfter + 'pt 0;line-height:' + lh + ';';
+            st += 'font-size:' + sz + 'pt;';
             st += 'color:' + (/^#[0-9a-fA-F]{6}$/.test(String(pb.warna || '')) ? pb.warna : '#000000') + ';';
             st += 'font-weight:' + (pb.bold === false ? 'normal' : 'bold') + ';';
             if (pb.italic) st += 'font-style:italic;';
@@ -235,6 +318,103 @@
                         <button type="button" @click="pb.bold = !pb.bold" :class="pb.bold ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Tebal"><strong>B</strong></button>
                         <button type="button" @click="pb.italic = !pb.italic" :class="pb.italic ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Miring"><em>I</em></button>
                         <button type="button" @click="pb.underline = !pb.underline" :class="pb.underline ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Garis bawah"><u>U</u></button>
+                    </div>
+                    {{-- Line & Paragraph Spacing ala Microsoft Word (1.0–3.0, Tepat/Minimal pt, Add/Remove Space Before & After Paragraph) --}}
+                    <div class="pt-2 mt-1 border-t border-line-200 flex flex-wrap items-center gap-2 text-xs">
+                        <span class="font-semibold text-ink-700 shrink-0">Line &amp; Paragraph Spacing</span>
+
+                        <div class="relative" @click.outside="if (openSpacingIdx === idx) openSpacingIdx = null" @keydown.escape.window="if (openSpacingIdx === idx) openSpacingIdx = null">
+                            <button type="button"
+                                    @click="openSpacingIdx = (openSpacingIdx === idx ? null : idx)"
+                                    :aria-expanded="openSpacingIdx === idx ? 'true' : 'false'"
+                                    aria-haspopup="menu"
+                                    class="rt-ls-trigger"
+                                    title="Line and Paragraph Spacing (1.0–3.0, Tepat/Minimal pt, Add/Remove Space Before/After Paragraph)">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 15px; height: 15px;">
+                                    <path d="M5 7v10M3 9l2-2 2 2M3 15l2 2 2-2"/>
+                                    <path d="M11 7h10M11 12h10M11 17h10"/>
+                                </svg>
+                                <span class="tabular-nums" x-text="labelLineSpacing(pb)"></span>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 12px; height: 12px; opacity: 0.7;">
+                                    <path d="m6 9 6 6 6-6"/>
+                                </svg>
+                            </button>
+
+                            <div x-show="openSpacingIdx === idx" x-cloak role="menu" class="rt-ls-menu">
+                                <template x-for="mVal in [1.0, 1.15, 1.5, 2.0, 2.5, 3.0]" :key="mVal">
+                                    <button type="button" role="menuitem"
+                                            @click="pilihLineSpacingMult(pb, mVal)"
+                                            :class="pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) === mVal ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                        <span class="rt-ls-check" aria-hidden="true">
+                                            <svg x-show="pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) === mVal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                        </span>
+                                        <span class="tabular-nums" x-text="Number.isInteger(mVal) ? mVal.toFixed(1) : String(mVal)"></span>
+                                    </button>
+                                </template>
+
+                                <div class="rt-ls-sep"></div>
+                                <div class="rt-ls-group-label">Line Spacing Options (pt)</div>
+                                <button type="button" role="menuitem"
+                                        @click="ubahLineSpacingMode(pb, 'auto'); openSpacingIdx = null"
+                                        :class="pb.line_spacing_mode === 'auto' ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                    <span class="rt-ls-check" aria-hidden="true">
+                                        <svg x-show="pb.line_spacing_mode === 'auto'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                    </span>
+                                    <span>Otomatis (1.05)</span>
+                                </button>
+                                <button type="button" role="menuitem"
+                                        @click="ubahLineSpacingMode(pb, 'exact'); openSpacingIdx = null"
+                                        :class="pb.line_spacing_mode === 'exact' ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                    <span class="rt-ls-check" aria-hidden="true">
+                                        <svg x-show="pb.line_spacing_mode === 'exact'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                    </span>
+                                    <span>Tepat (pt)</span>
+                                </button>
+                                <button type="button" role="menuitem"
+                                        @click="ubahLineSpacingMode(pb, 'at_least'); openSpacingIdx = null"
+                                        :class="pb.line_spacing_mode === 'at_least' ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                    <span class="rt-ls-check" aria-hidden="true">
+                                        <svg x-show="pb.line_spacing_mode === 'at_least'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                                    </span>
+                                    <span>Minimal (pt)</span>
+                                </button>
+
+                                <div class="rt-ls-sep"></div>
+                                <div class="rt-ls-group-label">Paragraph Spacing</div>
+                                <button type="button" role="menuitem"
+                                        @click="toggleSpaceBefore(pb)"
+                                        :class="Number(pb.space_before_pt) > 0 ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                    <span class="rt-ls-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v6M9 7l3 3 3-3M5 14h14M5 18h14"/></svg>
+                                    </span>
+                                    <span x-text="Number(pb.space_before_pt) > 0 ? 'Remove Space Before Paragraph' : 'Add Space Before Paragraph'"></span>
+                                </button>
+                                <button type="button" role="menuitem"
+                                        @click="toggleSpaceAfter(pb)"
+                                        :class="Number(pb.space_after_pt) > 0 ? 'rt-ls-item aktif' : 'rt-ls-item'">
+                                    <span class="rt-ls-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14M5 10h14M12 14v6M9 17l3 3 3-3"/></svg>
+                                    </span>
+                                    <span x-text="Number(pb.space_after_pt) > 0 ? 'Remove Space After Paragraph' : 'Add Space After Paragraph'"></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="pb.line_spacing_mode === 'exact' || pb.line_spacing_mode === 'at_least'" title="Tinggi spasi baris dalam satuan point (6–72 pt)">
+                            <span>At</span>
+                            <input aria-label="Nilai spasi vertikal pihak berwenang (pt)" type="number" step="0.5" min="6" max="72" :value="pb.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(pb, $event.target, false)" @change="onLineSpacingInput(pb, $event.target, true)" class="rt-input tabular-nums" style="width: 64px; padding: 4px 6px;">
+                            <span>pt</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Paragraph Spacing: jarak sebelum baris ini (pt)">
+                            <span>Before</span>
+                            <input aria-label="Paragraph Spacing Before pihak berwenang (pt)" type="number" step="0.5" min="0" max="36" x-model.number="pb.space_before_pt" @wheel.prevent class="rt-input tabular-nums" style="width: 58px; padding: 4px 6px;">
+                            <span>pt</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Paragraph Spacing: jarak sesudah baris ini (pt)">
+                            <span>After</span>
+                            <input aria-label="Paragraph Spacing After pihak berwenang (pt)" type="number" step="0.5" min="0" max="36" x-model.number="pb.space_after_pt" @wheel.prevent class="rt-input tabular-nums" style="width: 58px; padding: 4px 6px;">
+                            <span>pt</span>
+                        </label>
                     </div>
                 </div>
             </template>

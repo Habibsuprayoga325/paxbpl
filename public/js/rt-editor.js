@@ -134,6 +134,11 @@
               bold: r.bold !== false,
               italic: !!r.italic,
               underline: !!r.underline,
+              line_spacing_mode: r.lineSpacingMode || r.line_spacing_mode || 'auto',
+              line_spacing_mult: Number(r.lineSpacingMult ?? r.line_spacing_mult ?? 0) || 0,
+              line_spacing_pt: Number(r.lineSpacingPt ?? r.line_spacing_pt ?? 0) || 0,
+              space_before_pt: Number(r.spaceBeforePt ?? r.space_before_pt ?? 0) || 0,
+              space_after_pt: Number(r.spaceAfterPt ?? r.space_after_pt ?? 0) || 0,
             }))
         : [],
       sumber_terhubung: doc.sumber_terhubung || null,
@@ -438,6 +443,11 @@
             bold: ref.bold !== false,
             italic: !!ref.italic,
             underline: !!ref.underline,
+            lineSpacingMode: ref.lineSpacingMode || 'auto',
+            lineSpacingMult: Number(ref.lineSpacingMult || 0),
+            lineSpacingPt: Number(ref.lineSpacingPt || 0),
+            spaceBeforePt: Number(ref.spaceBeforePt || 0),
+            spaceAfterPt: Number(ref.spaceAfterPt || 0),
           };
         });
       }

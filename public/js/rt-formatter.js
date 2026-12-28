@@ -160,28 +160,27 @@ window.RTFormatter = (() => {
       const posBy = Math.max(0, Math.min(20, Number(r.positionBy ?? r.position_by ?? 0) || 0));
       if (posMode === 'raised' && posBy > 0) st.push(`position:relative;top:-${posBy}pt`);
       else if (posMode === 'lowered' && posBy > 0) st.push(`position:relative;top:${posBy}pt`);
-
-      const lsRaw = Number(r.lineSpacingPt ?? r.line_spacing_pt ?? 0) || 0;
-      const lsMultRaw = Number(r.lineSpacingMult ?? r.line_spacing_mult ?? 0) || 0;
-      const lsModeRaw = String(r.lineSpacingMode ?? r.line_spacing_mode ?? '').toLowerCase();
-      const lsMode = ['auto', 'multiple', 'exact', 'at_least'].includes(lsModeRaw)
-        ? lsModeRaw
-        : (lsMultRaw > 0 ? 'multiple' : (lsRaw >= 6 ? 'exact' : 'auto'));
-      const lsPt = Math.max(6, Math.min(72, Math.round(lsRaw * 10) / 10));
-      if (lsMode === 'multiple' && lsMultRaw >= 0.8) {
-        const lm = Math.max(0.8, Math.min(4, Math.round(lsMultRaw * 100) / 100));
-        st.push(`line-height:${lm}`);
-      } else if (lsMode === 'exact' && lsRaw >= 6) {
-        st.push(`line-height:${lsPt}pt`);
-      } else if (lsMode === 'at_least' && lsRaw >= 6) {
-        const minAuto = Math.round(((Number(r.size) || 12) * 1.05) * 10) / 10;
-        st.push(`line-height:${Math.max(minAuto, lsPt)}pt`);
-      }
-      const spBefore = Math.max(0, Math.min(36, Math.round((Number(r.spaceBeforePt ?? r.space_before_pt ?? 0) || 0) * 10) / 10));
-      const spAfter = Math.max(0, Math.min(36, Math.round((Number(r.spaceAfterPt ?? r.space_after_pt ?? 0) || 0) * 10) / 10));
-      if (spBefore > 0 || spAfter > 0) {
-        st.push(`margin-top:${spBefore}pt;margin-bottom:${spAfter}pt`);
-      }
+    }
+    const lsRaw = Number(r.lineSpacingPt ?? r.line_spacing_pt ?? 0) || 0;
+    const lsMultRaw = Number(r.lineSpacingMult ?? r.line_spacing_mult ?? 0) || 0;
+    const lsModeRaw = String(r.lineSpacingMode ?? r.line_spacing_mode ?? '').toLowerCase();
+    const lsMode = ['auto', 'multiple', 'exact', 'at_least'].includes(lsModeRaw)
+      ? lsModeRaw
+      : (lsMultRaw >= 0.8 ? 'multiple' : (lsRaw >= 6 ? 'exact' : 'auto'));
+    const lsPt = Math.max(6, Math.min(72, Math.round(lsRaw * 10) / 10));
+    if (lsMode === 'multiple' && lsMultRaw >= 0.8) {
+      const lm = Math.max(0.8, Math.min(4, Math.round(lsMultRaw * 100) / 100));
+      st.push(`line-height:${lm}`);
+    } else if (lsMode === 'exact' && lsRaw >= 6) {
+      st.push(`line-height:${lsPt}pt`);
+    } else if (lsMode === 'at_least' && lsRaw >= 6) {
+      const minAuto = Math.round(((Number(r.size) || (kop ? 12 : 11)) * 1.05) * 10) / 10;
+      st.push(`line-height:${Math.max(minAuto, lsPt)}pt`);
+    }
+    const spBefore = Math.max(0, Math.min(36, Math.round((Number(r.spaceBeforePt ?? r.space_before_pt ?? 0) || 0) * 10) / 10));
+    const spAfter = Math.max(0, Math.min(36, Math.round((Number(r.spaceAfterPt ?? r.space_after_pt ?? 0) || 0) * 10) / 10));
+    if (spBefore > 0 || spAfter > 0) {
+      st.push(`margin-top:${spBefore}pt;margin-bottom:${spAfter}pt`);
     }
     return st.join(';');
   }
