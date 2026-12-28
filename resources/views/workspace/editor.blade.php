@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $judulDok }} — Workspace PA × BPL</title>
+    <title>{{ $judulDok }} — Workspace · Sistem Integrasi Kaderisasi dan Administrasi Elektronik</title>
     <link rel="icon" href="{{ asset('images/ikon/favicon.ico') }}" sizes="32x32">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/ikon/favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">

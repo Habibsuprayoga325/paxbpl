@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('judul', 'Masuk — Dashboard PA × BPL')
+@section('judul', 'Masuk — Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
 
 @section('konten')
     <h1>Masuk ke dashboard</h1>

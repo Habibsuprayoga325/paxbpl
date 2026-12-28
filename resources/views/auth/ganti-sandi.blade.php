@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('judul', 'Ganti Kata Sandi — Dashboard PA × BPL')
+@section('judul', 'Ganti Kata Sandi — Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
 
 @section('konten')
     <h1>{{ $wajib ? 'Buat kata sandi baru' : 'Ganti kata sandi' }}</h1>

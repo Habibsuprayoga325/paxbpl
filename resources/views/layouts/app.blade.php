@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('judul', 'Dashboard') — Dashboard PA × BPL</title>
+    <title>@yield('judul', 'Dashboard') — Sistem Integrasi Kaderisasi dan Administrasi Elektronik</title>
     <link rel="icon" href="{{ asset('images/ikon/favicon.ico') }}" sizes="32x32">
     <link rel="icon" type="image/svg+xml" href="{{ asset('images/ikon/favicon.svg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -66,12 +66,12 @@
     {{-- ================= SIDEBAR ================= --}}
     <aside id="menu-samping" :class="{ 'max-lg:invisible max-lg:-translate-x-full': !menuMobile }"
            class="max-lg:invisible max-lg:-translate-x-full fixed lg:sticky top-0 inset-y-0 left-0 z-40 h-dvh fg-sidebar flex flex-col transition-[translate,visibility] duration-200 shrink-0">
-        <div class="h-[68px] px-5 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-h-[72px] px-4 py-3 flex items-center justify-between gap-2 shrink-0">
             <a href="{{ route('beranda') }}" class="flex items-center gap-3 min-w-0">
                 <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="40" height="40" class="w-10 h-10 shrink-0">
                 <span class="min-w-0">
-                    <span class="block font-semibold text-base leading-tight truncate">PA × BPL</span>
-                    <span class="block text-xs text-ink-500 truncate">HMI Kab. Bekasi</span>
+                    <span class="block font-semibold text-xs leading-snug text-ink-950">Sistem Integrasi Kaderisasi dan Administrasi Elektronik</span>
+                    <span class="block text-xs text-ink-500 truncate mt-0.5">PA × BPL · HMI Kab. Bekasi</span>
                 </span>
             </a>
             <button type="button" @click="menuMobile = false" class="lg:hidden fg-bell-btn" aria-label="Tutup menu">

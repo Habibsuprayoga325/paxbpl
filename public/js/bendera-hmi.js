@@ -70,12 +70,12 @@
             pola.width = w; pola.height = h;
             const c = pola.getContext('2d');
             // Di layar lebar lambang digeser ke kanan agar berada di antara teks dan kartu
-            const geser = l >= 1024 && wadah.closest('.pb-pembuka') ? Math.min(115, 60 + (l - 1024) * .13) : 0;
+            const geser = l >= 1100 ? Number(wadah.dataset.geser || 0) : 0;
             const x = (l / 2 + geser) * skala, y = h / 2;
             const hijau = '#0B9A4E', hitam = '#121614';
             c.fillStyle = hitam; c.fillRect(0, 0, w, h);
             c.fillStyle = hijau; c.fillRect(0, 0, x, y); c.fillRect(x, y, w - x, h - y);
-            const tl = h * .78, ll = tl * lambang.naturalWidth / lambang.naturalHeight;
+            const tl = h * Number((l >= 1100 ? wadah.dataset.tinggi : wadah.dataset.tinggiHp) || .78), ll = tl * lambang.naturalWidth / lambang.naturalHeight;
             c.imageSmoothingQuality = 'high';
             c.drawImage(lambang, x - ll / 2, y - tl / 2, ll, tl);
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, pola);

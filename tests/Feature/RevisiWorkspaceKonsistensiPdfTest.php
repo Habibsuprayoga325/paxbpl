@@ -315,9 +315,11 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
     {
         $resPub = $this->get('/');
         $resPub->assertOk()
+            ->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
             ->assertSee('images/ikon/ikon-terang.svg', false)
             ->assertSee('images/ikon/ikon-gelap.svg', false)
             ->assertSee('images/ikon/favicon.svg', false)
+            ->assertSee('Sambutan Ketua Umum Cabang')
             ->assertSee('Kenalan dulu dengan LK', false)
             ->assertSee('Yang sering ditanyakan', false)
             ->assertSee('Mengenal jenis kegiatan', false)
@@ -325,14 +327,27 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             ->assertSee('onwheel="event.preventDefault(); this.blur();"', false)
             ->assertSee('Badan Pengelola Latihan (BPL)', false);
 
+        // Pastikan urutan halaman publik: Banner Bendera HMI -> Sambutan Ketua Umum Cabang -> Hero LK I
+        $htmlPub = (string) $resPub->getContent();
+        $posBanner = strpos($htmlPub, 'class="pb-banner-hmi"');
+        $posSambutan = strpos($htmlPub, 'id="sambutan"');
+        $posHeroLk1 = strpos($htmlPub, 'id="pendaftaran-lk1"');
+        $this->assertNotFalse($posBanner);
+        $this->assertNotFalse($posSambutan);
+        $this->assertNotFalse($posHeroLk1);
+        $this->assertLessThan($posSambutan, $posBanner, 'Banner Bendera HMI harus muncul sebelum Sambutan Ketua Umum Cabang.');
+        $this->assertLessThan($posHeroLk1, $posSambutan, 'Sambutan Ketua Umum Cabang harus muncul sebelum Hero LK I.');
+
         $resMasuk = $this->get('/masuk');
         $resMasuk->assertOk()
+            ->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
             ->assertSee('images/ikon/ikon-gelap.svg', false)
             ->assertSee('images/ikon/favicon.svg', false);
 
         $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
         $resBeranda = $this->actingAs($sa)->get('/beranda');
         $resBeranda->assertOk()
+            ->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
             ->assertSee('images/ikon/ikon-terang.svg', false)
             ->assertSee('images/ikon/favicon.svg', false);
     }

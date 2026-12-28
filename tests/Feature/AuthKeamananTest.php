@@ -25,7 +25,7 @@ class AuthKeamananTest extends TestCase
         $res = $this->get('/');
 
         $res->assertOk();
-        $res->assertSee('Dashboard PA × BPL');
+        $res->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik');
         $res->assertHeader('X-Content-Type-Options', 'nosniff');
         $res->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $res->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
