@@ -18,7 +18,7 @@
     <div class="pb-auth-sisi">
         <a href="{{ route('publik') }}" class="pb-auth-merek">
             <img src="{{ asset('images/ikon/ikon-gelap.svg') }}" alt="" width="220" height="220">
-            <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>PA × BPL · HMI Cabang (P) Kab. Bekasi</span></span>
+            <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>HMI Cabang (P) Kab. Bekasi</span></span>
         </a>
     </div>
 

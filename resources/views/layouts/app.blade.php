@@ -71,7 +71,7 @@
                 <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="40" height="40" class="w-10 h-10 shrink-0">
                 <span class="min-w-0">
                     <span class="block font-semibold text-xs leading-snug text-ink-950">Sistem Integrasi Kaderisasi dan Administrasi Elektronik</span>
-                    <span class="block text-xs text-ink-500 truncate mt-0.5">PA × BPL · HMI Kab. Bekasi</span>
+                    <span class="block text-xs text-ink-500 truncate mt-0.5">HMI Cabang (P) Kab. Bekasi</span>
                 </span>
             </a>
             <button type="button" @click="menuMobile = false" class="lg:hidden fg-bell-btn" aria-label="Tutup menu">

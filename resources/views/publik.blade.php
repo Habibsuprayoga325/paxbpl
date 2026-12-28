@@ -75,7 +75,7 @@
         <div class="pb-wadah">
             <a href="{{ route('publik') }}" class="pb-merek">
                 <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="44" height="44">
-                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>PA × BPL · HMI Cabang (P) Kab. Bekasi</span></span>
+                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>HMI Cabang (P) Kab. Bekasi</span></span>
             </a>
             <nav class="pb-menu" aria-label="Menu utama">
                 @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}" :aria-current="bagian === '{{ $tujuan }}' ? 'location' : null">{{ $nama }}</a>@endforeach
@@ -97,7 +97,7 @@
             <div class="pb-bendera" data-bendera data-geser="240" data-tinggi=".74" data-tinggi-hp=".68" data-lambang="{{ asset('images/lambang-hmi.png') }}" role="img" aria-label="Bendera HMI hijau hitam"></div>
             <div class="pb-wadah pb-banner-hmi-isi">
                 <div class="pb-banner-hmi-teks">
-                    <p class="pb-banner-organisasi">HMI Cabang (P) Kabupaten Bekasi &middot; Bidang PA &times; BPL</p>
+                    <p class="pb-banner-organisasi">HMI Cabang (P) Kabupaten Bekasi</p>
                     <h1 id="judul-sistem">Sistem Integrasi Kaderisasi dan Administrasi Elektronik</h1>
                     <p class="pb-banner-desc">Portal resmi layanan kaderisasi, pendaftaran Latihan Kader I, jadwal kegiatan, dan persuratan Bidang Pembinaan Anggota (PA) serta Badan Pengelola Latihan (BPL).</p>
                     <div class="pb-banner-aksi">
@@ -448,7 +448,7 @@
         <div class="pb-wadah">
             <a href="{{ route('publik') }}" class="pb-merek">
                 <img src="{{ asset('images/ikon/ikon-gelap.svg') }}" alt="" width="44" height="44" loading="lazy">
-                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>PA × BPL · HMI Cabang (P) Kabupaten Bekasi</span></span>
+                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>HMI Cabang (P) Kabupaten Bekasi</span></span>
             </a>
             <nav aria-label="Menu bawah">
                 @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}">{{ $nama }}</a>@endforeach
