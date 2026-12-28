@@ -517,7 +517,7 @@ class KaderController extends Controller
 
         return $request->validate([
             'nama' => ['required', 'string', 'max:150'],
-            'nik' => ['nullable', 'digits:16', Rule::unique('kader', 'nik')->ignore($ignoreId)],
+            'nik' => [$ignoreId === null ? 'required' : 'nullable', 'digits:16', Rule::unique('kader', 'nik')->ignore($ignoreId)],
             'nim' => [
                 'required',
                 'string',
@@ -539,6 +539,7 @@ class KaderController extends Controller
             'status' => ['nullable', Rule::in(['aktif', 'alumni', 'nonaktif'])],
             'foto' => ['nullable', 'file', "max:{$fotoMaxKb}"],
         ], [
+            'nik.required' => 'NIK wajib diisi (16 digit sesuai KTP).',
             'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
             'nik.unique' => 'NIK ini sudah terdaftar pada kader lain.',
             'nim.unique' => 'NIM ini sudah terdaftar pada kader lain.',

@@ -73,8 +73,21 @@ class KaderBerkasPdfTest extends TestCase
 
     public function test_tambah_kader_otomatis_buat_akun_dan_notifikasi_super_admin(): void
     {
+        // Tambah kader tanpa NIK wajib ditolak
+        $this->actingAs($this->adminPa)->post('/kader', [
+            'nama' => 'Tanpa NIK',
+            'nim' => '2401000',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Cikarang Utara',
+            'kampus' => 'STEBI Global Mulia',
+            'fakultas' => 'Ekonomi',
+            'jurusan' => 'Perbankan Syariah',
+            'komisariat_id' => $this->kom->id,
+        ])->assertSessionHasErrors('nik');
+
         $res = $this->actingAs($this->adminPa)->post('/kader', [
             'nama' => 'Ahmad Fauzi',
+            'nik' => '3216011505040009',
             'nim' => '2401001',
             'jenis_kelamin' => 'L',
             'alamat' => 'Cikarang Utara',
@@ -116,6 +129,7 @@ class KaderBerkasPdfTest extends TestCase
         $fotoBesar = UploadedFile::fake()->create('besar.jpg', 6000, 'image/jpeg');
         $resKader = $this->actingAs($this->adminPa)->post('/kader', [
             'nama' => 'Kader Foto Besar',
+            'nik' => '3216011505040099',
             'nim' => '2409999',
             'jenis_kelamin' => 'L',
             'alamat' => 'Bekasi',
