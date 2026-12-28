@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import makeWASocket, {
+    Browsers,
     DisconnectReason,
     fetchLatestBaileysVersion,
     useMultiFileAuthState,
@@ -20,6 +21,8 @@ const SEND_DELAY_MS = Math.max(0, Number(process.env.WA_SEND_DELAY_MS || 900));
 let sock = null;
 let isConnected = false;
 let lastQr = null;
+let lastQrAt = 0;
+let qrSeq = 0;
 let sendQueue = Promise.resolve();
 let lastSentAt = 0;
 
@@ -70,7 +73,7 @@ async function mulaiBaileys() {
         version,
         auth: state,
         logger: pino({ level: 'silent' }),
-        browser: ['Dashboard PA x BPL', 'Chrome', '1.0.0'],
+        browser: Browsers.ubuntu('Chrome'),
         syncFullHistory: false,
     });
 
@@ -81,22 +84,20 @@ async function mulaiBaileys() {
 
         if (qr) {
             lastQr = qr;
-            console.log('\n==============================================================');
-            console.log(' SCAN QR WHATSAPP (Buka WhatsApp HP -> Perangkat Tertaut):');
-            console.log('==============================================================');
-            try {
-                console.log(await QRCode.toString(qr, { type: 'terminal', small: true }));
-            } catch {
-                console.log('QR string:', qr);
-            }
+            lastQrAt = Date.now();
+            qrSeq += 1;
+            console.log(`[WA Gateway] QR #${qrSeq} baru tersedia. Gunakan endpoint lokal /qr atau skrip deploy/scan-qr-wa.bat untuk memindai QR PNG beresolusi tinggi.`);
         }
 
         if (connection === 'open') {
             isConnected = true;
             lastQr = null;
+            lastQrAt = 0;
             console.log(`[WA Gateway] TERHUBUNG sebagai ${sock.user?.id || 'WhatsApp'}. Siap mengirim notifikasi otomatis!`);
         } else if (connection === 'close') {
             isConnected = false;
+            lastQr = null;
+            lastQrAt = 0;
             const statusCode = lastDisconnect?.error?.output?.statusCode;
             const loggedOut = statusCode === DisconnectReason.loggedOut;
             console.log(`[WA Gateway] Koneksi terputus (kode: ${statusCode ?? 'unknown'}).`);
@@ -114,12 +115,49 @@ function kirimJson(res, status, data) {
     res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': Buffer.byteLength(payload),
+        'Cache-Control': 'no-store',
     });
     res.end(payload);
 }
 
-const server = http.createServer((req, res) => {
-    if (req.method === 'GET' && req.url === '/status') {
+const QR_BASE_OPTIONS = {
+    width: 480,
+    margin: 4,
+    errorCorrectionLevel: 'M',
+    color: {
+        dark: '#000000',
+        light: '#FFFFFF',
+    },
+};
+
+function bacaBodyJson(req, res, onParsed) {
+    let body = '';
+    let terlaluBesar = false;
+    req.on('data', (chunk) => {
+        if (terlaluBesar) return;
+        body += chunk;
+        if (body.length > 32768) {
+            terlaluBesar = true;
+            kirimJson(res, 413, { ok: false, error: 'Ukuran payload melebihi batas 32 KB.' });
+            req.destroy();
+        }
+    });
+    req.on('end', async () => {
+        if (terlaluBesar) return;
+        try {
+            const data = JSON.parse(body || '{}');
+            await onParsed(data);
+        } catch (err) {
+            console.error('[WA Gateway] Gagal memproses permintaan:', err?.message || err);
+            kirimJson(res, 500, { ok: false, error: err?.message || 'Gagal memproses permintaan.' });
+        }
+    });
+}
+
+const server = http.createServer(async (req, res) => {
+    const pathname = new URL(req.url || '/', `http://${HOST}:${PORT}`).pathname;
+
+    if (req.method === 'GET' && pathname === '/status') {
         if (!tokenValid(req)) {
             return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
         }
@@ -128,57 +166,151 @@ const server = http.createServer((req, res) => {
             ok: true,
             connected: isConnected,
             waiting_qr: Boolean(lastQr),
+            qr_seq: qrSeq,
             user: sock?.user?.id || null,
         });
     }
 
-    if (req.method === 'POST' && req.url === '/send') {
+    if (req.method === 'GET' && pathname === '/qr') {
         if (!tokenValid(req)) {
             return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
         }
 
-        let body = '';
-        let terlaluBesar = false;
-        req.on('data', (chunk) => {
-            if (terlaluBesar) return;
-            body += chunk;
-            if (body.length > 32768) {
-                terlaluBesar = true;
-                kirimJson(res, 413, { ok: false, error: 'Ukuran payload melebihi batas 32 KB.' });
-                req.destroy();
+        if (isConnected) {
+            return kirimJson(res, 200, {
+                ok: true,
+                connected: true,
+                waiting_qr: false,
+                qr_seq: qrSeq,
+                user: sock?.user?.id || null,
+                qr_data_url: null,
+            });
+        }
+
+        if (!lastQr) {
+            return kirimJson(res, 200, {
+                ok: true,
+                connected: false,
+                waiting_qr: false,
+                qr_seq: qrSeq,
+                user: null,
+                qr_data_url: null,
+            });
+        }
+
+        try {
+            const qrDataUrl = await QRCode.toDataURL(lastQr, { ...QR_BASE_OPTIONS, type: 'image/png' });
+            return kirimJson(res, 200, {
+                ok: true,
+                connected: false,
+                waiting_qr: true,
+                qr_seq: qrSeq,
+                qr_updated_at: lastQrAt,
+                user: null,
+                qr_data_url: qrDataUrl,
+            });
+        } catch (err) {
+            return kirimJson(res, 500, { ok: false, error: err?.message || 'Gagal membuat gambar QR.' });
+        }
+    }
+
+    if (req.method === 'GET' && pathname === '/qr.png') {
+        if (!tokenValid(req)) {
+            return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
+        }
+
+        if (isConnected) {
+            return kirimJson(res, 409, {
+                ok: true,
+                connected: true,
+                message: 'WhatsApp sudah terhubung.',
+                user: sock?.user?.id || null,
+            });
+        }
+
+        if (!lastQr) {
+            return kirimJson(res, 503, {
+                ok: false,
+                connected: false,
+                waiting_qr: false,
+                error: 'QR belum tersedia, tunggu beberapa detik lalu coba lagi.',
+            });
+        }
+
+        try {
+            const png = await QRCode.toBuffer(lastQr, { ...QR_BASE_OPTIONS, type: 'png' });
+            res.writeHead(200, {
+                'Content-Type': 'image/png',
+                'Content-Length': png.length,
+                'Cache-Control': 'no-store',
+                'X-QR-Seq': String(qrSeq),
+            });
+            res.end(png);
+            return;
+        } catch (err) {
+            return kirimJson(res, 500, { ok: false, error: err?.message || 'Gagal membuat PNG QR.' });
+        }
+    }
+
+    if (req.method === 'POST' && pathname === '/pairing-code') {
+        if (!tokenValid(req)) {
+            return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
+        }
+
+        bacaBodyJson(req, res, async (data) => {
+            const nomor = normalisasiNomor(data.phone || '');
+            if (!nomor) {
+                return kirimJson(res, 400, { ok: false, error: 'Nomor WhatsApp tidak valid (contoh: 081234567890).' });
             }
+            if (isConnected) {
+                return kirimJson(res, 409, { ok: true, connected: true, error: 'WhatsApp sudah terhubung.' });
+            }
+            if (!sock) {
+                return kirimJson(res, 503, { ok: false, error: 'Sesi WhatsApp sedang dimulai, tunggu beberapa detik.' });
+            }
+
+            const rawCode = await sock.requestPairingCode(nomor);
+            const clean = String(rawCode || '').replace(/[^A-Za-z0-9]/g, '');
+            const formatted = clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : rawCode;
+            console.log(`[WA Gateway] Kode tautan (pairing code) dibuat untuk nomor ${nomor.slice(0, 5)}***`);
+            return kirimJson(res, 200, {
+                ok: true,
+                phone: nomor,
+                code: formatted,
+            });
         });
-        req.on('end', async () => {
-            if (terlaluBesar) return;
-            try {
-                const data = JSON.parse(body || '{}');
-                const nomor = normalisasiNomor(data.phone || data.target || data.chatId || '');
-                const text = String(data.message || data.text || '').trim();
+        return;
+    }
 
-                if (!nomor || !text) {
-                    return kirimJson(res, 400, { ok: false, error: 'Parameter phone dan message wajib diisi.' });
-                }
-                if (!isConnected || !sock) {
-                    return kirimJson(res, 503, {
-                        ok: false,
-                        error: 'WhatsApp belum terhubung. Scan QR sekali untuk menautkan perangkat.',
-                    });
-                }
+    if (req.method === 'POST' && pathname === '/send') {
+        if (!tokenValid(req)) {
+            return kirimJson(res, 401, { ok: false, error: 'Token otorisasi tidak valid.' });
+        }
 
-                const targetJid = await kirimAntrean(async () => {
-                    const jid = `${nomor}@s.whatsapp.net`;
-                    const [cek] = await sock.onWhatsApp(jid).catch(() => [null]);
-                    const resolvedJid = cek?.jid || jid;
-                    await sock.sendMessage(resolvedJid, { text });
-                    return resolvedJid;
-                });
+        bacaBodyJson(req, res, async (data) => {
+            const nomor = normalisasiNomor(data.phone || data.target || data.chatId || '');
+            const text = String(data.message || data.text || '').trim();
 
-                console.log(`[WA Gateway] Terkirim ke ${nomor}`);
-                return kirimJson(res, 200, { ok: true, jid: targetJid });
-            } catch (err) {
-                console.error('[WA Gateway] Gagal kirim:', err?.message || err);
-                return kirimJson(res, 500, { ok: false, error: err?.message || 'Gagal mengirim pesan WhatsApp.' });
+            if (!nomor || !text) {
+                return kirimJson(res, 400, { ok: false, error: 'Parameter phone dan message wajib diisi.' });
             }
+            if (!isConnected || !sock) {
+                return kirimJson(res, 503, {
+                    ok: false,
+                    error: 'WhatsApp belum terhubung. Scan QR sekali untuk menautkan perangkat.',
+                });
+            }
+
+            const targetJid = await kirimAntrean(async () => {
+                const jid = `${nomor}@s.whatsapp.net`;
+                const [cek] = await sock.onWhatsApp(jid).catch(() => [null]);
+                const resolvedJid = cek?.jid || jid;
+                await sock.sendMessage(resolvedJid, { text });
+                return resolvedJid;
+            });
+
+            console.log(`[WA Gateway] Terkirim ke ${nomor}`);
+            return kirimJson(res, 200, { ok: true, jid: targetJid });
         });
         return;
     }
