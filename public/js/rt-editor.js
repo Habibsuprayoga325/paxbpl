@@ -62,7 +62,10 @@
   }
 
   function requiresNomor() {
-    return doc.sumber_tipe !== 'template';
+    return doc.sumber_tipe !== 'template'
+      && doc.jenis !== 'sk_kelulusan'
+      && doc.sumber_tipe !== 'sk_kelulusan'
+      && !doc.nomorOpsional;
   }
 
   function hasValidNomor() {
@@ -260,11 +263,14 @@
 
   // ---------- Checklist Kelengkapan Data Surat ----------
   function checklistItems() {
-    const items = [
-      { label: 'Nomor surat sudah diambil', ok: Boolean((doc.nomor || '').trim()) },
+    const items = [];
+    if (requiresNomor()) {
+      items.push({ label: 'Nomor surat sudah diambil', ok: Boolean((doc.nomor || '').trim()) });
+    }
+    items.push(
       { label: 'Tanggal & tempat surat terisi', ok: Boolean((doc.tanggal || '').trim() && (doc.tempat || '').trim()) },
       { label: doc.useTentang ? 'Pokok keputusan (Tentang) terisi' : 'Perihal surat terisi', ok: Boolean((doc.perihal || '').trim()) && !/\.{3,}/.test(doc.perihal || '') },
-    ];
+    );
     if (doc.layout !== 'naskah') {
       items.push({ label: 'Tujuan (Kepada Yth.) terisi', ok: Boolean((doc.kepada || '').trim()) && !/\.{3,}/.test(doc.kepada || '') });
     }
@@ -292,6 +298,7 @@
   function fillMeta() {
     const e = mf.elements;
     e.nomor.value = doc.nomor || '';
+    e.nomor.placeholder = requiresNomor() ? 'Belum bernomor (draf)' : 'Opsional — boleh dikosongkan';
     e.tempat.value = doc.tempat || '';
     e.tanggal.value = doc.tanggal || '';
     e.perihal.value = doc.perihal || '';
@@ -325,9 +332,11 @@
     }).replace('urut', '…');
     $('#nomorHint').innerHTML = doc.nomor
       ? 'Surat sudah bernomor.'
-      : `Contoh: <code>${F.escapeHtml(sample)}</code>`;
+      : (!requiresNomor()
+        ? `Opsional untuk SK Kelulusan LK I (boleh langsung disimpan tanpa nomor, atau ambil nomor otomatis: <code>${F.escapeHtml(sample)}</code>).`
+        : `Contoh: <code>${F.escapeHtml(sample)}</code>`);
     $('#btnNomor').textContent = doc.nomor ? 'Nomor baru' : 'Ambil nomor';
-    $('#btnNomor').classList.toggle('btn-primary', !doc.nomor);
+    $('#btnNomor').classList.toggle('btn-primary', !doc.nomor && requiresNomor());
   }
 
   function openData(focusName) {

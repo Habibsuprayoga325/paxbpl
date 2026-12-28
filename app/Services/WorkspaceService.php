@@ -2067,7 +2067,10 @@ HTML;
                 $sz = $idx === 0 ? ' font-size: 13px; letter-spacing: 1.5px;' : '';
                 $body .= '<p style="text-align: center; font-weight: bold;'.$ul.$sz.' margin: 0 0 3px;">'.$esc($jl).'</p>';
             }
-            $body .= '<p style="text-align: center; margin: 0 0 8px;">Nomor : '.$nomorTampil.'</p>';
+            $nomorOpsionalSk = $jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN;
+            if (! $nomorOpsionalSk || $nomor !== '') {
+                $body .= '<p style="text-align: center; margin: 0 0 8px;">Nomor : '.$nomorTampil.'</p>';
+            }
 
             if (! empty($def['pakai_tentang']) || ! empty($konten['pakai_tentang'])) {
                 $tentang = trim((string) ($konten['tentang'] ?? 'PENETAPAN ...'));
@@ -2094,6 +2097,9 @@ HTML;
         if (! empty($def['pakai_lampiran']) || $teksLampSumber !== '' || $lampRows !== []) {
             $kepalaLamp = (string) ($def['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}');
             $kepalaLamp = (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', $kepalaLamp);
+            if ($jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN && $nomor === '') {
+                $kepalaLamp = trim((string) preg_replace('/\s{2,}/', ' ', (string) preg_replace('/\s*Nomor\s*:?\s*\{nomor\}\s*/i', ' ', $kepalaLamp)));
+            }
             $kepalaLamp = 'Lampiran : '.strtr($kepalaLamp, [
                 '{judul}' => (string) ($konten['judul_dokumen'] ?? WorkspaceDokumen::labelJenis($jenis)),
                 '{nomor}' => $nomor !== '' ? $nomor : '...',

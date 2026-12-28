@@ -528,4 +528,98 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             ->assertDontSee('Buka dashboard')
             ->assertDontSee('pb-masuk');
     }
+
+    public function test_sk_kelulusan_lk1_instruktur_dapat_disimpan_dan_diterbitkan_tanpa_nomor_surat(): void
+    {
+        $kom = Komisariat::create(['nomor' => 88, 'nama' => 'KOMISARIAT UJI KELULUSAN', 'kampus' => 'Kampus Uji']);
+        $kaderIns = \App\Models\Kader::create([
+            'nama' => 'Fajar Koordinator MoT',
+            'nim' => '24100881',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Bekasi',
+            'hp' => '081288881111',
+            'kampus' => 'Kampus Uji',
+            'fakultas' => 'Teknik',
+            'jurusan' => 'TI',
+            'komisariat_id' => $kom->id,
+            'status' => 'aktif',
+            'is_instruktur' => true,
+            'instruktur_aktif' => true,
+        ]);
+        $uIns = User::create([
+            'username' => 'fajar_mot_uji',
+            'nama' => 'Fajar Koordinator MoT',
+            'role' => User::ROLE_KADER,
+            'kader_id' => $kaderIns->id,
+            'password' => 'Rahasia123',
+            'aktif' => true,
+            'wajib_ganti_sandi' => false,
+        ]);
+
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_BERJALAN,
+            'tanggal_mulai' => '2027-03-01',
+            'tanggal_selesai' => '2027-03-03',
+            'tempat' => 'Cikarang',
+            'penilaian_dikunci_at' => now(),
+            'data' => [],
+        ]);
+        \App\Models\SkLk1::create([
+            'pengajuan_id' => $pengajuan->id,
+            'jenis' => 'mot',
+            'nomor' => '001/KPTS/A/VII/1448',
+            'anggota' => ['koordinator_id' => $kaderIns->id, 'anggota_ids' => []],
+            'diterbitkan_at' => now(),
+        ]);
+
+        // 1. Buka editor SK Kelulusan sebagai Instruktur (peran aktif: instruktur) -> nomorOpsional = true
+        $resEditor = $this->actingAs($uIns)
+            ->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->get(route('workspace.editor', [
+                'jenis' => WorkspaceDokumen::JENIS_SK_KELULUSAN,
+                'sumber' => WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+                'id' => $pengajuan->id,
+            ]));
+        $resEditor->assertOk()->assertSee('"nomorOpsional":true', false);
+
+        // 2. Simpan & terbitkan SK Kelulusan TANPA nomor surat harus sukses HTTP 200 dan menghasilkan PDF berkas
+        $resSimpan = $this->actingAs($uIns)
+            ->withSession(['peran_aktif' => User::ROLE_INSTRUKTUR])
+            ->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_SK_KELULUSAN]), [
+                'sumber_tipe' => WorkspaceDokumen::SUMBER_SK_KELULUSAN,
+                'sumber_id' => $pengajuan->id,
+                'judul_workspace' => 'SK Kelulusan LK I Tanpa Nomor',
+                'lampirkan' => 1,
+                'konten_json' => json_encode([
+                    'nomor' => '',
+                    'judul_dokumen' => 'SURAT KEPUTUSAN',
+                    'tentang' => 'PENETAPAN KELULUSAN PESERTA LK I KOMISARIAT UJI KELULUSAN',
+                    'body_text' => "Menimbang : a. bahwa pelaksanaan LK I telah selesai.\n\nMEMUTUSKAN\n\nMenetapkan : 1. Mengesahkan kelulusan peserta LK I.",
+                    'lampiran_text' => 'Daftar peserta lulus LK I.',
+                    'layout' => ['kop_tipe' => WorkspaceDokumen::UNIT_BPL],
+                ], JSON_THROW_ON_ERROR),
+            ]);
+
+        $resSimpan->assertOk()
+            ->assertJsonPath('ok', true);
+        $this->assertNotNull($resSimpan->json('berkas_id'));
+
+        $pengajuan->refresh();
+        $this->assertNotNull($pengajuan->sk_kelulusan_berkas_id);
+
+        // 3. Fallback HTML builder untuk SK Kelulusan tanpa nomor tidak menampilkan "(nomor belum diambil)"
+        $ws = app(WorkspaceService::class);
+        $built = $ws->bangunHtmlDariStruktur(WorkspaceDokumen::JENIS_SK_KELULUSAN, [
+            'nomor' => '',
+            'judul_dokumen' => 'SURAT KEPUTUSAN',
+            'tentang' => 'PENETAPAN KELULUSAN PESERTA LK I',
+            'body_text' => 'Menetapkan kelulusan peserta.',
+            'lampiran_text' => 'Daftar peserta lulus.',
+            'layout' => ['kop_tipe' => WorkspaceDokumen::UNIT_BPL],
+        ]);
+        $this->assertStringNotContainsString('(nomor belum diambil)', $built['body_html']);
+        $this->assertStringNotContainsString('Nomor :', $built['body_html']);
+        $this->assertStringNotContainsString('Nomor:', $built['lampiran_html']);
+    }
 }

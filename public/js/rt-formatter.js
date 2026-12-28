@@ -588,11 +588,19 @@ window.RTFormatter = (() => {
     return { labels, text: out.join('\n') };
   }
 
+  function isOptionalNomorDoc(doc) {
+    return doc && (doc.jenis === 'sk_kelulusan' || doc.sumber_tipe === 'sk_kelulusan' || Boolean(doc.nomorOpsional));
+  }
+
   function lampHeadText(doc, plain, no) {
     const judul = doc.layout === 'naskah' ? lines(doc.judul || doc.typeLabel).join(' ') : (doc.typeLabel || 'Surat');
     const per = doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
+    const tanpaNomor = !String(doc.nomor || '').trim() && isOptionalNomorDoc(doc);
     const val = { judul: escapeHtml(judul), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(doc.typeLabel || 'Surat') };
     let t = String(doc.lampiranJudul || '').trim().replace(/^lampiran\s*:\s*/i, '') || `{judul} Nomor: {nomor} ${doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}'}`;
+    if (tanpaNomor) {
+      t = t.replace(/\s*Nomor\s*:?\s*\{nomor\}\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
+    }
     const keys = Object.keys(val);
     keys.forEach((k, i) => { t = t.split(`{${k}}`).join(`\u0003${i}\u0003`); });
     return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]);
@@ -636,7 +644,9 @@ window.RTFormatter = (() => {
       const judul = lines(doc.judul || doc.typeLabel || 'SURAT');
       const sty = (base, m) => ` style="${[base, m].filter(Boolean).join(';')}"`;
       parts.push(`<div class="l-title${doc.useTentang ? ' l-title-sk' : ''}"${sty(ks, `margin-top:${pt(SP.judulBism)}`)}>${styled(judul, tpl.judulStyle || doc.judulStyle, !doc.useTentang)}</div>`);
-      parts.push(`<p class="l-no"${sty(ks, `margin:${pt(SP.nomorJudul)} 0 ${doc.useTentang ? 0 : pt(SP.isiNomor)}`)}>Nomor: ${no}</p>`);
+      if (String(doc.nomor || '').trim() || !isOptionalNomorDoc(doc)) {
+        parts.push(`<p class="l-no"${sty(ks, `margin:${pt(SP.nomorJudul)} 0 ${doc.useTentang ? 0 : pt(SP.isiNomor)}`)}>Nomor: ${no}</p>`);
+      }
       if (doc.useTentang) {
         parts.push(`<p class="l-tentang-k"${sty(ks, `margin-top:${pt(SP.tentangNomor)}`)}>TENTANG</p><div class="l-tentang"${ka}>${styled(lines(doc.perihal), tpl.tentangStyle || doc.tentangStyle) || ph('POKOK KEPUTUSAN', plain)}</div>`);
         parts.push(`<div class="l-sep" style="margin:${pt(SP.garisTentang)} 0 ${pt(SP.isiGaris)}"></div>`);

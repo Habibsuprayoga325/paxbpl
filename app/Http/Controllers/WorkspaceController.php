@@ -1498,8 +1498,12 @@ class WorkspaceController extends Controller
         $nomorRaw = trim((string) ($konten['nomor'] ?? ''));
         $nomorClean = ($nomorRaw !== '' && $nomorRaw !== '-' && ! str_contains(strtolower($nomorRaw), 'belum')) ? mb_substr($nomorRaw, 0, 120) : null;
 
-        // Nomor surat wajib diisi/diambil terlebih dahulu sebelum dokumen surat dapat disimpan (kecuali template master bawaan)
-        if ($sumberTipe !== WorkspaceDokumen::SUMBER_TEMPLATE && $nomorClean === null) {
+        // Nomor surat wajib diisi/diambil terlebih dahulu sebelum dokumen surat dapat disimpan
+        // Pengecualian: template master bawaan & khusus dokumen SK Kelulusan LK I (boleh diterbitkan tanpa nomor surat)
+        $nomorOpsional = $sumberTipe === WorkspaceDokumen::SUMBER_TEMPLATE
+            || $jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN
+            || $sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN;
+        if (! $nomorOpsional && $nomorClean === null) {
             $pesanNomor = 'Nomor surat wajib diisi terlebih dahulu. Buka tab "Data Surat" lalu klik "Ambil nomor" sebelum menyimpan dokumen.';
             if ($request->expectsJson()) {
                 return response()->json([
@@ -2164,6 +2168,7 @@ class WorkspaceController extends Controller
                 'sumber_id' => $sumberId,
                 'title' => $judulDok,
                 'nomor' => (string) ($konten['nomor'] ?? ''),
+                'nomorOpsional' => $jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN || $sumberTipe === WorkspaceDokumen::SUMBER_SK_KELULUSAN,
                 'tujuan' => (string) ($konten['kode_instansi'] ?? ($jenisDef['instansi_bawaan'] ?? 'internal')),
                 'tempat' => (string) ($konten['tempat_tetap'] ?? ($kopUnit['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi')),
                 'tanggal' => (string) ($konten['tanggal_iso'] ?? now()->format('Y-m-d')),
