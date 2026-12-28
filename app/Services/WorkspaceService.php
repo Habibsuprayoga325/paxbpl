@@ -105,14 +105,24 @@ class WorkspaceService
             : round(max(0.0, min(20.0, $positionByRaw)), 1);
 
         $lineSpacingRaw = (float) ($row['line_spacing_pt'] ?? ($row['lineSpacingPt'] ?? 0));
+        $lsMultRaw = (float) ($row['line_spacing_mult'] ?? ($row['lineSpacingMult'] ?? 0));
         $lsModeRaw = strtolower(trim((string) ($row['line_spacing_mode'] ?? ($row['lineSpacingMode'] ?? ''))));
-        if (! in_array($lsModeRaw, ['auto', 'exact', 'at_least'], true)) {
-            $lsModeRaw = $lineSpacingRaw > 0 ? 'exact' : 'auto';
+        if (! in_array($lsModeRaw, ['auto', 'multiple', 'exact', 'at_least'], true)) {
+            if ($lsMultRaw > 0) {
+                $lsModeRaw = 'multiple';
+            } elseif ($lineSpacingRaw >= 6.0) {
+                $lsModeRaw = 'exact';
+            } else {
+                $lsModeRaw = 'auto';
+            }
         }
         $ukuranNorm = max(9, min(40, (int) ($row['ukuran'] ?? ($row['size'] ?? $defaultUkuran))));
-        $lineSpacingPt = $lsModeRaw === 'auto'
-            ? 0.0
-            : round(max(6.0, min(72.0, $lineSpacingRaw > 0 ? $lineSpacingRaw : round($ukuranNorm * 1.2, 1))), 1);
+        $lineSpacingMult = $lsModeRaw === 'multiple'
+            ? round(max(0.8, min(4.0, $lsMultRaw > 0 ? $lsMultRaw : 1.15)), 2)
+            : 0.0;
+        $lineSpacingPt = in_array($lsModeRaw, ['exact', 'at_least'], true)
+            ? round(max(6.0, min(72.0, $lineSpacingRaw >= 6.0 ? $lineSpacingRaw : round($ukuranNorm * 1.2, 1))), 1)
+            : 0.0;
 
         $spaceBeforeRaw = (float) ($row['space_before_pt'] ?? ($row['spaceBeforePt'] ?? 0));
         $spaceBeforePt = round(max(0.0, min(36.0, $spaceBeforeRaw)), 1);
@@ -133,6 +143,7 @@ class WorkspaceService
             'position_mode' => $positionMode,
             'position_by' => $positionBy,
             'line_spacing_mode' => $lsModeRaw,
+            'line_spacing_mult' => $lineSpacingMult,
             'line_spacing_pt' => $lineSpacingPt,
             'space_before_pt' => $spaceBeforePt,
             'space_after_pt' => $spaceAfterPt,
@@ -170,6 +181,7 @@ class WorkspaceService
                 'positionMode' => (string) $b['position_mode'],
                 'positionBy' => (float) $b['position_by'],
                 'lineSpacingMode' => (string) $b['line_spacing_mode'],
+                'lineSpacingMult' => (float) $b['line_spacing_mult'],
                 'lineSpacingPt' => (float) $b['line_spacing_pt'],
                 'spaceBeforePt' => (float) $b['space_before_pt'],
                 'spaceAfterPt' => (float) $b['space_after_pt'],
@@ -388,9 +400,12 @@ class WorkspaceService
             $spBefore = (float) ($bi['space_before_pt'] ?? 0);
             $spAfter = (float) ($bi['space_after_pt'] ?? 0);
             $lsMode = (string) ($bi['line_spacing_mode'] ?? 'auto');
+            $lsMult = (float) ($bi['line_spacing_mult'] ?? 0);
             $lsPt = (float) ($bi['line_spacing_pt'] ?? 0);
             $lineCss = '1.05';
-            if ($lsMode === 'exact' && $lsPt >= 6.0) {
+            if ($lsMode === 'multiple' && $lsMult >= 0.8) {
+                $lineCss = (string) $lsMult;
+            } elseif ($lsMode === 'exact' && $lsPt >= 6.0) {
                 $lineCss = $lsPt.'pt';
             } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
                 $lineCss = max(round($ukuran * 1.05, 1), $lsPt).'pt';

@@ -398,8 +398,11 @@
                         $bSz = max(9, min(40, (int) ($bi['ukuran'] ?? 12)));
                         $bClr = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($bi['warna'] ?? '')) === 1 ? (string) $bi['warna'] : '#141A17';
                         $lsPt = round(max(0.0, min(72.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
-                        $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsPt >= 6.0 ? 'exact' : 'auto')));
-                        if ($lsMode === 'exact' && $lsPt >= 6.0) {
+                        $lsMult = round(max(0.0, min(4.0, (float) ($bi['line_spacing_mult'] ?? 0))), 2);
+                        $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsMult >= 0.8 ? 'multiple' : ($lsPt >= 6.0 ? 'exact' : 'auto'))));
+                        if ($lsMode === 'multiple' && $lsMult >= 0.8) {
+                            $lineCss = (string) $lsMult;
+                        } elseif ($lsMode === 'exact' && $lsPt >= 6.0) {
                             $lineCss = "{$lsPt}pt";
                         } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
                             $effLs = max(round($bSz * 1.05, 1), $lsPt);

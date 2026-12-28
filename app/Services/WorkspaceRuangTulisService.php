@@ -1900,11 +1900,14 @@ class WorkspaceRuangTulisService
                         $bPos = '<w:position w:val="'.(-((int) round($posBy * 2))).'"/>';
                     }
                     $lsPt = round(max(0.0, min(72.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
-                    $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsPt >= 6.0 ? 'exact' : 'auto')));
+                    $lsMult = round(max(0.0, min(4.0, (float) ($bi['line_spacing_mult'] ?? 0))), 2);
+                    $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsMult >= 0.8 ? 'multiple' : ($lsPt >= 6.0 ? 'exact' : 'auto'))));
                     $spBeforeTw = (int) round(max(0.0, min(36.0, (float) ($bi['space_before_pt'] ?? 0))) * 20);
                     $spAfterPt = max(0.0, min(36.0, (float) ($bi['space_after_pt'] ?? 0)));
                     $spAfterTw = $spAfterPt > 0 ? (int) round($spAfterPt * 20) : ($lsMode === 'auto' ? 15 : 0);
-                    if ($lsMode === 'exact' && $lsPt >= 6.0) {
+                    if ($lsMode === 'multiple' && $lsMult >= 0.8) {
+                        $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="'.((int) round($lsMult * 240)).'" w:lineRule="auto"/>';
+                    } elseif ($lsMode === 'exact' && $lsPt >= 6.0) {
                         $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="exact"/>';
                     } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
                         $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="atLeast"/>';

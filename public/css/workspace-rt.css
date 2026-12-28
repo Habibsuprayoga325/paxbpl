@@ -878,3 +878,57 @@
     background-color: rgba(0, 117, 58, 0.08);
 }
 .rt-kop-stage-paper .rt-bism-center-wrap { text-align: center; }
+
+/* Dropdown Line & Paragraph Spacing ala Microsoft Word di Tab Kop Surat */
+.rt-ls-trigger {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 32px; padding: 4px 10px;
+    background: #FFFFFF; color: var(--color-ink-900);
+    border: 1px solid var(--color-line-400); border-radius: 8px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+.rt-ls-trigger:hover {
+    border-color: var(--color-hmi-700);
+    background: var(--color-canvas);
+}
+.rt-ls-trigger:focus-visible {
+    outline: 2px solid var(--color-hmi-700);
+    outline-offset: 1px;
+}
+.rt-ls-menu {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 45;
+    min-width: 248px; padding: 6px;
+    background: #FFFFFF; color: var(--color-ink-900);
+    border: 1px solid var(--color-line-300); border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(18, 33, 26, 0.14);
+}
+.rt-ls-item {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 6px 8px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--color-ink-800);
+    font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
+}
+.rt-ls-item:hover {
+    background: var(--color-canvas);
+    color: var(--color-ink-950);
+}
+.rt-ls-item.aktif {
+    background: var(--color-hmi-50);
+    color: var(--color-hmi-800);
+    font-weight: 600;
+}
+.rt-ls-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; flex-shrink: 0;
+    color: var(--color-hmi-700);
+}
+.rt-ls-check svg { width: 15px; height: 15px; }
+.rt-ls-sep {
+    height: 1px; margin: 5px 4px;
+    background: var(--color-line-200);
+}
+.rt-ls-group-label {
+    padding: 2px 8px 4px;
+    font-size: 12px; font-weight: 600; color: var(--color-ink-500);
+}

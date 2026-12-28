@@ -628,19 +628,21 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $kom = Komisariat::create(['nomor' => 78, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
         $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
 
-        // 1. Halaman Admin Surat → Tab Kop Surat menampilkan Character Spacing (Normal/Expanded/Condensed, Scale %, Position) & Line Spacing (Otomatis/Tepat/Minimal pt + Atas/Bawah pt)
+        // 1. Halaman Admin Surat → Tab Kop Surat menampilkan Character Spacing (Normal/Expanded/Condensed, Scale %, Position) & Line & Paragraph Spacing ala Microsoft Word (1.0–3.0, Tepat/Minimal pt, Add/Remove Space Before/After Paragraph)
         $this->actingAs($userKom)
             ->get(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'komisariat']))
             ->assertOk()
             ->assertSee('Character Spacing')
             ->assertSee('Expanded')
             ->assertSee('Condensed')
-            ->assertSee('Line Spacing')
+            ->assertSee('Line &amp; Paragraph Spacing', false)
             ->assertSee('Tepat (pt)')
             ->assertSee('Minimal (pt)')
+            ->assertSee('Add Space Before Paragraph')
+            ->assertSee('Add Space After Paragraph')
             ->assertSee('Penanda Tangan &amp; Pihak Berwenang', false);
 
-        // 2. Simpan Kop Surat dengan ketiga mode Character Spacing + Scale + Position + Line Spacing (exact/at_least/auto) + Atas/Bawah (pt)
+        // 2. Simpan Kop Surat dengan Character Spacing + Line Spacing (exact / at_least / multiple 1.5) + Paragraph Spacing (Before/After pt)
         $barisInstansi = [
             [
                 'teks' => 'PENGURUS KOMISARIAT HUMTEK UPB',
@@ -691,10 +693,11 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
                 'spacing_by' => 0,
                 'position_mode' => 'normal',
                 'position_by' => 0,
-                'line_spacing_mode' => 'auto',
+                'line_spacing_mode' => 'multiple',
+                'line_spacing_mult' => 1.5,
                 'line_spacing_pt' => 0,
-                'space_before_pt' => 0,
-                'space_after_pt' => 0,
+                'space_before_pt' => 6.0,
+                'space_after_pt' => 6.0,
             ],
         ];
 
@@ -724,10 +727,12 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertSame('at_least', $hf['baris_instansi'][1]['line_spacing_mode']);
         $this->assertSame(16.0, $hf['baris_instansi'][1]['line_spacing_pt']);
         $this->assertSame('normal', $hf['baris_instansi'][2]['spacing_mode']);
-        $this->assertSame('auto', $hf['baris_instansi'][2]['line_spacing_mode']);
-        $this->assertSame(0.0, $hf['baris_instansi'][2]['line_spacing_pt']);
+        $this->assertSame('multiple', $hf['baris_instansi'][2]['line_spacing_mode']);
+        $this->assertSame(1.5, $hf['baris_instansi'][2]['line_spacing_mult']);
+        $this->assertSame(6.0, $hf['baris_instansi'][2]['space_before_pt']);
+        $this->assertSame(6.0, $hf['baris_instansi'][2]['space_after_pt']);
 
-        // 3. Verifikasi hasil render HTML PDF memuat letter-spacing, transform scaleX, top, margin pt, & line-height dalam pt
+        // 3. Verifikasi hasil render HTML PDF memuat letter-spacing, transform scaleX, top, margin pt, & line-height (pt & multiple)
         $hfPdf = $ws->headerFooter('komisariat', $kom->id);
         $pdfHtml = view('pdf.workspace-dokumen', [
             'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
@@ -743,13 +748,15 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('letter-spacing: -0.5pt;', $pdfHtml);
         $this->assertStringContainsString('line-height: 18.5pt;', $pdfHtml);
         $this->assertStringContainsString('line-height: 16pt;', $pdfHtml);
+        $this->assertStringContainsString('line-height: 1.5;', $pdfHtml);
         $this->assertStringContainsString('margin: 2pt 0 4pt 0;', $pdfHtml);
         $this->assertStringContainsString('margin: 1pt 0 2.5pt 0;', $pdfHtml);
+        $this->assertStringContainsString('margin: 6pt 0 6pt 0;', $pdfHtml);
         $this->assertStringContainsString('scaleX(1.1)', $pdfHtml);
         $this->assertStringContainsString('top: -1.5pt;', $pdfHtml);
         $this->assertStringContainsString('top: 1pt;', $pdfHtml);
 
-        // 4. Verifikasi ekspor Word (.docx) menyertakan OpenXML character spacing, scale, position, before/after, & exact/atLeast/auto line spacing (twips)
+        // 4. Verifikasi ekspor Word (.docx) menyertakan OpenXML character spacing, scale, position, before/after, & exact/atLeast/multiple(auto) line spacing
         $rt = app(WorkspaceRuangTulisService::class);
         $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_UNDANGAN, [
             'body_html' => '<p>Isi surat uji Word.</p>',
@@ -770,7 +777,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('<w:position w:val="3"/>', $docXml);      // Raised 1.5pt = 3 half-pt
         $this->assertStringContainsString('w:before="40" w:after="80" w:line="370" w:lineRule="exact"', $docXml);
         $this->assertStringContainsString('w:before="20" w:after="50" w:line="320" w:lineRule="atLeast"', $docXml);
-        $this->assertStringContainsString('w:before="0" w:after="15" w:line="252" w:lineRule="auto"', $docXml);
+        $this->assertStringContainsString('w:before="120" w:after="120" w:line="360" w:lineRule="auto"', $docXml);
     }
 
     public function test_pihak_berwenang_unit_komisariat_dan_override_workspace_sinkron_penuh(): void
