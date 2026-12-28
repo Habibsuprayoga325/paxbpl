@@ -344,7 +344,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .l-kop-tb-left { justify-content: flex-start; }
 .l-kop-tb-right { justify-content: flex-end; }
 .l-kop-clear { clear: both; }
-.l-kop-l { line-height: 1; text-align: center; }
+.l-kop-l { margin: 0; line-height: 1.05; text-align: center; }
 .l-kop-addr { font-size: calc(var(--f-size, 11pt) - 2pt); line-height: 1; }
 .l-kop-line { border-bottom: 4px double #000; font-size: 2px; line-height: 2px; }
 .f-letter .l-kop-line { margin: 3pt 0 12pt; }

@@ -100,11 +100,17 @@
             const spMode = ['normal', 'expanded', 'condensed'].includes(String(b?.spacing_mode || 'normal')) ? String(b.spacing_mode) : 'normal';
             const posMode = ['normal', 'raised', 'lowered'].includes(String(b?.position_mode || 'normal')) ? String(b.position_mode) : 'normal';
             const scRaw = Math.round(Number(b?.scale || 100));
+            const ukuranNorm = Math.max(9, Math.min(40, Number(b?.ukuran) || 12));
             const lsRaw = Number(b?.line_spacing_pt ?? b?.lineSpacingPt ?? 0);
+            const lsModeIn = String(b?.line_spacing_mode ?? b?.lineSpacingMode ?? '').toLowerCase();
+            const lsMode = ['auto', 'exact', 'at_least'].includes(lsModeIn) ? lsModeIn : (lsRaw >= 6 ? 'exact' : 'auto');
+            const lsPt = lsMode === 'auto' ? 0 : Math.max(6, Math.min(72, Math.round((lsRaw >= 6 ? lsRaw : Math.round(ukuranNorm * 1.2 * 2) / 2) * 10) / 10));
+            const spBefore = Math.max(0, Math.min(36, Math.round((Number(b?.space_before_pt ?? b?.spaceBeforePt ?? 0) || 0) * 10) / 10));
+            const spAfter = Math.max(0, Math.min(36, Math.round((Number(b?.space_after_pt ?? b?.spaceAfterPt ?? 0) || 0) * 10) / 10));
             return {
                 teks: String(b?.teks || ''),
                 font: String(b?.font || 'Bookman Old Style'),
-                ukuran: Math.max(9, Math.min(40, Number(b?.ukuran) || 12)),
+                ukuran: ukuranNorm,
                 warna: /^#[0-9a-fA-F]{6}$/.test(String(b?.warna || '')) ? String(b.warna) : '#141A17',
                 bold: b?.bold !== false,
                 italic: !!b?.italic,
@@ -114,7 +120,10 @@
                 spacing_by: spMode === 'normal' ? 0 : Math.max(0, Math.min(30, Math.round((Number(b?.spacing_by) || 0) * 10) / 10)),
                 position_mode: posMode,
                 position_by: posMode === 'normal' ? 0 : Math.max(0, Math.min(20, Math.round((Number(b?.position_by) || 0) * 10) / 10)),
-                line_spacing_pt: lsRaw > 0 ? Math.max(6, Math.min(60, Math.round(lsRaw * 10) / 10)) : 0,
+                line_spacing_mode: lsMode,
+                line_spacing_pt: lsPt,
+                space_before_pt: spBefore,
+                space_after_pt: spAfter,
             };
         },
         ubahSpacingMode(b) {
@@ -131,6 +140,27 @@
             } else if (!Number(b.position_by) || Number(b.position_by) <= 0) {
                 b.position_by = 1;
             }
+            this.renderPreviews();
+        },
+        ubahLineSpacingMode(b) {
+            if (b.line_spacing_mode === 'auto') {
+                b.line_spacing_pt = 0;
+            } else if (!Number(b.line_spacing_pt) || Number(b.line_spacing_pt) < 6) {
+                const sz = Math.max(9, Math.min(40, Number(b.ukuran) || 12));
+                b.line_spacing_pt = Math.max(6, Math.round(sz * 1.2 * 2) / 2);
+            }
+            this.renderPreviews();
+        },
+        onLineSpacingInput(b, el, commit = false) {
+            const s = String(el?.value ?? '').trim();
+            if (!commit && (s === '' || s.endsWith('.'))) return;
+            const n = Number(s);
+            if (!Number.isFinite(n) || (!commit && n < 6)) {
+                if (commit && el) el.value = String(b.line_spacing_pt);
+                return;
+            }
+            b.line_spacing_pt = Math.max(6, Math.min(72, Math.round(n * 10) / 10));
+            if (commit && el) el.value = String(b.line_spacing_pt);
             this.renderPreviews();
         },
         init() {
@@ -306,7 +336,10 @@
                 spacingBy: Number(b.spacing_by) || 0,
                 positionMode: b.position_mode || 'normal',
                 positionBy: Number(b.position_by) || 0,
+                lineSpacingMode: b.line_spacing_mode || 'auto',
                 lineSpacingPt: Number(b.line_spacing_pt) || 0,
+                spaceBeforePt: Number(b.space_before_pt) || 0,
+                spaceAfterPt: Number(b.space_after_pt) || 0,
             }));
             const leftSrc = this.hapusLogoLeft ? this.logoDefaultSrc : this.logoLeftSrc;
             const left = leftSrc ? Object.assign({}, this.logoLeftMeta, { data: leftSrc }) : null;
@@ -636,12 +669,12 @@
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.spacing_mode !== 'normal'">
                                 <span>By</span>
-                                <input aria-label="Besar jarak huruf (pt)" type="number" step="0.5" min="0" max="30" x-model.number="b.spacing_by" @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
+                                <input aria-label="Besar jarak huruf (pt)" type="number" step="0.5" min="0" max="30" x-model.number="b.spacing_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium">
                                 <span>Scale</span>
-                                <input aria-label="Skala lebar huruf (%)" type="number" step="5" min="50" max="200" x-model.number="b.scale" @input="renderPreviews()" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;">
+                                <input aria-label="Skala lebar huruf (%)" type="number" step="5" min="50" max="200" x-model.number="b.scale" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;">
                                 <span>%</span>
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium">
@@ -654,12 +687,31 @@
                             </label>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.position_mode !== 'normal'">
                                 <span>By</span>
-                                <input aria-label="Besar posisi vertikal huruf (pt)" type="number" step="0.5" min="0" max="20" x-model.number="b.position_by" @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
+                                <input aria-label="Besar posisi vertikal huruf (pt)" type="number" step="0.5" min="0" max="20" x-model.number="b.position_by" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
-                            <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Spasi vertikal / Line Spacing antarbaris dalam satuan point (0 = otomatis)">
-                                <span>Line Spacing</span>
-                                <input aria-label="Spasi vertikal / Line Spacing (pt)" type="number" step="0.5" min="0" max="60" x-model.number="b.line_spacing_pt" @input="renderPreviews()" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;" placeholder="0">
+                        </div>
+                        {{-- Spasi Vertikal / Line Spacing (pt) ala Microsoft Word Paragraph Spacing --}}
+                        <div class="pt-2 mt-1 border-t border-line-200 flex flex-wrap items-center gap-2 text-xs">
+                            <span class="font-semibold text-ink-700 shrink-0">Line Spacing</span>
+                            <select aria-label="Mode spasi vertikal / Line Spacing" x-model="b.line_spacing_mode" @change="ubahLineSpacingMode(b)" class="rt-select" style="width: auto; min-width: 112px; padding: 4px 7px;">
+                                <option value="auto">Otomatis</option>
+                                <option value="exact">Tepat (pt)</option>
+                                <option value="at_least">Minimal (pt)</option>
+                            </select>
+                            <label class="inline-flex items-center gap-1 text-ink-600 font-medium" x-show="b.line_spacing_mode !== 'auto'" title="Tinggi spasi baris dalam satuan point (6–72 pt)">
+                                <span>At</span>
+                                <input aria-label="Nilai spasi vertikal / Line Spacing (pt)" type="number" step="0.5" min="6" max="72" :value="b.line_spacing_pt" @wheel.prevent @input="onLineSpacingInput(b, $event.target, false)" @change="onLineSpacingInput(b, $event.target, true)" class="rt-input tabular-nums" style="width: 66px; padding: 4px 6px;">
+                                <span>pt</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Jarak vertikal sebelum baris ini (pt)">
+                                <span>Atas</span>
+                                <input aria-label="Jarak atas baris (pt)" type="number" step="0.5" min="0" max="36" x-model.number="b.space_before_pt" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
+                                <span>pt</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1 text-ink-600 font-medium" title="Jarak vertikal sesudah baris ini (pt)">
+                                <span>Bawah</span>
+                                <input aria-label="Jarak bawah baris (pt)" type="number" step="0.5" min="0" max="36" x-model.number="b.space_after_pt" @wheel.prevent @input="renderPreviews()" class="rt-input tabular-nums" style="width: 62px; padding: 4px 6px;">
                                 <span>pt</span>
                             </label>
                         </div>

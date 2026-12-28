@@ -1899,10 +1899,18 @@ class WorkspaceRuangTulisService
                     } elseif ($posMode === 'lowered' && $posBy > 0) {
                         $bPos = '<w:position w:val="'.(-((int) round($posBy * 2))).'"/>';
                     }
-                    $lsPt = round(max(0.0, min(60.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
-                    $pSpacingXml = $lsPt > 0
-                        ? '<w:spacing w:before="0" w:after="0" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="exact"/>'
-                        : '<w:spacing w:before="0" w:after="15" w:line="240" w:lineRule="auto"/>';
+                    $lsPt = round(max(0.0, min(72.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
+                    $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsPt >= 6.0 ? 'exact' : 'auto')));
+                    $spBeforeTw = (int) round(max(0.0, min(36.0, (float) ($bi['space_before_pt'] ?? 0))) * 20);
+                    $spAfterPt = max(0.0, min(36.0, (float) ($bi['space_after_pt'] ?? 0)));
+                    $spAfterTw = $spAfterPt > 0 ? (int) round($spAfterPt * 20) : ($lsMode === 'auto' ? 15 : 0);
+                    if ($lsMode === 'exact' && $lsPt >= 6.0) {
+                        $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="exact"/>';
+                    } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
+                        $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="'.((int) round($lsPt * 20)).'" w:lineRule="atLeast"/>';
+                    } else {
+                        $pSpacingXml = '<w:spacing w:before="'.$spBeforeTw.'" w:after="'.$spAfterTw.'" w:line="252" w:lineRule="auto"/>';
+                    }
                     $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/>'.$pSpacingXml.'</w:pPr>'
                         .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($bFont).'" w:hAnsi="'.$esc($bFont).'"/>'.$bBold.$bItal.'<w:color w:val="'.$bColor.'"/>'.$bSpacing.$bScale.$bPos.'<w:sz w:val="'.$sz.'"/>'.$bUnd.'</w:rPr>'
                         .'<w:t xml:space="preserve">'.$esc($teks).'</w:t></w:r></w:p>';

@@ -105,14 +105,24 @@ class WorkspaceService
             : round(max(0.0, min(20.0, $positionByRaw)), 1);
 
         $lineSpacingRaw = (float) ($row['line_spacing_pt'] ?? ($row['lineSpacingPt'] ?? 0));
-        $lineSpacingPt = $lineSpacingRaw > 0
-            ? round(max(6.0, min(60.0, $lineSpacingRaw)), 1)
-            : 0.0;
+        $lsModeRaw = strtolower(trim((string) ($row['line_spacing_mode'] ?? ($row['lineSpacingMode'] ?? ''))));
+        if (! in_array($lsModeRaw, ['auto', 'exact', 'at_least'], true)) {
+            $lsModeRaw = $lineSpacingRaw > 0 ? 'exact' : 'auto';
+        }
+        $ukuranNorm = max(9, min(40, (int) ($row['ukuran'] ?? ($row['size'] ?? $defaultUkuran))));
+        $lineSpacingPt = $lsModeRaw === 'auto'
+            ? 0.0
+            : round(max(6.0, min(72.0, $lineSpacingRaw > 0 ? $lineSpacingRaw : round($ukuranNorm * 1.2, 1))), 1);
+
+        $spaceBeforeRaw = (float) ($row['space_before_pt'] ?? ($row['spaceBeforePt'] ?? 0));
+        $spaceBeforePt = round(max(0.0, min(36.0, $spaceBeforeRaw)), 1);
+        $spaceAfterRaw = (float) ($row['space_after_pt'] ?? ($row['spaceAfterPt'] ?? 0));
+        $spaceAfterPt = round(max(0.0, min(36.0, $spaceAfterRaw)), 1);
 
         return [
             'teks' => mb_substr($teks, 0, 180),
             'font' => mb_substr(trim((string) ($row['font'] ?? 'Bookman Old Style')), 0, 60) ?: 'Bookman Old Style',
-            'ukuran' => max(9, min(40, (int) ($row['ukuran'] ?? ($row['size'] ?? $defaultUkuran)))),
+            'ukuran' => $ukuranNorm,
             'warna' => $warna,
             'bold' => ! array_key_exists('bold', $row) || ! empty($row['bold']),
             'italic' => ! empty($row['italic']),
@@ -122,7 +132,10 @@ class WorkspaceService
             'spacing_by' => $spacingBy,
             'position_mode' => $positionMode,
             'position_by' => $positionBy,
+            'line_spacing_mode' => $lsModeRaw,
             'line_spacing_pt' => $lineSpacingPt,
+            'space_before_pt' => $spaceBeforePt,
+            'space_after_pt' => $spaceAfterPt,
         ];
     }
 
@@ -156,7 +169,10 @@ class WorkspaceService
                 'spacingBy' => (float) $b['spacing_by'],
                 'positionMode' => (string) $b['position_mode'],
                 'positionBy' => (float) $b['position_by'],
+                'lineSpacingMode' => (string) $b['line_spacing_mode'],
                 'lineSpacingPt' => (float) $b['line_spacing_pt'],
+                'spaceBeforePt' => (float) $b['space_before_pt'],
+                'spaceAfterPt' => (float) $b['space_after_pt'],
             ];
         }
 
@@ -369,10 +385,17 @@ class WorkspaceService
             $font = $bi['font'];
             $ukuran = $bi['ukuran'];
             $warna = $bi['warna'];
-            $st = 'text-align: center; margin: '.($bi['line_spacing_pt'] > 0 ? '0' : '0 0 2px').'; font-family: \''.$e($font).'\', serif; font-size: '.$ukuran.'pt; color: '.$warna.';';
-            if ($bi['line_spacing_pt'] > 0) {
-                $st .= ' line-height: '.$bi['line_spacing_pt'].'pt;';
+            $spBefore = (float) ($bi['space_before_pt'] ?? 0);
+            $spAfter = (float) ($bi['space_after_pt'] ?? 0);
+            $lsMode = (string) ($bi['line_spacing_mode'] ?? 'auto');
+            $lsPt = (float) ($bi['line_spacing_pt'] ?? 0);
+            $lineCss = '1.05';
+            if ($lsMode === 'exact' && $lsPt >= 6.0) {
+                $lineCss = $lsPt.'pt';
+            } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
+                $lineCss = max(round($ukuran * 1.05, 1), $lsPt).'pt';
             }
+            $st = 'text-align: center; margin: '.$spBefore.'pt 0 '.$spAfter.'pt 0; line-height: '.$lineCss.'; font-family: \''.$e($font).'\', serif; font-size: '.$ukuran.'pt; color: '.$warna.';';
             if ($bi['bold']) {
                 $st .= ' font-weight: bold;';
             }

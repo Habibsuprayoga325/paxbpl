@@ -628,7 +628,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $kom = Komisariat::create(['nomor' => 78, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
         $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
 
-        // 1. Halaman Admin Surat → Tab Kop Surat menampilkan Character Spacing (Normal/Expanded/Condensed, Scale %, Position) & Line Spacing (pt)
+        // 1. Halaman Admin Surat → Tab Kop Surat menampilkan Character Spacing (Normal/Expanded/Condensed, Scale %, Position) & Line Spacing (Otomatis/Tepat/Minimal pt + Atas/Bawah pt)
         $this->actingAs($userKom)
             ->get(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'komisariat']))
             ->assertOk()
@@ -636,9 +636,11 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             ->assertSee('Expanded')
             ->assertSee('Condensed')
             ->assertSee('Line Spacing')
+            ->assertSee('Tepat (pt)')
+            ->assertSee('Minimal (pt)')
             ->assertSee('Penanda Tangan &amp; Pihak Berwenang', false);
 
-        // 2. Simpan Kop Surat dengan ketiga mode Character Spacing + Scale + Position + Line Spacing (pt)
+        // 2. Simpan Kop Surat dengan ketiga mode Character Spacing + Scale + Position + Line Spacing (exact/at_least/auto) + Atas/Bawah (pt)
         $barisInstansi = [
             [
                 'teks' => 'PENGURUS KOMISARIAT HUMTEK UPB',
@@ -653,7 +655,10 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
                 'spacing_by' => 2.0,
                 'position_mode' => 'raised',
                 'position_by' => 1.5,
+                'line_spacing_mode' => 'exact',
                 'line_spacing_pt' => 18.5,
+                'space_before_pt' => 2.0,
+                'space_after_pt' => 4.0,
             ],
             [
                 'teks' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
@@ -668,7 +673,10 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
                 'spacing_by' => 0.5,
                 'position_mode' => 'lowered',
                 'position_by' => 1.0,
-                'line_spacing_pt' => 14.0,
+                'line_spacing_mode' => 'at_least',
+                'line_spacing_pt' => 16.0,
+                'space_before_pt' => 1.0,
+                'space_after_pt' => 2.5,
             ],
             [
                 'teks' => 'CABANG (P) KABUPATEN BEKASI',
@@ -683,7 +691,10 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
                 'spacing_by' => 0,
                 'position_mode' => 'normal',
                 'position_by' => 0,
+                'line_spacing_mode' => 'auto',
                 'line_spacing_pt' => 0,
+                'space_before_pt' => 0,
+                'space_after_pt' => 0,
             ],
         ];
 
@@ -704,14 +715,19 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertSame(110, $hf['baris_instansi'][0]['scale']);
         $this->assertSame('raised', $hf['baris_instansi'][0]['position_mode']);
         $this->assertSame(1.5, $hf['baris_instansi'][0]['position_by']);
+        $this->assertSame('exact', $hf['baris_instansi'][0]['line_spacing_mode']);
         $this->assertSame(18.5, $hf['baris_instansi'][0]['line_spacing_pt']);
+        $this->assertSame(2.0, $hf['baris_instansi'][0]['space_before_pt']);
+        $this->assertSame(4.0, $hf['baris_instansi'][0]['space_after_pt']);
         $this->assertSame('condensed', $hf['baris_instansi'][1]['spacing_mode']);
         $this->assertSame(0.5, $hf['baris_instansi'][1]['spacing_by']);
-        $this->assertSame(14.0, $hf['baris_instansi'][1]['line_spacing_pt']);
+        $this->assertSame('at_least', $hf['baris_instansi'][1]['line_spacing_mode']);
+        $this->assertSame(16.0, $hf['baris_instansi'][1]['line_spacing_pt']);
         $this->assertSame('normal', $hf['baris_instansi'][2]['spacing_mode']);
+        $this->assertSame('auto', $hf['baris_instansi'][2]['line_spacing_mode']);
         $this->assertSame(0.0, $hf['baris_instansi'][2]['line_spacing_pt']);
 
-        // 3. Verifikasi hasil render HTML PDF memuat letter-spacing, transform scaleX, top, & line-height dalam pt
+        // 3. Verifikasi hasil render HTML PDF memuat letter-spacing, transform scaleX, top, margin pt, & line-height dalam pt
         $hfPdf = $ws->headerFooter('komisariat', $kom->id);
         $pdfHtml = view('pdf.workspace-dokumen', [
             'jenis' => WorkspaceDokumen::JENIS_UNDANGAN,
@@ -726,12 +742,14 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('letter-spacing: 2pt;', $pdfHtml);
         $this->assertStringContainsString('letter-spacing: -0.5pt;', $pdfHtml);
         $this->assertStringContainsString('line-height: 18.5pt;', $pdfHtml);
-        $this->assertStringContainsString('line-height: 14pt;', $pdfHtml);
+        $this->assertStringContainsString('line-height: 16pt;', $pdfHtml);
+        $this->assertStringContainsString('margin: 2pt 0 4pt 0;', $pdfHtml);
+        $this->assertStringContainsString('margin: 1pt 0 2.5pt 0;', $pdfHtml);
         $this->assertStringContainsString('scaleX(1.1)', $pdfHtml);
         $this->assertStringContainsString('top: -1.5pt;', $pdfHtml);
         $this->assertStringContainsString('top: 1pt;', $pdfHtml);
 
-        // 4. Verifikasi ekspor Word (.docx) menyertakan OpenXML character spacing, scale, position, & exact line spacing (twips)
+        // 4. Verifikasi ekspor Word (.docx) menyertakan OpenXML character spacing, scale, position, before/after, & exact/atLeast/auto line spacing (twips)
         $rt = app(WorkspaceRuangTulisService::class);
         $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_UNDANGAN, [
             'body_html' => '<p>Isi surat uji Word.</p>',
@@ -750,8 +768,9 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('<w:spacing w:val="-10"/>', $docXml);     // Condensed 0.5pt = -10 twips
         $this->assertStringContainsString('<w:w w:val="110"/>', $docXml);           // Scale 110%
         $this->assertStringContainsString('<w:position w:val="3"/>', $docXml);      // Raised 1.5pt = 3 half-pt
-        $this->assertStringContainsString('w:line="370" w:lineRule="exact"', $docXml); // 18.5pt * 20 = 370 twips
-        $this->assertStringContainsString('w:line="280" w:lineRule="exact"', $docXml); // 14pt * 20 = 280 twips
+        $this->assertStringContainsString('w:before="40" w:after="80" w:line="370" w:lineRule="exact"', $docXml);
+        $this->assertStringContainsString('w:before="20" w:after="50" w:line="320" w:lineRule="atLeast"', $docXml);
+        $this->assertStringContainsString('w:before="0" w:after="15" w:line="252" w:lineRule="auto"', $docXml);
     }
 
     public function test_pihak_berwenang_unit_komisariat_dan_override_workspace_sinkron_penuh(): void

@@ -397,9 +397,19 @@
                             : 'Georgia, DejaVu Serif, serif';
                         $bSz = max(9, min(40, (int) ($bi['ukuran'] ?? 12)));
                         $bClr = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($bi['warna'] ?? '')) === 1 ? (string) $bi['warna'] : '#141A17';
-                        $lsPt = round(max(0.0, min(60.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
-                        $lineCss = $lsPt > 0 ? "{$lsPt}pt" : '1.02';
-                        $bSt = "text-align: center; margin: 0; font-family: '{$bFont}', {$bFallback}; font-size: {$bSz}pt; color: {$bClr}; line-height: {$lineCss};";
+                        $lsPt = round(max(0.0, min(72.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
+                        $lsMode = strtolower((string) ($bi['line_spacing_mode'] ?? ($lsPt >= 6.0 ? 'exact' : 'auto')));
+                        if ($lsMode === 'exact' && $lsPt >= 6.0) {
+                            $lineCss = "{$lsPt}pt";
+                        } elseif ($lsMode === 'at_least' && $lsPt >= 6.0) {
+                            $effLs = max(round($bSz * 1.05, 1), $lsPt);
+                            $lineCss = "{$effLs}pt";
+                        } else {
+                            $lineCss = '1.05';
+                        }
+                        $spBefore = round(max(0.0, min(36.0, (float) ($bi['space_before_pt'] ?? 0))), 1);
+                        $spAfter = round(max(0.0, min(36.0, (float) ($bi['space_after_pt'] ?? 0))), 1);
+                        $bSt = "text-align: center; margin: {$spBefore}pt 0 {$spAfter}pt 0; font-family: '{$bFont}', {$bFallback}; font-size: {$bSz}pt; color: {$bClr}; line-height: {$lineCss};";
                         $bSt .= (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? ' font-weight: bold;' : ' font-weight: normal;';
                         if (! empty($bi['italic'])) {
                             $bSt .= ' font-style: italic;';
