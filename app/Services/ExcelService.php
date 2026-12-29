@@ -14,6 +14,7 @@ use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -42,6 +43,9 @@ class ExcelService
             'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan',
             'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan',
         ];
+        // Format kolom NIK (B), NIM (C), dan No HP (J) sebagai Teks (@) di level kolom & sel
+        // agar Excel/Calc/WPS tidak mengubah 16 digit NIK menjadi angka ilmiah atau nol di belakang.
+        $this->formatKolomTeks($ws, ['B', 'C', 'J'], 200);
         $this->tulisHeader($ws, $headers);
 
         $komPertama = $komisariatDefault ?? Komisariat::where('aktif', true)->orderBy('nomor')->first();
@@ -54,6 +58,9 @@ class ExcelService
             $ws->setCellValueExplicit([$i + 1, 2], $val, DataType::TYPE_STRING);
         }
         $this->lebarOtomatis($ws, count($headers));
+        $ws->getColumnDimension('B')->setAutoSize(false)->setWidth(22);
+        $ws->getColumnDimension('C')->setAutoSize(false)->setWidth(18);
+        $ws->getColumnDimension('J')->setAutoSize(false)->setWidth(18);
 
         // Sheet 2: Daftar Komisariat aktif
         $wsKom = $spreadsheet->createSheet();
@@ -72,13 +79,14 @@ class ExcelService
         $wsInfo = $spreadsheet->createSheet();
         $wsInfo->setTitle('Petunjuk');
         $petunjuk = [
-            'Petunjuk Impor Data Kader — Dashboard PA × BPL HMI Cabang (P) Kabupaten Bekasi',
+            'Petunjuk Impor Data Kader — Sistem Integrasi Kaderisasi dan Administrasi Elektronik HMI Cabang (P) Kabupaten Bekasi',
             '1. Isi data pada sheet "Data Kader" mulai baris ke-2 (hapus baris contoh terlebih dahulu).',
             '2. Kolom wajib: Nama, NIM, Jenis Kelamin (isi L atau P), Alamat, Jurusan, Fakultas, Kampus, Komisariat.',
-            '3. Kolom NIK bersifat opsional, namun jika diisi wajib 16 digit angka (format Teks agar tidak berubah jadi notasi ilmiah) dan tidak boleh ganda.',
-            '4. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
-            '5. NIM & NIK tidak boleh ganda dengan database maupun dengan baris lain pada file ini.',
-            '6. Akun kader dibuat otomatis (username nama.depan.belakang) dengan kata sandi sementara yang wajib diganti saat login pertama.',
+            '3. Kolom NIK (kolom B), NIM (kolom C), dan No HP (kolom J) sudah disetel ke format Teks (@) sehingga 16 digit NIK tidak akan berubah menjadi nol atau notasi ilmiah di Excel.',
+            '4. Jika menyalin NIK dari file lain, tempel sebagai nilai (Paste Values) agar format Teks tetap terjaga. NIK wajib 16 digit angka dan tidak boleh ganda.',
+            '5. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
+            '6. NIM & NIK tidak boleh ganda dengan database maupun dengan baris lain pada file ini.',
+            '7. Akun kader dibuat otomatis (username nama.depan.belakang) dengan kata sandi sementara yang wajib diganti saat login pertama.',
         ];
         foreach ($petunjuk as $idx => $teks) {
             $wsInfo->setCellValue([1, $idx + 1], $teks);
@@ -165,15 +173,15 @@ class ExcelService
 
             $data = [
                 'nama' => $ambil($row, ['nama', 'nama lengkap']),
-                'nik' => preg_replace('/\s+/', '', $ambil($row, ['nik', 'no ktp', 'nomor induk kependudukan'])),
-                'nim' => $ambil($row, ['nim']),
+                'nik' => ltrim(preg_replace('/\s+/', '', $ambil($row, ['nik', 'no ktp', 'nomor induk kependudukan'])) ?? '', "'"),
+                'nim' => ltrim($ambil($row, ['nim']), "'"),
                 'jk' => $ambil($row, ['jenis kelamin', 'jk']),
                 'alamat' => $ambil($row, ['alamat']),
                 'jurusan' => $ambil($row, ['jurusan', 'program studi', 'prodi']),
                 'fakultas' => $ambil($row, ['fakultas']),
                 'kampus' => $ambil($row, ['kampus', 'universitas']),
                 'komisariat' => $ambil($row, ['komisariat', 'nomor komisariat']),
-                'hp' => $ambil($row, ['no hp', 'hp', 'no. hp', 'whatsapp']),
+                'hp' => ltrim($ambil($row, ['no hp', 'hp', 'no. hp', 'whatsapp']), "'"),
                 'email' => $ambil($row, ['email']),
                 'angkatan' => $ambil($row, ['angkatan']),
             ];
@@ -223,10 +231,12 @@ class ExcelService
                 }
             }
 
-            // Validasi NIK opsional (16 digit angka, tidak boleh ganda)
+            // Validasi NIK (16 digit angka, tidak boleh ganda)
             $nikVal = null;
             if ($data['nik'] !== '') {
-                if (! preg_match('/^\d{16}$/', $data['nik'])) {
+                if (preg_match('/[eE]\+/', $data['nik'])) {
+                    $errors[] = "Format NIK \"{$data['nik']}\" terbaca sebagai angka ilmiah Excel (digit belakang berubah menjadi nol). Unduh ulang format Excel terbaru yang kolom NIK-nya sudah berformat Teks, lalu ketik ulang 16 digit NIK.";
+                } elseif (! preg_match('/^\d{16}$/', $data['nik'])) {
                     $errors[] = "Format NIK \"{$data['nik']}\" tidak valid (harus tepat 16 digit angka)";
                 } elseif (isset($existingNik[$data['nik']])) {
                     $errors[] = "Data ganda: NIK {$data['nik']} sudah terdaftar atas nama {$existingNik[$data['nik']]}";
@@ -342,6 +352,7 @@ class ExcelService
         $sheetPertama = true;
 
         $isiSheet = function ($ws, Collection $items) use ($headers, $jenjangList) {
+            $this->formatKolomTeks($ws, ['C', 'D', 'K'], max(2, $items->count() + 1));
             $this->tulisHeader($ws, $headers);
             $r = 2;
             foreach ($items->values() as $idx => $k) {
@@ -376,6 +387,7 @@ class ExcelService
                 $r++;
             }
             $this->lebarOtomatis($ws, count($headers));
+            $ws->getColumnDimension('C')->setAutoSize(false)->setWidth(22);
         };
 
         if ($komisariatList->count() > 1) {
@@ -517,6 +529,7 @@ class ExcelService
             'Afektif (Skor)', 'Afektif (50%)', 'Rata Tugas', 'Tes 1', 'Tes 2', 'Kognitif (Skor)', 'Kognitif (20%)',
             'Psikomotorik (Skor)', 'Psikomotorik (30%)', 'Nilai Total', 'Predikat', 'Kelulusan',
         ];
+        $this->formatKolomTeks($ws, ['C', 'D'], max(2, $pengajuan->penilaian->count() + 1));
         $this->tulisHeader($ws, $headers);
 
         $r = 2;
@@ -552,6 +565,7 @@ class ExcelService
             $r++;
         }
         $this->lebarOtomatis($ws, count($headers));
+        $ws->getColumnDimension('C')->setAutoSize(false)->setWidth(22);
 
         $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
 
@@ -641,6 +655,21 @@ class ExcelService
         $suffix = $tahun ? "_{$tahun}" : '';
 
         return $this->streamXlsx($spreadsheet, "Rekap_Instruktur_BPL{$suffix}_".now()->format('Y-m-d').'.xlsx');
+    }
+
+    /**
+     * Terapkan format Teks (@) di level kolom penuh sekaligus rentang sel baris awal
+     * agar Excel, LibreOffice Calc, Google Sheets, dan WPS tidak membulatkan 16 digit NIK menjadi nol.
+     *
+     * @param  array<int, string>  $kolomList
+     */
+    private function formatKolomTeks($ws, array $kolomList, int $sampaiBaris = 200): void
+    {
+        $akhir = max(2, $sampaiBaris);
+        foreach ($kolomList as $col) {
+            $ws->getStyle("{$col}:{$col}")->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+            $ws->getStyle("{$col}2:{$col}{$akhir}")->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        }
     }
 
     private function tulisHeader($ws, array $headers): void

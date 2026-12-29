@@ -278,7 +278,7 @@
                         </x-ui.pemberitahuan>
                     @endif
                     <div class="fg-tile p-3.5 text-sm leading-relaxed text-ink-700">
-                        Isi data pada format resmi (sudah termasuk kolom <strong>NIK</strong>) supaya kolomnya terbaca. Data ganda (NIK, NIM, email, atau nama di komisariat yang sama) otomatis dilewati agar tidak terjadi duplikasi.
+                        Isi data pada format resmi (kolom <strong>NIK</strong>, NIM, dan No HP sudah berformat <strong>Teks</strong> agar 16 digit NIK tidak berubah jadi nol di belakang). Data ganda (NIK, NIM, email, atau nama di komisariat yang sama) otomatis dilewati agar tidak terjadi duplikasi.
                         @if($peran === 'komisariat')
                             <span class="block mt-1 text-xs text-hmi-800 font-medium">Seluruh baris yang diimpor otomatis tercatat di {{ auth()->user()->komisariat?->nama }}.</span>
                         @endif

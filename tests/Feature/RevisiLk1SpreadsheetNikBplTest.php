@@ -21,7 +21,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
@@ -521,20 +524,42 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
                 ->assertSee('3216011111040001');
         }
 
-        // Impor Excel dari Komisariat (dengan kolom NIK, otomatis masuk kom1)
+        // Unduh format template Excel dari Komisariat -> kolom NIK (B), NIM (C), No HP (J) wajib berformat Teks (@)
+        $tplRes = $this->actingAs($uKom1)->get('/kader/template')->assertOk();
+        $tmpTpl = tempnam(sys_get_temp_dir(), 'tpl_kom_').'.xlsx';
+        file_put_contents($tmpTpl, $tplRes->streamedContent());
+        $wbTpl = IOFactory::load($tmpTpl);
+        $wsTpl = $wbTpl->getSheetByName('Data Kader');
+        $this->assertNotNull($wsTpl);
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('B:B')->getNumberFormat()->getFormatCode());
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('B2')->getNumberFormat()->getFormatCode());
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('B3')->getNumberFormat()->getFormatCode());
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('B100')->getNumberFormat()->getFormatCode());
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('C2')->getNumberFormat()->getFormatCode());
+        $this->assertSame(NumberFormat::FORMAT_TEXT, $wsTpl->getStyle('J2')->getNumberFormat()->getFormatCode());
+        $this->assertSame(DataType::TYPE_STRING, $wsTpl->getCell('B2')->getDataType());
+        $this->assertSame('3216014502030001', (string) $wsTpl->getCell('B2')->getValue());
+        @unlink($tmpTpl);
+
+        // Impor Excel dari Komisariat (NIK berawalan apostrof tetap bersih, notasi ilmiah ditolak dengan pesan jelas)
         $ss = new Spreadsheet;
         $ws = $ss->getActiveSheet();
         $ws->setTitle('Data Kader');
         $ws->fromArray([
             ['Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat'],
-            ['Kader Impor Kom1', '3216012222040002', '2401002', 'P', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA'],
+            ['Kader Impor Kom1', "'3216012222040002", '2401002', 'P', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA'],
+            ['Kader Ilmiah Gagal', '3.21601E+15', '2401099', 'L', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA'],
         ]);
         $tmpXlsx = tempnam(sys_get_temp_dir(), 'imp_kom_').'.xlsx';
         (new Xlsx($ss))->save($tmpXlsx);
         $upload = new UploadedFile($tmpXlsx, 'impor.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
 
-        $this->actingAs($uKom1)->post('/kader/impor', ['file_excel' => $upload])->assertRedirect('/kader');
+        $resImpor = $this->actingAs($uKom1)->post('/kader/impor', ['file_excel' => $upload])->assertRedirect('/kader');
         @unlink($tmpXlsx);
+
+        $hasilImpor = session('hasil_impor');
+        $this->assertCount(1, $hasilImpor['gagal'] ?? []);
+        $this->assertStringContainsString('angka ilmiah Excel', implode(' ', $hasilImpor['gagal'][0]['errors'] ?? []));
 
         $kaderImp = Kader::where('nim', '2401002')->firstOrFail();
         $this->assertSame($kom1->id, $kaderImp->komisariat_id);
