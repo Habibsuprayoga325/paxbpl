@@ -1,4 +1,4 @@
-{{-- TAB 5: PENANDA TANGAN PER UNIT (BPL, BIDANG PA, KOMISARIAT) ALA RUANG TULIS --}}
+{{-- TAB 5: PENANDA TANGAN PER UNIT (BPL, BIDANG PEMBINAAN ANGGOTA, KOMISARIAT) ALA RUANG TULIS --}}
 @php
     $labelUnit = \App\Models\WorkspaceDokumen::labelUnit($unitAktif);
     $reqPejabatId = (string) request()->query('pejabat', $penandaTangan[0]['id'] ?? '');

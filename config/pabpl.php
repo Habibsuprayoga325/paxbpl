@@ -2,7 +2,7 @@
 
 return [
     'nama_sistem' => 'Dashboard PA × BPL',
-    'organisasi' => 'Bidang PA × BPL HMI Cabang (P) Kabupaten Bekasi',
+    'organisasi' => 'Bidang Pembinaan Anggota × BPL HMI Cabang (P) Kabupaten Bekasi',
 
     // Disk penyimpanan file privat (mudah dialihkan ke s3/r2 via .env tanpa ubah kode)
     'docs_disk' => env('FILESYSTEM_DOCS_DISK', 'private_docs'),
@@ -19,7 +19,7 @@ return [
     // Label peran resmi sesuai Flowchart
     'label_peran' => [
         'super_admin' => 'Super Admin',
-        'admin_pa' => 'Admin PA',
+        'admin_pa' => 'Admin Pembinaan Anggota',
         'admin_bpl' => 'Admin BPL',
         'komisariat' => 'Komisariat',
         'kader' => 'Kader',

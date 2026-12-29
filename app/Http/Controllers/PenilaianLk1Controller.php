@@ -13,6 +13,7 @@ use App\Services\BerkasService;
 use App\Services\ExcelService;
 use App\Services\NotifikasiService;
 use App\Services\TugasService;
+use App\Support\FormatTeks;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -499,15 +500,15 @@ class PenilaianLk1Controller extends Controller
                     $kader = Kader::where('nim', $pd->nim)->first();
                     if (! $kader) {
                         $kader = Kader::create([
-                            'nama' => $pd->nama,
+                            'nama' => FormatTeks::titleCasePuebi($pd->nama) ?: $pd->nama,
                             'nim' => $pd->nim,
                             'nik' => $pd->nik ?: null,
                             'jenis_kelamin' => $pd->jenis_kelamin,
                             'alamat' => $pd->alamat ?? '-',
                             'hp' => $pd->hp,
-                            'kampus' => $pd->kampus ?? '-',
-                            'fakultas' => $pd->fakultas ?? '-',
-                            'jurusan' => $pd->jurusan ?? '-',
+                            'kampus' => FormatTeks::titleCasePuebi($pd->kampus) ?: ($pd->kampus ?? '-'),
+                            'fakultas' => FormatTeks::titleCasePuebi($pd->fakultas) ?: ($pd->fakultas ?? '-'),
+                            'jurusan' => FormatTeks::titleCasePuebi($pd->jurusan) ?: ($pd->jurusan ?? '-'),
                             'angkatan' => (int) date('Y'),
                             'komisariat_id' => $pengajuan->komisariat_id,
                             'status' => 'aktif',

@@ -121,7 +121,7 @@
                     <span class="rt-unit-label">Unit</span>
                     @foreach([
                         'bpl' => 'BPL',
-                        'pa' => 'Bidang PA',
+                        'pa' => 'Bidang Pembinaan Anggota',
                         'komisariat' => 'Komisariat',
                     ] as $uKode => $uLabel)
                         @if($bolehPilihUnit || $unitAktif === $uKode)

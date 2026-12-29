@@ -7,6 +7,10 @@
         modalTambah: {{ old('_form') === 'tambah_akun' && $errors->any() ? 'true' : 'false' }},
         modalEdit: {{ old('_form') === 'edit_akun' && $errors->any() ? 'true' : 'false' }},
         modalReset: false,
+        modalEkspor: false,
+        eksporRole: @js($role !== '' ? $role : 'kader'),
+        eksporStatus: @js($status !== '' ? $status : 'semua'),
+        eksporKomisariat: '',
         tampilSandiEdit: false,
         terpilih: {
             id: {{ old('_form') === 'edit_akun' ? (int) old('_edit_id', 0) : 'null' }},
@@ -18,17 +22,30 @@
             sandi: @js(old('_form') === 'edit_akun' ? old('_edit_sandi', '') : '')
         },
         bukaEdit(u) { this.terpilih = u; this.tampilSandiEdit = false; this.modalEdit = true; },
-        bukaReset(u) { this.terpilih = u; this.modalReset = true; }
+        bukaReset(u) { this.terpilih = u; this.modalReset = true; },
+        urlEksporPdf(mode = 'unduh') {
+            const p = new URLSearchParams({
+                role: this.eksporRole,
+                status: this.eksporStatus,
+                mode: mode,
+            });
+            if (this.eksporKomisariat) p.set('komisariat_id', this.eksporKomisariat);
+            return '{{ route('akun.ekspor-pdf') }}?' + p.toString();
+        }
     }">
         <div class="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Akun &amp; Hak Akses</h1>
                 <p class="mt-1 text-sm text-ink-600 max-w-3xl">Kelola akun pengurus, komisariat, dan kader. Kata sandi tersimpan aman dengan bcrypt + enkripsi AES-256 khusus pemantauan Super Admin.</p>
             </div>
-            <button type="button" @click="modalTambah = true"
-                    class="fg-btn-primary shrink-0">
-                + Buat Akun Admin
-            </button>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" @click="modalEkspor = true" class="fg-btn-secondary">
+                    Ekspor PDF Akun
+                </button>
+                <button type="button" @click="modalTambah = true" class="fg-btn-primary">
+                    + Buat Akun Admin
+                </button>
+            </div>
         </div>
 
         {{-- Ringkasan Segmen Horizontal --}}
@@ -60,7 +77,7 @@
             <div class="sm:col-span-3">
                 <select aria-label="Peran" name="role" class="fg-input">
                     <option value="">Semua Peran</option>
-                    @foreach(['super_admin' => 'Super Admin', 'admin_pa' => 'Admin PA', 'admin_bpl' => 'Admin BPL', 'komisariat' => 'Komisariat', 'instruktur' => 'Instruktur', 'kader' => 'Kader'] as $k => $lbl)
+                    @foreach(['super_admin' => 'Super Admin', 'admin_pa' => 'Admin Pembinaan Anggota', 'admin_bpl' => 'Admin BPL', 'komisariat' => 'Komisariat', 'instruktur' => 'Instruktur', 'kader' => 'Kader'] as $k => $lbl)
                         <option value="{{ $k }}" @selected($role === $k)>{{ $lbl }}</option>
                     @endforeach
                 </select>
@@ -195,7 +212,7 @@
         <div x-show="modalTambah" x-cloak class="fg-modal" @keydown.escape.window="modalTambah = false">
             <div @click.outside="modalTambah = false" class="fg-modal-box block overflow-y-auto p-5 sm:p-6 max-w-md" role="dialog" aria-modal="true" aria-label="Buat Akun Admin Baru">
                 <h2 class="text-lg font-semibold text-ink-950">Buat Akun Admin Baru</h2>
-                <p class="text-[13px] text-ink-500 mt-1">Akun Komisariat dibuat otomatis saat menambah Komisariat di Master Data; akun Kader dibuat otomatis oleh Admin PA.</p>
+                <p class="text-[13px] text-ink-500 mt-1">Akun Komisariat dibuat otomatis saat menambah Komisariat di Master Data; akun Kader dibuat otomatis oleh Admin Pembinaan Anggota.</p>
 
                 <form method="POST" action="{{ route('akun.store') }}" class="mt-4 space-y-3.5">
                     @csrf
@@ -230,7 +247,7 @@
                     <div>
                         <label for="akun-role" class="fg-label">Peran *</label>
                         <select id="akun-role" name="role" required class="fg-input">
-                            <option value="admin_pa" @selected(old('role') === 'admin_pa')>Admin PA</option>
+                            <option value="admin_pa" @selected(old('role') === 'admin_pa')>Admin Pembinaan Anggota</option>
                             <option value="admin_bpl" @selected(old('role') === 'admin_bpl')>Admin BPL</option>
                             <option value="super_admin" @selected(old('role') === 'super_admin')>Super Admin</option>
                         </select>
@@ -285,7 +302,7 @@
                             <label for="akun-role-2" class="fg-label">Peran Admin</label>
                             <select id="akun-role-2" name="role" x-model="terpilih.role" class="fg-input">
                                 <option value="super_admin">Super Admin</option>
-                                <option value="admin_pa">Admin PA</option>
+                                <option value="admin_pa">Admin Pembinaan Anggota</option>
                                 <option value="admin_bpl">Admin BPL</option>
                             </select>
                         </div>
@@ -345,6 +362,66 @@
                         <button type="submit" class="fg-btn-primary">Reset Sekarang</button>
                     </div>
                 </form>
+            </div>
+        </div>
+        {{-- Modal Ekspor PDF Data Akun (Username & Kata Sandi) --}}
+        <div x-show="modalEkspor" x-cloak class="fg-modal" @keydown.escape.window="modalEkspor = false">
+            <div @click.outside="modalEkspor = false" class="fg-modal-box block overflow-y-auto p-5 sm:p-6 max-w-md" role="dialog" aria-modal="true" aria-label="Ekspor PDF Data Akun">
+                <h2 class="text-lg font-semibold text-ink-950">Ekspor PDF Data Akun</h2>
+                <p class="text-[13px] text-ink-600 mt-1">
+                    Unduh atau pratinjau daftar username dan kata sandi akun sesuai filter untuk dibagikan secara pribadi kepada kader atau pengurus.
+                </p>
+
+                <div class="mt-4 space-y-3.5">
+                    <div>
+                        <label for="ekspor-role" class="fg-label">Peran Akun</label>
+                        <select id="ekspor-role" x-model="eksporRole" class="fg-input">
+                            <option value="kader">Semua Kader (termasuk Instruktur)</option>
+                            <option value="instruktur">Instruktur Saja</option>
+                            <option value="semua">Semua Peran</option>
+                            <option value="komisariat">Komisariat</option>
+                            <option value="admin_pa">Admin Pembinaan Anggota</option>
+                            <option value="admin_bpl">Admin BPL</option>
+                            <option value="super_admin">Super Admin</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="ekspor-status" class="fg-label">Status Akun</label>
+                        <select id="ekspor-status" x-model="eksporStatus" class="fg-input">
+                            <option value="semua">Semua Status</option>
+                            <option value="aktif">Aktif</option>
+                            <option value="nonaktif">Nonaktif</option>
+                            <option value="belum_ganti_sandi">Belum Ganti Sandi Awal</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="ekspor-komisariat" class="fg-label">Komisariat (Opsional)</label>
+                        <select id="ekspor-komisariat" x-model="eksporKomisariat" class="fg-input">
+                            <option value="">Semua Komisariat</option>
+                            @foreach($komisariatList as $kom)
+                                <option value="{{ $kom->id }}">{{ $kom->nama }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-canvas border border-line-200 text-xs text-ink-600">
+                        Dokumen PDF ini memuat <strong>username dan kata sandi aktif</strong>. Simpan dan bagikan secara terbatas kepada pemilik akun masing-masing.
+                    </div>
+
+                    <div class="flex flex-wrap justify-end gap-2 pt-2">
+                        <button type="button" @click="modalEkspor = false" class="fg-btn-secondary">Batal</button>
+                        <button type="button"
+                                @click="modalEkspor = false; window.bukaPratinjauPdf(urlEksporPdf('lihat'), 'Daftar Akun & Kata Sandi', urlEksporPdf('unduh'))"
+                                class="fg-btn-secondary">
+                            Pratinjau PDF
+                        </button>
+                        <a :href="urlEksporPdf('unduh')" @click="modalEkspor = false" class="fg-btn-primary">
+                            Unduh PDF
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

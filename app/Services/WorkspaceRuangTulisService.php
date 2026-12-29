@@ -23,7 +23,7 @@ use ZipArchive;
  * Mesin Pengaturan & Alur Kerja Workspace bergaya Ruang Tulis v2.17:
  * - Pedoman Format (per kelompok jenis surat + toggle kunci format + bebas pilih font & spasi)
  * - 10 Jenis Surat standar Ruang Tulis + SK MoT & SK Screener + jenis kustom (5 sub-bagian)
- * - Penanda Tangan per Unit (BPL, Bidang PA, Komisariat) dengan unggah TTD
+ * - Penanda Tangan per Unit (BPL, Bidang Pembinaan Anggota, Komisariat) dengan unggah TTD
  * - Penomoran Otomatis per Unit dengan token Hijriah/Masehi & counter atomik
  * - Ekspor/Impor Pengaturan (.json), Ekspor Word (.docx) asli OOXML, & Teks Polos (.txt)
  */
@@ -940,7 +940,7 @@ class WorkspaceRuangTulisService
     }
 
     // =========================================================================
-    // 4. PENANDA TANGAN PER UNIT (BPL, BIDANG PA, KOMISARIAT)
+    // 4. PENANDA TANGAN PER UNIT (BPL, BIDANG PEMBINAAN ANGGOTA, KOMISARIAT)
     // =========================================================================
 
     private function kunciUnit(string $unit, ?int $komisariatId = null): string
@@ -969,7 +969,7 @@ class WorkspaceRuangTulisService
             $hf = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
             $komObj = ($unit === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId) ? Komisariat::find($komisariatId) : null;
             $labelUnit = match ($unit) {
-                WorkspaceDokumen::UNIT_PA => 'Bidang PA',
+                WorkspaceDokumen::UNIT_PA => 'Bidang Pembinaan Anggota',
                 WorkspaceDokumen::UNIT_KOMISARIAT => $komObj ? $komObj->namaSingkat() : 'Komisariat',
                 default => 'BPL',
             };
@@ -1232,7 +1232,7 @@ class WorkspaceRuangTulisService
         $hf = Pengaturan::where('kunci', WorkspaceService::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
 
         $teks = match ($unit) {
-            WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA (PA)\nHMI CABANG (P) KABUPATEN BEKASI",
+            WorkspaceDokumen::UNIT_PA => "BIDANG PEMBINAAN ANGGOTA\nHMI CABANG (P) KABUPATEN BEKASI",
             WorkspaceDokumen::UNIT_KOMISARIAT => ($komObj ? strtoupper('PENGURUS '.$komObj->nama) : 'PENGURUS KOMISARIAT')."\nHMI CABANG (P) KABUPATEN BEKASI",
             default => trim((string) ($hf['penandatangan_instansi'] ?? '')) !== ''
                 ? (string) $hf['penandatangan_instansi']
@@ -1302,7 +1302,7 @@ class WorkspaceRuangTulisService
     }
 
     /**
-     * Simpan pengaturan Pihak Berwenang khusus unit (BPL, Bidang PA, atau per-Komisariat).
+     * Simpan pengaturan Pihak Berwenang khusus unit (BPL, Bidang Pembinaan Anggota, atau per-Komisariat).
      *
      * @param  array<int, mixed>  $baris
      * @return array<int, array{teks: string, ukuran: float, warna: string, bold: bool, italic: bool, underline: bool}>
@@ -1338,7 +1338,7 @@ class WorkspaceRuangTulisService
      * 1. Override per dokumen (konten['pihak_berwenang_baris']) jika diisi di Workspace → Data Surat.
      * 2. Pengaturan kustom per unit (Admin Surat → Penanda Tangan) jika unit menyimpannya.
      * 3. Pengaturan kustom per jenis surat (Admin Surat → Jenis Surat → Tanda Tangan) jika bukan bawaan 'PENGURUS'.
-     * 4. Bawaan otomatis unit aktif (BPL / Bidang PA / Komisariat spesifik).
+     * 4. Bawaan otomatis unit aktif (BPL / Bidang Pembinaan Anggota / Komisariat spesifik).
      *
      * @param  array<string, mixed>|null  $jenisDef
      * @param  array<string, mixed>  $konten
@@ -1417,7 +1417,7 @@ class WorkspaceRuangTulisService
     }
 
     // =========================================================================
-    // 5. PENOMORAN OTOMATIS PER UNIT (BPL, BIDANG PA, KOMISARIAT)
+    // 5. PENOMORAN OTOMATIS PER UNIT (BPL, BIDANG PEMBINAAN ANGGOTA, KOMISARIAT)
     // =========================================================================
 
     /**

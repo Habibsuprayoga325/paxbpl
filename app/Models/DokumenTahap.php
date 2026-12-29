@@ -44,7 +44,7 @@ class DokumenTahap extends Model
             'pengajuan_delegasi' => 'Pengajuan Delegasi',
             'permohonan_sk_sc_oc' => 'Permohonan SK SC/OC',
             'hasil_rakor1' => 'Berita Acara Rakor 1',
-            'surat_pemberitahuan_pa' => 'Surat Pemberitahuan ke Bidang PA',
+            'surat_pemberitahuan_pa' => 'Surat Pemberitahuan ke Bidang Pembinaan Anggota',
             'daftar_mentor' => 'Daftar Mentor LK I',
             'konsep_lk1' => 'Konsep Pelaksanaan LK I',
             'surat_permohonan_mot' => 'Surat Permohonan MoT',

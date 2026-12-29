@@ -9,12 +9,13 @@ use App\Models\ProfilBidang;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\BerkasService;
+use App\Services\GaleriPublikService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Menu Profil & Struktur untuk Admin PA (bidang = pa) & Admin BPL (bidang = bpl).
+ * Menu Profil & Struktur untuk Admin Pembinaan Anggota (bidang = pa) & Admin BPL (bidang = bpl).
  * Perubahan langsung tampil pada Halaman Publik (/).
  */
 class ProfilBidangController extends Controller
@@ -22,12 +23,17 @@ class ProfilBidangController extends Controller
     public function __construct(
         private BerkasService $berkasService,
         private AuditService $audit,
+        private GaleriPublikService $galeriPublik,
     ) {}
 
     public function index(Request $request): View
     {
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
         $bidang = $peran === User::ROLE_ADMIN_BPL ? 'bpl' : 'pa';
+        $tab = (string) $request->query('tab', 'profil');
+        if (! in_array($tab, ['profil', 'galeri'], true)) {
+            $tab = 'profil';
+        }
 
         $profil = ProfilBidang::firstOrCreate(
             ['bidang' => $bidang],
@@ -39,14 +45,15 @@ class ProfilBidangController extends Controller
             ->orderBy('id')
             ->get();
 
-        // Untuk BPL pengurus diambil dari data instruktur; untuk PA opsional pilih dari kader atau nama manual
+        // Untuk BPL pengurus diambil dari data instruktur; untuk Bidang Pembinaan Anggota opsional pilih dari kader atau nama manual
         $kandidat = $bidang === 'bpl'
             ? Kader::where('is_instruktur', true)->orderBy('nama')->get()
             : Kader::where('status', 'aktif')->orderBy('nama')->get();
 
         $kontakPublik = Pengaturan::where('kunci', 'KONTAK_PUBLIK')->first()?->nilai ?? [];
+        $galeriItems = $this->galeriPublik->semua();
 
-        return view('profil_bidang.index', compact('bidang', 'profil', 'pengurusList', 'kandidat', 'kontakPublik'));
+        return view('profil_bidang.index', compact('bidang', 'tab', 'profil', 'pengurusList', 'kandidat', 'kontakPublik', 'galeriItems'));
     }
 
     public function updateProfil(Request $request): RedirectResponse

@@ -32,11 +32,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Fitur Workspace Dokumen Resmi (Hybrid Ruang Tulis v2.17 × Kanvas MS Word):
- * - Dashboard Buku Agenda, Perlu Diselesaikan, Buat Cepat, Modal Surat Baru (10+ Jenis), 3 Unit (BPL, Bidang PA, Komisariat).
+ * - Dashboard Buku Agenda, Perlu Diselesaikan, Buat Cepat, Modal Surat Baru (10+ Jenis), 3 Unit (BPL, Bidang Pembinaan Anggota, Komisariat).
  * - Tab Pengaturan Admin Workspace (Pedoman Format, Jenis Surat, Kop Surat 3 Unit, Penanda Tangan, Penomoran, Pengguna, Keamanan & Data, Studio Header)
- *   terpasang di Super Admin, Admin BPL, dan Admin PA.
+ *   terpasang di Super Admin, Admin BPL, dan Admin Pembinaan Anggota.
  * - Editor Hybrid (Top bar & modal Ruang Tulis + Kanvas Word penuh) tersedia untuk seluruh peran terkorelasi
- *   (Super Admin, Admin PA, Admin BPL, Komisariat, Instruktur, & Kader) sesuai otorisasi ketat.
+ *   (Super Admin, Admin Pembinaan Anggota, Admin BPL, Komisariat, Instruktur, & Kader) sesuai otorisasi ketat.
  */
 class WorkspaceController extends Controller
 {
@@ -277,7 +277,7 @@ class WorkspaceController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
 
         if (! $this->bolehAdminSurat($peran)) {
-            abort(403, 'Menu Admin Surat hanya dapat diakses oleh Super Admin, Admin PA, Admin BPL, dan Komisariat.');
+            abort(403, 'Menu Admin Surat hanya dapat diakses oleh Super Admin, Admin Pembinaan Anggota, Admin BPL, dan Komisariat.');
         }
 
         $bolehAdminPenuh = $this->bolehAdminWorkspace($peran);
@@ -1161,7 +1161,7 @@ class WorkspaceController extends Controller
     }
 
     /**
-     * Simpan pengaturan Kop Surat unit (BPL, Bidang PA, atau Komisariat) dari menu Admin Surat.
+     * Simpan pengaturan Kop Surat unit (BPL, Bidang Pembinaan Anggota, atau Komisariat) dari menu Admin Surat.
      */
     public function simpanKopSurat(Request $request): RedirectResponse|JsonResponse
     {
@@ -2359,7 +2359,7 @@ class WorkspaceController extends Controller
             abort(403, 'Menu Workspace tidak tersedia untuk peran Kader.');
         }
 
-        // Balasan Pengajuan Delegasi antar Komisariat (tulis khusus Komisariat pengirim; baca untuk Komisariat penyelenggara & Admin PA/SA)
+        // Balasan Pengajuan Delegasi antar Komisariat (tulis khusus Komisariat pengirim; baca untuk Komisariat penyelenggara & Admin Pembinaan Anggota/SA)
         if ($sumberTipe === WorkspaceDokumen::SUMBER_BALASAN_DELEGASI && $sumberId > 0) {
             $balasan = BalasanDelegasiLk1::with('pengajuan')->findOrFail($sumberId);
             if ($peran === User::ROLE_KOMISARIAT && $user && (int) $balasan->komisariat_pengirim_id === (int) $user->komisariat_id) {
@@ -2385,7 +2385,7 @@ class WorkspaceController extends Controller
             abort(403, 'Hanya Admin BPL atau Super Admin yang berwenang menyusun surat balasan untuk Surat Masuk.');
         }
 
-        // Dokumen tahapan LK I (tulis khusus Komisariat pemilik saat tahap terbuka; baca untuk Admin PA/BPL/SA non-draf)
+        // Dokumen tahapan LK I (tulis khusus Komisariat pemilik saat tahap terbuka; baca untuk Admin Pembinaan Anggota/BPL/SA non-draf)
         if ($sumberTipe === WorkspaceDokumen::SUMBER_DOKUMEN_LK1) {
             $slotInfo = WorkspaceDokumen::decodeSlotLk1($sumberId);
             if (! $slotInfo || $slotInfo['jenis'] !== $jenis) {
@@ -2434,7 +2434,7 @@ class WorkspaceController extends Controller
             abort(403, 'Hanya Koordinator MoT yang berwenang menyusun atau melampirkan SK Kelulusan LK I.');
         }
 
-        // Lampiran Agenda (pembuat agenda, pemateri aktif, Admin PA/BPL sesuai bidang rapat harian, SA)
+        // Lampiran Agenda (pembuat agenda, pemateri aktif, Admin Pembinaan Anggota/BPL sesuai bidang rapat harian, SA)
         if ($sumberTipe === WorkspaceDokumen::SUMBER_AGENDA_LAMPIRAN && $sumberId > 0) {
             $agenda = Agenda::findOrFail($sumberId);
             if ($untukTulis && in_array($agenda->status, [Agenda::STATUS_SELESAI, Agenda::STATUS_DIBATALKAN, Agenda::STATUS_DITOLAK], true)) {
@@ -2483,12 +2483,12 @@ class WorkspaceController extends Controller
             abort(403, 'Anda hanya dapat membuka dokumen surat milik Anda sendiri.');
         }
 
-        // Format baku (template master): hanya Super Admin, Admin PA, dan Admin BPL
+        // Format baku (template master): hanya Super Admin, Admin Pembinaan Anggota, dan Admin BPL
         if ($sumberTipe === WorkspaceDokumen::SUMBER_TEMPLATE || $sumberId <= 0) {
             if ($this->bolehAdminWorkspace($peran)) {
                 return;
             }
-            abort(403, 'Pengaturan format baku Workspace hanya dapat diakses oleh pengelola Workspace (Super Admin, Admin PA, Admin BPL).');
+            abort(403, 'Pengaturan format baku Workspace hanya dapat diakses oleh pengelola Workspace (Super Admin, Admin Pembinaan Anggota, Admin BPL).');
         }
 
         // Dokumen terintegrasi modul sistem (ketat sesuai wewenang bidang)
@@ -2692,7 +2692,7 @@ class WorkspaceController extends Controller
                     'tanggal_hijriah' => $hij['teks'],
                     'perihal' => "Surat Mandat {$m->labelJenjang()} — {$m->kader?->nama}",
                     'sub' => ($m->penyelenggara ?? '-').' · '.ucfirst($m->status),
-                    'penanda_tangan' => $unitAktif === WorkspaceDokumen::UNIT_BPL ? 'Pengurus BPL' : 'Bidang PA',
+                    'penanda_tangan' => $unitAktif === WorkspaceDokumen::UNIT_BPL ? 'Pengurus BPL' : 'Bidang Pembinaan Anggota',
                     'status' => trim((string) ($m->nomor_surat ?? '')) !== '' ? 'bernomor' : 'draf',
                     'ada_titik' => false,
                     'diubah_relatif' => $m->updated_at?->diffForHumans() ?? '-',

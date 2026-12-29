@@ -6,7 +6,7 @@
                 <h2 class="rt-card-title">Pengguna Terkorelasi Workspace</h2>
                 <span class="text-xs text-ink-500">
                     {{ $penggunaWs->count() }} akun sistem terdaftar &middot;
-                    Super Admin, Admin BPL, &amp; Admin PA mengelola pengaturan Workspace; Komisariat, Instruktur, &amp; Kader menulis surat sesuai hak akses.
+                    Super Admin, Admin BPL, &amp; Admin Pembinaan Anggota mengelola pengaturan Workspace; Komisariat, Instruktur, &amp; Kader menulis surat sesuai hak akses.
                 </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">

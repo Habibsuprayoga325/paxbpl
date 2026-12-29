@@ -11,11 +11,18 @@ use App\Models\Pengaturan;
 use App\Models\Pengurus;
 use App\Models\ProfilBidang;
 use App\Models\User;
+use App\Services\DirektoriPublikService;
+use App\Services\GaleriPublikService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PublikController extends Controller
 {
+    public function __construct(
+        private DirektoriPublikService $direktoriPublik,
+        private GaleriPublikService $galeriPublik,
+    ) {}
+
     public function index(Request $request): View
     {
         $totalKader = Kader::where('status', 'aktif')->count();
@@ -65,6 +72,8 @@ class PublikController extends Controller
 
         $bulanCarbon = now()->startOfMonth();
         $jadwalKalender = $jadwalKegiatan->groupBy(fn (Agenda $a) => $a->tanggal?->format('Y-m-d') ?? '');
+        $direktori = $this->direktoriPublik->susun($pengurusPa, $pengurusBpl);
+        $galeriPublik = $this->galeriPublik->untukPublik();
 
         return view('publik', compact(
             'totalKader',
@@ -80,7 +89,9 @@ class PublikController extends Controller
             'hasilCekNim',
             'jadwalKegiatan',
             'bulanCarbon',
-            'jadwalKalender'
+            'jadwalKalender',
+            'direktori',
+            'galeriPublik'
         ));
     }
 }

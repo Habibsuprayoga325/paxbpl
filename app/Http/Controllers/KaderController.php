@@ -11,6 +11,7 @@ use App\Services\AuditService;
 use App\Services\BerkasService;
 use App\Services\ExcelService;
 use App\Services\NotifikasiService;
+use App\Support\FormatTeks;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -166,18 +167,18 @@ class KaderController extends Controller
             }
 
             $kader = Kader::create([
-                'nama' => trim($data['nama']),
+                'nama' => FormatTeks::titleCasePuebi($data['nama']) ?: trim($data['nama']),
                 'nik' => ! empty($data['nik']) ? trim((string) $data['nik']) : null,
                 'nim' => trim($data['nim']),
                 'jenis_kelamin' => $data['jenis_kelamin'],
-                'tempat_lahir' => ! empty($data['tempat_lahir']) ? trim($data['tempat_lahir']) : null,
+                'tempat_lahir' => ! empty($data['tempat_lahir']) ? FormatTeks::titleCasePuebi($data['tempat_lahir']) : null,
                 'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
                 'alamat' => trim($data['alamat']),
                 'hp' => ! empty($data['hp']) ? trim($data['hp']) : null,
                 'email' => ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null,
-                'kampus' => trim($data['kampus']),
-                'fakultas' => trim($data['fakultas']),
-                'jurusan' => trim($data['jurusan']),
+                'kampus' => FormatTeks::titleCasePuebi($data['kampus']) ?: trim($data['kampus']),
+                'fakultas' => FormatTeks::titleCasePuebi($data['fakultas']) ?: trim($data['fakultas']),
+                'jurusan' => FormatTeks::titleCasePuebi($data['jurusan']) ?: trim($data['jurusan']),
                 'angkatan' => $data['angkatan'] ?? null,
                 'komisariat_id' => $data['komisariat_id'],
                 'status' => $data['status'] ?? 'aktif',
@@ -195,7 +196,7 @@ class KaderController extends Controller
 
         $pelaku = $peran === User::ROLE_KOMISARIAT
             ? 'Komisariat '.($user->komisariat?->namaSingkat() ?? $user->nama)
-            : 'Admin Bidang PA';
+            : 'Admin Pembinaan Anggota';
 
         $this->notifikasi->kirimKePeran(
             User::ROLE_SUPER_ADMIN,
@@ -228,18 +229,18 @@ class KaderController extends Controller
             }
 
             $kader->fill([
-                'nama' => trim($data['nama']),
+                'nama' => FormatTeks::titleCasePuebi($data['nama']) ?: trim($data['nama']),
                 'nik' => ! empty($data['nik']) ? trim((string) $data['nik']) : null,
                 'nim' => trim($data['nim']),
                 'jenis_kelamin' => $data['jenis_kelamin'],
-                'tempat_lahir' => ! empty($data['tempat_lahir']) ? trim($data['tempat_lahir']) : null,
+                'tempat_lahir' => ! empty($data['tempat_lahir']) ? FormatTeks::titleCasePuebi($data['tempat_lahir']) : null,
                 'tanggal_lahir' => $data['tanggal_lahir'] ?? null,
                 'alamat' => trim($data['alamat']),
                 'hp' => ! empty($data['hp']) ? trim($data['hp']) : null,
                 'email' => ! empty($data['email']) ? mb_strtolower(trim($data['email'])) : null,
-                'kampus' => trim($data['kampus']),
-                'fakultas' => trim($data['fakultas']),
-                'jurusan' => trim($data['jurusan']),
+                'kampus' => FormatTeks::titleCasePuebi($data['kampus']) ?: trim($data['kampus']),
+                'fakultas' => FormatTeks::titleCasePuebi($data['fakultas']) ?: trim($data['fakultas']),
+                'jurusan' => FormatTeks::titleCasePuebi($data['jurusan']) ?: trim($data['jurusan']),
                 'angkatan' => $data['angkatan'] ?? null,
                 'komisariat_id' => $data['komisariat_id'],
                 'status' => $data['status'] ?? $kader->status,
@@ -381,7 +382,7 @@ class KaderController extends Controller
         if ($jmlBerhasil > 0) {
             $pelaku = $peran === User::ROLE_KOMISARIAT
                 ? 'Komisariat '.($user->komisariat?->namaSingkat() ?? $user->nama)
-                : 'Admin PA';
+                : 'Admin Pembinaan Anggota';
             $this->notifikasi->kirimKePeran(
                 User::ROLE_SUPER_ADMIN,
                 "Impor Excel oleh {$pelaku} membuat {$jmlBerhasil} akun kader baru secara otomatis.",

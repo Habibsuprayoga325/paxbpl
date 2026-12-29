@@ -104,7 +104,7 @@ class WorkspaceDokumen extends Model
         // Tahap 3: Rakor 1
         'hasil_rakor1' => ['kode' => 4, 'tahap' => 3, 'jenis' => self::JENIS_BERITA_ACARA, 'label' => 'Berita Acara Rakor 1'],
         // Tahap 4: Pendukung Rakor 2
-        'surat_pemberitahuan_pa' => ['kode' => 5, 'tahap' => 4, 'jenis' => self::JENIS_PEMBERITAHUAN, 'label' => 'Surat Pemberitahuan ke Bidang PA'],
+        'surat_pemberitahuan_pa' => ['kode' => 5, 'tahap' => 4, 'jenis' => self::JENIS_PEMBERITAHUAN, 'label' => 'Surat Pemberitahuan ke Bidang Pembinaan Anggota'],
         'konsep_lk1' => ['kode' => 6, 'tahap' => 4, 'jenis' => self::JENIS_LK1_KONSEP, 'label' => 'Konsep Pelaksanaan LK I'],
         'surat_permohonan_mot' => ['kode' => 7, 'tahap' => 4, 'jenis' => self::JENIS_PERMOHONAN, 'label' => 'Surat Permohonan MoT'],
         'surat_permohonan_screener' => ['kode' => 8, 'tahap' => 4, 'jenis' => self::JENIS_PERMOHONAN, 'label' => 'Surat Permohonan Screener'],
@@ -114,7 +114,7 @@ class WorkspaceDokumen extends Model
         'laporan_pelaksanaan' => ['kode' => 10, 'tahap' => 8, 'jenis' => self::JENIS_BERITA_ACARA, 'label' => 'Berita Acara Pelaksanaan LK I'],
     ];
 
-    // 3 Unit administrasi (BPL, Bidang PA, Komisariat)
+    // 3 Unit administrasi (BPL, Bidang Pembinaan Anggota, Komisariat)
     public const UNIT_BPL = 'bpl';
 
     public const UNIT_PA = 'pa';
@@ -221,7 +221,7 @@ class WorkspaceDokumen extends Model
     public static function labelUnit(string $unit): string
     {
         return match ($unit) {
-            self::UNIT_PA => 'Bidang PA',
+            self::UNIT_PA => 'Bidang Pembinaan Anggota',
             self::UNIT_KOMISARIAT => 'Komisariat',
             default => 'BPL',
         };

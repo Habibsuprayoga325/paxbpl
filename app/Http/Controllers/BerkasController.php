@@ -56,6 +56,19 @@ class BerkasController extends Controller
         return $this->berkasService->responStream($berkas, download: false);
     }
 
+    /**
+     * Foto profil instruktur BPL aktif untuk Direktori Instruktur pada halaman publik.
+     * Dibatasi ketat khusus kader berstatus instruktur aktif agar foto kader umum tetap privat.
+     */
+    public function fotoInstrukturPublik(Kader $kader): StreamedResponse
+    {
+        if (! $kader->is_instruktur || ! $kader->instruktur_aktif || ! $kader->foto) {
+            abort(404);
+        }
+
+        return $this->berkasService->responStream($kader->foto, download: false);
+    }
+
     public function sertifikat(Request $request, Sertifikat $sertifikat): StreamedResponse
     {
         $sertifikat->load(['kader', 'berkas']);
@@ -269,6 +282,10 @@ class BerkasController extends Controller
         /** @var User $user */
         $user = $request->user();
         $peran = (string) $request->attributes->get('peran_aktif', $user->role);
+
+        if ($user->kader_id && (int) $user->kader_id === (int) $kader->id) {
+            return;
+        }
 
         $boleh = match ($peran) {
             User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL, User::ROLE_INSTRUKTUR => true,

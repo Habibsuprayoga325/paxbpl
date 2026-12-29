@@ -33,12 +33,15 @@ class SecurityHeaders
             "script-src 'self' 'unsafe-inline' 'unsafe-eval'{$viteSrc}",
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com{$viteSrc}",
             "font-src 'self' https://fonts.gstatic.com data:",
-            "img-src 'self' data: blob:",
+            "img-src 'self' data: blob: https:",
+            "media-src 'self' blob: https:",
+            "worker-src 'self' blob:",
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
             "object-src 'self'",
             "frame-ancestors 'self'",
             "form-action 'self'",
             "base-uri 'self'",
-            "connect-src 'self'{$viteSrc}",
+            "connect-src 'self' blob:{$viteSrc}",
         ];
         if (! $isLocal && $request->isSecure()) {
             $cspDirectives[] = 'upgrade-insecure-requests';

@@ -109,7 +109,7 @@ class Revisi16PoinTest extends TestCase
             ->assertSee('data-drag-preview="pedoman-modal"', false)
             ->assertSee('Kabupaten Bekasi')
             ->assertSee('1448')
-            ->assertSee('KETUA Bidang PA');
+            ->assertSee('KETUA Bidang Pembinaan Anggota');
 
         // Poin 5: Kop Surat memiliki handle tarik garis interaktif dan menerima batas garis_kiri_px (0..450) & garis_lebar_pct (10..100)
         $this->actingAs($pa)->get('/workspace/admin?tab=kop_surat&unit=pa')

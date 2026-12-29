@@ -19,7 +19,7 @@
         ], fn ($v) => $v !== null);
         $tombolKecil = 'max-sm:min-h-11';
     @endphp
-    <div x-data="{ modalEdit: {{ $bolehKelola && $errors->any() ? 'true' : 'false' }}, pdfUrl: null, pdfJudul: '' }">
+    <div x-data="{ modalEdit: {{ $bolehKelola && $errors->any() ? 'true' : 'false' }} }">
         <a href="{{ route('kader.index') }}" class="fg-link inline-flex min-h-11 items-center">&larr;&nbsp;Kembali ke Data Kader</a>
 
         {{-- Identitas dan tindakan --}}
@@ -89,7 +89,7 @@
                                                 $urlPdf = \Illuminate\Support\Js::from(route('berkas.sertifikat', $s));
                                                 $judulPdf = \Illuminate\Support\Js::from($s->labelLengkap().' — '.$kader->nama);
                                             @endphp
-                                            <x-ui.tombol varian="sekunder" kecil :class="$tombolKecil" @click="pdfUrl = {{ $urlPdf }}; pdfJudul = {{ $judulPdf }}">Lihat PDF</x-ui.tombol>
+                                            <x-ui.tombol varian="sekunder" kecil :class="$tombolKecil" @click="window.bukaPratinjauPdf({{ $urlPdf }}, {{ $judulPdf }})">Lihat PDF</x-ui.tombol>
                                             <x-ui.tombol varian="sekunder" kecil :class="$tombolKecil" :href="route('berkas.sertifikat', [$s, 'unduh' => 1])">Unduh</x-ui.tombol>
                                         @endif
                                         @if($bolehKelola)
@@ -199,19 +199,7 @@
             </div>
         </div>
 
-        {{-- Pratinjau PDF --}}
-        <x-padat.modal tampil="pdfUrl !== null" tutup="pdfUrl = null" judulX="pdfJudul" class="sm:max-w-4xl">
-            {{-- Bingkai dibuat hanya saat dibuka supaya halaman tidak memuat alamat kosong --}}
-            <template x-if="pdfUrl">
-                <iframe x-bind:src="pdfUrl" class="h-[68dvh] w-full rounded-xl bg-taupe-200" title="Pratinjau sertifikat PDF"></iframe>
-            </template>
-            <x-slot:kaki>
-                <a x-bind:href="pdfUrl + '?unduh=1'" class="fg-btn-primary">Unduh PDF</a>
-                <button type="button" @click="pdfUrl = null" class="fg-btn-secondary">Tutup</button>
-            </x-slot:kaki>
-        </x-padat.modal>
-
-        {{-- Ubah biodata (Admin PA) --}}
+        {{-- Ubah biodata (Admin Pembinaan Anggota) --}}
         @if($bolehKelola)
             <x-padat.modal tampil="modalEdit" tutup="modalEdit = false" judul="Ubah biodata kader" class="sm:max-w-2xl">
                 <form id="form-ubah-kader" method="POST" action="{{ route('kader.update', $kader) }}" enctype="multipart/form-data">

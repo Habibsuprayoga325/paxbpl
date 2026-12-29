@@ -8,6 +8,7 @@ use App\Models\Komisariat;
 use App\Models\LogAktivitas;
 use App\Models\PengajuanLk1;
 use App\Models\User;
+use App\Support\FormatTeks;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -306,14 +307,14 @@ class ExcelService
             } else {
                 $siap[] = [
                     'baris' => $barisExcel,
-                    'nama' => $data['nama'],
+                    'nama' => FormatTeks::titleCasePuebi($data['nama']) ?: $data['nama'],
                     'nik' => $nikVal,
                     'nim' => $data['nim'],
                     'jenis_kelamin' => $jkVal,
                     'alamat' => $data['alamat'],
-                    'jurusan' => $data['jurusan'],
-                    'fakultas' => $data['fakultas'],
-                    'kampus' => $data['kampus'],
+                    'jurusan' => FormatTeks::titleCasePuebi($data['jurusan']) ?: $data['jurusan'],
+                    'fakultas' => FormatTeks::titleCasePuebi($data['fakultas']) ?: $data['fakultas'],
+                    'kampus' => FormatTeks::titleCasePuebi($data['kampus']) ?: $data['kampus'],
                     'komisariat_id' => $komObj->id,
                     'hp' => $data['hp'] ?: null,
                     'email' => $data['email'] ?: null,

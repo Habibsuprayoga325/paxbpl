@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
+    <script src="{{ asset('js/pdf-modal-viewer.js') }}?v=1" defer></script>
 </head>
 <body class="bg-canvas text-ink-950 antialiased min-h-screen flex" x-data="{ menuMobile: false }"
       @keydown.escape.window="menuMobile = false" :class="menuMobile && 'max-lg:overflow-hidden'">
@@ -198,7 +199,13 @@
                 <div class="relative" x-data="{ buka: false }" @click.outside="buka = false" @keydown.escape="buka = false">
                     <button type="button" @click="buka = !buka" :aria-expanded="buka" aria-label="Menu akun {{ $pengguna->nama }}"
                             class="flex items-center gap-2 p-0.5 sm:pr-3 rounded-full border border-line-200 bg-white hover:bg-canvas cursor-pointer">
-                        <span class="fg-avatar">{{ mb_strtoupper(mb_substr($pengguna->nama, 0, 1)) }}</span>
+                        @if($pengguna->kader?->foto_berkas_id)
+                            <img src="{{ route('berkas.foto', $pengguna->kader) }}?v={{ $pengguna->kader->foto_berkas_id }}"
+                                 alt="Foto profil {{ $pengguna->nama }}"
+                                 class="fg-avatar object-cover border border-line-200 bg-canvas">
+                        @else
+                            <span class="fg-avatar">{{ mb_strtoupper(mb_substr($pengguna->nama, 0, 1)) }}</span>
+                        @endif
                         <span class="hidden md:block text-sm font-medium text-ink-800 max-w-36 truncate">{{ $pengguna->nama }}</span>
                         <x-ui.ikon nama="bawah" class="w-3.5 h-3.5 text-ink-500 max-sm:hidden" />
                     </button>
@@ -285,47 +292,99 @@
     </nav>
 
     {{-- Modal Pratinjau PDF Global (semua PDF dibuka di dalam sistem, tidak keluar ke tab baru) --}}
+    {{-- Modal Pratinjau PDF Global (PDF.js kanvas — lancar di HP Android, iOS, & Desktop) --}}
     <div x-data="{
             buka: false,
             url: '',
             unduhUrl: '',
             judul: 'Pratinjau Dokumen PDF',
+            memuat: false,
+            galat: '',
+            totalHalaman: 0,
+            skala: 1,
             tampil(d) {
                 const rawUrl = String((d && d.url) || '').trim();
                 if (!rawUrl) return;
                 this.url = rawUrl;
                 this.unduhUrl = String((d && d.unduhUrl) || (rawUrl + (rawUrl.includes('?') ? '&' : '?') + 'unduh=1'));
                 this.judul = String((d && d.judul) || 'Pratinjau Dokumen PDF').trim() || 'Pratinjau Dokumen PDF';
+                this.skala = 1;
+                this.galat = '';
+                this.totalHalaman = 0;
                 this.buka = true;
+                this.$nextTick(() => this.muatUlang());
+            },
+            muatUlang() {
+                if (!this.url || !this.$refs.kanvasPdf || typeof window.renderPratinjauPdf !== 'function') return;
+                window.renderPratinjauPdf({
+                    container: this.$refs.kanvasPdf,
+                    url: this.url,
+                    skala: this.skala,
+                    onStatus: (st) => {
+                        this.memuat = Boolean(st.memuat);
+                        this.galat = st.galat || '';
+                        this.totalHalaman = Number(st.totalHalaman || 0);
+                    }
+                });
+            },
+            ubahSkala(delta) {
+                const baru = Math.max(0.7, Math.min(2.2, Math.round((this.skala + delta) * 10) / 10));
+                if (baru === this.skala) return;
+                this.skala = baru;
+                this.muatUlang();
             },
             tutup() {
+                if (typeof window.batalPratinjauPdf === 'function') window.batalPratinjauPdf();
                 this.buka = false;
                 this.url = '';
                 this.unduhUrl = '';
+                this.galat = '';
+                this.totalHalaman = 0;
+                if (this.$refs.kanvasPdf) this.$refs.kanvasPdf.innerHTML = '';
             }
         }"
          @pabpl:pdf-preview.window="tampil($event.detail)"
          @keydown.escape.window="if (buka) tutup()"
          x-show="buka" x-cloak
-         class="fixed inset-0 z-[95] bg-ink-950/60 flex items-center justify-center p-3 sm:p-5"
+         class="fixed inset-0 z-[95] bg-ink-950/60 flex items-center justify-center p-2 sm:p-5"
          @click.self="tutup()">
         <div role="dialog" aria-modal="true" :aria-label="judul"
-             class="fg-modal-box max-w-5xl w-full h-[88vh] flex flex-col overflow-hidden bg-white rounded-2xl border border-line-200 shadow-2xl">
-            <div class="px-4 sm:px-5 py-3 bg-hmi-900 text-white flex items-center justify-between gap-3 shrink-0">
-                <div class="flex items-center gap-2.5 min-w-0">
+             class="fg-modal-box max-w-5xl w-full h-[90vh] flex flex-col overflow-hidden bg-white rounded-2xl border border-line-200 shadow-2xl">
+            <div class="px-3.5 sm:px-5 py-3 bg-hmi-900 text-white flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     <svg class="w-4 h-4 shrink-0 text-hmi-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/>
                     </svg>
-                    <div class="font-semibold text-sm truncate" x-text="judul"></div>
+                    <div class="min-w-0">
+                        <div class="font-semibold text-sm truncate" x-text="judul"></div>
+                        <div x-show="totalHalaman > 0" x-cloak class="text-xs text-hmi-200 tabular-nums" x-text="totalHalaman + ' halaman · Zoom ' + Math.round(skala * 100) + '%'"></div>
+                    </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <a :href="unduhUrl" class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" @click="ubahSkala(-0.2)" aria-label="Perkecil" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer">−</button>
+                    <button type="button" @click="ubahSkala(0.2)" aria-label="Perbesar" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer">+</button>
+                    <a :href="unduhUrl" data-no-pdf-preview class="fg-btn-secondary fg-btn-sm">Unduh PDF</a>
                     <button type="button" @click="tutup()" class="fg-btn-secondary fg-btn-sm">Tutup</button>
                 </div>
             </div>
-            <template x-if="buka && url">
-                <iframe :src="url" class="flex-1 w-full bg-taupe-200 border-0" :title="judul"></iframe>
-            </template>
+            <div class="flex-1 overflow-auto bg-taupe-200 p-3 sm:p-4 relative">
+                <div x-show="memuat" class="flex flex-col items-center justify-center py-16 text-ink-700 gap-3">
+                    <svg class="w-7 h-7 animate-spin text-hmi-700" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" opacity=".25"/>
+                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    <p class="text-sm font-medium">Memuat dokumen PDF…</p>
+                </div>
+                <div x-show="galat" x-cloak class="max-w-md mx-auto my-10 bg-white rounded-2xl border border-line-200 p-5 text-center space-y-3">
+                    <p class="text-sm font-semibold text-danger-700" x-text="galat"></p>
+                    <p class="text-xs text-ink-600">Anda tetap dapat mengunduh file PDF langsung ke perangkat.</p>
+                    <div class="flex items-center justify-center gap-2 pt-1">
+                        <button type="button" @click="muatUlang()" class="fg-btn-secondary fg-btn-sm">Coba Lagi</button>
+                        <a :href="unduhUrl" data-no-pdf-preview class="fg-btn-primary fg-btn-sm">Unduh PDF</a>
+                    </div>
+                </div>
+                <div x-ref="kanvasPdf" x-show="!galat" class="w-full"></div>
+            </div>
         </div>
     </div>
 
@@ -407,10 +466,10 @@
     </div>
 
     <script>
-        window.bukaPratinjauPdf = function (url, judul) {
+        window.bukaPratinjauPdf = function (url, judul, unduhUrl) {
             if (!url) return;
             window.dispatchEvent(new CustomEvent('pabpl:pdf-preview', {
-                detail: { url: url, judul: judul || 'Pratinjau Dokumen PDF' }
+                detail: { url: url, judul: judul || 'Pratinjau Dokumen PDF', unduhUrl: unduhUrl || '' }
             }));
         };
         document.addEventListener('click', function (ev) {

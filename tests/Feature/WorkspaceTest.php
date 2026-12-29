@@ -74,7 +74,7 @@ class WorkspaceTest extends TestCase
             ->assertSee('Keamanan &amp; Data', false)
             ->assertDontSee('onsubmit="return confirm', false);
         $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=pa')->assertOk()
-            ->assertSee('Kop Surat — Bidang PA');
+            ->assertSee('Kop Surat — Bidang Pembinaan Anggota');
         $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=bpl')->assertOk()
             ->assertSee('Kop Surat — BPL');
         $this->actingAs($sa)->get('/workspace/admin?tab=kop_surat&unit=komisariat')->assertOk()
@@ -1540,7 +1540,7 @@ class WorkspaceTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('sekretariat@hmi-kabbekasi.or.id')
             ->assertSee('@hmikabbekasi')
-            ->assertSee('Ketua Umum Cabang')
+            ->assertSee('Ihsan Nur Hidayatullah')
             ->assertSee('Kabupaten Bekasi, Jawa Barat');
     }
 

@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Alur E1 (Agenda Umum / Follow Up / Upgrading / Diskusi / Kajian / LK II / Lainnya)
- * dan Alur E2 (Rapat Harian Admin PA & Admin BPL → Berita Acara Rapat Harian PDF ber-kop).
+ * dan Alur E2 (Rapat Harian Admin Pembinaan Anggota & Admin BPL → Berita Acara Rapat Harian PDF ber-kop).
  */
 class AgendaController extends Controller
 {
@@ -152,7 +152,7 @@ class AgendaController extends Controller
             $judul = $judul !== '' ? $judul : 'Rapat Harian BPL';
         } elseif ($jenis === Agenda::JENIS_RAPAT_KOORDINASI) {
             $sub = 'Rapat Koordinasi';
-            $judul = $judul !== '' ? $judul : 'Rapat Koordinasi Bidang PA';
+            $judul = $judul !== '' ? $judul : 'Rapat Koordinasi Bidang Pembinaan Anggota';
         } elseif ($judul === '') {
             return back()->withInput()->withErrors(['judul' => 'Judul atau tema kegiatan wajib diisi.']);
         }

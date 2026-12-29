@@ -334,17 +334,156 @@ button.pb-tautan { background: none; border: 0; padding: 8px 0; min-height: 44px
     .pb-jenjang li p { grid-column: 2; margin: 0; }
 }
 
-/* ================= PROFIL ================= */
-.pb-bidang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 32px; }
-.pb-bidang { display: flex; flex-direction: column; gap: 24px; }
-.pb-bidang > div > p:not(.pb-kecil) { margin-top: 12px; color: var(--pb-teks-2); }
+/* ================= PROFIL, BAGAN STRUKTURAL & DIREKTORI INSTRUKTUR ================= */
+.pb-bidang-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 20px; align-items: start; }
+.pb-bidang { display: flex; flex-direction: column; gap: 20px; }
+.pb-bidang > div > p:not(.pb-kecil) { margin-top: 10px; color: var(--pb-teks-2); }
 .pb .pb-pengurus { padding-top: 24px; border-top: 1px solid var(--pb-garis); }
 .pb-pengurus { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px 24px; align-content: start; }
 .pb-pengurus li { display: flex; gap: 14px; align-items: center; min-width: 0; }
-.pb-foto { width: 60px; height: 60px; border-radius: 16px; object-fit: cover; flex: none; display: grid; place-items: center; background: var(--pb-utama-200); color: var(--pb-utama-pekat); font-weight: 600; }
+.pb-foto { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; object-position: center 20%; flex: none; display: grid; place-items: center; background: var(--pb-utama-200); color: var(--pb-utama-pekat); font-weight: 600; font-size: 16px; }
 .pb-pengurus strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.35; }
 .pb-pengurus span span { font-size: 14px; color: var(--pb-teks-2); line-height: 1.35; display: block; }
-@media (max-width: 899px) { .pb-bidang-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Statistik ringkas (4 kartu) */
+.pb-dir-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.pb-dir-stat { background: #fff; border: 1px solid var(--pb-garis); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--pb-bayang-1); }
+.pb-dir-stat strong { font-size: clamp(26px, 2.5vw, 34px); line-height: 1.15; font-weight: 700; color: var(--pb-utama-gelap); }
+.pb-dir-stat span { font-size: 15px; font-weight: 600; color: var(--pb-teks); margin-top: 4px; }
+.pb-dir-stat small { font-size: 13px; color: var(--pb-teks-2); }
+
+/* 3 Tombol Navigasi Utama */
+.pb-dir-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.pb-dir-nav-btn {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 14px 18px;
+    border-radius: 16px; border: 1px solid var(--pb-garis-2); background: #fff; color: var(--pb-teks);
+    font: inherit; text-align: left; text-decoration: none; cursor: pointer;
+    box-shadow: var(--pb-bayang-1); transition: border-color .15s, background-color .15s, transform .15s;
+}
+.pb-dir-nav-btn:hover { border-color: var(--pb-utama); background: #F5FBF7; }
+.pb-dir-nav-ikon { width: 42px; height: 42px; border-radius: 12px; flex: none; display: grid; place-items: center; background: var(--pb-utama-muda); color: var(--pb-utama-gelap); }
+.pb-dir-nav-btn strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--pb-teks); }
+.pb-dir-nav-btn small { display: block; font-size: 13px; line-height: 1.35; color: var(--pb-teks-2); margin-top: 2px; }
+
+/* Sub-judul bagian profil */
+.pb-subkepala { margin-top: 36px; }
+.pb-subkepala h3 { font-size: clamp(19px, 2vw, 23px); color: var(--pb-teks); }
+.pb-subkepala p { margin-top: 4px; }
+
+/* Bagan Struktural Interaktif */
+.pb-bagan-wrap { margin-top: 8px; }
+.pb-bagan-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 16px; border-top: 1px solid var(--pb-garis); }
+.pb-bagan-dua { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pb-bagan-node {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 14px;
+    border-radius: 14px; border: 1px solid var(--pb-garis); background: #FBFDFB; color: var(--pb-teks);
+    font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s;
+}
+.pb-bagan-node:hover:not(.statis) { border-color: var(--pb-utama); background: var(--pb-utama-muda); }
+.pb-bagan-node.puncak { border-color: var(--pb-utama-200); background: #F2F9F4; }
+.pb-bagan-node.statis { cursor: default; }
+.pb-bagan-teks { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pb-bagan-teks strong { font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--pb-teks); overflow-wrap: anywhere; }
+.pb-bagan-teks span { font-size: 13px; line-height: 1.35; color: var(--pb-teks-2); }
+.pb-bagan-teks small { font-size: 12px; font-weight: 600; color: var(--pb-utama-gelap); margin-top: 2px; }
+
+/* Box Filter Pintar Real-Time */
+.pb-filter-box { margin-top: 36px; padding: clamp(20px, 2.4vw, 28px); border-radius: 22px; background: #fff; border: 1px solid var(--pb-garis); box-shadow: var(--pb-bayang-1); }
+.pb-filter-box .pb-subkepala { margin-top: 0; }
+.pb-filter-cari { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
+.pb-filter-cari .pb-isian { flex: 1; min-height: 48px; padding: 10px 16px; font-size: 15px; }
+.pb-filter-baris { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.pb-filter-label { font-size: 13.5px; font-weight: 600; color: var(--pb-teks); }
+.pb-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pb-pill {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px;
+    border-radius: 999px; border: 1px solid var(--pb-garis-2); background: #fff; color: var(--pb-teks);
+    font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.3; cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.pb-pill:hover { border-color: var(--pb-utama); background: #F4FAF6; }
+.pb-pill.aktif { background: var(--pb-utama); border-color: var(--pb-utama); color: #fff; font-weight: 600; }
+.pb-pill-jml { font-size: 12px; padding: 1px 7px; border-radius: 999px; background: var(--pb-krem); color: var(--pb-teks-2); }
+.pb-pill.aktif .pb-pill-jml { background: rgba(255, 255, 255, .2); color: #fff; }
+.pb-filter-meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--pb-garis); }
+.pb-filter-urut { display: flex; align-items: center; gap: 8px; }
+.pb-select-kecil { min-height: 38px; padding: 6px 12px; border-radius: 10px; border: 1.5px solid var(--pb-garis-kolom); background: #fff; color: var(--pb-teks); font: inherit; font-size: 14px; }
+
+/* Grid Kartu Profil Instruktur */
+.pb-ins-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 22px; }
+.pb-ins-kartu {
+    display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 20px;
+    background: #fff; border: 1px solid var(--pb-garis); box-shadow: var(--pb-bayang-1);
+    transition: border-color .18s, box-shadow .18s;
+}
+.pb-ins-kartu:hover { border-color: var(--pb-utama-200); box-shadow: var(--pb-bayang-2); }
+.pb-ins-kepala { display: flex; align-items: center; gap: 14px; }
+.pb-ins-foto { width: 68px; height: 68px; border-radius: 16px; object-fit: cover; object-position: center 20%; flex: none; background: var(--pb-utama-200); border: 1px solid var(--pb-garis); }
+.pb-ins-inisial { display: grid; place-items: center; color: var(--pb-utama-pekat); font-weight: 700; font-size: 20px; }
+.pb-ins-identitas { min-width: 0; }
+.pb-ins-aktif { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--pb-utama-muda); color: var(--pb-utama-gelap); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.pb-ins-identitas h4 { margin-top: 4px; font-size: 16.5px; line-height: 1.3; color: var(--pb-teks); overflow-wrap: anywhere; }
+.pb-ins-identitas p { margin-top: 2px; font-size: 13.5px; line-height: 1.35; color: var(--pb-teks-2); }
+.pb-ins-blok { display: flex; flex-direction: column; gap: 6px; }
+.pb-ins-sub { font-size: 12.5px; font-weight: 600; color: var(--pb-teks-2); }
+.pb-ins-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-tag { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9px; font-size: 12.5px; line-height: 1.35; font-weight: 500; }
+.pb-tag.jenjang { background: var(--pb-kanvas); border: 1px solid var(--pb-garis-2); color: var(--pb-teks); }
+.pb-tag.sindikat { background: var(--pb-utama-muda); border: 1px solid var(--pb-utama-200); color: var(--pb-utama-pekat); }
+.pb-ins-kaki { margin-top: auto; padding-top: 6px; }
+.pb-ins-kosong { margin-top: 22px; padding: 28px 20px; border-radius: 18px; border: 1px dashed var(--pb-garis-2); background: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+
+/* Dialog Detail Profil Instruktur */
+.pb-dialog-profil { width: min(640px, calc(100vw - 32px)); }
+.pb-dialog-profil > div { display: flex; flex-direction: column; max-height: 100%; min-height: 0; overflow: hidden; }
+.pb-dialog-profil .pb-dialog-kaki { justify-content: flex-end; }
+.pb-profil-kepala { align-items: center; }
+.pb-profil-ringkas { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.pb-profil-foto { width: 76px; height: 76px; border-radius: 18px; object-fit: cover; object-position: center 20%; flex: none; background: var(--pb-utama-200); border: 1px solid var(--pb-garis); }
+.pb-profil-ringkas h2 { margin-top: 4px; font-size: 21px; line-height: 1.25; }
+.pb-profil-badan { display: flex; flex-direction: column; gap: 20px; }
+.pb-profil-seksi h3 { font-size: 15.5px; font-weight: 600; color: var(--pb-utama-pekat); margin-bottom: 10px; }
+.pb-profil-daftar { display: flex; flex-direction: column; gap: 8px; }
+.pb-profil-daftar li { padding: 10px 14px; border-radius: 12px; background: var(--pb-kanvas); border: 1px solid var(--pb-garis); font-size: 14.5px; color: var(--pb-teks); }
+.pb-timeline { display: flex; flex-direction: column; gap: 10px; position: relative; }
+.pb-timeline li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #FBFDFB; border: 1px solid var(--pb-garis); }
+.pb-timeline-kode { min-width: 58px; text-align: center; padding: 4px 10px; border-radius: 9px; background: var(--pb-utama-pekat); color: #fff; font-size: 13px; font-weight: 600; }
+.pb-timeline-isi { display: flex; flex-direction: column; min-width: 0; }
+.pb-timeline-isi strong { font-size: 14.5px; font-weight: 600; color: var(--pb-teks); }
+
+/* Galeri Kegiatan Publik (Paling Bawah di Atas Footer) */
+.pb-galeri-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
+.pb-galeri-item { background: #fff; border: 1px solid var(--pb-garis); border-radius: 18px; overflow: hidden; box-shadow: var(--pb-bayang-1); display: flex; flex-direction: column; }
+.pb-galeri-bingkai { position: relative; width: 100%; aspect-ratio: 16 / 10; background: var(--pb-utama-pekat); overflow: hidden; border: 0; padding: 0; display: block; }
+.pb-galeri-tombol { cursor: pointer; }
+.pb-galeri-bingkai img, .pb-galeri-bingkai iframe, .pb-galeri-bingkai video { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+.pb-galeri-tombol img { transition: transform .25s; }
+.pb-galeri-tombol:hover img { transform: scale(1.03); }
+.pb-galeri-item figcaption { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.pb-galeri-tipe { display: inline-block; width: fit-content; padding: 2px 9px; border-radius: 999px; background: var(--pb-utama-muda); color: var(--pb-utama-gelap); font-size: 12px; font-weight: 600; }
+.pb-galeri-item figcaption strong { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--pb-teks); }
+.pb-dialog-galeri { width: min(880px, calc(100vw - 32px)); }
+.pb-galeri-modal-badan { padding: 16px; background: var(--pb-utama-pekat); display: grid; place-items: center; }
+.pb-galeri-modal-badan img { max-height: 75dvh; width: auto; max-width: 100%; border-radius: 12px; object-fit: contain; }
+
+@media (max-width: 1023px) {
+    .pb-ins-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pb-galeri-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 899px) {
+    .pb-bidang-grid { grid-template-columns: minmax(0, 1fr); }
+    .pb-dir-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pb-dir-nav { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 639px) {
+    .pb-bagan-dua { grid-template-columns: minmax(0, 1fr); }
+    .pb-ins-grid { grid-template-columns: minmax(0, 1fr); }
+    .pb-galeri-grid { grid-template-columns: minmax(0, 1fr); }
+    .pb-filter-cari { flex-direction: column; align-items: stretch; }
+    .pb-pill { min-height: 40px; }
+    .pb-profil-ringkas { align-items: flex-start; }
+    .pb-profil-foto { width: 60px; height: 60px; }
+}
 
 /* ================= FORMULIR ================= */
 .pb-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 20px; }

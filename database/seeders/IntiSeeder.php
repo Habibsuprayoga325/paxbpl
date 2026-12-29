@@ -16,8 +16,8 @@ use Illuminate\Database\Seeder;
  * - Komisariat awal + akun kom[nomor].bekasi
  * - Jenis pelatihan baku (LK I, LK II, LK III, LKK, SC, LPP = Lembaga Pengembangan Profesi)
  * - Materi Follow Up & Upgrading
- * - Akun Super Admin, Admin PA, Admin BPL (kata sandi acak dicetak sekali di konsol)
- * - Profil awal Bidang PA & BPL
+ * - Akun Super Admin, Admin Pembinaan Anggota, Admin BPL (kata sandi acak dicetak sekali di konsol)
+ * - Profil awal Bidang Pembinaan Anggota & BPL
  */
 class IntiSeeder extends Seeder
 {
@@ -88,7 +88,7 @@ class IntiSeeder extends Seeder
         // 4. Akun Admin Inti
         $admins = [
             ['superadmin', 'Super Admin Cabang', User::ROLE_SUPER_ADMIN],
-            ['adminpa', 'Admin Bidang PA', User::ROLE_ADMIN_PA],
+            ['adminpa', 'Admin Pembinaan Anggota', User::ROLE_ADMIN_PA],
             ['adminbpl', 'Admin BPL', User::ROLE_ADMIN_BPL],
         ];
         foreach ($admins as [$username, $nama, $role]) {
@@ -107,12 +107,12 @@ class IntiSeeder extends Seeder
             $daftarAkunBaru[] = [$username, User::labelPeran($role), $sandi];
         }
 
-        // 5. Profil Bidang PA & BPL (untuk Halaman Publik)
+        // 5. Profil Bidang Pembinaan Anggota & BPL (untuk Halaman Publik)
         ProfilBidang::firstOrCreate(
             ['bidang' => 'pa'],
             [
                 'periode' => '2026–2027',
-                'profil' => 'Bidang Pembinaan Anggota (PA) HMI Cabang (P) Kabupaten Bekasi mengelola database kader, pengajuan dan pelaporan Latihan Kader I (LK I), surat mandat training lanjutan, serta pembinaan melalui follow up dan upgrading.',
+                'profil' => 'Bidang Pembinaan Anggota HMI Cabang (P) Kabupaten Bekasi mengelola database kader, pengajuan dan pelaporan Latihan Kader I (LK I), surat mandat training lanjutan, serta pembinaan melalui follow up dan upgrading.',
             ]
         );
         ProfilBidang::firstOrCreate(
@@ -125,8 +125,8 @@ class IntiSeeder extends Seeder
 
         if (Pengurus::count() === 0) {
             Pengurus::insert([
-                ['bidang' => 'pa', 'jabatan' => 'Ketua Bidang Pembinaan Anggota', 'nama' => 'Ketua Bidang PA', 'urutan' => 1, 'created_at' => now(), 'updated_at' => now()],
-                ['bidang' => 'pa', 'jabatan' => 'Sekretaris Bidang PA', 'nama' => 'Sekretaris Bidang PA', 'urutan' => 2, 'created_at' => now(), 'updated_at' => now()],
+                ['bidang' => 'pa', 'jabatan' => 'Ketua Bidang Pembinaan Anggota', 'nama' => 'Ketua Bidang Pembinaan Anggota', 'urutan' => 1, 'created_at' => now(), 'updated_at' => now()],
+                ['bidang' => 'pa', 'jabatan' => 'Sekretaris Bidang Pembinaan Anggota', 'nama' => 'Sekretaris Bidang Pembinaan Anggota', 'urutan' => 2, 'created_at' => now(), 'updated_at' => now()],
                 ['bidang' => 'bpl', 'jabatan' => 'Ketua Umum BPL', 'nama' => 'Ketua Umum BPL', 'urutan' => 1, 'created_at' => now(), 'updated_at' => now()],
                 ['bidang' => 'bpl', 'jabatan' => 'Sekretaris Umum BPL', 'nama' => 'Sekretaris Umum BPL', 'urutan' => 2, 'created_at' => now(), 'updated_at' => now()],
             ]);

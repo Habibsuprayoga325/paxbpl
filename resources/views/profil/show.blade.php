@@ -5,7 +5,7 @@
 @section('konten')
     <div class="mb-6">
         <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Profil & Biodata Kader</h1>
-        <p class="mt-1 text-sm text-ink-600 max-w-3xl">Biodata inti (nama, NIM, kampus, komisariat) dikelola oleh Bidang PA. Anda dapat memperbarui foto profil, NIK (16 digit), dan informasi kontak di bawah.</p>
+        <p class="mt-1 text-sm text-ink-600 max-w-3xl">Biodata inti (nama, NIM, kampus, komisariat) dikelola oleh Bidang Pembinaan Anggota. Anda dapat memperbarui foto profil, NIK (16 digit), dan informasi kontak di bawah.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

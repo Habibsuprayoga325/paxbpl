@@ -1,18 +1,31 @@
 @extends('layouts.app')
 
-@section('judul', 'Profil & Struktur Bidang '.strtoupper($bidang))
+@section('judul', 'Profil & Struktur '.($bidang === 'bpl' ? 'BPL' : 'Bidang Pembinaan Anggota'))
 
 @section('konten')
     <div class="mb-5">
         <div class="flex items-center gap-4">
             <img src="{{ asset('images/3d/megafon.webp') }}" alt="" class="fg-gambar-kepala">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Profil &amp; Struktur {{ $bidang === 'bpl' ? 'Badan Pengelola Latihan (BPL)' : 'Bidang Pembinaan Anggota (PA)' }}</h1>
-                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Perubahan profil dan struktur kepengurusan di sini langsung tampil di Halaman Publik (<code class="font-mono">/</code>).</p>
+                <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Profil &amp; Struktur {{ $bidang === 'bpl' ? 'Badan Pengelola Latihan (BPL)' : 'Bidang Pembinaan Anggota' }}</h1>
+                <p class="mt-1 text-sm text-ink-600 max-w-3xl">Perubahan profil, struktur kepengurusan, dan galeri kegiatan di sini langsung tampil di Halaman Publik (<code class="font-mono">/</code>).</p>
             </div>
         </div>
     </div>
 
+    <div class="fg-tabs mb-5">
+        @foreach(['profil' => 'Profil & Struktur', 'galeri' => 'Galeri Kegiatan Publik'] as $kodeTab => $labelTab)
+            <a href="{{ route('profil-bidang.index', ['tab' => $kodeTab]) }}"
+               class="fg-tab {{ ($tab ?? 'profil') === $kodeTab ? 'aktif' : '' }}"
+               @if(($tab ?? 'profil') === $kodeTab) aria-current="page" @endif>
+                {{ $labelTab }}
+            </a>
+        @endforeach
+    </div>
+
+    @if(($tab ?? 'profil') === 'galeri')
+        <x-galeri-cms :items="$galeriItems ?? []" />
+    @else
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {{-- Profil & Informasi Publik --}}
         <div class="fg-card lg:col-span-6 p-4 sm:p-6">
@@ -66,7 +79,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div class="sm:col-span-2">
                             <label for="profil_bidang-jabatan" class="fg-label">Jabatan *</label>
-                            <input id="profil_bidang-jabatan" name="jabatan" type="text" required value="{{ old('jabatan') }}" placeholder="contoh: Ketua Bidang PA / Ketua Umum BPL" class="fg-input">
+                            <input id="profil_bidang-jabatan" name="jabatan" type="text" required value="{{ old('jabatan') }}" placeholder="contoh: Ketua Bidang Pembinaan Anggota / Ketua Umum BPL" class="fg-input">
                         </div>
                         <div>
                             <label for="profil_bidang-urutan" class="fg-label">Urutan</label>
@@ -138,4 +151,5 @@
             </div>
         </div>
     </div>
+    @endif
 @endsection

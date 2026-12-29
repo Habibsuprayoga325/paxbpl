@@ -9,6 +9,7 @@ use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\BerkasController;
 use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\GaleriPublikController;
 use App\Http\Controllers\InstrukturController;
 use App\Http\Controllers\InternshipCourseController;
 use App\Http\Controllers\KaderController;
@@ -39,6 +40,9 @@ Route::get('/csrf-token', function () {
 Route::get('/publik/pengurus/{pengurus}/foto', [BerkasController::class, 'fotoPengurusPublik'])
     ->whereNumber('pengurus')
     ->name('publik.pengurus.foto');
+Route::get('/publik/instruktur/{kader}/foto', [BerkasController::class, 'fotoInstrukturPublik'])
+    ->whereNumber('kader')
+    ->name('publik.instruktur.foto');
 Route::post('/daftar-lk1', [PendaftarLk1Controller::class, 'daftarPublik'])
     ->middleware('throttle:15,1')
     ->name('publik.daftar-lk1');
@@ -91,6 +95,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     Route::middleware('peran:super_admin')->group(function () {
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
         Route::post('/akun', [AkunController::class, 'store'])->name('akun.store');
+        Route::match(['get', 'post'], '/akun/ekspor-pdf', [AkunController::class, 'eksporPdf'])->name('akun.ekspor-pdf');
         Route::put('/akun/{user}', [AkunController::class, 'update'])->whereNumber('user')->name('akun.update');
         Route::post('/akun/{user}/toggle-aktif', [AkunController::class, 'toggleAktif'])->whereNumber('user')->name('akun.toggle');
         Route::post('/akun/{user}/reset-sandi', [AkunController::class, 'resetSandi'])->whereNumber('user')->name('akun.reset-sandi');
@@ -119,6 +124,11 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::get('/workspace/pengaturan/ekspor', [WorkspaceController::class, 'eksporPengaturan'])->name('workspace.pengaturan.ekspor');
         Route::post('/workspace/pengaturan/impor', [WorkspaceController::class, 'imporPengaturan'])->name('workspace.pengaturan.impor');
         Route::post('/workspace/pengaturan/reset', [WorkspaceController::class, 'resetPengaturan'])->name('workspace.pengaturan.reset');
+    });
+
+    // ---------------- CMS GALERI KEGIATAN HALAMAN PUBLIK (SUPER ADMIN, ADMIN PEMBINAAN ANGGOTA, ADMIN BPL) ----------------
+    Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
+        Route::post('/galeri-publik', [GaleriPublikController::class, 'simpan'])->name('galeri-publik.simpan');
     });
 
     // ---------------- WORKSPACE DOKUMEN (SUPER ADMIN, ADMIN PA, ADMIN BPL, KOMISARIAT, & INSTRUKTUR — TANPA KADER) ----------------

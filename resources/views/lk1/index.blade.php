@@ -41,7 +41,7 @@
 
                 $menungguSiapa = match (true) {
                     $aktif->status === 'menunggu_sk' => 'Admin BPL',
-                    $aktif->status === 'ajuan', str_starts_with($aktif->status, 'tinjau_') => 'Admin PA',
+                    $aktif->status === 'ajuan', str_starts_with($aktif->status, 'tinjau_') => 'Admin Pembinaan Anggota',
                     default => null,
                 };
                 $perluPerbaikan = str_starts_with($aktif->status, 'revisi_');
@@ -100,7 +100,7 @@
                     {{-- TAHAP 1: AJUAN AWAL --}}
                     @if(in_array($aktif->status, ['draf', 'revisi_ajuan'], true))
                         <x-ui.kartu :judul="$aktif->status === 'revisi_ajuan' ? 'Perbaiki & kirim ulang pengajuan awal' : 'Susun 3 dokumen pengajuan awal di Workspace'"
-                                    keterangan="Buka masing-masing dokumen di Workspace, sesuaikan isinya, lalu klik Simpan & Lampirkan. Setelah ketiganya Siap, kirim ke Admin PA.">
+                                    keterangan="Buka masing-masing dokumen di Workspace, sesuaikan isinya, lalu klik Simpan & Lampirkan. Setelah ketiganya Siap, kirim ke Admin Pembinaan Anggota.">
                             @error('dokumen')<x-ui.pemberitahuan nada="bahaya" class="mb-4">{{ $message }}</x-ui.pemberitahuan>@enderror
                             <form method="POST" action="{{ route('lk1.ajuan') }}" enctype="multipart/form-data" class="space-y-3.5">
                                 @csrf
@@ -139,7 +139,7 @@
                                     'pengajuan' => $aktif,
                                     'slot' => 'pengajuan_delegasi',
                                     'label' => '3. Pengajuan Delegasi',
-                                    'infoKhusus' => 'Khusus surat Pengajuan Delegasi akan dikirimkan otomatis ke seluruh Komisariat. Berkas lain dikirim ke Admin PA.',
+                                    'infoKhusus' => 'Khusus surat Pengajuan Delegasi akan dikirimkan otomatis ke seluruh Komisariat. Berkas lain dikirim ke Admin Pembinaan Anggota.',
                                 ])
                                 @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'permohonan_sk_sc_oc', 'label' => '4. Permohonan SK SC/OC'])
                                 <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Pendukung Rakor 1</x-ui.tombol>
@@ -609,14 +609,14 @@
 
                         @if($aktif->status === 'tinjau_laporan')
                             <x-ui.pemberitahuan nada="menunggu">
-                                <strong class="font-semibold">Berita Acara Pelaksanaan LK I sedang ditinjau Admin PA.</strong>
+                                <strong class="font-semibold">Berita Acara Pelaksanaan LK I sedang ditinjau Admin Pembinaan Anggota.</strong>
                                 Setelah disetujui, siklus LK I dinyatakan selesai dan seluruh berkas tersimpan di Arsip Dokumen.
                             </x-ui.pemberitahuan>
                         @else
                             {{-- Berita Acara Pelaksanaan LK I (terkunci sampai keempat syarat penyelesaian terpenuhi) --}}
                             <x-ui.kartu judul="Berita Acara Pelaksanaan LK I"
                                         :keterangan="$semuaSyaratTerpenuhi
-                                            ? 'Seluruh syarat penyelesaian telah terpenuhi. Susun Berita Acara Pelaksanaan LK I di Workspace lalu kirim ke Admin PA.'
+                                            ? 'Seluruh syarat penyelesaian telah terpenuhi. Susun Berita Acara Pelaksanaan LK I di Workspace lalu kirim ke Admin Pembinaan Anggota.'
                                             : 'Terkunci — lengkapi seluruh 4 syarat penyelesaian LK I di atas terlebih dahulu untuk mengakses Berita Acara Pelaksanaan LK I.'">
                                 <form method="POST" action="{{ route('lk1.laporan', $aktif) }}" enctype="multipart/form-data" class="space-y-4">
                                     @csrf
@@ -630,7 +630,7 @@
                                         'pesanKunci' => 'Terkunci hingga ke-4 syarat penyelesaian LK I selesai (' . $syaratSelesai . '/4 terpenuhi).',
                                     ])
                                     @if($semuaSyaratTerpenuhi)
-                                        <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Berita Acara Pelaksanaan LK I ke Admin PA</x-ui.tombol>
+                                        <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Berita Acara Pelaksanaan LK I ke Admin Pembinaan Anggota</x-ui.tombol>
                                     @else
                                         <button type="button" disabled class="fg-btn-secondary w-full opacity-60 cursor-not-allowed">
                                             Lengkapi Syarat Penyelesaian LK I Terlebih Dahulu ({{ $syaratSelesai }}/4)
@@ -643,7 +643,7 @@
                     @else
                         <x-ui.kartu judul="Belum ada yang perlu Anda kerjakan">
                             <p class="text-sm leading-relaxed text-ink-700">
-                                Pengajuan sedang diperiksa oleh <strong class="text-ink-950">{{ $aktif->status === 'menunggu_sk' ? 'Admin BPL' : 'Admin PA' }}</strong>. Anda akan menerima notifikasi begitu ada keputusan.
+                                Pengajuan sedang diperiksa oleh <strong class="text-ink-950">{{ $aktif->status === 'menunggu_sk' ? 'Admin BPL' : 'Admin Pembinaan Anggota' }}</strong>. Anda akan menerima notifikasi begitu ada keputusan.
                             </p>
                         </x-ui.kartu>
                     @endif

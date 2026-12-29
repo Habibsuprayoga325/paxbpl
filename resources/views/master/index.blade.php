@@ -10,7 +10,7 @@
 
     {{-- Tab Navigasi --}}
     <div class="fg-tabs mb-5">
-        @foreach(['komisariat' => 'Komisariat', 'pelatihan' => 'Jenis Pelatihan', 'materi' => 'Materi Follow Up & Upgrading'] as $kodeTab => $labelTab)
+        @foreach(['komisariat' => 'Komisariat', 'pelatihan' => 'Jenis Pelatihan', 'materi' => 'Materi Follow Up & Upgrading', 'galeri' => 'Galeri Kegiatan Publik'] as $kodeTab => $labelTab)
             <a href="{{ route('master.index', ['tab' => $kodeTab]) }}"
                class="fg-tab {{ $tab === $kodeTab ? 'aktif' : '' }}" @if($tab === $kodeTab) aria-current="page" @endif>
                 {{ $labelTab }}
@@ -159,6 +159,10 @@
                 </form>
             @endforeach
         </div>
+
+    {{-- ================= TAB GALERI KEGIATAN PUBLIK ================= --}}
+    @elseif($tab === 'galeri')
+        <x-galeri-cms :items="$galeriItems" />
 
     {{-- ================= TAB MATERI ================= --}}
     @else

@@ -11,7 +11,7 @@
                     <h1 class="text-2xl font-semibold tracking-tight text-ink-950">Surat Mandat Training</h1>
                     <p class="mt-1 text-sm text-ink-600 max-w-3xl">
                         @if(in_array($peran, ['kader', 'instruktur'], true))
-                            Ajukan surat mandat untuk LK II, LK III, LKK (khusus Kohati), LPP (diproses Admin PA) atau Senior Course / SC (diproses Admin BPL).
+                            Ajukan surat mandat untuk LK II, LK III, LKK (khusus Kohati), LPP (diproses Admin Pembinaan Anggota) atau Senior Course / SC (diproses Admin BPL).
                         @else
                             Riwayat surat mandat {{ $peran === 'admin_bpl' ? 'Senior Course (SC)' : 'LK II, LK III, LKK, dan LPP' }}. Permohonan baru diproses melalui menu Tugas.
                         @endif
@@ -30,11 +30,11 @@
         @if(in_array($peran, ['kader', 'instruktur'], true))
             @php
                 $labelJenjangMap = [
-                    'LK II' => 'LK II (Intermediate Training — ke Admin PA)',
-                    'LK III' => 'LK III (Advance Training — ke Admin PA)',
-                    'LKK' => 'LKK (Latihan Khusus Kohati — ke Admin PA)',
+                    'LK II' => 'LK II (Intermediate Training — ke Admin Pembinaan Anggota)',
+                    'LK III' => 'LK III (Advance Training — ke Admin Pembinaan Anggota)',
+                    'LKK' => 'LKK (Latihan Khusus Kohati — ke Admin Pembinaan Anggota)',
                     'SC' => 'SC (Senior Course — ke Admin BPL)',
-                    'LPP' => 'LPP (Lembaga Pengembangan Profesi — ke Admin PA)',
+                    'LPP' => 'LPP (Lembaga Pengembangan Profesi — ke Admin Pembinaan Anggota)',
                 ];
                 $rekomendasiJenjang = old('jenjang');
                 if (! $rekomendasiJenjang || ! in_array($rekomendasiJenjang, $jenjangTersedia, true)) {

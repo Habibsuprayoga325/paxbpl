@@ -33,7 +33,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  * Alur Pengajuan & Pelaksanaan LK I (Flowchart C1–C5):
  * - Komisariat: ajukan 3 dokumen, rencana & hasil Rakor I, data pendukung Rakor II (4 dokumen + fiksasi),
  *   rencana & hasil Rakor II, unggah Sertifikat LK I peserta lulus, Laporan Pelaksanaan LK I.
- * - Admin PA: verifikasi setiap tahap di menu Tugas, tandai Rakor tidak terlaksana, unduh ZIP + Berita Acara.
+ * - Admin Pembinaan Anggota: verifikasi setiap tahap di menu Tugas, tandai Rakor tidak terlaksana, unduh ZIP + Berita Acara.
  * - Admin BPL: terbitkan SK MoT & SK Screener otomatis (PDF + Word .docx) di menu Tugas.
  */
 class PengajuanLk1Controller extends Controller
@@ -292,11 +292,11 @@ class PengajuanLk1Controller extends Controller
             $this->catatRiwayat($aktif, 'Membuka draf pengajuan LK I', 'Dokumen disusun di Workspace', $user);
         }
 
-        return redirect()->route('lk1.index')->with('sukses', 'Draf pengajuan LK I siap. Silakan tulis ketiga dokumen langsung di Workspace lalu kirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Draf pengajuan LK I siap. Silakan tulis ketiga dokumen langsung di Workspace lalu kirim ke Admin Pembinaan Anggota.');
     }
 
     /**
-     * Batalkan draf pengajuan LK I yang belum dikirim ke Admin PA (beserta dokumen Workspace/PDF drafnya).
+     * Batalkan draf pengajuan LK I yang belum dikirim ke Admin Pembinaan Anggota (beserta dokumen Workspace/PDF drafnya).
      */
     public function batalDraf(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
     {
@@ -445,7 +445,7 @@ class PengajuanLk1Controller extends Controller
         );
         $this->audit->catat($request, 'Mengajukan LK I (Tahap 1)', $user->komisariat?->nama);
 
-        return redirect()->route('lk1.index')->with('sukses', 'Pengajuan awal LK I (3 dokumen) berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Pengajuan awal LK I (3 dokumen) berhasil dikirim ke Admin Pembinaan Anggota.');
     }
 
     /**
@@ -538,7 +538,7 @@ class PengajuanLk1Controller extends Controller
         }
 
         $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
-        // 1. Berkas Pendukung Rakor 1 (Proposal, Susunan Panitia, Permohonan SK SC/OC) dikirim ke Admin PA
+        // 1. Berkas Pendukung Rakor 1 (Proposal, Susunan Panitia, Permohonan SK SC/OC) dikirim ke Admin Pembinaan Anggota
         $this->notifikasi->kirimKePeran(
             User::ROLE_ADMIN_PA,
             "Dokumen Pendukung Rakor 1 LK I dari {$namaKom} menunggu verifikasi di menu Tugas.",
@@ -559,7 +559,7 @@ class PengajuanLk1Controller extends Controller
 
         $this->audit->catat($request, 'Mengirim Pendukung Rakor 1 LK I', "{$namaKom} (Pengajuan Delegasi dikirim ke {$komLainIds->count()} komisariat)");
 
-        return redirect()->route('lk1.index')->with('sukses', 'Dokumen Pendukung Rakor 1 dikirim ke Admin PA, dan surat Pengajuan Delegasi telah diteruskan ke seluruh Komisariat.');
+        return redirect()->route('lk1.index')->with('sukses', 'Dokumen Pendukung Rakor 1 dikirim ke Admin Pembinaan Anggota, dan surat Pengajuan Delegasi telah diteruskan ke seluruh Komisariat.');
     }
 
     /**
@@ -615,7 +615,7 @@ class PengajuanLk1Controller extends Controller
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', "Rencana Rakor {$rakorKe} berhasil dikirim ke Admin PA.");
+        return redirect()->route('lk1.index')->with('sukses', "Rencana Rakor {$rakorKe} berhasil dikirim ke Admin Pembinaan Anggota.");
     }
 
     /**
@@ -722,7 +722,7 @@ class PengajuanLk1Controller extends Controller
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', "Berita Acara Rakor {$rakorKe} berhasil dikirim ke Admin PA.".($ubahAgenda ? ' Jadwal pelaksanaan LK I di kalender telah diperbarui.' : ''));
+        return redirect()->route('lk1.index')->with('sukses', "Berita Acara Rakor {$rakorKe} berhasil dikirim ke Admin Pembinaan Anggota.".($ubahAgenda ? ' Jadwal pelaksanaan LK I di kalender telah diperbarui.' : ''));
     }
 
     /**
@@ -797,7 +797,7 @@ class PengajuanLk1Controller extends Controller
 
     /**
      * Tahap 4 (Pendukung Rakor 2): fiksasi peserta + File List Mentor (dropdown dari Kader) + 3 dokumen Workspace
-     * (Surat pemberitahuan ke Bidang PA dihapus).
+     * (Surat pemberitahuan ke Bidang Pembinaan Anggota dihapus).
      */
     public function simpanPendukungRakor2(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
     {
@@ -923,7 +923,7 @@ class PengajuanLk1Controller extends Controller
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', 'Data Pendukung Rakor 2 berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Data Pendukung Rakor 2 berhasil dikirim ke Admin Pembinaan Anggota.');
     }
 
     /**
@@ -1001,7 +1001,7 @@ class PengajuanLk1Controller extends Controller
             '/tugas'
         );
 
-        return redirect()->route('lk1.index')->with('sukses', 'Berita Acara Pelaksanaan LK I berhasil dikirim ke Admin PA.');
+        return redirect()->route('lk1.index')->with('sukses', 'Berita Acara Pelaksanaan LK I berhasil dikirim ke Admin Pembinaan Anggota.');
     }
 
     /**
@@ -1053,7 +1053,7 @@ class PengajuanLk1Controller extends Controller
     }
 
     /**
-     * Keputusan Admin PA pada setiap tahap LK I (dari menu Tugas).
+     * Keputusan Admin Pembinaan Anggota pada setiap tahap LK I (dari menu Tugas).
      */
     public function tinjauAdminPa(Request $request, PengajuanLk1 $pengajuan): RedirectResponse
     {
@@ -1072,19 +1072,19 @@ class PengajuanLk1Controller extends Controller
         $komId = (int) $pengajuan->komisariat_id;
         $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
 
-        // Pengaman Rakor I & II: Admin PA bisa menandai Rakor tidak terlaksana
+        // Pengaman Rakor I & II: Admin Pembinaan Anggota bisa menandai Rakor tidak terlaksana
         if ($keputusan === 'tidak_terlaksana') {
             if ($pengajuan->status === PengajuanLk1::STATUS_RAKOR1_DISETUJUI) {
                 $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_RAKOR1]);
-                $this->catatRiwayat($pengajuan, 'Admin PA menandai Rakor I tidak terlaksana', $ket, $request->user());
-                $this->notifikasi->kirimKeKomisariat($komId, "Admin PA menandai Rakor I tidak terlaksana ({$ket}). Isi jadwal pengganti.", '/pengajuan-lk1');
+                $this->catatRiwayat($pengajuan, 'Admin Pembinaan Anggota menandai Rakor I tidak terlaksana', $ket, $request->user());
+                $this->notifikasi->kirimKeKomisariat($komId, "Admin Pembinaan Anggota menandai Rakor I tidak terlaksana ({$ket}). Isi jadwal pengganti.", '/pengajuan-lk1');
 
                 return back()->with('sukses', 'Rakor I ditandai tidak terlaksana.');
             }
             if ($pengajuan->status === PengajuanLk1::STATUS_RAKOR2_DISETUJUI) {
                 $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_RAKOR2]);
-                $this->catatRiwayat($pengajuan, 'Admin PA menandai Rakor II tidak terlaksana', $ket, $request->user());
-                $this->notifikasi->kirimKeKomisariat($komId, "Admin PA menandai Rakor II tidak terlaksana ({$ket}). Isi jadwal pengganti.", '/pengajuan-lk1');
+                $this->catatRiwayat($pengajuan, 'Admin Pembinaan Anggota menandai Rakor II tidak terlaksana', $ket, $request->user());
+                $this->notifikasi->kirimKeKomisariat($komId, "Admin Pembinaan Anggota menandai Rakor II tidak terlaksana ({$ket}). Isi jadwal pengganti.", '/pengajuan-lk1');
 
                 return back()->with('sukses', 'Rakor II ditandai tidak terlaksana.');
             }
@@ -1096,8 +1096,8 @@ class PengajuanLk1Controller extends Controller
             case PengajuanLk1::STATUS_AJUAN:
                 if ($keputusan === 'setuju') {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1]);
-                    $this->catatRiwayat($pengajuan, 'Pengajuan awal LK I disetujui Admin PA', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, 'Pengajuan awal LK I disetujui Admin PA. Silakan lengkapi dokumen Pendukung Rakor 1.', '/pengajuan-lk1');
+                    $this->catatRiwayat($pengajuan, 'Pengajuan awal LK I disetujui Admin Pembinaan Anggota', $ket, $request->user());
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Pengajuan awal LK I disetujui Admin Pembinaan Anggota. Silakan lengkapi dokumen Pendukung Rakor 1.', '/pengajuan-lk1');
                 } elseif ($keputusan === 'revisi') {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_AJUAN]);
                     $this->catatRiwayat($pengajuan, 'Pengajuan awal perlu perbaikan', $ket, $request->user());
@@ -1105,15 +1105,15 @@ class PengajuanLk1Controller extends Controller
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_DITOLAK]);
                     $this->catatRiwayat($pengajuan, 'Pengajuan LK I ditolak', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, "Pengajuan LK I ditolak Admin PA. Alasan: {$ket}", '/pengajuan-lk1');
+                    $this->notifikasi->kirimKeKomisariat($komId, "Pengajuan LK I ditolak Admin Pembinaan Anggota. Alasan: {$ket}", '/pengajuan-lk1');
                 }
                 break;
 
             case PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR1:
                 if ($keputusan === 'setuju') {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_RAKOR1]);
-                    $this->catatRiwayat($pengajuan, 'Dokumen Pendukung Rakor 1 disetujui Admin PA', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, 'Dokumen Pendukung Rakor 1 disetujui Admin PA. Silakan isi rencana Rapat Koordinasi 1.', '/pengajuan-lk1');
+                    $this->catatRiwayat($pengajuan, 'Dokumen Pendukung Rakor 1 disetujui Admin Pembinaan Anggota', $ket, $request->user());
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Dokumen Pendukung Rakor 1 disetujui Admin Pembinaan Anggota. Silakan isi rencana Rapat Koordinasi 1.', '/pengajuan-lk1');
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR1]);
                     $this->catatRiwayat($pengajuan, 'Dokumen Pendukung Rakor 1 perlu perbaikan', $ket, $request->user());
@@ -1126,7 +1126,7 @@ class PengajuanLk1Controller extends Controller
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_RAKOR1_DISETUJUI]);
                     $r1 = $pengajuan->data['rakor1'] ?? [];
                     $infoRakor = ($r1['tanggal'] ?? '-').' '.($r1['waktu'] ?? '').' di '.($r1['tempat'] ?? '-');
-                    $this->catatRiwayat($pengajuan, 'Rencana Rakor I disetujui Admin PA', $infoRakor, $request->user());
+                    $this->catatRiwayat($pengajuan, 'Rencana Rakor I disetujui Admin Pembinaan Anggota', $infoRakor, $request->user());
                     $this->notifikasi->kirimKeKomisariat($komId, "Rencana Rakor I disetujui ({$infoRakor}). Laporkan hasil setelah Rakor terlaksana.", '/pengajuan-lk1');
                     $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_BPL, "Undangan Rakor I LK I {$namaKom}: {$infoRakor}.", '/beranda');
                 } else {
@@ -1154,7 +1154,7 @@ class PengajuanLk1Controller extends Controller
             case PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR2:
                 if ($keputusan === 'setuju') {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_ISI_RAKOR2]);
-                    $this->catatRiwayat($pengajuan, 'Data pendukung Rakor II disetujui Admin PA', $ket, $request->user());
+                    $this->catatRiwayat($pengajuan, 'Data pendukung Rakor II disetujui Admin Pembinaan Anggota', $ket, $request->user());
                     $this->notifikasi->kirimKeKomisariat($komId, 'Data pendukung Rakor II disetujui. Silakan isi rencana Rapat Koordinasi II.', '/pengajuan-lk1');
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_PENDUKUNG_RAKOR2]);
@@ -1168,7 +1168,7 @@ class PengajuanLk1Controller extends Controller
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_RAKOR2_DISETUJUI]);
                     $r2 = $pengajuan->data['rakor2'] ?? [];
                     $infoRakor = ($r2['tanggal'] ?? '-').' '.($r2['waktu'] ?? '').' di '.($r2['tempat'] ?? '-');
-                    $this->catatRiwayat($pengajuan, 'Rencana Rakor II disetujui Admin PA', $infoRakor, $request->user());
+                    $this->catatRiwayat($pengajuan, 'Rencana Rakor II disetujui Admin Pembinaan Anggota', $infoRakor, $request->user());
                     $this->notifikasi->kirimKeKomisariat($komId, "Rencana Rakor II disetujui ({$infoRakor}). Laporkan hasil setelah Rakor terlaksana.", '/pengajuan-lk1');
                     $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_BPL, "Undangan Rakor II LK I {$namaKom}: {$infoRakor}.", '/beranda');
                 } else {
@@ -1183,7 +1183,7 @@ class PengajuanLk1Controller extends Controller
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_MENUNGGU_SK]);
                     $this->catatRiwayat($pengajuan, 'Hasil Rakor II disetujui — diteruskan ke Admin BPL untuk SK MoT & Screener', $ket, $request->user());
                     $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_BPL, "Hasil Rakor II LK I {$namaKom} telah disetujui. Silakan terbitkan SK MoT & SK Screener di menu Tugas.", '/tugas');
-                    $this->notifikasi->kirimKeKomisariat($komId, 'Hasil Rakor II disetujui Admin PA. Menunggu penerbitan SK MoT & SK Screener dari Admin BPL.', '/pengajuan-lk1');
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Hasil Rakor II disetujui Admin Pembinaan Anggota. Menunggu penerbitan SK MoT & SK Screener dari Admin BPL.', '/pengajuan-lk1');
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_HASIL_RAKOR2]);
                     $this->catatRiwayat($pengajuan, 'Dokumen hasil Rakor II perlu perbaikan', $ket, $request->user());
@@ -1214,7 +1214,7 @@ class PengajuanLk1Controller extends Controller
                     ]);
 
                     $this->catatRiwayat($pengajuan, 'Laporan Pelaksanaan LK I disetujui — LK I Selesai & Berita Acara diterbitkan', $ket, $request->user());
-                    $this->notifikasi->kirimKeKomisariat($komId, 'Selamat! Laporan Pelaksanaan LK I disetujui Admin PA. Seluruh dokumen tersimpan di Arsip Dokumen.', '/pengajuan-lk1?tab=arsip');
+                    $this->notifikasi->kirimKeKomisariat($komId, 'Selamat! Laporan Pelaksanaan LK I disetujui Admin Pembinaan Anggota. Seluruh dokumen tersimpan di Arsip Dokumen.', '/pengajuan-lk1?tab=arsip');
                     $pesanSukses = 'Laporan LK I disetujui. Berita Acara PDF + Lampiran I–III telah diterbitkan ke Arsip Dokumen dan akses sementara MoT ditutup.';
                 } else {
                     $pengajuan->update(['status' => PengajuanLk1::STATUS_REVISI_LAPORAN]);
@@ -1224,7 +1224,7 @@ class PengajuanLk1Controller extends Controller
                 break;
 
             default:
-                return back()->with('galat', 'Status pengajuan ini tidak menunggu tinjauan Admin PA.');
+                return back()->with('galat', 'Status pengajuan ini tidak menunggu tinjauan Admin Pembinaan Anggota.');
         }
 
         $this->audit->catat($request, "Verifikasi LK I ({$keputusan})", "{$namaKom} — status baru: {$pengajuan->status}");
@@ -1479,7 +1479,7 @@ class PengajuanLk1Controller extends Controller
             $this->catatRiwayat($pengajuan, 'Admin BPL menerbitkan SK MoT & SK Screener', "SK MoT: {$val['nomor_sk_mot']} | SK Screener: {$val['nomor_sk_screener']}", $request->user());
         });
 
-        // Notifikasi ke Komisariat, Admin PA (tembusan), dan seluruh tim Instruktur
+        // Notifikasi ke Komisariat, Admin Pembinaan Anggota (tembusan), dan seluruh tim Instruktur
         $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
         $this->notifikasi->kirimKeKomisariat($pengajuan->komisariat_id, 'SK MoT dan SK Screener telah diterbitkan Admin BPL (PDF & Word tersedia di tab Dokumen & arsip LK I).', '/pengajuan-lk1?tab=arsip');
         $this->notifikasi->kirimKePeran(User::ROLE_ADMIN_PA, "Tembusan: Admin BPL menerbitkan SK MoT & SK Screener untuk LK I {$namaKom}.", '/arsip');
@@ -1795,7 +1795,7 @@ class PengajuanLk1Controller extends Controller
     }
 
     /**
-     * Unduh paket ZIP lengkap seluruh dokumen LK I (Admin PA & Super Admin).
+     * Unduh paket ZIP lengkap seluruh dokumen LK I (Admin Pembinaan Anggota & Super Admin).
      */
     public function unduhZip(Request $request, PengajuanLk1 $pengajuan): BinaryFileResponse
     {

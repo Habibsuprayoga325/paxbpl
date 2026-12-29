@@ -8,6 +8,7 @@ use App\Models\Materi;
 use App\Models\Pengaturan;
 use App\Services\AkunService;
 use App\Services\AuditService;
+use App\Services\GaleriPublikService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,12 +20,13 @@ class MasterController extends Controller
     public function __construct(
         private AkunService $akunService,
         private AuditService $audit,
+        private GaleriPublikService $galeriPublik,
     ) {}
 
     public function index(Request $request): View
     {
         $tab = (string) $request->query('tab', 'komisariat');
-        if (! in_array($tab, ['komisariat', 'pelatihan', 'materi'], true)) {
+        if (! in_array($tab, ['komisariat', 'pelatihan', 'materi', 'galeri'], true)) {
             $tab = 'komisariat';
         }
 
@@ -48,6 +50,7 @@ class MasterController extends Controller
             ->get();
 
         $komisariatBolehKelolaKader = Pengaturan::komisariatBolehKelolaKader();
+        $galeriItems = $this->galeriPublik->semua();
 
         return view('master.index', compact(
             'tab',
@@ -55,7 +58,8 @@ class MasterController extends Controller
             'pelatihanList',
             'materiFollowUp',
             'materiUpgrading',
-            'komisariatBolehKelolaKader'
+            'komisariatBolehKelolaKader',
+            'galeriItems'
         ));
     }
 

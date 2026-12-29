@@ -132,7 +132,7 @@ class WorkspaceDataHydratorService
             $hasil['kader'][] = $this->formatKader($k, $peran);
         }
 
-        // 2. Pengurus Bidang PA & BPL (informasi struktur organisasi publik internal)
+        // 2. Pengurus Bidang Pembinaan Anggota & BPL (informasi struktur organisasi publik internal)
         foreach (Pengurus::with('kader.komisariat')->orderBy('bidang')->orderBy('urutan')->limit(40)->get() as $p) {
             $hasil['pengurus'][] = $this->formatPengurus($p);
         }
@@ -279,7 +279,7 @@ class WorkspaceDataHydratorService
                 abort(403, 'Surat Mandat SC merupakan wewenang Admin BPL.');
             }
             if ($peran === User::ROLE_ADMIN_BPL && ! $sm->adalahWewenangBpl()) {
-                abort(403, 'Surat Mandat ini merupakan wewenang Admin PA.');
+                abort(403, 'Surat Mandat ini merupakan wewenang Admin Pembinaan Anggota.');
             }
             if (in_array($peran, [User::ROLE_KADER, User::ROLE_INSTRUKTUR], true) && (int) $sm->kader_id !== (int) $user->kader_id) {
                 abort(403, 'Anda hanya dapat menarik data surat mandat milik Anda sendiri.');
@@ -505,7 +505,7 @@ class WorkspaceDataHydratorService
     {
         $unitNama = $p->bidang === 'bpl'
             ? 'Badan Pengelola Latihan (BPL) HMI Cabang (P) Kabupaten Bekasi'
-            : 'Bidang Pembinaan Anggota (PA) HMI Cabang (P) Kabupaten Bekasi';
+            : 'Bidang Pembinaan Anggota HMI Cabang (P) Kabupaten Bekasi';
 
         return [
             'tipe' => 'pengurus',

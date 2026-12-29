@@ -8,6 +8,7 @@ use App\Models\PenilaianLk1;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\NotifikasiService;
+use App\Support\FormatTeks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,15 +70,15 @@ class PendaftarLk1Controller extends Controller
             'nomor' => $nomor,
             'pengajuan_id' => $pengajuan->id,
             'komisariat_id' => $pengajuan->komisariat_id,
-            'nama' => trim($val['nama']),
+            'nama' => FormatTeks::titleCasePuebi($val['nama']) ?: trim($val['nama']),
             'nik' => $nikTrim,
             'nim' => $nimTrim,
             'jenis_kelamin' => $val['jenis_kelamin'],
             'hp' => trim($val['hp']),
             'alamat' => trim($val['alamat']),
-            'jurusan' => trim($val['jurusan']),
-            'fakultas' => trim($val['fakultas']),
-            'kampus' => trim($val['kampus']),
+            'jurusan' => FormatTeks::titleCasePuebi($val['jurusan']) ?: trim($val['jurusan']),
+            'fakultas' => FormatTeks::titleCasePuebi($val['fakultas']) ?: trim($val['fakultas']),
+            'kampus' => FormatTeks::titleCasePuebi($val['kampus']) ?: trim($val['kampus']),
             'semester' => (int) $val['semester'],
             'status' => 'menunggu',
         ]);
@@ -164,7 +165,7 @@ class PendaftarLk1Controller extends Controller
             ->first();
 
         if (! $pengajuan || $pengajuan->nomorTahap() < 4) {
-            return back()->with('galat', 'Pendaftaran peserta baru dapat dilakukan setelah Berita Acara Rakor I disetujui Admin PA.');
+            return back()->with('galat', 'Pendaftaran peserta baru dapat dilakukan setelah Berita Acara Rakor I disetujui Admin Pembinaan Anggota.');
         }
 
         $val = $request->validate([
@@ -200,15 +201,15 @@ class PendaftarLk1Controller extends Controller
                 'nomor' => $nomor,
                 'pengajuan_id' => $pengajuan->id,
                 'komisariat_id' => $user->komisariat_id,
-                'nama' => trim($val['nama']),
+                'nama' => FormatTeks::titleCasePuebi($val['nama']) ?: trim($val['nama']),
                 'nik' => $nik,
                 'nim' => $nim,
                 'jenis_kelamin' => $val['jenis_kelamin'],
                 'hp' => trim($val['hp']),
                 'alamat' => trim($val['alamat']),
-                'jurusan' => trim($val['jurusan']),
-                'fakultas' => trim($val['fakultas']),
-                'kampus' => trim($val['kampus']),
+                'jurusan' => FormatTeks::titleCasePuebi($val['jurusan']) ?: trim($val['jurusan']),
+                'fakultas' => FormatTeks::titleCasePuebi($val['fakultas']) ?: trim($val['fakultas']),
+                'kampus' => FormatTeks::titleCasePuebi($val['kampus']) ?: trim($val['kampus']),
                 'semester' => (int) $val['semester'],
                 'status' => $statusAwal,
             ]);

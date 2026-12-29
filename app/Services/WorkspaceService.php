@@ -226,7 +226,7 @@ class WorkspaceService
             ? Komisariat::find($komisariatId)
             : null;
         $defaultBaris3 = match ($bidang) {
-            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA (PA)',
+            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA',
             WorkspaceDokumen::UNIT_KOMISARIAT => $komObj ? strtoupper('PENGURUS '.$komObj->nama) : 'PENGURUS KOMISARIAT',
             default => 'BADAN PENGELOLA LATIHAN (BPL)',
         };
@@ -542,7 +542,7 @@ class WorkspaceService
         }
 
         $defaultB3 = match ($bidang) {
-            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA (PA)',
+            WorkspaceDokumen::UNIT_PA => 'BIDANG PEMBINAAN ANGGOTA',
             WorkspaceDokumen::UNIT_KOMISARIAT => 'PENGURUS KOMISARIAT',
             default => 'BADAN PENGELOLA LATIHAN (BPL)',
         };
@@ -798,7 +798,7 @@ class WorkspaceService
     }
 
     /**
-     * Ambil seluruh konfigurasi Header Terkunci & Preset Footer (mendukung 3 Unit: BPL, Bidang PA, Komisariat).
+     * Ambil seluruh konfigurasi Header Terkunci & Preset Footer (mendukung 3 Unit: BPL, Bidang Pembinaan Anggota, Komisariat).
      *
      * @return array<string, mixed>
      */
@@ -1100,7 +1100,7 @@ class WorkspaceService
                 'nama_kegiatan' => 'Judul Kegiatan / Rapat',
                 'tanggal_waktu' => now()->format('d/m/Y').' (09:00–12:00 WIB)',
                 'tempat' => 'Sekretariat HMI Cabang (P) Kabupaten Bekasi',
-                'penyelenggara' => 'Pengurus Bidang PA × BPL',
+                'penyelenggara' => 'Pengurus Bidang Pembinaan Anggota × BPL',
                 'pemateri_pimpinan' => '-',
                 'notulis' => '-',
                 'ringkasan' => 'Tuliskan ringkasan jalannya kegiatan atau pembahasan utama secara jelas dan terstruktur.',
@@ -2833,7 +2833,7 @@ HTML;
             'tempat' => $pengajuan->tempat ?? '-',
             'penyelenggara' => $pengajuan->komisariat?->nama ?? '-',
             'pemateri_pimpinan' => 'Tim Master of Training (MoT) BPL',
-            'notulis' => 'Admin Bidang PA × BPL',
+            'notulis' => 'Admin Pembinaan Anggota × BPL',
             'ringkasan' => (string) ($lap['catatan_pelaksanaan'] ?? 'Pelaksanaan Latihan Kader I telah selesai dan diverifikasi.'),
             'poin_penting' => 'Kendala: '.($lap['kendala'] ?? '-'),
             'tindak_lanjut' => 'Saran & Rekomendasi: '.($lap['saran'] ?? '-'),
@@ -2904,7 +2904,7 @@ HTML;
                 'notulis' => 'Sekretaris Umum Komisariat',
                 'ringkasan' => "Telah dilaksanakan kegiatan Pengenalan Himpunan Mahasiswa Islam (HMI) oleh {$komNama} sebagai prasyarat awal pengajuan Latihan Kader I (LK I).",
                 'poin_penting' => "1. Pengenalan visi, misi, sejarah singkat, dan peran mahasiswa HMI kepada calon peserta.\n2. Pendataan minat calon peserta Latihan Kader I (LK I) {$komSingkat}.",
-                'tindak_lanjut' => "1. Menyusun laporan kesiapan untuk Rapat Harian LK I Komisariat.\n2. Mengajukan berkas awal pelaksanaan LK I ke Bidang PA HMI Cabang (P) Kabupaten Bekasi.",
+                'tindak_lanjut' => "1. Menyusun laporan kesiapan untuk Rapat Harian LK I Komisariat.\n2. Mengajukan berkas awal pelaksanaan LK I ke Bidang Pembinaan Anggota HMI Cabang (P) Kabupaten Bekasi.",
                 'lampiran_rows' => [
                     ['nama' => 'Ketua Umum Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Penanggung Jawab', 'catatan' => '-'],
                     ['nama' => 'Sekretaris Umum Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Notulis', 'catatan' => '-'],
@@ -2922,7 +2922,7 @@ HTML;
                 'notulis' => 'Sekretaris Umum '.$komSingkat,
                 'ringkasan' => "Telah dilaksanakan Rapat Harian Pengurus {$komNama} guna memutuskan pelaksanaan Latihan Kader I (LK I) serta pembentukan panitia pelaksana dan pengarah.",
                 'poin_penting' => "1. Disepakati pelaksanaan Latihan Kader I (LK I) {$komNama}.\n2. Penetapan struktur Steering Committee (SC) dan Organizing Committee (OC).\n3. Penyusunan Proposal Kegiatan dan Permohonan SK SC/OC.",
-                'tindak_lanjut' => "1. Mengirimkan berkas ajuan awal ke Bidang PA Cabang.\n2. Menyiapkan berkas Pendukung Rakor 1.",
+                'tindak_lanjut' => "1. Mengirimkan berkas ajuan awal ke Bidang Pembinaan Anggota Cabang.\n2. Menyiapkan berkas Pendukung Rakor 1.",
                 'lampiran_rows' => [
                     ['nama' => 'Ketua Umum Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Pimpinan Rapat', 'catatan' => '-'],
                     ['nama' => 'Sekretaris Umum Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Notulis', 'catatan' => '-'],
@@ -2956,14 +2956,14 @@ HTML;
                 'tanggal_waktu' => ($rakor1['tanggal'] ?? now()->format('Y-m-d')).' ('.($rakor1['waktu'] ?? '09.00').' WIB)',
                 'tempat' => $rakor1['tempat'] ?? $tempat,
                 'penyelenggara' => $komNama,
-                'pemateri_pimpinan' => 'Admin Bidang PA & Pengurus Komisariat',
+                'pemateri_pimpinan' => 'Admin Pembinaan Anggota & Pengurus Komisariat',
                 'notulis' => 'Sekretaris Panitia',
                 'ringkasan' => "Telah dilaksanakan Rapat Koordinasi 1 (Rakor 1) untuk persiapan pelaksanaan Latihan Kader I (LK I) {$komNama} bersama Bidang Pembinaan Anggota HMI Cabang (P) Kabupaten Bekasi.",
                 'poin_penting' => "1. Penetapan rencana tanggal pelaksanaan LK I: {$tglRentang}.\n2. Penetapan lokasi kegiatan: {$tempat}.\n3. Pembahasan kesiapan kepanitiaan, proposal, delegasi, dan persyaratan tahap berikutnya.",
                 'tindak_lanjut' => "1. Komisariat melengkapi dokumen Pendukung Rakor 2 dan daftar mentor.\n2. Koordinasi teknis dengan Badan Pengelola Latihan (BPL).",
                 'lampiran_rows' => [
                     ['nama' => 'Ketua Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Penanggung Jawab', 'catatan' => '-'],
-                    ['nama' => 'Perwakilan Bidang PA', 'kolom2' => 'Hadir', 'kolom3' => 'Pendamping', 'catatan' => '-'],
+                    ['nama' => 'Perwakilan Bidang Pembinaan Anggota', 'kolom2' => 'Hadir', 'kolom3' => 'Pendamping', 'catatan' => '-'],
                 ],
             ]),
             'surat_pemberitahuan_pa' => array_merge($base, [
@@ -2993,7 +2993,7 @@ HTML;
                 'tanggal_waktu' => ($rakor2['tanggal'] ?? now()->format('Y-m-d')).' ('.($rakor2['waktu'] ?? '09.00').' WIB)',
                 'tempat' => $rakor2['tempat'] ?? $tempat,
                 'penyelenggara' => $komNama,
-                'pemateri_pimpinan' => 'Admin Bidang PA, BPL & Pengurus Komisariat',
+                'pemateri_pimpinan' => 'Admin Pembinaan Anggota, BPL & Pengurus Komisariat',
                 'notulis' => 'Sekretaris Panitia',
                 'ringkasan' => "Telah dilaksanakan Rapat Koordinasi 2 (Rakor 2) untuk finalisasi teknis, materi, pemateri, mentor, serta kesiapan penerbitan SK MoT dan SK Screener bagi Latihan Kader I (LK I) {$komNama}.",
                 'poin_penting' => "1. Verifikasi kesiapan akhir tempat ({$tempat}) dan tanggal ({$tglRentang}).\n2. Penyelarasan konsep pelaksanaan bersama BPL.\n3. Persiapan screening calon peserta.",
@@ -3015,7 +3015,7 @@ HTML;
                 'notulis' => 'Sekretaris Panitia Pelaksana',
                 'ringkasan' => $ringkasLap,
                 'poin_penting' => "1. Jumlah Pendaftar: {$pendaftarTeks}.\n2. Jumlah Peserta Mengikuti Penilaian: {$hadirTeks}.\n3. Jumlah Peserta Lulus: {$lulusTeks}.\n4. SK Kelulusan dan Sertifikat LK I peserta lulus telah lengkap.",
-                'tindak_lanjut' => "1. Penyerahan Berita Acara Pelaksanaan LK I kepada Bidang PA HMI Cabang (P) Kabupaten Bekasi.\n2. Pembinaan lanjutan kader baru melalui Follow Up & Upgrading.",
+                'tindak_lanjut' => "1. Penyerahan Berita Acara Pelaksanaan LK I kepada Bidang Pembinaan Anggota HMI Cabang (P) Kabupaten Bekasi.\n2. Pembinaan lanjutan kader baru melalui Follow Up & Upgrading.",
                 'lampiran_rows' => [
                     ['nama' => 'Ketua Umum Komisariat', 'kolom2' => 'Hadir', 'kolom3' => 'Penanggung Jawab', 'catatan' => '-'],
                     ['nama' => 'Koordinator MoT', 'kolom2' => 'Hadir', 'kolom3' => 'Pengelola Latihan', 'catatan' => '-'],

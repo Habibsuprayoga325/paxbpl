@@ -35,7 +35,7 @@
                     <div class="font-bold text-ink-950">Status Pengajuan LK I Saat Ini: {{ $pengajuanAktif->labelStatus() }}</div>
                     <p class="text-[13px] text-ink-600">
                         @if($pengajuanAktif->nomorTahap() < 4)
-                            Pendaftaran peserta (publik maupun manual) otomatis dibuka setelah <strong>Berita Acara Rakor I disetujui Admin PA</strong> di menu
+                            Pendaftaran peserta (publik maupun manual) otomatis dibuka setelah <strong>Berita Acara Rakor I disetujui Admin Pembinaan Anggota</strong> di menu
                             <a href="{{ route('lk1.index') }}" class="text-hmi-700 font-semibold underline">Pengajuan LK I</a>.
                         @elseif($pengajuanAktif->nomorTahap() >= 8)
                             @if($bolehTambahManual)
@@ -54,7 +54,7 @@
                     <div class="font-bold text-ink-950">Belum Ada Pengajuan LK I Aktif</div>
                     <p class="text-[13px] text-ink-600">
                         Untuk menerima pendaftar LK I: ajukan LK I terlebih dahulu di menu <a href="{{ route('lk1.index') }}" class="text-hmi-700 font-semibold underline">Pengajuan LK I</a>
-                        &rarr; jalankan Rakor I &rarr; laporkan Hasil Rakor I + jadwal LK I. Setelah disetujui Admin PA, tautan pendaftaran publik &amp; input manual otomatis aktif.
+                        &rarr; jalankan Rakor I &rarr; laporkan Hasil Rakor I + jadwal LK I. Setelah disetujui Admin Pembinaan Anggota, tautan pendaftaran publik &amp; input manual otomatis aktif.
                     </p>
                 @endif
             </div>
