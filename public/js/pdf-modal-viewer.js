@@ -7,8 +7,8 @@
 
     async function muatPdfJs() {
         if (!pdfjsPromise) {
-            pdfjsPromise = import('/vendor/pdfjs/pdf.min.js').then((mod) => {
-                mod.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+            pdfjsPromise = import('/js/pdfjs/pdf.min.js').then((mod) => {
+                mod.GlobalWorkerOptions.workerSrc = '/js/pdfjs/pdf.worker.min.js';
                 return mod;
             });
         }
