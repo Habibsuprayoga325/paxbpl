@@ -26,11 +26,11 @@
             this.modalEkspor = true;
         },
         pilihSemuaKom(cek) {
-            document.querySelectorAll('#form-ekspor-kader input[name=\'komisariat_ids[]\']').forEach(el => { el.checked = cek; });
+            document.querySelectorAll('#form-ekspor-kader input[type=\'checkbox\'][name=\'komisariat_ids[]\']').forEach(el => { el.checked = cek; });
         },
         async unduhBerkas(formEl) {
             if (this.sedangEkspor) return;
-            const cekKom = formEl.querySelectorAll('input[name=\'komisariat_ids[]\']');
+            const cekKom = formEl.querySelectorAll('input[type=\'checkbox\'][name=\'komisariat_ids[]\']');
             if (cekKom.length > 0 && Array.from(cekKom).every(el => !el.checked)) {
                 if (window.tampilPesan) {
                     window.tampilPesan({ judul: 'Pilih Minimal 1 Komisariat', pesan: 'Centang minimal satu komisariat terlebih dahulu sebelum mengekspor data kader.', tombol: 'Mengerti' });
@@ -304,7 +304,11 @@
             <x-padat.modal tampil="modalEkspor" tutup="if (!sedangEkspor) modalEkspor = false" judulX="modeEkspor === 'pdf' ? 'Ekspor Data Kader (PDF)' : 'Ekspor Data Kader (Excel)'" class="sm:max-w-md">
                 <form id="form-ekspor-kader" method="POST" action="{{ route('kader.ekspor') }}" @submit.prevent="unduhBerkas($event.target)" class="space-y-4">
                     @csrf
-                    <p class="text-xs text-ink-600" x-text="modeEkspor === 'pdf' ? 'Pilih data yang ingin dicetak dalam laporan PDF resmi (landscape A4).' : 'Setiap komisariat yang dipilih menjadi satu sheet Excel (.xlsx).'"></p>
+                    @if($peran === 'komisariat')
+                        <p class="text-xs text-ink-600" x-text="modeEkspor === 'pdf' ? 'Laporan PDF resmi (landscape A4) data kader komisariat Anda sesuai filter di bawah.' : 'Seluruh data kader komisariat Anda akan diunduh ke file Excel (.xlsx).'"></p>
+                    @else
+                        <p class="text-xs text-ink-600" x-text="modeEkspor === 'pdf' ? 'Pilih data yang ingin dicetak dalam laporan PDF resmi (landscape A4).' : 'Setiap komisariat yang dipilih menjadi satu sheet Excel (.xlsx).'"></p>
+                    @endif
 
                     @if($peran === 'komisariat')
                         <input type="hidden" name="komisariat_ids[]" value="{{ auth()->user()->komisariat_id }}">

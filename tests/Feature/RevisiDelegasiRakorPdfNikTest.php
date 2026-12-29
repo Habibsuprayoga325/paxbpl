@@ -137,7 +137,18 @@ HTML;
         $this->assertStringStartsWith('%PDF-', (string) $resPa->getContent());
         $this->assertStringNotContainsString('<!DOCTYPE html>', (string) $resPa->getContent());
 
-        // Komisariat 1 mengekspor PDF (otomatis terkunci ke komisariatnya sendiri)
+        // Komisariat 1 membuka /kader -> validasi JS hanya memeriksa checkbox (bukan input hidden) sehingga ekspor Excel & PDF tidak terblokir
+        $this->actingAs($uKom1)->get('/kader')
+            ->assertOk()
+            ->assertSee("input[type=\\'checkbox\\'][name=\\'komisariat_ids[]\\']", false)
+            ->assertDontSee("querySelectorAll('input[name=\\'komisariat_ids[]\\']')", false);
+
+        // Komisariat 1 mengekspor Excel & PDF (otomatis terkunci ke komisariatnya sendiri)
+        $resKomXlsx = $this->actingAs($uKom1)->post('/kader/ekspor', [
+            'komisariat_ids' => [$kom1->id],
+        ])->assertOk();
+        $this->assertStringContainsString('spreadsheetml.sheet', (string) $resKomXlsx->headers->get('content-type'));
+
         $resKom = $this->actingAs($uKom1)->post('/kader/ekspor-pdf', [
             'komisariat_ids' => [$kom2->id],
         ])->assertOk();
