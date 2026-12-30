@@ -207,7 +207,8 @@ class WorkspaceRuangTulisService
      */
     public function pedomanFormat(): array
     {
-        $saved = Pengaturan::where('kunci', self::KUNCI_PEDOMAN)->first()?->nilai ?? [];
+        $saved = Pengaturan::ambilNilai(self::KUNCI_PEDOMAN, []);
+        $saved = is_array($saved) ? $saved : [];
         $daftar = is_array($saved['daftar'] ?? null) && $saved['daftar'] !== []
             ? array_values($saved['daftar'])
             : $this->pedomanBawaan();
@@ -748,7 +749,7 @@ class WorkspaceRuangTulisService
      */
     public function daftarJenisSurat(): array
     {
-        $saved = Pengaturan::where('kunci', self::KUNCI_JENIS_SURAT)->first()?->nilai;
+        $saved = Pengaturan::ambilNilai(self::KUNCI_JENIS_SURAT);
         if (! is_array($saved) || $saved === []) {
             return array_values(array_map(fn (array $b): array => $this->normalisasiJenisItem($b), $this->jenisSuratBawaan()));
         }
@@ -959,7 +960,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENANDA_TANGAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $list = $semua[$unitKey] ?? null;
         if ((! is_array($list) || $list === []) && $unitKey !== $unit && is_array($semua[$unit] ?? null) && $semua[$unit] !== []) {
             $list = $semua[$unit];
@@ -1037,7 +1039,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENANDA_TANGAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $list = array_map(
             static fn (array $p): array => [
                 'id' => $p['id'],
@@ -1097,7 +1100,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENANDA_TANGAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $list = $this->daftarPenandaTangan($unit, $komisariatId);
         $baru = [];
         $dihapus = false;
@@ -1129,7 +1133,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENANDA_TANGAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENANDA_TANGAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $list = array_map(
             static fn (array $p): array => [
                 'id' => $p['id'],
@@ -1272,7 +1277,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PIHAK_BERWENANG, []);
+        $semua = is_array($semua) ? $semua : [];
 
         $raw = is_array($semua[$unitKey] ?? null) ? $semua[$unitKey] : null;
         if ($raw === null && $unitKey !== $unit && is_array($semua[$unit] ?? null)) {
@@ -1312,7 +1318,8 @@ class WorkspaceRuangTulisService
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
         $clean = $this->normalisasiBarisPihakBerwenang($baris);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PIHAK_BERWENANG, []);
+        $semua = is_array($semua) ? $semua : [];
 
         if ($clean === []) {
             unset($semua[$unitKey]);
@@ -1328,7 +1335,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PIHAK_BERWENANG)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PIHAK_BERWENANG, []);
+        $semua = is_array($semua) ? $semua : [];
         unset($semua[$unitKey]);
         $this->tulisPengaturan(self::KUNCI_PIHAK_BERWENANG, $semua, $aktor);
     }
@@ -1427,7 +1435,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENOMORAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $cfg = is_array($semua[$unitKey] ?? null)
             ? $semua[$unitKey]
             : (is_array($semua[$unit] ?? null) ? $semua[$unit] : []);
@@ -1473,7 +1482,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENOMORAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $lama = $this->konfigurasiPenomoran($unit, $komisariatId);
 
         $polaKhusus = is_array($data['pola_khusus'] ?? null) ? $data['pola_khusus'] : $lama['pola_khusus'];
@@ -1509,7 +1519,8 @@ class WorkspaceRuangTulisService
     {
         $unit = WorkspaceDokumen::normalisasiUnit($unit);
         $unitKey = $this->kunciUnit($unit, $komisariatId);
-        $semua = Pengaturan::where('kunci', self::KUNCI_PENOMORAN)->first()?->nilai ?? [];
+        $semua = Pengaturan::ambilNilai(self::KUNCI_PENOMORAN, []);
+        $semua = is_array($semua) ? $semua : [];
         $lama = $this->konfigurasiPenomoran($unit, $komisariatId);
         $tahun = $lama['tahun_aktif'];
 
@@ -1782,6 +1793,7 @@ class WorkspaceRuangTulisService
             self::KUNCI_PIHAK_BERWENANG,
             self::KUNCI_PENOMORAN,
         ])->delete();
+        Pengaturan::bersihkanCache();
     }
 
     // =========================================================================

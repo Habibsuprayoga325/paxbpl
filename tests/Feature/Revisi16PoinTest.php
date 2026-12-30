@@ -702,4 +702,74 @@ class Revisi16PoinTest extends TestCase
         $this->assertSame(5, \App\Models\Notifikasi::whereIn('user_id', $userIds)->count());
         \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\KirimWhatsappJob::class, 5);
     }
+
+    public function test_workspace_editor_memiliki_handle_hijau_tata_letak_dan_menyimpan_perubahan_ke_db(): void
+    {
+        $kom = Komisariat::create(['nomor' => 4, 'nama' => 'KOMISARIAT HANDLE HIJAU', 'kampus' => 'UPB', 'aktif' => true]);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, [
+            'nama' => 'KOMISARIAT HANDLE HIJAU',
+            'komisariat_id' => $kom->id,
+        ]);
+
+        $doc = WorkspaceDokumen::create([
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => 901,
+            'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+            'judul' => 'Permohonan Uji Handle',
+            'status_surat' => WorkspaceDokumen::STATUS_DRAF,
+            'konten' => ['nomor' => '001/A/SEK/VII/1448'],
+            'created_by' => $userKom->id,
+            'updated_by' => $userKom->id,
+        ]);
+
+        // 1. Halaman editor Tulis + Pratinjau menampilkan bilah & kontrol handle hijau langsung di kertas
+        $this->actingAs($userKom)->get('/workspace/editor/permohonan?sumber=mandiri&id=901')
+            ->assertOk()
+            ->assertSee('Tarik handle hijau langsung di kertas:')
+            ->assertSee('id="btnToggleHandles"', false)
+            ->assertSee('id="btnResetHandles"', false)
+            ->assertSee('id="dragLiveInfo"', false);
+
+        // 2. Simpan hasil seret handle hijau (blok kanan, TTD kiri, ruang TTD, jarak salam, spasi paragraf) -> tersimpan di DB & termuat ulang 1:1
+
+        $this->actingAs($userKom)->postJson('/workspace/editor/permohonan/simpan', [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => 901,
+            'judul_workspace' => 'Permohonan Uji Handle',
+            'konten_json' => json_encode([
+                'nomor' => '001/A/SEK/VII/1448',
+                'perihal' => 'Permohonan Peminjaman Tempat',
+                'kepada' => "Ketua Umum\ndi\nTempat",
+                'body_text' => 'Isi surat uji handle hijau.',
+                'salam_gap' => 3,
+                'rt_sign_layout' => [
+                    'rightStart' => 11.6,
+                    'leftIndent' => 1.4,
+                    'gap' => 2.9,
+                ],
+                'rt_spacing' => [
+                    'judulBism' => 10,
+                ],
+                'rt_style' => [
+                    'isi' => ['before' => 4, 'after' => 8],
+                ],
+            ]),
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $kontenSaved = $doc->fresh()->konten;
+        $this->assertSame(3, $kontenSaved['salam_gap'] ?? null);
+        $this->assertEquals(11.6, $kontenSaved['rt_sign_layout']['rightStart'] ?? null);
+        $this->assertEquals(1.4, $kontenSaved['rt_sign_layout']['leftIndent'] ?? null);
+        $this->assertEquals(2.9, $kontenSaved['rt_sign_layout']['gap'] ?? null);
+        $this->assertSame(10, $kontenSaved['rt_spacing']['judulBism'] ?? null);
+
+        // 3. Buka ulang editor -> payload mengembalikan nilai handle yang sudah diseret
+        $this->actingAs($userKom)->get('/workspace/editor/permohonan?sumber=mandiri&id=901')
+            ->assertOk()
+            ->assertSee('"rightStart":11.6', false)
+            ->assertSee('"leftIndent":1.4', false)
+            ->assertSee('"gap":2.9', false)
+            ->assertSee('"salamGap":3', false);
+    }
 }

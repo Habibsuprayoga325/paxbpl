@@ -213,14 +213,18 @@ class WorkspaceService
     {
         $bidang = WorkspaceDokumen::normalisasiUnit($bidang);
         $kunci = self::kunciKopBidang($bidang, $komisariatId);
-        $saved = Pengaturan::where('kunci', $kunci)->first()?->nilai ?? [];
+        $saved = Pengaturan::ambilNilai($kunci, []);
+        $saved = is_array($saved) ? $saved : [];
         $pakaiFallbackKom = false;
         if ($bidang === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId && $saved === []) {
-            $saved = Pengaturan::where('kunci', self::KUNCI_KOP_KOMISARIAT)->first()?->nilai ?? [];
+            $saved = Pengaturan::ambilNilai(self::KUNCI_KOP_KOMISARIAT, []);
+            $saved = is_array($saved) ? $saved : [];
             $pakaiFallbackKom = true;
         }
-        $legacyKop = Pengaturan::where('kunci', 'KOP_SURAT')->first()?->nilai ?? [];
-        $wsSaved = Pengaturan::where('kunci', self::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
+        $legacyKop = Pengaturan::ambilNilai('KOP_SURAT', []);
+        $legacyKop = is_array($legacyKop) ? $legacyKop : [];
+        $wsSaved = Pengaturan::ambilNilai(self::KUNCI_HEADER_FOOTER, []);
+        $wsSaved = is_array($wsSaved) ? $wsSaved : [];
 
         $komObj = ($bidang === WorkspaceDokumen::UNIT_KOMISARIAT && $komisariatId)
             ? Komisariat::find($komisariatId)
@@ -813,7 +817,8 @@ class WorkspaceService
             WorkspaceDokumen::UNIT_KOMISARIAT => $kopKom,
             default => $kopBpl,
         };
-        $wsSaved = Pengaturan::where('kunci', self::KUNCI_HEADER_FOOTER)->first()?->nilai ?? [];
+        $wsSaved = Pengaturan::ambilNilai(self::KUNCI_HEADER_FOOTER, []);
+        $wsSaved = is_array($wsSaved) ? $wsSaved : [];
 
         $bismillahId = ! empty($kopAktif['bismillah_berkas_id']) ? (int) $kopAktif['bismillah_berkas_id'] : null;
         $stempelId = ! empty($kopAktif['stempel_berkas_id']) ? (int) $kopAktif['stempel_berkas_id'] : null;
@@ -1889,10 +1894,11 @@ HTML;
 
         $jenisAktif = trim((string) ($konten['jenis'] ?? ''));
         $jenisDef = $jenisAktif !== '' ? $rt->detailJenis($jenisAktif) : null;
-        $blokKananCm = round(max(4.0, min(14.5, (float) ($jenisDef['blok_kanan_cm'] ?? ($jenisAktif === WorkspaceDokumen::JENIS_BERITA_ACARA ? 10.6 : 9.8)))), 2);
+        $signLayoutKonten = is_array($konten['rt_sign_layout'] ?? null) ? $konten['rt_sign_layout'] : [];
+        $blokKananCm = round(max(4.0, min(14.5, (float) ($signLayoutKonten['rightStart'] ?? $jenisDef['blok_kanan_cm'] ?? ($jenisAktif === WorkspaceDokumen::JENIS_BERITA_ACARA ? 10.6 : 9.8)))), 2);
         $contentW = 17.59;
         $rightColW = round(max(3.5, $contentW - $blokKananCm), 2);
-        $tinggiTtdCm = round(max(1.0, min(5.0, (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2))), 2);
+        $tinggiTtdCm = round(max(1.0, min(5.0, (float) ($signLayoutKonten['gap'] ?? $jenisDef['tinggi_ttd_cm'] ?? 2.2))), 2);
         $gayaTgl = (string) ($jenisDef['gaya_tanggal'] ?? 'kota');
 
         $pihakBarisResolved = $rt->resolusiPihakBerwenang($jenisDef, $unit, $komisariatId, $konten);

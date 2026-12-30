@@ -221,7 +221,7 @@ class WorkspaceController extends Controller
 
         // Data sumber nyata lintas modul untuk modal + Surat Baru (tarik otomatis pembuat & subjek terkait)
         $profilPembuat = $this->hydrator->profilPembuat($user, $peran);
-        $sumberDataSistem = $this->hydrator->daftarSumberData($user, $peran);
+        $sumberDataSistem = ['saya' => [$profilPembuat]];
         $materiKonsepLk1 = app(KonsepLk1MateriService::class)->daftarPilihanUntukUser($komisariatId);
         $prefillBaru = [
             'buka' => $request->boolean('baru'),
@@ -1482,7 +1482,7 @@ class WorkspaceController extends Controller
         // Bangun payload lengkap mesin Ruang Tulis (100% sinkron dengan database, Kop Studio Header, Legal 21,59×35,56 cm, & Tarik Data sistem)
         $bodyText = $this->rt->bangunBodyTextDariKonten($jenis, $konten, $jenisDef);
         $lampiranText = $this->rt->bangunLampiranTextDariKonten($jenis, $konten, $jenisDef);
-        $sumberDataSistem = $this->hydrator->daftarSumberData($user, $peran);
+        $sumberDataSistem = [];
         $profilPembuat = $this->hydrator->profilPembuat($user, $peran);
 
         $rtPayload = $this->bangunPayloadRuangTulis(
@@ -2206,7 +2206,9 @@ class WorkspaceController extends Controller
                 'salam' => $isSalam,
                 'salamBuka' => (string) ($jenisDef['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
                 'salamTutup' => implode("\n", $salamTutupArr),
-                'salamGap' => (int) ($konten['salam_gap'] ?? max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5))),
+                'salamGap' => array_key_exists('salam_gap', $konten)
+                    ? max(0, min(8, (int) $konten['salam_gap']))
+                    : max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5)),
                 'useTentang' => $pakaiTentang,
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
@@ -2298,14 +2300,13 @@ class WorkspaceController extends Controller
                     'showHijri' => (bool) ($penomoranUnit['tampilkan_hijriah'] ?? true),
                     'hijriOffset' => (int) ($penomoranUnit['koreksi_hijriah'] ?? 0),
                 ],
-                'template' => [
-                    'key' => $jenis,
-                    'signLayout' => [
+                'template' => (static function () use ($jenis, $jenisDef, $konten): array {
+                    $defSignLayout = [
                         'rightStart' => (float) ($jenisDef['blok_kanan_cm'] ?? 9.8),
                         'leftIndent' => (float) ($jenisDef['jorok_kiri_cm'] ?? 0),
                         'gap' => (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2),
-                    ],
-                    'spacing' => [
+                    ];
+                    $defSpacing = [
                         'bismKop' => (int) ($jenisDef['jarak_naskah']['bismillah'] ?? 2),
                         'judulBism' => (int) ($jenisDef['jarak_naskah']['judul'] ?? 0),
                         'nomorJudul' => (int) ($jenisDef['jarak_naskah']['nomor'] ?? 4),
@@ -2313,8 +2314,35 @@ class WorkspaceController extends Controller
                         'garisTentang' => (int) ($jenisDef['jarak_naskah']['garis'] ?? 6),
                         'isiGaris' => (int) ($jenisDef['jarak_naskah']['isi'] ?? 6),
                         'isiNomor' => 14,
-                    ],
-                ],
+                    ];
+                    $savedSign = is_array($konten['rt_sign_layout'] ?? null) ? $konten['rt_sign_layout'] : [];
+                    $savedSp = is_array($konten['rt_spacing'] ?? null) ? $konten['rt_spacing'] : [];
+
+                    return [
+                        'key' => $jenis,
+                        'signLayout' => [
+                            'rightStart' => isset($savedSign['rightStart']) ? (float) $savedSign['rightStart'] : $defSignLayout['rightStart'],
+                            'leftIndent' => isset($savedSign['leftIndent']) ? (float) $savedSign['leftIndent'] : $defSignLayout['leftIndent'],
+                            'gap' => isset($savedSign['gap']) ? (float) $savedSign['gap'] : $defSignLayout['gap'],
+                        ],
+                        'spacing' => [
+                            'bismKop' => isset($savedSp['bismKop']) ? (int) $savedSp['bismKop'] : $defSpacing['bismKop'],
+                            'judulBism' => isset($savedSp['judulBism']) ? (int) $savedSp['judulBism'] : $defSpacing['judulBism'],
+                            'nomorJudul' => isset($savedSp['nomorJudul']) ? (int) $savedSp['nomorJudul'] : $defSpacing['nomorJudul'],
+                            'tentangNomor' => isset($savedSp['tentangNomor']) ? (int) $savedSp['tentangNomor'] : $defSpacing['tentangNomor'],
+                            'garisTentang' => isset($savedSp['garisTentang']) ? (int) $savedSp['garisTentang'] : $defSpacing['garisTentang'],
+                            'isiGaris' => isset($savedSp['isiGaris']) ? (int) $savedSp['isiGaris'] : $defSpacing['isiGaris'],
+                            'isiNomor' => isset($savedSp['isiNomor']) ? (int) $savedSp['isiNomor'] : $defSpacing['isiNomor'],
+                        ],
+                        'defaults' => [
+                            'signLayout' => $defSignLayout,
+                            'spacing' => $defSpacing,
+                            'salamGap' => max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5)),
+                            'spasiBefore' => (int) ($jenisDef['spasi_sebelum_pt'] ?? 0),
+                            'spasiAfter' => (int) ($jenisDef['spasi_sesudah_pt'] ?? 6),
+                        ],
+                    ];
+                })(),
             ],
             'sumberData' => $sumberDataSistem,
             'profilPembuat' => $profilPembuat,
@@ -2850,6 +2878,32 @@ class WorkspaceController extends Controller
                 $hasil['pihak_berwenang_baris'] = $cleanPb;
             } else {
                 unset($hasil['pihak_berwenang_baris']);
+            }
+        }
+        if (array_key_exists('salam_gap', $decoded) && is_numeric($decoded['salam_gap'])) {
+            $hasil['salam_gap'] = max(0, min(8, (int) $decoded['salam_gap']));
+        }
+        if (is_array($decoded['rt_sign_layout'] ?? null)) {
+            $sl = $decoded['rt_sign_layout'];
+            $cleanSl = array_filter([
+                'rightStart' => isset($sl['rightStart']) && is_numeric($sl['rightStart']) ? round(max(4.0, min(16.0, (float) $sl['rightStart'])), 2) : null,
+                'leftIndent' => isset($sl['leftIndent']) && is_numeric($sl['leftIndent']) ? round(max(0.0, min(8.0, (float) $sl['leftIndent'])), 2) : null,
+                'gap' => isset($sl['gap']) && is_numeric($sl['gap']) ? round(max(1.0, min(5.0, (float) $sl['gap'])), 2) : null,
+            ], static fn ($v) => $v !== null);
+            if ($cleanSl !== []) {
+                $hasil['rt_sign_layout'] = $cleanSl;
+            }
+        }
+        if (is_array($decoded['rt_spacing'] ?? null)) {
+            $sp = $decoded['rt_spacing'];
+            $cleanSp = [];
+            foreach (['bismKop', 'judulBism', 'nomorJudul', 'tentangNomor', 'garisTentang', 'isiGaris', 'isiNomor'] as $spKey) {
+                if (isset($sp[$spKey]) && is_numeric($sp[$spKey])) {
+                    $cleanSp[$spKey] = max(0, min(36, (int) $sp[$spKey]));
+                }
+            }
+            if ($cleanSp !== []) {
+                $hasil['rt_spacing'] = $cleanSp;
             }
         }
         if (is_array($decoded['rt_style'] ?? null)) {

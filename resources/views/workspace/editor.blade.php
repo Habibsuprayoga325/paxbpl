@@ -113,8 +113,19 @@
             </div>
         </section>
 
-        {{-- PRATINJAU KANAN BERSIH TANPA TOOLBAR GANDA --}}
+        {{-- PRATINJAU KANAN + HANDLE TATA LETAK HIJAU LANGSUNG DI KERTAS --}}
         <section class="preview-pane" id="previewPane">
+            <div class="preview-layout-bar" id="previewLayoutBar">
+                <div class="plb-hint">
+                    <span class="plb-dot" aria-hidden="true"></span>
+                    <span>Tarik handle hijau langsung di kertas: <b>Blok kanan (&larr;&rarr;)</b>, <b>TTD kiri (&larr;&rarr;)</b>, <b>Ruang TTD (&uarr;&darr;)</b>, &amp; <b>Jarak paragraf/salam (&uarr;&darr;)</b>.</span>
+                    <span class="plb-live" id="dragLiveInfo" hidden></span>
+                </div>
+                <div class="plb-actions">
+                    <button type="button" class="btn btn-sm on" id="btnToggleHandles" aria-pressed="true" title="Tampilkan atau sembunyikan handle hijau tata letak pada kertas pratinjau">Handle Hijau</button>
+                    <button type="button" class="btn btn-sm btn-ghost" id="btnResetHandles" title="Kembalikan posisi blok kanan, TTD kiri, ruang TTD, dan jarak ke bawaan jenis surat">Reset Tata Letak</button>
+                </div>
+            </div>
             <div class="preview-scale" id="preview"></div>
         </section>
     </div>

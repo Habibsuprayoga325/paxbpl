@@ -121,6 +121,21 @@
       body_text: doc.body || '',
       lampiran_text: doc.lampiranIsi || '',
       lampiran_fill: doc.lampiranFill || [],
+      salam_gap: Number.isFinite(Number(doc.salamGap)) ? Math.max(0, Math.min(8, Math.round(Number(doc.salamGap)))) : 5,
+      rt_sign_layout: (settings.template && settings.template.signLayout) ? {
+        rightStart: Math.max(4, Math.min(16, Math.round(Number(settings.template.signLayout.rightStart || 9.8) * 100) / 100)),
+        leftIndent: Math.max(0, Math.min(8, Math.round(Number(settings.template.signLayout.leftIndent || 0) * 100) / 100)),
+        gap: Math.max(1, Math.min(5, Math.round(Number(settings.template.signLayout.gap || 2.2) * 100) / 100)),
+      } : {},
+      rt_spacing: (settings.template && settings.template.spacing) ? {
+        bismKop: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.bismKop ?? 2)))),
+        judulBism: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.judulBism ?? 0)))),
+        nomorJudul: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.nomorJudul ?? 4)))),
+        tentangNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.tentangNomor ?? 6)))),
+        garisTentang: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.garisTentang ?? 6)))),
+        isiGaris: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiGaris ?? 6)))),
+        isiNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiNomor ?? 14)))),
+      } : {},
       rt_style: doc.style || {},
       rt_marks: doc.marks || {},
       rt_images: doc.images || {},
@@ -645,11 +660,341 @@
     const mt = parseFloat(cs.paddingTop) || 0, mb = parseFloat(cs.paddingBottom) || 0;
     const H = (parseFloat(cs.minHeight) || 355.6 * MM) - mt - mb;
     const top = page.getBoundingClientRect().top;
-    const bottom = Math.max(top, ...[...page.children].filter(c => !c.classList.contains('pg-mark')).map(c => c.getBoundingClientRect().bottom));
+    const bottom = Math.max(top, ...[...page.children].filter(c => !c.classList.contains('pg-mark') && !c.classList.contains('rt-col-rail') && !c.classList.contains('rt-v-handle')).map(c => c.getBoundingClientRect().bottom));
     const used = (bottom - top) / scale - mt;
     const step = Math.max(H * 0.3, H - K);
     const n = used <= H + 0.5 ? 1 : 1 + Math.ceil((used - H - 0.5) / step);
     return { n, mt, H, step };
+  }
+
+  let handlesOn = true;
+  let layoutDrag = null;
+  const tplDefs = (settings.template && settings.template.defaults) || {
+    signLayout: { ...((settings.template && settings.template.signLayout) || { rightStart: 9.8, leftIndent: 0, gap: 2.2 }) },
+    spacing: { ...((settings.template && settings.template.spacing) || { bismKop: 2, judulBism: 0, nomorJudul: 4, tentangNomor: 6, garisTentang: 6, isiGaris: 6, isiNomor: 14 }) },
+    salamGap: Number.isFinite(Number(doc.salamGap)) ? Number(doc.salamGap) : 5,
+    spasiBefore: Number((doc.style && doc.style.isi && doc.style.isi.before) || 0),
+    spasiAfter: Number.isFinite(Number(doc.style && doc.style.isi && doc.style.isi.after)) ? Number(doc.style.isi.after) : Number((doc.format && doc.format.gap) ?? 6),
+  };
+
+  function ensureLayoutObjs() {
+    settings.template = settings.template || {};
+    settings.template.signLayout = settings.template.signLayout || { rightStart: 9.8, leftIndent: 0, gap: 2.2 };
+    settings.template.spacing = settings.template.spacing || { bismKop: 2, judulBism: 0, nomorJudul: 4, tentangNomor: 6, garisTentang: 6, isiGaris: 6, isiNomor: 14 };
+    doc.style = doc.style || {};
+    doc.style.isi = doc.style.isi || {};
+  }
+
+  function setLiveDragInfo(text) {
+    const el = $('#dragLiveInfo');
+    if (!el) return;
+    if (text) {
+      el.textContent = text;
+      el.hidden = false;
+    } else {
+      el.hidden = true;
+      el.textContent = '';
+    }
+  }
+
+  function bindLayoutHandles() {
+    previewBox.classList.toggle('handles-on', handlesOn);
+    if (!handlesOn) return;
+    const page = previewBox.querySelector('.f-page');
+    if (!page) return;
+    ensureLayoutObjs();
+
+    const fmt = doc.format || {};
+    const marginLeft = Number(fmt.left ?? 2);
+    const L = settings.template.signLayout;
+    const SP = settings.template.spacing;
+    const rs = Math.round(Number(L.rightStart ?? 9.8) * 10) / 10;
+    const li = Math.round(Number(L.leftIndent ?? 0) * 10) / 10;
+    const gap = Math.round(Number(L.gap ?? 2.2) * 10) / 10;
+    const salamGap = Number.isFinite(Number(doc.salamGap)) ? Math.round(Number(doc.salamGap)) : 5;
+    const spBefore = Number.isFinite(Number(doc.style.isi.before)) ? Math.round(Number(doc.style.isi.before)) : 0;
+    const spAfter = Number.isFinite(Number(doc.style.isi.after)) ? Math.round(Number(doc.style.isi.after)) : Math.round(Number(fmt.gap ?? 6));
+    const judulGap = Math.round(Number(SP.judulBism ?? 0));
+
+    // 1. Garis vertikal penuh Blok Kanan (←→)
+    const rail = document.createElement('div');
+    rail.className = 'rt-col-rail';
+    rail.setAttribute('data-rt-drag', 'right');
+    rail.style.left = (marginLeft + rs) + 'cm';
+    rail.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (Kepada Yth., Tanggal, Pihak Berwenang, TTD Kanan)';
+    const pill = document.createElement('span');
+    pill.className = 'rt-drag-pill';
+    pill.style.top = '58%';
+    pill.textContent = '↔ Blok kanan ' + rs + ' cm';
+    rail.appendChild(pill);
+    page.appendChild(rail);
+
+    // 2. Blok kanan juga bisa langsung diseret
+    page.querySelectorAll('.l-mto, .l-close td.l-cr').forEach(el => {
+      el.setAttribute('data-rt-drag', 'right');
+      el.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (' + rs + ' cm)';
+    });
+
+    // 3. Penanda tangan kiri (←→) jika 2 penanda tangan
+    if (Number(doc.signCount ?? 2) === 2) {
+      const clCells = page.querySelectorAll('.l-close td.l-cl');
+      clCells.forEach((el, idx) => {
+        el.setAttribute('data-rt-drag', 'left');
+        el.title = 'Seret kiri/kanan untuk menggeser Penanda Tangan Kiri (' + li + ' cm)';
+        if (idx === clCells.length - 1) {
+          const badge = document.createElement('span');
+          badge.className = 'rt-drag-pill';
+          badge.setAttribute('data-left-pill', '1');
+          badge.style.position = 'static';
+          badge.style.display = 'inline-block';
+          badge.style.transform = 'none';
+          badge.style.marginTop = '4px';
+          badge.style.fontSize = '11.5px';
+          badge.textContent = '↔ TTD kiri ' + li + ' cm';
+          el.appendChild(badge);
+        }
+      });
+    }
+
+    // 4. Handle tinggi ruang TTD (↑↓)
+    const signGaps = page.querySelectorAll('.l-sign-gap');
+    signGaps.forEach((el, idx) => {
+      el.setAttribute('data-rt-drag', 'gap');
+      el.title = 'Seret atas/bawah untuk mengubah Tinggi Ruang TTD (' + gap + ' cm)';
+      if (idx === signGaps.length - 1) {
+        const gBar = document.createElement('div');
+        gBar.className = 'rt-v-handle';
+        gBar.setAttribute('data-rt-drag', 'gap');
+        gBar.style.position = 'absolute';
+        gBar.style.left = '0';
+        gBar.style.right = '0';
+        gBar.style.bottom = '-8px';
+        const gp = document.createElement('span');
+        gp.className = 'rt-drag-pill';
+        gp.setAttribute('data-gap-pill', '1');
+        gp.textContent = '↕ Ruang TTD ' + gap + ' cm';
+        gBar.appendChild(gp);
+        el.appendChild(gBar);
+      }
+    });
+
+    // 5. Handle jarak Kepada Yth -> Salam (↑↓) untuk surat bersalam
+    const metaSalam = page.querySelector('.l-meta-salam');
+    if (metaSalam) {
+      const sg = document.createElement('div');
+      sg.className = 'rt-v-handle';
+      sg.setAttribute('data-rt-drag', 'salamGap');
+      sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam';
+      const sp = document.createElement('span');
+      sp.className = 'rt-drag-pill';
+      sp.setAttribute('data-salamgap-pill', '1');
+      sp.textContent = '↕ Jarak salam ' + salamGap + ' baris';
+      sg.appendChild(sp);
+      metaSalam.insertAdjacentElement('afterend', sg);
+    }
+
+    // 6. Handle jarak judul (↑↓) untuk naskah berjudul (SK / Berita Acara)
+    const titleEl = page.querySelector('.l-title');
+    if (titleEl && doc.layout === 'naskah') {
+      const jh = document.createElement('div');
+      jh.className = 'rt-v-handle';
+      jh.setAttribute('data-rt-drag', 'jarak_judul');
+      jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (pt)';
+      const jp = document.createElement('span');
+      jp.className = 'rt-drag-pill';
+      jp.setAttribute('data-judulgap-pill', '1');
+      jp.textContent = '↕ Jarak judul ' + judulGap + ' pt';
+      jh.appendChild(jp);
+      titleEl.insertAdjacentElement('beforebegin', jh);
+    }
+
+    // 7. Handle spasi sebelum & sesudah paragraf pada isi surat (↑↓)
+    const bodyEl = page.querySelector('.l-body');
+    if (bodyEl) {
+      const sb = document.createElement('div');
+      sb.className = 'rt-v-handle';
+      sb.setAttribute('data-rt-drag', 'spasiBefore');
+      sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (pt)';
+      const sbp = document.createElement('span');
+      sbp.className = 'rt-drag-pill';
+      sbp.setAttribute('data-before-pill', '1');
+      sbp.textContent = '↕ Sebelum ' + spBefore + ' pt';
+      sb.appendChild(sbp);
+      bodyEl.insertAdjacentElement('beforebegin', sb);
+
+      const sa = document.createElement('div');
+      sa.className = 'rt-v-handle';
+      sa.setAttribute('data-rt-drag', 'spasiAfter');
+      sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (pt)';
+      const sap = document.createElement('span');
+      sap.className = 'rt-drag-pill';
+      sap.setAttribute('data-after-pill', '1');
+      sap.textContent = '↕ Sesudah ' + spAfter + ' pt';
+      sa.appendChild(sap);
+      bodyEl.insertAdjacentElement('afterend', sa);
+    }
+  }
+
+  previewBox.addEventListener('pointerdown', ev => {
+    if (!handlesOn) return;
+    if (ev.target.closest && (ev.target.closest('.l-mark') || ev.target.closest('.f-table'))) return;
+    const target = ev.target.closest && ev.target.closest('[data-rt-drag]');
+    if (!target) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ensureLayoutObjs();
+    const kind = target.getAttribute('data-rt-drag');
+    const fmt = doc.format || {};
+    const marginLeft = Number(fmt.left ?? 2);
+    const marginRight = Number(fmt.right ?? 2);
+    const paperW = (F.paperOf(fmt).w || 21.59);
+    const L = settings.template.signLayout;
+    const SP = settings.template.spacing;
+    target.classList.add('rt-dragging', 'aktif');
+    document.body.classList.add('rt-layout-dragging');
+    layoutDrag = {
+      kind,
+      target,
+      moved: false,
+      scale: Math.max(0.2, currentScale || 0.7),
+      marginLeft,
+      contentW: Math.max(8, paperW - marginLeft - marginRight),
+      startX: ev.clientX,
+      startY: ev.clientY,
+      origRight: Number(L.rightStart ?? 9.8),
+      origLeft: Number(L.leftIndent ?? 0),
+      origGap: Number(L.gap ?? 2.2),
+      origSalamGap: Number.isFinite(Number(doc.salamGap)) ? Number(doc.salamGap) : 5,
+      origBefore: Number.isFinite(Number(doc.style.isi.before)) ? Number(doc.style.isi.before) : 0,
+      origAfter: Number.isFinite(Number(doc.style.isi.after)) ? Number(doc.style.isi.after) : Number(fmt.gap ?? 6),
+      origJarakJudul: Number(SP.judulBism ?? 0),
+    };
+  });
+
+  window.addEventListener('pointermove', ev => {
+    if (!layoutDrag) return;
+    const st = layoutDrag;
+    const dxPx = ev.clientX - st.startX;
+    const dyPx = ev.clientY - st.startY;
+    if (!st.moved && Math.hypot(dxPx, dyPx) < 2) return;
+    st.moved = true;
+    const pxPerCm = 37.795 * st.scale;
+    const dxCm = dxPx / pxPerCm;
+    const dyCm = dyPx / pxPerCm;
+    const dyPt = dyPx / (1.333 * st.scale);
+    const page = previewBox.querySelector('.f-page');
+    if (!page) return;
+    ensureLayoutObjs();
+
+    if (st.kind === 'right') {
+      const val = Math.max(4, Math.min(16, Math.round((st.origRight + dxCm) * 10) / 10));
+      const rightW = Math.max(3.5, Math.round((st.contentW - val) * 100) / 100);
+      settings.template.signLayout.rightStart = val;
+      setLiveDragInfo('Blok kanan: ' + val + ' cm');
+      const rail = page.querySelector('.rt-col-rail');
+      if (rail) {
+        rail.style.left = (st.marginLeft + val) + 'cm';
+        const p = rail.querySelector('.rt-drag-pill');
+        if (p) p.textContent = '↔ Blok kanan ' + val + ' cm';
+      }
+      const cols = page.querySelectorAll('.l-close colgroup col');
+      if (cols[0]) cols[0].style.width = val + 'cm';
+      if (cols[1]) cols[1].style.width = rightW + 'cm';
+      page.querySelectorAll('.l-close td.l-cl').forEach(td => td.style.width = val + 'cm');
+      page.querySelectorAll('.l-close td.l-cr').forEach(td => td.style.width = rightW + 'cm');
+      const mCols = page.querySelectorAll('.l-meta-salam colgroup col');
+      const vw = Math.max(2, Math.round((val - 2.2) * 100) / 100);
+      if (mCols[2]) mCols[2].style.width = vw + 'cm';
+      page.querySelectorAll('.l-meta-salam td.l-mv').forEach(td => td.style.width = vw + 'cm');
+    } else if (st.kind === 'left') {
+      const val = Math.max(0, Math.min(8, Math.round((st.origLeft + dxCm) * 10) / 10));
+      settings.template.signLayout.leftIndent = val;
+      setLiveDragInfo('TTD kiri: ' + val + ' cm');
+      const baseOff = doc.salam ? 1.8 : 0;
+      page.querySelectorAll('.l-close td.l-cl > div').forEach(div => div.style.paddingLeft = (val + baseOff) + 'cm');
+      const p = page.querySelector('[data-left-pill]');
+      if (p) p.textContent = '↔ TTD kiri ' + val + ' cm';
+    } else if (st.kind === 'gap') {
+      const val = Math.max(1, Math.min(5, Math.round((st.origGap + dyCm) * 10) / 10));
+      settings.template.signLayout.gap = val;
+      setLiveDragInfo('Ruang TTD: ' + val + ' cm');
+      page.querySelectorAll('.l-sign-gap').forEach(g => g.style.height = val + 'cm');
+      const p = page.querySelector('[data-gap-pill]');
+      if (p) p.textContent = '↕ Ruang TTD ' + val + ' cm';
+    } else if (st.kind === 'salamGap') {
+      const val = Math.max(0, Math.min(8, Math.round(st.origSalamGap + dyCm * 2)));
+      doc.salamGap = val;
+      setLiveDragInfo('Jarak salam: ' + val + ' baris');
+      const ms = page.querySelector('.l-meta-salam');
+      if (ms) ms.style.marginBottom = (Math.round(val * 1.15 * 1000) / 1000) + 'em';
+      const p = page.querySelector('[data-salamgap-pill]');
+      if (p) p.textContent = '↕ Jarak salam ' + val + ' baris';
+    } else if (st.kind === 'spasiBefore') {
+      const val = Math.max(0, Math.min(24, Math.round(st.origBefore + dyPt)));
+      doc.style.isi.before = val;
+      setLiveDragInfo('Spasi sebelum: ' + val + ' pt');
+      const b = page.querySelector('.l-body');
+      if (b) b.style.setProperty('--f-before', val + 'pt');
+      const p = page.querySelector('[data-before-pill]');
+      if (p) p.textContent = '↕ Sebelum ' + val + ' pt';
+    } else if (st.kind === 'spasiAfter') {
+      const val = Math.max(0, Math.min(24, Math.round(st.origAfter + dyPt)));
+      doc.style.isi.after = val;
+      setLiveDragInfo('Spasi sesudah: ' + val + ' pt');
+      const b = page.querySelector('.l-body');
+      if (b) b.style.setProperty('--f-gap', val + 'pt');
+      const p = page.querySelector('[data-after-pill]');
+      if (p) p.textContent = '↕ Sesudah ' + val + ' pt';
+    } else if (st.kind === 'jarak_judul') {
+      const val = Math.max(0, Math.min(36, Math.round(st.origJarakJudul + dyPt)));
+      settings.template.spacing.judulBism = val;
+      setLiveDragInfo('Jarak judul: ' + val + ' pt');
+      const t = page.querySelector('.l-title');
+      if (t) t.style.marginTop = val + 'pt';
+      const p = page.querySelector('[data-judulgap-pill]');
+      if (p) p.textContent = '↕ Jarak judul ' + val + ' pt';
+    }
+  });
+
+  function endLayoutDrag() {
+    if (!layoutDrag) return;
+    const st = layoutDrag;
+    layoutDrag = null;
+    st.target.classList.remove('rt-dragging', 'aktif');
+    document.body.classList.remove('rt-layout-dragging');
+    setLiveDragInfo('');
+    if (st.moved) {
+      markDirty();
+      renderPreview();
+    }
+  }
+  window.addEventListener('pointerup', endLayoutDrag);
+  window.addEventListener('pointercancel', endLayoutDrag);
+
+  const btnToggleHandles = $('#btnToggleHandles');
+  if (btnToggleHandles) {
+    btnToggleHandles.addEventListener('click', () => {
+      handlesOn = !handlesOn;
+      btnToggleHandles.classList.toggle('on', handlesOn);
+      btnToggleHandles.setAttribute('aria-pressed', handlesOn ? 'true' : 'false');
+      btnToggleHandles.textContent = handlesOn ? 'Handle Hijau' : 'Tampilkan Handle';
+      renderPreview();
+    });
+  }
+
+  const btnResetHandles = $('#btnResetHandles');
+  if (btnResetHandles) {
+    btnResetHandles.addEventListener('click', () => {
+      ensureLayoutObjs();
+      settings.template.signLayout = { ...tplDefs.signLayout };
+      settings.template.spacing = { ...tplDefs.spacing };
+      doc.salamGap = tplDefs.salamGap;
+      doc.style.isi.before = tplDefs.spasiBefore;
+      doc.style.isi.after = tplDefs.spasiAfter;
+      markDirty();
+      renderPreview();
+      toast('Tata letak kertas dikembalikan ke bawaan jenis surat');
+    });
   }
 
   function fitPreview() {
@@ -667,11 +1012,14 @@
     previewBox.style.marginBottom = (previewBox.scrollHeight * currentScale) + 'px';
   }
 
-  function renderPreview(force = false) {
+  function renderPreview(force = false, forPrint = false) {
     const pane = $('#previewPane');
     const visible = !!pane && getComputedStyle(pane).display !== 'none';
     if (!visible && !force) return;
     previewBox.innerHTML = F.render(doc, settings);
+    if (!visible && !forPrint) return;
+    if (!forPrint) bindLayoutHandles();
+    else previewBox.classList.remove('handles-on');
     if (!visible) return;
     fitPreview();
     let total = 0, no = 0;
@@ -945,7 +1293,7 @@
     }
     if (t === 'docx') { toast('Menyiapkan berkas Word (.docx)…'); submitExportForm(routes.docx); }
     else if (t === 'pdf') { toast('Menyiapkan PDF 1:1…'); submitExportForm(routes.pdf); }
-    else if (t === 'print') { renderPreview(true); window.print(); }
+    else if (t === 'print') { renderPreview(true, true); window.print(); }
     else if (t === 'csv') { submitExportForm(routes.csv); }
     else if (t === 'txt') { submitExportForm(routes.txt); }
   };
@@ -1001,7 +1349,8 @@
     };
   }
 
-  window.addEventListener('beforeprint', () => renderPreview(true));
+  window.addEventListener('beforeprint', () => renderPreview(true, true));
+  window.addEventListener('afterprint', () => renderPreview());
 
   // Pastikan perubahan & PDF tersinkronisasi penuh sebelum keluar lewat tombol Kembali
   const btnBack = $('#btnBack') || document.querySelector('.ws-top a[href]');
@@ -1040,7 +1389,7 @@
     else if (mod && !e.shiftKey && !e.altKey && k === 'p') {
       e.preventDefault();
       if (requiresNomor() && !hasValidNomor()) { alertNomorWajib(); return; }
-      renderPreview(true);
+      renderPreview(true, true);
       saveNow(false).then(() => window.print());
     }
     else if (mod && e.shiftKey && (k === 'f' || e.code === 'KeyF')) { e.preventDefault(); toggleFocus(); }

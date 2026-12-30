@@ -17,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(TugasService::class);
+        $this->app->scoped('pabpl.pengaturan_memo', static fn () => new \ArrayObject);
     }
 
     public function boot(): void
