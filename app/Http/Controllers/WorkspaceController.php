@@ -1672,6 +1672,44 @@ class WorkspaceController extends Controller
 
             return back()->with('galat', $pesanNomor)->withInput();
         }
+
+        // Khusus Berita Acara: halaman Lampiran wajib memuat minimal 1 gambar dokumentasi sebelum disimpan
+        if ($jenis === WorkspaceDokumen::JENIS_BERITA_ACARA && $sumberTipe !== WorkspaceDokumen::SUMBER_TEMPLATE) {
+            $lampAktif = ! array_key_exists('lampiran_on', $konten) || (bool) $konten['lampiran_on'];
+            $lampHtmlCek = (string) ($konten['lampiran_html'] ?? '');
+            $lampTextCek = (string) ($konten['lampiran_text'] ?? ($konten['isi_lampiran_teks'] ?? ''));
+            $rtImagesCek = is_array($konten['rt_images'] ?? null) ? $konten['rt_images'] : [];
+
+            $adaImgHtml = preg_match('/<img\b[^>]*\bsrc=["\'](?:\/workspace\/aset\/\d+(?:\?trim=1)?|data:image\/)/i', $lampHtmlCek) === 1;
+            $adaImgTeks = false;
+            if (preg_match_all('/\[gambar\s*:[^\]]*\]/i', $lampTextCek, $mImgs)) {
+                foreach ($mImgs[0] as $tagImg) {
+                    $bag = array_map('trim', explode('|', trim((string) preg_replace('/^\[gambar\s*:?|\]$/i', '', $tagImg))));
+                    foreach (array_slice($bag, 1) as $seg) {
+                        if ($seg !== '' && ! preg_match('/^(bingkai|garis|lebar|x|y)\s*:/i', $seg)) {
+                            $srcData = (string) ($rtImagesCek[$seg]['data'] ?? '');
+                            if (preg_match('#^(/workspace/aset/\d+(\?trim=1)?|data:image/)#i', $srcData) === 1) {
+                                $adaImgTeks = true;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (! $lampAktif || (! $adaImgHtml && ! $adaImgTeks)) {
+                $pesanImg = 'Khusus surat Berita Acara, halaman Lampiran wajib memuat minimal 1 gambar dokumentasi sebelum dapat disimpan. Buka tab "Lampiran (Edit Bebas)" lalu klik ikon Sisipkan Gambar.';
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'ok' => false,
+                        'kode' => 'lampiran_gambar_kosong',
+                        'message' => $pesanImg,
+                    ], 422);
+                }
+
+                return back()->with('galat', $pesanImg)->withInput();
+            }
+        }
         $tglSurat = null;
         if (! empty($konten['tanggal_iso'])) {
             try {
@@ -2387,7 +2425,7 @@ class WorkspaceController extends Controller
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
                 'lampiran' => (string) ($konten['baris_lampiran'] ?? ($konten['lampiran_ket'] ?? ($jenisDef['baris_lampiran'] ?? '-'))),
-                'lampiranBebas' => $jenis === WorkspaceDokumen::JENIS_BERITA_ACARA,
+                'lampiranBebas' => in_array($jenis, [WorkspaceDokumen::JENIS_BERITA_ACARA, WorkspaceDokumen::JENIS_PERMOHONAN_SK_SC_OC], true),
                 'lampiranOn' => array_key_exists('lampiran_on', $konten)
                     ? (bool) $konten['lampiran_on']
                     : ((bool) ($jenisDef['pakai_lampiran'] ?? false) || trim($lampiranText) !== ''),

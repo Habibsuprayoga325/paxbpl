@@ -25,6 +25,7 @@ class MenuService
                 ['label' => 'Beranda', 'route' => 'beranda', 'pattern' => 'beranda'],
                 ['label' => 'Akun & hak akses', 'route' => 'akun.index', 'pattern' => 'akun.*'],
                 ['label' => 'Master data', 'route' => 'master.index', 'pattern' => 'master.*'],
+                ['label' => 'Notifikasi WA', 'route' => 'wa-notifikasi.index', 'pattern' => 'wa-notifikasi.*'],
                 ['label' => 'Workspace', 'route' => 'workspace.index', 'pattern' => 'workspace.index|workspace.editor*'],
                 ['label' => 'Admin Surat', 'route' => 'workspace.admin', 'pattern' => 'workspace.admin*'],
                 ['label' => 'Arsip dokumen', 'route' => 'arsip.index', 'pattern' => 'arsip.*'],

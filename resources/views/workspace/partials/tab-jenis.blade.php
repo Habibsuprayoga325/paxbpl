@@ -331,7 +331,10 @@
                     stamp: { on: Boolean(this.form.bubuhkan_stempel), x: -1.4, y: -0.1, w: 3.0 }
                 },
                 authority: authority,
+                jenis: this.form.id || '',
+                lampiranBebas: ['berita_acara', 'permohonan_sk_sc_oc'].includes(this.form.id || ''),
                 lampiranOn: Boolean(this.form.pakai_lampiran),
+                lampiranJudul: this.form.kepala_lampiran || '{judul} Nomor: {nomor} Tentang {tentang}',
                 lampiranHead: this.form.kepala_lampiran || '{judul} Nomor: {nomor} Tentang {tentang}',
                 lampiranTebal: this.form.tebal_kepala !== false,
                 lampiranIsi: this.form.isi_lampiran || '',
@@ -1024,7 +1027,7 @@
                             <input id="partials-tab-jenis-blok_kanan_cm" type="number" name="blok_kanan_cm" step="any" min="4" max="16" x-model.number="form.blok_kanan_cm" class="rt-input">
                         </div>
                         <div class="rt-field">
-                            <label for="partials-tab-jenis-jorok_kiri_cm">Penanda tangan kiri menjorok</label>
+                            <label for="partials-tab-jenis-jorok_kiri_cm">Tab penanda tangan kiri</label>
                             <input id="partials-tab-jenis-jorok_kiri_cm" type="number" name="jorok_kiri_cm" step="any" min="0" max="8" x-model.number="form.jorok_kiri_cm" class="rt-input">
                         </div>
                         <div class="rt-field">
@@ -1097,7 +1100,7 @@
                     </div>
                 </div>
                 <div class="rt-field">
-                    <label for="partials-tab-jenis-kepala_lampiran">Kalimat kepala lampiran (token: <code>{judul}</code>, <code>{nomor}</code>, <code>{tentang}</code>, <code>{tanggal}</code>)</label>
+                    <label for="partials-tab-jenis-kepala_lampiran">Kalimat kepala lampiran (token: <code>{judul}</code>, <code>{nomor}</code>, <code>{perihal}</code>, <code>{tentang}</code>, <code>{pihak_berwenang}</code>, <code>{tanggal}</code>)</label>
                     <input id="partials-tab-jenis-kepala_lampiran" type="text" name="kepala_lampiran" x-model="form.kepala_lampiran" class="rt-input">
                 </div>
                 <div class="rt-field">

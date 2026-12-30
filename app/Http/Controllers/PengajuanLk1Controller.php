@@ -465,7 +465,6 @@ class PengajuanLk1Controller extends Controller
         $maxKb = (int) config('pabpl.pdf_max_kb', 5120);
         $request->validate([
             'proposal_lk1' => ['nullable', 'file', "max:{$maxKb}"],
-            'susunan_panitia' => ['nullable', 'file', "max:{$maxKb}"],
             'pengajuan_delegasi' => ['nullable', 'file', "max:{$maxKb}"],
             'permohonan_sk_sc_oc' => ['nullable', 'file', "max:{$maxKb}"],
         ]);
@@ -473,7 +472,6 @@ class PengajuanLk1Controller extends Controller
         $pengajuan->loadMissing(['dokumenTahap.berkas', 'komisariat']);
         $slotWajib = [
             'proposal_lk1' => 'Proposal Kegiatan LK I (Unggah PDF)',
-            'susunan_panitia' => 'Susunan Panitia LK I',
             'pengajuan_delegasi' => 'Pengajuan Delegasi',
             'permohonan_sk_sc_oc' => 'Permohonan SK SC/OC',
         ];
@@ -530,7 +528,7 @@ class PengajuanLk1Controller extends Controller
                 }
             }
 
-            $this->catatRiwayat($pengajuan, 'Mengirim dokumen Pendukung Rakor 1 (4 dokumen; Pengajuan Delegasi diteruskan ke seluruh Komisariat)', null, $request->user());
+            $this->catatRiwayat($pengajuan, 'Mengirim dokumen Pendukung Rakor 1 (3 dokumen; Pengajuan Delegasi diteruskan ke seluruh Komisariat)', null, $request->user());
         });
 
         foreach ($berkasLamaUntukHapus as $bLama) {
@@ -538,7 +536,7 @@ class PengajuanLk1Controller extends Controller
         }
 
         $namaKom = $pengajuan->komisariat?->nama ?? 'Komisariat';
-        // 1. Berkas Pendukung Rakor 1 (Proposal, Susunan Panitia, Permohonan SK SC/OC) dikirim ke Admin Pembinaan Anggota
+        // 1. Berkas Pendukung Rakor 1 (Proposal, Permohonan SK SC/OC) dikirim ke Admin Pembinaan Anggota
         $this->notifikasi->kirimKePeran(
             User::ROLE_ADMIN_PA,
             "Dokumen Pendukung Rakor 1 LK I dari {$namaKom} menunggu verifikasi di menu Tugas.",

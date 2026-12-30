@@ -21,6 +21,7 @@
         $ikonMenu = function (string $r): string {
             return match (true) {
                 $r === 'beranda' => 'beranda',
+                str_contains($r, 'wa-notifikasi') => 'lonceng',
                 $r === 'workspace.index' => 'tulis',
                 $r === 'workspace.admin' => 'pengaturan',
                 $r === 'log.index' => 'jam',

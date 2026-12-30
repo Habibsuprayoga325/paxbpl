@@ -848,7 +848,7 @@ class WorkspaceService
         if (in_array($jenis, [WorkspaceDokumen::JENIS_SK_MOT, WorkspaceDokumen::JENIS_SK_SCREENER, WorkspaceDokumen::JENIS_SK_KELULUSAN], true)) {
             return 'bpl';
         }
-        if (in_array($jenis, [WorkspaceDokumen::JENIS_LK1_PROPOSAL, WorkspaceDokumen::JENIS_LK1_PANITIA, WorkspaceDokumen::JENIS_LK1_KONSEP, WorkspaceDokumen::JENIS_LK1_LAPORAN], true)) {
+        if (in_array($jenis, [WorkspaceDokumen::JENIS_LK1_PROPOSAL, WorkspaceDokumen::JENIS_LK1_PANITIA, WorkspaceDokumen::JENIS_LK1_KONSEP, WorkspaceDokumen::JENIS_LK1_LAPORAN, WorkspaceDokumen::JENIS_PERMOHONAN_SK_SC_OC], true)) {
             return WorkspaceDokumen::UNIT_KOMISARIAT;
         }
         if ($jenis === WorkspaceDokumen::JENIS_SURAT_MANDAT) {
@@ -2482,6 +2482,8 @@ HTML;
         $barisList = preg_split('/\r\n|\r|\n/', trim($teks)) ?: [];
         $html = '';
         $rincianBuf = [];
+        $tableRows = [];
+        $tableWidths = [];
 
         $flushRincian = static function () use (&$rincianBuf, &$html, $esc): void {
             if ($rincianBuf === []) {
@@ -2497,15 +2499,73 @@ HTML;
             $rincianBuf = [];
         };
 
+        $flushTable = static function () use (&$tableRows, &$tableWidths, &$html, $esc): void {
+            if ($tableRows === []) {
+                return;
+            }
+            $html .= '<table class="ws-table f-table" style="width: 100%; border-collapse: collapse; margin: 6px 0 10px;">';
+            foreach ($tableRows as $rIdx => $cells) {
+                $tag = $rIdx === 0 ? 'th' : 'td';
+                if ($rIdx === 0) {
+                    $html .= '<thead><tr>';
+                } elseif ($rIdx === 1) {
+                    $html .= '<tbody><tr>';
+                } else {
+                    $html .= '<tr>';
+                }
+                foreach ($cells as $cIdx => $cell) {
+                    $w = isset($tableWidths[$cIdx]) && $tableWidths[$cIdx] > 0 ? ' width: '.$tableWidths[$cIdx].'%;' : '';
+                    $html .= '<'.$tag.' style="border: 1px solid #000; padding: 4px 6px; vertical-align: top;'.$w.'">'.$esc($cell).'</'.$tag.'>';
+                }
+                $html .= '</tr>';
+                if ($rIdx === 0) {
+                    $html .= '</thead>';
+                }
+            }
+            if (count($tableRows) > 1) {
+                $html .= '</tbody>';
+            }
+            $html .= '</table>';
+            $tableRows = [];
+            $tableWidths = [];
+        };
+
         foreach ($barisList as $raw) {
             $line = trim($raw);
             if ($line === '') {
                 $flushRincian();
+                $flushTable();
                 continue;
             }
+            if (preg_match('/^\[tabel(?:\s*\|\s*lebar\s*:\s*([0-9,\s]+))?\]$/i', $line, $mt) === 1) {
+                $flushRincian();
+                $flushTable();
+                if (! empty($mt[1])) {
+                    $tableWidths = array_values(array_map('intval', array_filter(array_map('trim', explode(',', $mt[1])))));
+                }
+                continue;
+            }
+            if (str_starts_with($line, '|') && str_ends_with($line, '|')) {
+                $flushRincian();
+                $cells = array_map('trim', explode('|', trim($line, '|')));
+                $tableRows[] = $cells;
+                continue;
+            }
+            $flushTable();
             if ($line === 'MEMUTUSKAN') {
                 $flushRincian();
                 $html .= '<p style="text-align: center; font-weight: bold; letter-spacing: 2px; margin: 10px 0 6px;">MEMUTUSKAN</p>';
+                continue;
+            }
+            if (preg_match('/^(#{2,3})\s+(.+)$/', $line, $mh) === 1) {
+                $flushRincian();
+                $isH2 = strlen($mh[1]) === 2;
+                $html .= '<p style="font-weight: bold; margin: '.($isH2 ? '10px 0 4px; text-align: center;' : '8px 0 4px;').'">'.$esc(trim($mh[2])).'</p>';
+                continue;
+            }
+            if (preg_match('/^\*\*(.+)\*\*$/', $line, $mb) === 1) {
+                $flushRincian();
+                $html .= '<p style="font-weight: bold; text-align: center; margin: 2px 0 8px;">'.$esc(trim($mb[1])).'</p>';
                 continue;
             }
             if (preg_match('/^([A-Za-z0-9 \/\.()-]{2,28})\s*:\s*(.*)$/', $line, $m) === 1) {
@@ -2516,6 +2576,7 @@ HTML;
             $html .= '<p style="text-align: justify; margin: 4px 0 8px;">'.$esc($line).'</p>';
         }
         $flushRincian();
+        $flushTable();
 
         return $html;
     }
@@ -3160,11 +3221,58 @@ HTML;
                 'salam_gap' => 5,
                 'isi_teks' => "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat, taufik, dan hidayah-Nya kepada kita semua dalam menjalankan aktivitas sehari-hari. Aamiin.\n\nSehubungan dengan akan dilaksanakannya Latihan Kader I (Basic Training) oleh {$komNama}, maka bersama surat ini kami memohon kepada seluruh Pengurus Komisariat se-Cabang (P) Kabupaten Bekasi untuk berkenan mengirimkan delegasi calon peserta pada kegiatan yang insya Allah akan dilaksanakan pada:\n\nPelaksana : {$komNama}\nRencana Tanggal : {$tglRentang}\nRencana Tempat : {$tempat}\n\nDemikian surat pengajuan delegasi ini kami sampaikan. Atas perhatian dan kerja samanya kami ucapkan terima kasih.",
             ]),
-            'permohonan_sk_sc_oc' => array_merge($base, [
-                'perihal' => "Permohonan Penerbitan SK Steering Committee (SC) & Organizing Committee (OC) LK I {$komSingkat}",
-                'kepada' => "Ketua Umum c.q. Bidang Pembinaan Anggota\nHMI Cabang (P) Kabupaten Bekasi\ndi\nTempat",
-                'isi_teks' => "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan ridho-Nya kepada kita semua.\n\nSehubungan dengan persiapan pelaksanaan Latihan Kader I (LK I) {$komNama}, maka bersama surat ini kami memohon penerbitan Surat Keputusan Susunan Steering Committee (SC) dan Organizing Committee (OC) sebagaimana susunan kepanitiaan yang telah dilampirkan.\n\nPelaksana : {$komNama}\nRencana Tanggal : {$tglRentang}\nRencana Tempat : {$tempat}\n\nDemikian permohonan ini kami sampaikan. Atas perhatian dan kebijaksanaannya kami ucapkan terima kasih.",
-            ]),
+            'permohonan_sk_sc_oc' => (static function () use ($base, $komNama, $komSingkat, $tglRentang, $tempat): array {
+                $def = app(WorkspaceRuangTulisService::class)->detailJenis(WorkspaceDokumen::JENIS_PERMOHONAN_SK_SC_OC) ?? [];
+                $ganti = [
+                    '{komisariat}' => $komNama,
+                    '{komisariat_singkat}' => $komSingkat,
+                    '{tanggal_lk1}' => $tglRentang,
+                    '{tempat_lk1}' => $tempat,
+                    'Pelaksana : ....' => "Pelaksana : {$komNama}",
+                    'Hari / Tanggal : ....' => "Hari / Tanggal : {$tglRentang}",
+                    'Tempat : ....' => "Tempat : {$tempat}",
+                    '**Komisariat Pelaksana**' => '**'.strtoupper($komNama).'**',
+                ];
+
+                $perihalDef = trim((string) ($def['perihal_bawaan'] ?? ''));
+                $perihal = $perihalDef !== ''
+                    ? strtr($perihalDef, $ganti)
+                    : "Permohonan Penerbitan SK Steering Committee (SC) & Organizing Committee (OC) LK I {$komSingkat}";
+                if ($perihalDef !== '' && ! str_contains(strtolower($perihal), strtolower($komSingkat))) {
+                    $perihal .= " {$komSingkat}";
+                }
+
+                $kepadaDef = trim((string) ($def['kepada_bawaan'] ?? ''));
+                $kepada = $kepadaDef !== ''
+                    ? strtr($kepadaDef, $ganti)
+                    : "Ketua Umum c.q. Bidang Pembinaan Anggota\nHMI Cabang (P) Kabupaten Bekasi\ndi\nTempat";
+
+                $isiDef = trim((string) ($def['isi_baku'] ?? ''));
+                $isiTeks = $isiDef !== ''
+                    ? strtr($isiDef, $ganti)
+                    : "Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan ridho-Nya kepada kita semua dalam menjalankan aktivitas keseharian. Aamiin.\n\nSehubungan dengan persiapan pelaksanaan Latihan Kader I (LK I) {$komNama}, maka bersama surat ini kami memohon kepada Pengurus HMI Cabang (P) Kabupaten Bekasi untuk berkenan menerbitkan Surat Keputusan (SK) Susunan Steering Committee (SC) dan Organizing Committee (OC) sebagaimana susunan kepanitiaan terlampir, yang insya Allah akan dilaksanakan pada:\n\nPelaksana : {$komNama}\nHari / Tanggal : {$tglRentang}\nTempat : {$tempat}\n\nDemikian surat permohonan ini kami sampaikan. Atas perhatian dan kebijaksanaannya kami ucapkan terima kasih.";
+
+                $lampDef = trim((string) ($def['isi_lampiran'] ?? ''));
+                $lampTeks = $lampDef !== ''
+                    ? strtr($lampDef, $ganti)
+                    : "## SUSUNAN KEPANITIAAN LATIHAN KADER I (LK I)\n**".strtoupper($komNama)."**\n\n### A. Steering Committee (SC)\n[tabel | lebar: 10,45,45]\n| No | Jabatan | Nama |\n| 1. | Koordinator SC | .... |\n| 2. | Anggota SC | .... |\n| 3. | Anggota SC | .... |\n\n### B. Organizing Committee (OC)\n[tabel | lebar: 10,45,45]\n| No | Jabatan | Nama |\n| 1. | Ketua Panitia | .... |\n| 2. | Sekretaris Panitia | .... |\n| 3. | Bendahara Panitia | .... |\n| 4. | Koordinator Divisi Acara | .... |\n| 5. | Koordinator Divisi Kesekretariatan | .... |\n| 6. | Koordinator Divisi Perlengkapan & Logistik | .... |\n| 7. | Koordinator Divisi Humas & Publikasi | .... |\n| 8. | Koordinator Divisi Konsumsi | .... |";
+
+                $barisLamp = trim((string) ($def['baris_lampiran'] ?? ''));
+                if ($barisLamp === '' || $barisLamp === '-') {
+                    $barisLamp = '1 (satu) berkas';
+                }
+
+                return array_merge($base, [
+                    'perihal' => $perihal,
+                    'kepada' => $kepada,
+                    'isi_teks' => $isiTeks,
+                    'baris_lampiran' => $barisLamp,
+                    'lampiran_ket' => $barisLamp,
+                    'lampiran_on' => array_key_exists('pakai_lampiran', $def) ? (bool) $def['pakai_lampiran'] : true,
+                    'lampiran_text' => $lampTeks,
+                    'isi_lampiran_teks' => $lampTeks,
+                ]);
+            })(),
             'hasil_rakor1' => array_merge($base, [
                 'judul_dokumen' => 'BERITA ACARA RAKOR 1 LK I',
                 'sub_instansi' => strtoupper($komNama).' HMI CABANG (P) KABUPATEN BEKASI',

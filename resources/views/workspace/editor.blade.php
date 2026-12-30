@@ -323,7 +323,7 @@
                         <option value="left">Rata kiri</option>
                     </select>
                 </div>
-                <div class="field"><label for="fIndent">Jorok (cm)</label><input id="fIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
+                <div class="field"><label for="fIndent">Tab</label><input id="fIndent" name="indent" type="number" min="0" max="3" step="0.25"></div>
                 <div class="field"><label for="fGap">Jarak paragraf (pt)</label><input id="fGap" name="gap" type="number" min="0" max="24" step="1"></div>
             </div>
         </fieldset>

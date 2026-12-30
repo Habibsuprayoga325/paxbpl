@@ -678,7 +678,7 @@ window.RTFormatter = (() => {
       tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain),
       jenis: escapeHtml(doc.typeLabel || 'Surat'),
     };
-    const isBa = doc.jenis === 'berita_acara' || Boolean(doc.lampiranBebas);
+    const isBa = doc.jenis === 'berita_acara';
     let t = String(doc.lampiranJudul || '').trim().replace(/^lampiran\s*:\s*/i, '');
     if (isBa && (!t || /\{(tentang|perihal)\}/i.test(t))) {
       t = '{judul} Nomor: {nomor} {pihak_berwenang}';

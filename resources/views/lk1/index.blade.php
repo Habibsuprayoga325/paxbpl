@@ -129,19 +129,18 @@
 
                     {{-- TAHAP 2: PENDUKUNG RAKOR 1 --}}
                     @elseif(in_array($aktif->status, ['isi_pendukung_rakor1', 'revisi_pendukung_rakor1'], true))
-                        <x-ui.kartu judul="Dokumen Pendukung Rakor 1" keterangan="Unggah PDF Proposal Kegiatan dan susun 3 surat lainnya langsung di Workspace. Khusus Pengajuan Delegasi akan diteruskan ke seluruh Komisariat.">
+                        <x-ui.kartu judul="Dokumen Pendukung Rakor 1" keterangan="Unggah PDF Proposal Kegiatan dan susun 2 surat lainnya langsung di Workspace. Khusus Pengajuan Delegasi akan diteruskan ke seluruh Komisariat.">
                             @error('dokumen')<x-ui.pemberitahuan nada="bahaya" class="mb-4">{{ $message }}</x-ui.pemberitahuan>@enderror
                             <form method="POST" action="{{ route('lk1.pendukung-rakor1', $aktif) }}" enctype="multipart/form-data" class="space-y-3.5">
                                 @csrf
                                 @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'proposal_lk1', 'label' => '1. Proposal Kegiatan LK I', 'pdfOnly' => true])
-                                @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'susunan_panitia', 'label' => '2. Susunan Panitia LK I'])
                                 @include('lk1.partials.slot-workspace', [
                                     'pengajuan' => $aktif,
                                     'slot' => 'pengajuan_delegasi',
-                                    'label' => '3. Pengajuan Delegasi',
+                                    'label' => '2. Pengajuan Delegasi',
                                     'infoKhusus' => 'Khusus surat Pengajuan Delegasi akan dikirimkan otomatis ke seluruh Komisariat. Berkas lain dikirim ke Admin Pembinaan Anggota.',
                                 ])
-                                @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'permohonan_sk_sc_oc', 'label' => '4. Permohonan SK SC/OC'])
+                                @include('lk1.partials.slot-workspace', ['pengajuan' => $aktif, 'slot' => 'permohonan_sk_sc_oc', 'label' => '3. Permohonan SK SC/OC'])
                                 <x-ui.tombol type="submit" class="max-sm:w-full">Kirim Pendukung Rakor 1</x-ui.tombol>
                             </form>
                         </x-ui.kartu>

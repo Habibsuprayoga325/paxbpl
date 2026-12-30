@@ -167,7 +167,7 @@
                 tempat: this.kotaPrv,
                 tanggal: this.tanggalIsoPrv,
                 tanggalGaya: 'kota',
-                body: 'Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua dalam menjalankan amanah perkaderan.\n\nPratinjau ini menampilkan kombinasi huruf, spasi baris, perataan, ukuran kertas (' + String(this.form.paper_size || 'legal').toUpperCase() + '), dan margin yang akan diterapkan pada seluruh surat baru.\n\nGeser garis hijau putus-putus pada tepi kertas untuk mengatur margin Atas, Kanan, Bawah, Kiri, serta titik jorok paragraf secara langsung.',
+                body: 'Teriring salam dan doa semoga Allah SWT senantiasa melimpahkan rahmat dan taufik-Nya kepada kita semua dalam menjalankan amanah perkaderan.\n\nPratinjau ini menampilkan kombinasi huruf, spasi baris, perataan, ukuran kertas (' + String(this.form.paper_size || 'legal').toUpperCase() + '), dan margin yang akan diterapkan pada seluruh surat baru.\n\nGeser garis hijau putus-putus pada tepi kertas untuk mengatur margin Atas, Kanan, Bawah, Kiri, serta titik tab paragraf secara langsung.',
                 signCount: this.p2 ? 2 : 1,
                 jabatanPos: 'bawah',
                 ttd: this.p1,
@@ -235,8 +235,8 @@
                 ind.className = 'rt-indent-handle';
                 ind.setAttribute('data-margin-guide', 'indent');
                 ind.style.left = (Number(this.form.indent_cm || 0)) + 'cm';
-                ind.textContent = '↔ Jorok ' + Number(this.form.indent_cm || 0) + ' cm';
-                ind.title = 'Tarik kiri/kanan untuk mengatur jorok paragraf (' + Number(this.form.indent_cm || 0) + ' cm)';
+                ind.textContent = '↔ Tab ' + Number(this.form.indent_cm || 0) + ' cm';
+                ind.title = 'Tarik kiri/kanan untuk mengatur tab paragraf (' + Number(this.form.indent_cm || 0) + ' cm)';
                 ind.addEventListener('pointerdown', (ev) => this.startGuideDrag(ev, 'indent', isModal, page, ind));
                 firstP.appendChild(ind);
 
@@ -319,11 +319,11 @@
             } else if (st.side === 'indent') {
                 const v = Math.max(0, Math.min(3, Math.round((st.origIndent + dxCm) * 10) / 10));
                 this.form.indent_cm = v;
-                this.dragInfo = 'Jorok paragraf: ' + v + ' cm';
+                this.dragInfo = 'Tab paragraf: ' + v + ' cm';
                 hosts.forEach(h => {
                     h.style.setProperty('--f-indent', v + 'cm');
                     const g = h.querySelector('[data-margin-guide=indent]');
-                    if (g) { g.style.left = v + 'cm'; g.textContent = '↔ Jorok ' + v + ' cm'; }
+                    if (g) { g.style.left = v + 'cm'; g.textContent = '↔ Tab ' + v + ' cm'; }
                 });
             } else if (st.side === 'gap') {
                 const dyPt = (ev.clientY - st.startY) / (1.333 * st.scale);
@@ -507,7 +507,7 @@
                         </select>
                     </div>
                     <div class="rt-field">
-                        <label for="pedIndent">Jorok (cm)</label>
+                        <label for="pedIndent">Tab</label>
                         <input id="pedIndent" name="indent_cm" type="number" min="0" max="3" step="any" x-model.number="form.indent_cm" class="rt-input">
                     </div>
                     <div class="rt-field">
@@ -581,7 +581,7 @@
             </div>
 
             <div class="rt-kop-hint-bar">
-                <span>Seret garis hijau <strong>Atas / Kanan / Bawah / Kiri</strong> untuk margin, kotak hijau pada paragraf untuk <strong>Jorok</strong>, &amp; bilah <strong>↕ Jarak</strong> untuk spasi antar paragraf.</span>
+                <span>Seret garis hijau <strong>Atas / Kanan / Bawah / Kiri</strong> untuk margin, kotak hijau pada paragraf untuk <strong>Tab</strong>, &amp; bilah <strong>↕ Jarak</strong> untuk spasi antar paragraf.</span>
                 <span class="font-mono text-xs font-bold text-hmi-800" x-text="dragInfo || (String(form.paper_size).toUpperCase() + ' · ' + form.margin_top_cm + '-' + form.margin_right_cm + '-' + form.margin_bottom_cm + '-' + form.margin_left_cm + ' cm · Jarak ' + form.gap_pt + ' pt')"></span>
             </div>
 
@@ -599,7 +599,7 @@
             <div class="flex items-center justify-between mb-2">
                 <div>
                     <h3 class="font-bold text-base m-0" x-text="'Pratinjau Pedoman: ' + form.nama"></h3>
-                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Seret garis margin, kotak jorok, atau bilah jarak paragraf langsung di kertas.</p>
+                    <p class="text-xs text-ink-500 mt-0.5">Skala penuh 1:1 — Seret garis margin, kotak tab, atau bilah jarak paragraf langsung di kertas.</p>
                 </div>
                 <button type="button" @click="perbesar = false" class="rt-btn rt-btn-sm">&times; Tutup</button>
             </div>

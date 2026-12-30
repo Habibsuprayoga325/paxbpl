@@ -46,6 +46,8 @@ class WorkspaceDokumen extends Model
 
     public const JENIS_SK_KELULUSAN = 'sk_kelulusan';
 
+    public const JENIS_PERMOHONAN_SK_SC_OC = 'permohonan_sk_sc_oc';
+
     /** 4 jenis utama sistem yang sejak awal terhubung langsung ke LK I, Mandat, & Agenda */
     public const SEMUA_JENIS = [
         self::JENIS_SK_MOT,
@@ -88,6 +90,7 @@ class WorkspaceDokumen extends Model
         self::JENIS_LK1_PANITIA,
         self::JENIS_LK1_KONSEP,
         self::JENIS_LK1_LAPORAN,
+        self::JENIS_PERMOHONAN_SK_SC_OC,
     ];
 
     /** Pemetaan slot dokumen tahapan LK I (8 tahap) -> [kode unik, tahap, jenis template Workspace, label] */
@@ -100,7 +103,7 @@ class WorkspaceDokumen extends Model
         'proposal_lk1' => ['kode' => 2, 'tahap' => 2, 'jenis' => self::JENIS_LK1_PROPOSAL, 'label' => 'Proposal Kegiatan LK I'],
         'susunan_panitia' => ['kode' => 3, 'tahap' => 2, 'jenis' => self::JENIS_LK1_PANITIA, 'label' => 'Susunan Panitia LK I'],
         'pengajuan_delegasi' => ['kode' => 13, 'tahap' => 2, 'jenis' => self::JENIS_PERMOHONAN, 'label' => 'Pengajuan Delegasi'],
-        'permohonan_sk_sc_oc' => ['kode' => 14, 'tahap' => 2, 'jenis' => self::JENIS_PERMOHONAN, 'label' => 'Permohonan SK SC/OC'],
+        'permohonan_sk_sc_oc' => ['kode' => 14, 'tahap' => 2, 'jenis' => self::JENIS_PERMOHONAN_SK_SC_OC, 'label' => 'Permohonan SK SC/OC'],
         // Tahap 3: Rakor 1
         'hasil_rakor1' => ['kode' => 4, 'tahap' => 3, 'jenis' => self::JENIS_BERITA_ACARA, 'label' => 'Berita Acara Rakor 1'],
         // Tahap 4: Pendukung Rakor 2
@@ -252,6 +255,7 @@ class WorkspaceDokumen extends Model
             self::JENIS_LK1_PANITIA => 'SK / Susunan Panitia LK I',
             self::JENIS_LK1_KONSEP => 'Konsep LK I',
             self::JENIS_LK1_LAPORAN => 'Laporan Pelaksanaan LK I',
+            self::JENIS_PERMOHONAN_SK_SC_OC => 'Permohonan SK SC/OC',
             default => ucwords(str_replace(['_', '-'], ' ', $jenis)),
         };
     }
@@ -260,7 +264,7 @@ class WorkspaceDokumen extends Model
     {
         return match ($jenis) {
             self::JENIS_UNDANGAN => 'UND',
-            self::JENIS_PERMOHONAN => 'PMH',
+            self::JENIS_PERMOHONAN, self::JENIS_PERMOHONAN_SK_SC_OC => 'PMH',
             self::JENIS_PEMBERITAHUAN => 'PBR',
             self::JENIS_KETERANGAN => 'KET',
             self::JENIS_TUGAS => 'ST',
@@ -282,6 +286,7 @@ class WorkspaceDokumen extends Model
         return match ($jenis) {
             self::JENIS_UNDANGAN => 'Rapat, acara, dan kegiatan resmi',
             self::JENIS_PERMOHONAN => 'Izin, bantuan, peminjaman, atau delegasi',
+            self::JENIS_PERMOHONAN_SK_SC_OC => 'Permohonan penerbitan SK Steering Committee (SC) & Organizing Committee (OC) LK I beserta lampiran susunan panitia',
             self::JENIS_PEMBERITAHUAN => 'Informasi resmi ke pihak internal/eksternal',
             self::JENIS_KETERANGAN => 'Keterangan kader aktif, kepengurusan, dll.',
             self::JENIS_TUGAS => 'Penugasan pengurus atau instruktur',

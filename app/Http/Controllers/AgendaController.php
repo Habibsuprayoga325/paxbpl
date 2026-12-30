@@ -232,6 +232,14 @@ class AgendaController extends Controller
             $pesan = 'Agenda berhasil dikirim ke Admin BPL untuk ditinjau sebelum diterbitkan.';
         } else {
             $this->kirimNotifikasiPenerima($agenda);
+            if ($peran === User::ROLE_KOMISARIAT) {
+                $penyelenggara = $agenda->namaPenyelenggara();
+                $this->notifikasi->kirimKePeran(
+                    User::ROLE_ADMIN_PA,
+                    "Agenda baru dari {$penyelenggara}: \"{$agenda->judul}\" ({$agenda->tanggal?->format('d/m/Y')} {$agenda->jam_mulai} WIB di {$agenda->tempat}).",
+                    '/agenda'
+                );
+            }
             $pesan = "Agenda \"{$agenda->judul}\" berhasil diterbitkan dan notifikasi telah dikirim ke penerima.";
         }
 

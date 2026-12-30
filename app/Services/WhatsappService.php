@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Pengaturan;
 use App\Models\User;
 use App\Models\WhatsappLog;
 use Illuminate\Support\Facades\Http;
@@ -21,6 +22,102 @@ class WhatsappService
         'wablas' => 'Wablas',
         'log' => 'Simulasi Lokal (Log)',
     ];
+
+    /**
+     * Ambil daftar penerima notifikasi WhatsApp resmi per peran admin (Admin Pembinaan Anggota & Admin BPL)
+     * yang ditetapkan oleh Super Admin.
+     *
+     * @return array{admin_pa: array<int, array{nama: string, nomor: string, kader_id: ?int, user_id: ?int}>, admin_bpl: array<int, array{nama: string, nomor: string, kader_id: ?int, user_id: ?int}>}
+     */
+    public function penerimaNotifikasiAdmin(): array
+    {
+        $raw = Pengaturan::ambilNilai(Pengaturan::KUNCI_WA_PENERIMA_ADMIN, []);
+        $raw = is_array($raw) ? $raw : [];
+
+        $out = [
+            User::ROLE_ADMIN_PA => [],
+            User::ROLE_ADMIN_BPL => [],
+        ];
+
+        foreach ([User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL] as $role) {
+            $list = is_array($raw[$role] ?? null) ? $raw[$role] : [];
+            $seen = [];
+            foreach ($list as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $nomor = User::normalisasiNomor((string) ($item['nomor'] ?? ''));
+                if ($nomor === null || isset($seen[$nomor])) {
+                    continue;
+                }
+                $seen[$nomor] = true;
+                $nama = mb_substr(trim((string) ($item['nama'] ?? '')), 0, 150) ?: 'Penerima '.User::labelPeran($role);
+                $out[$role][] = [
+                    'nama' => $nama,
+                    'nomor' => $nomor,
+                    'kader_id' => ! empty($item['kader_id']) ? (int) $item['kader_id'] : null,
+                    'user_id' => ! empty($item['user_id']) ? (int) $item['user_id'] : null,
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @return array<int, array{nama: string, nomor: string, kader_id: ?int, user_id: ?int}>
+     */
+    public function nomorPenerimaPeran(string $role): array
+    {
+        $semua = $this->penerimaNotifikasiAdmin();
+
+        return $semua[$role] ?? [];
+    }
+
+    /**
+     * Simpan daftar penerima notifikasi WhatsApp untuk peran Admin Pembinaan Anggota atau Admin BPL.
+     *
+     * @param  array<int, array<string, mixed>>  $daftar
+     * @return array<int, array{nama: string, nomor: string, kader_id: ?int, user_id: ?int}>
+     */
+    public function simpanPenerimaPeran(string $role, array $daftar, ?User $aktor = null): array
+    {
+        if (! in_array($role, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)) {
+            return [];
+        }
+
+        $semua = $this->penerimaNotifikasiAdmin();
+        $bersih = [];
+        $seen = [];
+
+        foreach ($daftar as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $nomor = User::normalisasiNomor((string) ($item['nomor'] ?? ''));
+            if ($nomor === null || isset($seen[$nomor])) {
+                continue;
+            }
+            $seen[$nomor] = true;
+            $bersih[] = [
+                'nama' => mb_substr(trim((string) ($item['nama'] ?? '')), 0, 150) ?: 'Penerima '.User::labelPeran($role),
+                'nomor' => $nomor,
+                'kader_id' => ! empty($item['kader_id']) ? (int) $item['kader_id'] : null,
+                'user_id' => ! empty($item['user_id']) ? (int) $item['user_id'] : null,
+            ];
+        }
+
+        $semua[$role] = $bersih;
+        Pengaturan::updateOrCreate(
+            ['kunci' => Pengaturan::KUNCI_WA_PENERIMA_ADMIN],
+            [
+                'nilai' => $semua,
+                'updated_at' => now(),
+            ]
+        );
+
+        return $bersih;
+    }
 
     /**
      * @return array{aktif: bool, provider: string, endpoint: string, token: string, footer: string}

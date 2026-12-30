@@ -8,6 +8,8 @@ class Pengaturan extends Model
 {
     public const KUNCI_KOMISARIAT_KELOLA_KADER = 'KOMISARIAT_KELOLA_KADER_AKTIF';
 
+    public const KUNCI_WA_PENERIMA_ADMIN = 'WA_PENERIMA_NOTIFIKASI_ADMIN';
+
     protected $table = 'pengaturan';
 
     protected $primaryKey = 'kunci';

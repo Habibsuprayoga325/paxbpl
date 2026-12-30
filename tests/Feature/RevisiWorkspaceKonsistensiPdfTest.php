@@ -148,10 +148,13 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         ]);
 
         $slotId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'ba_rapat_harian_lk1');
+        $imgDummy = '<div class="f-figure"><img class="f-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="Dokumentasi"></div>';
         $kontenV1 = json_encode([
             'nomor' => '001/BA/A/VII/1448',
             'judul_dokumen' => 'BERITA ACARA RAPAT HARIAN LK I',
             'body_html' => '<div class="l-title"><p style="text-decoration:underline">BERITA ACARA VERSI 1</p></div><p class="f-p">Isi versi pertama.</p>',
+            'lampiran_on' => true,
+            'lampiran_html' => $imgDummy,
             'layout' => ['font_family' => 'bookman', 'font_size' => 11, 'paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
         ], JSON_THROW_ON_ERROR);
 
@@ -171,6 +174,8 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             'nomor' => '001/BA/A/VII/1448',
             'judul_dokumen' => 'BERITA ACARA RAPAT HARIAN LK I REVISI',
             'body_html' => '<div class="l-title"><p style="text-decoration:underline">BERITA ACARA VERSI 2 TERBARU</p></div><p class="f-p">Perubahan sudah disinkronkan ke PDF.</p>',
+            'lampiran_on' => true,
+            'lampiran_html' => $imgDummy,
             'layout' => ['font_family' => 'tahoma', 'font_size' => 11, 'paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
         ], JSON_THROW_ON_ERROR);
 
@@ -440,7 +445,7 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             'data' => [],
         ]);
 
-        // Susun & lampirkan Berita Acara Rakor 2 (dengan nomor valid)
+        // Susun & lampirkan Berita Acara Rakor 2 (dengan nomor valid & gambar dokumentasi di lampiran)
         $slotId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'hasil_rakor2');
         $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA]), [
             'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
@@ -450,6 +455,8 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
             'konten_json' => json_encode([
                 'nomor' => '005/BA/A/VII/1448',
                 'body_text' => 'Hasil Rakor 2 terlaksana dengan baik.',
+                'lampiran_on' => true,
+                'lampiran_html' => '<div class="f-figure"><img class="f-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="Dokumentasi Rakor 2"></div>',
                 'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
             ], JSON_THROW_ON_ERROR),
         ])->assertOk()->assertJson(['ok' => true]);
@@ -1761,5 +1768,190 @@ HTML;
         $this->assertStringContainsString('Perubahan Belum Disimpan', $editorJs);
         $this->assertStringContainsString('Keluar Tanpa Simpan', $editorJs);
         $resEd->assertSee('id="sysConfirmAlt"', false);
+    }
+
+    public function test_revisi_5_poin_tab_label_berita_acara_wajib_gambar_wa_admin_tahap2_dan_permohonan_sk_sc_oc(): void
+    {
+        config(['pabpl.whatsapp.enabled' => true]);
+        \Illuminate\Support\Facades\Queue::fake();
+
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $adminPa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $adminBpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $kom = Komisariat::create(['nomor' => 93, 'nama' => 'Komisariat HUMTEK UPB', 'kampus' => 'Universitas Pelita Bangsa']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+
+        // 1. Poin 1: Label "Jorok (cm)" sudah diganti menjadi "Tab" di Workspace Editor & Admin Surat
+        $resPed = $this->actingAs($sa)->get('/workspace/admin?tab=pedoman');
+        $resPed->assertOk()
+            ->assertDontSee('Jorok (cm)')
+            ->assertSee('Tab');
+
+        $resJenisAdmin = $this->actingAs($sa)->get('/workspace/admin?tab=jenis');
+        $resJenisAdmin->assertOk()
+            ->assertDontSee('Penanda tangan kiri menjorok')
+            ->assertSee('Tab penanda tangan kiri')
+            ->assertSee('Permohonan SK SC/OC');
+
+        $docMandiri = WorkspaceDokumen::create([
+            'jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA,
+            'unit' => WorkspaceDokumen::UNIT_KOMISARIAT,
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => 991,
+            'judul' => 'Berita Acara Uji Wajib Gambar',
+            'konten' => ['nomor' => '010/BA/A/VII/1448'],
+            'created_by' => $userKom->id,
+            'updated_by' => $userKom->id,
+        ]);
+
+        $resEdBa = $this->actingAs($userKom)->get('/workspace/editor/berita_acara?sumber=mandiri&id=991');
+        $resEdBa->assertOk()
+            ->assertDontSee('Jorok (cm)')
+            ->assertSee('<label for="fIndent">Tab</label>', false);
+
+        // 2. Poin 2: Berita Acara wajib memuat gambar di halaman Lampiran sebelum boleh disimpan
+        $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => 991,
+            'konten_json' => json_encode([
+                'nomor' => '010/BA/A/VII/1448',
+                'body_text' => 'Isi berita acara tanpa gambar.',
+                'lampiran_on' => true,
+                'lampiran_text' => 'Hanya teks tanpa gambar dokumentasi.',
+                'lampiran_html' => '<p class="f-p">Hanya teks tanpa gambar dokumentasi.</p>',
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ], JSON_THROW_ON_ERROR),
+        ])->assertStatus(422)
+            ->assertJson(['ok' => false, 'kode' => 'lampiran_gambar_kosong']);
+
+        // Setelah menyisipkan gambar di Lampiran -> penyimpanan berhasil 200 OK
+        $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => 991,
+            'konten_json' => json_encode([
+                'nomor' => '010/BA/A/VII/1448',
+                'body_text' => 'Isi berita acara dengan gambar.',
+                'lampiran_on' => true,
+                'lampiran_text' => '[gambar: Dokumentasi | imgUji1 | lebar: 10]',
+                'lampiran_html' => '<div class="f-figure"><img class="f-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="Dokumentasi"></div>',
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ], JSON_THROW_ON_ERROR),
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        // 3. Poin 3: Fitur Notifikasi WA Super Admin (2 kolom: Admin PA & Admin BPL) + dispatch ke WA saat tahapan LK I & agenda
+        $this->actingAs($sa)->get(route('wa-notifikasi.index'))
+            ->assertOk()
+            ->assertSee('Admin Pembinaan Anggota')
+            ->assertSee('Admin BPL')
+            ->assertSee('Kepada siapa?')
+            ->assertSee('Nomor WhatsApp')
+            ->assertSee('Tetapkan');
+
+        $this->actingAs($adminPa)->get(route('wa-notifikasi.index'))->assertForbidden();
+
+        // Tetapkan Faris Muammar untuk Admin Pembinaan Anggota & Admin BPL untuk peran Admin BPL
+        $this->actingAs($sa)->post(route('wa-notifikasi.tetapkan'), [
+            'peran' => User::ROLE_ADMIN_PA,
+            'nama' => 'Faris Muammar',
+            'nomor' => '0812-3456-7890',
+            'mode' => 'tetapkan',
+        ])->assertRedirect(route('wa-notifikasi.index'));
+
+        $this->actingAs($sa)->post(route('wa-notifikasi.tetapkan'), [
+            'peran' => User::ROLE_ADMIN_BPL,
+            'nama' => 'Koordinator Admin BPL',
+            'nomor' => '0813-9876-5432',
+            'mode' => 'tetapkan',
+        ])->assertRedirect(route('wa-notifikasi.index'));
+
+        $this->actingAs($sa)->get(route('wa-notifikasi.index'))
+            ->assertSee('Faris Muammar')
+            ->assertSee('6281234567890')
+            ->assertSee('Koordinator Admin BPL')
+            ->assertSee('6281398765432');
+
+        // Kirim notifikasi ke Admin PA & Admin BPL -> harus mengantrekan KirimWhatsappJob ke kedua nomor
+        $notifSvc = app(\App\Services\NotifikasiService::class);
+        $notifSvc->kirimKePeran(User::ROLE_ADMIN_PA, 'Verifikasi Pendukung Rakor 1 LK I dari Komisariat HUMTEK UPB.', '/tugas');
+        $notifSvc->kirimKePeran(User::ROLE_ADMIN_BPL, 'Persetujuan SK MoT & Screener LK I menunggu BPL.', '/tugas');
+
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\KirimWhatsappJob::class, function (\App\Jobs\KirimWhatsappJob $job): bool {
+            return $job->nomor === '6281234567890' && str_contains($job->pesan, 'Verifikasi Pendukung Rakor 1');
+        });
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\KirimWhatsappJob::class, function (\App\Jobs\KirimWhatsappJob $job): bool {
+            return $job->nomor === '6281398765432' && str_contains($job->pesan, 'Persetujuan SK MoT');
+        });
+
+        // 4. Poin 4: Tahap 2 Pengajuan LK I menghapus "2. Susunan Panitia LK I" & menerima 3 berkas saja
+        $pengajuan = PengajuanLk1::create([
+            'komisariat_id' => $kom->id,
+            'status' => PengajuanLk1::STATUS_ISI_PENDUKUNG_RAKOR1,
+            'tanggal_mulai' => '2027-02-10',
+            'tanggal_selesai' => '2027-02-14',
+            'tempat' => 'Villa Cikarang',
+            'data' => [],
+        ]);
+
+        $resLk1 = $this->actingAs($userKom)->get('/pengajuan-lk1');
+        $resLk1->assertOk()
+            ->assertSee('1. Proposal Kegiatan LK I')
+            ->assertSee('2. Pengajuan Delegasi')
+            ->assertSee('3. Permohonan SK SC/OC')
+            ->assertDontSee('2. Susunan Panitia LK I');
+
+        // 5. Poin 5: Format surat "Permohonan SK SC/OC" punya Lampiran di Tab Jenis Surat & konek langsung ke Tahap 2 LK I
+        $rt = app(WorkspaceRuangTulisService::class);
+        $defScOc = $rt->detailJenis(WorkspaceDokumen::JENIS_PERMOHONAN_SK_SC_OC);
+        $this->assertNotNull($defScOc);
+        $this->assertSame('Permohonan SK SC/OC', $defScOc['nama']);
+        $this->assertTrue((bool) $defScOc['pakai_lampiran']);
+        $this->assertStringContainsString('Steering Committee (SC)', (string) $defScOc['isi_lampiran']);
+        $this->assertStringContainsString('Organizing Committee (OC)', (string) $defScOc['isi_lampiran']);
+
+        $slotScOcId = WorkspaceDokumen::encodeSlotLk1($pengajuan->id, 'permohonan_sk_sc_oc');
+        $resLk1->assertSee('/workspace/editor/permohonan_sk_sc_oc?sumber=dokumen_lk1&amp;id='.$slotScOcId, false);
+
+        // Buka Editor Workspace untuk Permohonan SK SC/OC dari Tahap 2 LK I -> harus memuat Lampiran & data Komisariat
+        $resEdScOc = $this->actingAs($userKom)->get('/workspace/editor/permohonan_sk_sc_oc?sumber=dokumen_lk1&id='.$slotScOcId);
+        $resEdScOc->assertOk()
+            ->assertSee('Permohonan SK SC/OC')
+            ->assertSee('Komisariat HUMTEK UPB')
+            ->assertSee('Steering Committee (SC)')
+            ->assertSee('Organizing Committee (OC)');
+
+        // Simpan & Lampirkan Permohonan SK SC/OC (tanpa wajib gambar) + lampirkan 2 dokumen lainnya -> Tahap 2 sukses terkirim!
+        $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN_SK_SC_OC]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
+            'sumber_id' => $slotScOcId,
+            'lampirkan' => 1,
+            'konten_json' => json_encode([
+                'nomor' => '012/A/SEK/VII/1448',
+                'perihal' => 'Permohonan Penerbitan SK SC & OC LK I HUMTEK UPB',
+                'body_text' => 'Mohon diterbitkan SK SC/OC sebagaimana terlampir.',
+                'lampiran_on' => true,
+                'lampiran_text' => (string) $defScOc['isi_lampiran'],
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ], JSON_THROW_ON_ERROR),
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $pdfValid = \Illuminate\Http\UploadedFile::fake()->createWithContent('dok.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+        $this->actingAs($userKom)->post(route('lk1.pendukung-rakor1', $pengajuan), [
+            'proposal_lk1' => $pdfValid,
+            'pengajuan_delegasi' => \Illuminate\Http\UploadedFile::fake()->createWithContent('delegasi.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"),
+        ])->assertRedirect(route('lk1.index'));
+
+        $this->assertSame(PengajuanLk1::STATUS_TINJAU_PENDUKUNG_RAKOR1, $pengajuan->fresh()->status);
+
+        // Pastikan pengiriman Pendukung Rakor 1 juga otomatis mengantrekan WA ke Faris Muammar (Admin PA)
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\KirimWhatsappJob::class, function (\App\Jobs\KirimWhatsappJob $job): bool {
+            return $job->nomor === '6281234567890' && str_contains($job->pesan, 'Pendukung Rakor 1 LK I');
+        });
+
+        // Hapus penerima WA dari daftar Super Admin
+        $this->actingAs($sa)->post(route('wa-notifikasi.hapus'), [
+            'peran' => User::ROLE_ADMIN_BPL,
+            'nomor' => '6281398765432',
+        ])->assertRedirect(route('wa-notifikasi.index'));
+        $this->assertSame([], app(\App\Services\WhatsappService::class)->nomorPenerimaPeran(User::ROLE_ADMIN_BPL));
     }
 }

@@ -131,6 +131,44 @@
     return false;
   }
 
+  function requiresLampiranGambar() {
+    return doc.jenis === 'berita_acara' && doc.sumber_tipe !== 'template';
+  }
+
+  function hasLampiranGambar() {
+    if (!doc.lampiranOn) return false;
+    const teks = String(doc.lampiranIsi || '');
+    const imgs = doc.images || {};
+    const re = /\[gambar\s*:[^\]]*\]/gi;
+    let m;
+    while ((m = re.exec(teks)) !== null) {
+      const raw = m[0].replace(/^\[gambar\s*:?|\]$/gi, '');
+      const segs = raw.split('|').map(x => x.trim()).slice(1);
+      for (const seg of segs) {
+        if (!seg || /^(bingkai|garis|lebar|x|y)\s*:/i.test(seg)) continue;
+        const src = String((imgs[seg] && imgs[seg].data) || '');
+        if (/^(\/workspace\/aset\/\d+(\?trim=1)?|data:image\/)/i.test(src)) return true;
+      }
+    }
+    return false;
+  }
+
+  async function alertLampiranGambarWajib() {
+    setSaveState('error', 'Lampiran wajib ada gambar');
+    const bukaLamp = await askConfirm({
+      judul: 'Gambar Lampiran Wajib Diisi',
+      pesan: 'Khusus surat Berita Acara, halaman Lampiran wajib memuat minimal 1 gambar dokumentasi sebelum dapat disimpan. Buka tab "Lampiran (Edit Bebas)" lalu klik ikon Sisipkan Gambar.',
+      tombol: 'Buka Tab Lampiran',
+      batal: 'Tutup',
+      jenis: 'bahaya',
+    });
+    if (bukaLamp === true) {
+      switchPane('lampiran');
+      editor.focus();
+    }
+    return false;
+  }
+
   // ---------- Simpan Otomatis ke Laravel (PostgreSQL + Sinkronisasi PDF 1:1) ----------
   const FONT_TO_CODE = {
     'Tahoma': 'tahoma',
@@ -253,6 +291,10 @@
       setSaveState('error', 'Ambil nomor di Data Surat');
       return;
     }
+    if (requiresLampiranGambar() && !hasLampiranGambar()) {
+      setSaveState('error', 'Lampiran wajib ada gambar');
+      return;
+    }
     setSaveState('unsaved', 'Belum disimpan');
     saveTimer = setTimeout(() => saveNow(false), 900);
   }
@@ -268,6 +310,15 @@
         return alertNomorWajib().then(() => null);
       }
       setSaveState('error', 'Ambil nomor di Data Surat');
+      return Promise.resolve(null);
+    }
+    if (requiresLampiranGambar() && !hasLampiranGambar()) {
+      hasPendingDirty = true;
+      hasUnsavedManual = true;
+      if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat || extraFlags.sinkron_pdf) {
+        return alertLampiranGambarWajib().then(() => null);
+      }
+      setSaveState('error', 'Lampiran wajib ada gambar');
       return Promise.resolve(null);
     }
     hasPendingDirty = false;
@@ -298,6 +349,16 @@
               await alertNomorWajib();
             } else {
               setSaveState('error', 'Ambil nomor di Data Surat');
+            }
+            return null;
+          }
+          if (res.status === 422 && data.kode === 'lampiran_gambar_kosong') {
+            hasPendingDirty = true;
+            hasUnsavedManual = true;
+            if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat || extraFlags.sinkron_pdf) {
+              await alertLampiranGambarWajib();
+            } else {
+              setSaveState('error', 'Lampiran wajib ada gambar');
             }
             return null;
           }
@@ -350,6 +411,9 @@
     }
     const cleanBody = (doc.body || '').trim();
     items.push({ label: 'Isi surat tidak ada titik-titik kosong (...)', ok: cleanBody.length > 0 && !/\.{3,}/.test(cleanBody) });
+    if (requiresLampiranGambar()) {
+      items.push({ label: 'Lampiran memuat minimal 1 gambar dokumentasi', ok: hasLampiranGambar() });
+    }
     if (doc.lampiranOn && !doc.lampiranBebas) {
       const slots = F.lampSlots(doc.lampiranIsi, doc.lampiranFill || []).labels;
       const kosong = slots.filter((_, i) => !String((doc.lampiranFill || [])[i] || '').trim()).length;
@@ -564,7 +628,9 @@
   // ---------- Lampiran: Edit Bebas (Berita Acara) atau Isi Slot "...." (Surat Lain) ----------
   let activePane = 'body';
   const BODY_PLACEHOLDER = editor.getAttribute('placeholder') || '';
-  const LAMP_PLACEHOLDER = 'Tulis isi lampiran bebas di sini (daftar hadir, uraian dokumentasi, tabel, atau klik tombol Sisipkan Gambar di toolbar atas).\n\nContoh:\n[gambar: Dokumentasi kegiatan | img1 | lebar: 12]';
+  const LAMP_PLACEHOLDER = doc.jenis === 'permohonan_sk_sc_oc'
+    ? 'Tulis atau ubah isi lampiran Susunan Kepanitiaan SC & OC di sini (boleh tambah/ubah baris tabel atau keterangan lampiran).'
+    : 'Tulis isi lampiran bebas di sini (daftar hadir, uraian dokumentasi, tabel, atau klik tombol Sisipkan Gambar di toolbar atas).\n\nContoh:\n[gambar: Dokumentasi kegiatan | img1 | lebar: 12]';
 
   function syncActivePaneToDoc() {
     if (doc.lampiranBebas && activePane === 'lampiran') doc.lampiranIsi = editor.value;
@@ -592,7 +658,7 @@
       b.setAttribute('aria-selected', isOn ? 'true' : 'false');
     });
     editor.setAttribute('placeholder', activePane === 'lampiran' ? LAMP_PLACEHOLDER : BODY_PLACEHOLDER);
-    editor.setAttribute('aria-label', activePane === 'lampiran' ? 'Isi lampiran Berita Acara' : 'Isi surat');
+    editor.setAttribute('aria-label', activePane === 'lampiran' ? ('Isi lampiran ' + (doc.typeLabel || 'surat')) : 'Isi surat');
     updateCounts();
     const paneEl = $('#previewPane');
     if (paneEl && getComputedStyle(paneEl).display !== 'none') {
@@ -636,7 +702,11 @@
     if (doc.lampiranBebas) {
       if (bab) bab.hidden = true;
       if (btn) btn.hidden = true;
-      if (freeTabs) freeTabs.hidden = false;
+      if (freeTabs) {
+        freeTabs.hidden = false;
+        const tabBody = freeTabs.querySelector('[data-pane-tab="body"]');
+        if (tabBody) tabBody.textContent = doc.jenis === 'berita_acara' ? 'Isi Berita Acara' : ('Isi ' + (doc.typeLabel || 'Surat'));
+      }
       if (freeToggleWrap) freeToggleWrap.hidden = false;
       if (freeToggle) freeToggle.checked = Boolean(doc.lampiranOn);
       return;
@@ -1860,6 +1930,10 @@
         await alertNomorWajib();
         return;
       }
+      if (requiresLampiranGambar() && !hasLampiranGambar()) {
+        await alertLampiranGambarWajib();
+        return;
+      }
       btnSaveManual.disabled = true;
       const oldText = btnSaveManual.textContent;
       btnSaveManual.textContent = 'Menyimpan…';
@@ -1879,6 +1953,10 @@
     btnWorkflow.onclick = async () => {
       if (requiresNomor() && !hasValidNomor()) {
         await alertNomorWajib();
+        return;
+      }
+      if (requiresLampiranGambar() && !hasLampiranGambar()) {
+        await alertLampiranGambarWajib();
         return;
       }
       const wf = payload.workflowAction;
@@ -1980,6 +2058,28 @@
         return;
       }
 
+      if (requiresLampiranGambar() && !hasLampiranGambar()) {
+        const pilih = await askConfirm({
+          judul: 'Gambar Lampiran Wajib Diisi',
+          pesan: 'Khusus Berita Acara, perubahan belum dapat disimpan karena Lampiran belum memuat gambar dokumentasi. Buka tab Lampiran sekarang, atau keluar tanpa menyimpan?',
+          tombol: 'Buka Tab Lampiran',
+          alt: 'Keluar Tanpa Simpan',
+          batal: 'Batal',
+          jenis: 'bahaya',
+        });
+        if (pilih === true) {
+          switchPane('lampiran');
+          editor.focus();
+        } else if (pilih === 'alt' && dest) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+          hasPendingDirty = false;
+          hasUnsavedManual = false;
+          window.location.href = dest;
+        }
+        return;
+      }
+
       const wf = payload.workflowAction || null;
       const pilih = await askConfirm({
         judul: 'Perubahan Belum Disimpan',
@@ -2017,6 +2117,7 @@
     if (mod && !e.shiftKey && !e.altKey && k === 's') {
       e.preventDefault();
       if (requiresNomor() && !hasValidNomor()) { alertNomorWajib(); return; }
+      if (requiresLampiranGambar() && !hasLampiranGambar()) { alertLampiranGambarWajib(); return; }
       showLoading('Menyimpan dokumen…', 'Sedang menyinkronkan isi surat dan PDF resmi ke server.');
       saveNow(true, { sinkron_pdf: 1 }).finally(() => hideLoading());
     }
@@ -2047,5 +2148,7 @@
   renderPreview();
   if (requiresNomor() && !hasValidNomor()) {
     setSaveState('error', 'Nomor belum diambil');
+  } else if (requiresLampiranGambar() && !hasLampiranGambar()) {
+    setSaveState('error', 'Lampiran wajib ada gambar');
   }
 })();

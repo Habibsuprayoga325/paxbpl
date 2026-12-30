@@ -1133,16 +1133,22 @@ class WorkspaceTest extends TestCase
                 ->assertOk()
                 ->assertSee('Simpan &amp; Lampirkan', false);
 
+            $payloadKonten = [
+                'nomor' => '001/LK1/A/VII/1448',
+                'body_text' => "Dokumen resmi {$meta['label']} disusun langsung di Workspace.",
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ];
+            if ($meta['jenis'] === WorkspaceDokumen::JENIS_BERITA_ACARA) {
+                $payloadKonten['lampiran_on'] = true;
+                $payloadKonten['lampiran_html'] = '<div class="f-figure"><img class="f-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" alt="Dokumentasi"></div>';
+            }
+
             $res = $this->actingAs($kom)->postJson("/workspace/editor/{$meta['jenis']}/simpan", [
                 'sumber_tipe' => WorkspaceDokumen::SUMBER_DOKUMEN_LK1,
                 'sumber_id' => $encId,
                 'judul_workspace' => $meta['label'],
                 'lampirkan' => 1,
-                'konten_json' => json_encode([
-                    'nomor' => '001/LK1/A/VII/1448',
-                    'body_text' => "Dokumen resmi {$meta['label']} disusun langsung di Workspace.",
-                    'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
-                ]),
+                'konten_json' => json_encode($payloadKonten),
             ])->assertOk()->assertJson(['ok' => true]);
             $this->assertNotNull($res->json('berkas_id'));
         }

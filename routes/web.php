@@ -108,6 +108,10 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/akun/{user}/reset-sandi', [AkunController::class, 'resetSandi'])->whereNumber('user')->name('akun.reset-sandi');
 
         Route::get('/master', [MasterController::class, 'index'])->name('master.index');
+        Route::get('/notifikasi-wa', [MasterController::class, 'notifikasiWa'])->name('wa-notifikasi.index');
+        Route::post('/notifikasi-wa/tetapkan', [MasterController::class, 'tetapkanNotifikasiWa'])->name('wa-notifikasi.tetapkan');
+        Route::post('/notifikasi-wa/hapus', [MasterController::class, 'hapusNotifikasiWa'])->name('wa-notifikasi.hapus');
+        Route::post('/notifikasi-wa/uji', [MasterController::class, 'ujiNotifikasiWa'])->name('wa-notifikasi.uji');
         Route::post('/master/komisariat', [MasterController::class, 'storeKomisariat'])->name('master.komisariat.store');
         Route::put('/master/komisariat/{komisariat}', [MasterController::class, 'updateKomisariat'])->whereNumber('komisariat')->name('master.komisariat.update');
         Route::post('/master/komisariat/{komisariat}/toggle', [MasterController::class, 'toggleKomisariat'])->whereNumber('komisariat')->name('master.komisariat.toggle');
