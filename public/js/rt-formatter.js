@@ -483,7 +483,8 @@ window.RTFormatter = (() => {
     }
 
     const tblStyle = symInlineW > 0 ? ' style="width:100%;table-layout:fixed"' : '';
-    return `<div class="l-kop-wrap">${abs}<table class="l-kop"${tblStyle}><tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${textHtml}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div>${lineHtml}`;
+    const colGroup = symInlineW > 0 ? `<colgroup><col style="width:${cm(symInlineW)}"><col><col style="width:${cm(symInlineW)}"></colgroup>` : '';
+    return `<div class="l-kop-wrap">${abs}<table class="l-kop"${tblStyle}>${colGroup}<tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${textHtml}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div>${lineHtml}`;
   }
 
   function bismillah(k, sp) {

@@ -167,7 +167,7 @@
             padding-bottom: 0;
             margin-bottom: 0;
         }
-        .kop table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        .kop table { width: 100%; border-collapse: collapse; }
         .kop table td { border: 0; padding: 0; }
         .kop-rich { font-family: {!! $headerFontStack !!}; position: relative; z-index: 5; line-height: 1; }
         .kop-rich p { margin: 0; line-height: 1; }
@@ -358,7 +358,13 @@
             $leftFloat = in_array($logoWrapL, ['square', 'tight', 'through'], true);
             $rightFloat = in_array($logoWrapR, ['square', 'tight', 'through'], true);
             $sansFonts = ['tahoma', 'arial', 'calibri', 'verdana', 'arial black', 'century gothic'];
-            $kopMarkup = function () use ($hf, $leftAbs, $rightAbs, $leftTb, $rightTb, $leftFloat, $rightFloat, $logoWrapL, $logoWrapR, $logoW, $logoX, $logoY, $logoZ, $logoFit, $logoRW, $logoRX, $logoRY, $logoRZ, $logoRFit, $barisInstansi, $kopHtml, $garisGaya, $garisBawahPx, $garisAtasPx, $garisWarna, $sansFonts) {
+            $paperKeyKop = strtolower((string) ($layout['paper_size'] ?? 'legal'));
+            $isLandKop = ($layout['orientation'] ?? 'portrait') === 'landscape';
+            $paperWCmKop = $isLandKop
+                ? match ($paperKeyKop) { 'a4' => 29.7, 'folio', 'f4' => 33.0, default => 35.56 }
+                : match ($paperKeyKop) { 'a4' => 21.0, 'folio', 'f4' => 21.5, default => 21.59 };
+            $contentWCmKop = max(8.0, $paperWCmKop - ($mLeft / 10.0) - ($mRight / 10.0));
+            $kopMarkup = function () use ($hf, $leftAbs, $rightAbs, $leftTb, $rightTb, $leftFloat, $rightFloat, $logoWrapL, $logoWrapR, $logoW, $logoX, $logoY, $logoZ, $logoFit, $logoRW, $logoRX, $logoRY, $logoRZ, $logoRFit, $barisInstansi, $kopHtml, $garisGaya, $garisBawahPx, $garisAtasPx, $garisWarna, $sansFonts, $contentWCmKop) {
                 $html = '<div class="kop" style="position: relative;">';
                 if ($leftAbs && ! empty($hf['logo_base64'])) {
                     $html .= '<img src="'.$hf['logo_base64'].'" style="position: absolute; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">';
@@ -371,17 +377,24 @@
                 $symInlinePx = ($hasLeftInline || $hasRightInline)
                     ? max($hasLeftInline ? ($logoFit['w'] + 6) : 0, $hasRightInline ? ($logoRFit['w'] + 6) : 0)
                     : 0;
-                $html .= '<table style="width: 100%; border-collapse: collapse; table-layout: fixed;"><tr>';
+                $sidePct = $symInlinePx > 0
+                    ? round(max(4.0, min(28.0, (($symInlinePx / 37.795) / $contentWCmKop) * 100.0)), 2)
+                    : 0.0;
+                $midPct = $symInlinePx > 0 ? round(100.0 - ($sidePct * 2.0), 2) : 100.0;
                 if ($symInlinePx > 0) {
+                    $html .= '<table style="width: 100%; border-collapse: collapse; table-layout: fixed;">'
+                        .'<colgroup><col style="width: '.$sidePct.'%"><col style="width: '.$midPct.'%"><col style="width: '.$sidePct.'%"></colgroup><tr>';
                     if ($hasLeftInline) {
-                        $html .= '<td style="width: '.$symInlinePx.'px; vertical-align: middle; text-align: center;">'
+                        $html .= '<td style="width: '.$sidePct.'%; vertical-align: middle; text-align: center;">'
                             .'<img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">'
                             .'</td>';
                     } else {
-                        $html .= '<td style="width: '.$symInlinePx.'px;"><div style="width: '.$symInlinePx.'px; height: 1px; font-size: 0; line-height: 0;">&nbsp;</div></td>';
+                        $html .= '<td style="width: '.$sidePct.'%;">&nbsp;</td>';
                     }
+                } else {
+                    $html .= '<table style="width: 100%; border-collapse: collapse;"><tr>';
                 }
-                $html .= '<td style="vertical-align: middle; text-align: center; position: relative; z-index: 5;">';
+                $html .= '<td style="width: '.$midPct.'%; vertical-align: middle; text-align: center; position: relative; z-index: 5;">';
                 if ($leftTb && ! empty($hf['logo_base64'])) {
                     $html .= '<div style="text-align: left; margin-bottom: 4pt;"><img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;"></div>';
                 }
@@ -482,11 +495,11 @@
                 $html .= '</td>';
                 if ($symInlinePx > 0) {
                     if ($hasRightInline) {
-                        $html .= '<td style="width: '.$symInlinePx.'px; vertical-align: middle; text-align: center;">'
+                        $html .= '<td style="width: '.$sidePct.'%; vertical-align: middle; text-align: center;">'
                             .'<img src="'.$hf['logo_kanan_base64'].'" style="position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">'
                             .'</td>';
                     } else {
-                        $html .= '<td style="width: '.$symInlinePx.'px;"><div style="width: '.$symInlinePx.'px; height: 1px; font-size: 0; line-height: 0;">&nbsp;</div></td>';
+                        $html .= '<td style="width: '.$sidePct.'%;">&nbsp;</td>';
                     }
                 }
                 $html .= '</tr></table>';

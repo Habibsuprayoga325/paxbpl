@@ -1272,13 +1272,16 @@ HTML;
         $this->assertStringContainsString('letter-spacing: 2pt; padding-left: 2pt;', $viewHtml);
 
         // Verifikasi geometri DomPDF: titik tengah blok .kop-rich harus tepat di tengah kertas Legal (21.59 / 2 = 10.795 cm)
+        // DAN lebarnya tetap penuh (~14 cm, TIDAK menyempit menjadi 1/3 / ~5.8 cm!)
         $ptToCm = static fn (float $pt): float => round($pt / 28.3465, 3);
         $kopRichCenterCm = null;
+        $kopRichWidthCm = null;
+        $kopRichHeightCm = null;
         $dompdf = new \Dompdf\Dompdf(['fontHeightRatio' => 0.95]);
         $dompdf->setCallbacks([
             'cek_kop_center' => [
                 'event' => 'end_frame',
-                'f' => static function ($frame) use ($ptToCm, &$kopRichCenterCm): void {
+                'f' => static function ($frame) use ($ptToCm, &$kopRichCenterCm, &$kopRichWidthCm, &$kopRichHeightCm): void {
                     $node = $frame->get_node();
                     if (! $node instanceof \DOMElement) {
                         return;
@@ -1286,6 +1289,8 @@ HTML;
                     if ($node->tagName === 'div' && str_contains(' '.$node->getAttribute('class').' ', ' kop-rich ')) {
                         $box = $frame->get_border_box();
                         $kopRichCenterCm = round($ptToCm((float) $box['x'] + ((float) $box['w'] / 2)), 2);
+                        $kopRichWidthCm = round($ptToCm((float) $box['w']), 2);
+                        $kopRichHeightCm = round($ptToCm((float) $box['h']), 2);
                     }
                 },
             ],
@@ -1296,6 +1301,9 @@ HTML;
 
         $this->assertNotNull($kopRichCenterCm, 'Blok teks kop (.kop-rich) harus ter-render.');
         $this->assertEqualsWithDelta(10.80, $kopRichCenterCm, 0.05, 'Blok nama instansi di Kop Surat harus tepat di sumbu tengah kertas meski hanya memakai logo kiri.');
+        $this->assertGreaterThanOrEqual(13.5, (float) $kopRichWidthCm, 'Kolom tengah Kop Surat di DomPDF harus tetap lebar penuh (~14 cm), tidak menyempit menjadi 1/3.');
+        $this->assertLessThanOrEqual(3.8, (float) $kopRichHeightCm, 'Kop Surat 3 baris tidak boleh melipat berlebihan di DomPDF.');
+        $this->assertSame(1, $dompdf->getCanvas()->get_page_count(), 'Surat dengan kop penuh harus tetap 1 halaman.');
 
         // Verifikasi Word (.docx): memiliki 3 gridCol simetris (kiri == kanan)
         $docxBytes = app(WorkspaceRuangTulisService::class)->bangunDocxBytes(WorkspaceDokumen::JENIS_PERMOHONAN, [
@@ -1549,5 +1557,20 @@ HTML;
             ->assertSee('"w":4.35', false)
             ->assertSee('"w":3.25', false)
             ->assertSee('"custom":true', false);
+    }
+
+    public function test_pdf_viewer_mobile_memakai_legacy_build_dengan_polyfill_dan_fallback_iframe(): void
+    {
+        $viewerJs = (string) file_get_contents(public_path('js/pdf-modal-viewer.js'));
+        $this->assertStringContainsString('Map.prototype.getOrInsertComputed', $viewerJs);
+        $this->assertStringContainsString('Promise.withResolvers', $viewerJs);
+        $this->assertStringContainsString('tampilkanFallbackNative', $viewerJs);
+        $this->assertStringContainsString('legacy65', $viewerJs);
+
+        // Pastikan aset PDF.js lokal adalah legacy build yang berisi polyfill internal getOrInsertComputed
+        $pdfLib = (string) file_get_contents(public_path('js/pdfjs/pdf.min.js'));
+        $pdfWorker = (string) file_get_contents(public_path('js/pdfjs/pdf.worker.min.js'));
+        $this->assertStringContainsString('getOrInsertComputed:function', $pdfLib);
+        $this->assertStringContainsString('getOrInsertComputed:function', $pdfWorker);
     }
 }

@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="{{ asset('css/bookman-font.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
-    <script src="{{ asset('js/pdf-modal-viewer.js') }}?v=2" defer></script>
+    <script src="{{ asset('js/pdf-modal-viewer.js') }}?v={{ @filemtime(public_path('js/pdf-modal-viewer.js')) ?: '3' }}" defer></script>
 </head>
 <body class="bg-canvas text-ink-950 antialiased min-h-screen flex" x-data="{ menuMobile: false }"
       @keydown.escape.window="menuMobile = false" :class="menuMobile && 'max-lg:overflow-hidden'">
