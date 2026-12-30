@@ -257,13 +257,15 @@
         {{-- ================= ALUR ================= --}}
         <section class="pb-bagian pb-bagian-alur" aria-labelledby="judul-alur">
             <div class="pb-wadah">
-                <h2 id="judul-alur" class="pb-judul-kecil">Cara Mendaftar</h2>
-                <ol class="pb-alur">
-                    <li><h3>Pilih Jadwal</h3><p>Cocokkan komisariat dan tanggalnya.</p></li>
-                    <li><h3>Isi 3 Langkah</h3><p>Data diri, data kuliah, lalu NIK.</p></li>
-                    <li><h3>Tunggu Verifikasi</h3><p>Panitia memeriksa data Anda.</p></li>
-                    <li><h3>Cek Hasilnya</h3><p>Cukup masukkan NIM di halaman ini.</p></li>
-                </ol>
+                <div class="pb-kartu pb-alur-kartu">
+                    <h2 id="judul-alur" class="pb-judul-kecil">Cara Mendaftar</h2>
+                    <ol class="pb-alur">
+                        <li><h3>Pilih Jadwal</h3><p>Cocokkan komisariat dan tanggalnya.</p></li>
+                        <li><h3>Isi 3 Langkah</h3><p>Data diri, data kuliah, lalu NIK.</p></li>
+                        <li><h3>Tunggu Verifikasi</h3><p>Panitia memeriksa data Anda.</p></li>
+                        <li><h3>Cek Hasilnya</h3><p>Cukup masukkan NIM di halaman ini.</p></li>
+                    </ol>
+                </div>
             </div>
         </section>
 
@@ -298,32 +300,8 @@
                             @endforeach
                         </div>
 
-                        {{-- Ornamen Animasi Bulan Bintang & Insan Cita mengisi ruang bawah kartu FAQ --}}
-                        <div class="pb-tanya-hias" aria-label="Semangat perkaderan HMI">
-                            <div class="pb-tanya-emblem" aria-hidden="true">
-                                <svg viewBox="0 0 120 120" width="104" height="104">
-                                    <circle class="pb-orbit" cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 6" opacity="0.45"/>
-                                    <circle cx="60" cy="60" r="35" fill="#E3F1E8"/>
-                                    <g class="pb-bulan-float">
-                                        <path d="M65.5 34.5c-12.5 1.8-21.5 13-20 25.8 1.5 12.7 13 21.8 25.8 20.3 4.8-.6 9.1-2.5 12.6-5.4-4.2 1.2-8.8 1.1-13.2-.6-9.5-3.6-14.3-14.2-10.7-23.7 2.1-5.4 6.5-9.4 11.7-11.2-1.9-2.2-4-4-6.2-5.2z" fill="#00753A"/>
-                                        <polygon class="pb-bintang-kelip" points="76,41 78.2,46.4 84,46.9 79.6,50.7 81,56.4 76,53.3 71,56.4 72.4,50.7 68,46.9 73.8,46.4" fill="#12211A"/>
-                                    </g>
-                                    <polygon class="pb-kelip-kecil k1" points="28,36 29.3,39.2 32.5,40.5 29.3,41.8 28,45 26.7,41.8 23.5,40.5 26.7,39.2" fill="#00753A"/>
-                                    <polygon class="pb-kelip-kecil k2" points="94,76 95.1,78.7 97.8,79.8 95.1,80.9 94,83.6 92.9,80.9 90.2,79.8 92.9,78.7" fill="#2A9D5C"/>
-                                    <circle class="pb-kelip-kecil k3" cx="32" cy="84" r="2.4" fill="#00753A"/>
-                                </svg>
-                            </div>
-                            <div class="pb-tanya-semboyan">
-                                <span class="pb-semboyan-lencana">Yakin Usaha Sampai</span>
-                                <p>Terbinanya <strong>Insan Akademis</strong>, <strong>Pencipta</strong>, dan <strong>Pengabdi</strong> yang bernafaskan Islam di HMI Cabang (P) Kabupaten Bekasi.</p>
-                                <div class="pb-semboyan-pilar">
-                                    <span>Insan Akademis</span>
-                                    <span>Pencipta</span>
-                                    <span>Pengabdi</span>
-                                </div>
-                                <a href="#kontak" class="pb-tautan pb-tanya-cta">Masih ada pertanyaan lain? Hubungi Sekretariat &rarr;</a>
-                            </div>
-                        </div>
+                        {{-- Kartu Interaktif "Arti di Balik Lambang HMI" pengisi ruang bawah FAQ --}}
+                        <x-publik.lambang-hidup />
                     </div>
                 </div>
 
@@ -580,8 +558,8 @@
                 {{-- Pencarian & Filter Pintar Real-Time --}}
                 <div id="section-filter" class="pb-filter-box">
                     <div class="pb-subkepala">
-                        <h3>Direktori Instruktur &amp; Spesialisasi Materi Sindikat</h3>
-                        <p class="pb-kecil">Saring instruktur berdasarkan nama, cabang pelaksana training, jenjang, atau spesialisasi materi sindikat secara langsung.</p>
+                        <h3>Profil Instruktur</h3>
+                        <p class="pb-kecil">Saring instruktur berdasarkan nama, cabang pelaksana training, jenjang, atau spesialisasi sindikat secara langsung.</p>
                     </div>
 
                     <div class="pb-filter-cari">
@@ -596,7 +574,7 @@
                         <span class="pb-filter-label">Jenjang Training:</span>
                         <div class="pb-pills" role="group" aria-label="Filter Jenjang Training">
                             <button type="button" class="pb-pill" :class="{ aktif: filterJenjang === 'Semua' }" @click="filterJenjang = 'Semua'">Semua</button>
-                            @foreach(['LK II', 'LKK', 'LK III', 'SC'] as $jj)
+                            @foreach(['LK III', 'LKK'] as $jj)
                                 <button type="button" class="pb-pill" :class="{ aktif: filterJenjang === '{{ $jj }}' }" @click="filterJenjang = filterJenjang === '{{ $jj }}' ? 'Semua' : '{{ $jj }}'">
                                     {{ $jj }} <span class="pb-pill-jml tabular-nums">{{ $direktori['statistik']['hitung_jenjang'][$jj] ?? 0 }}</span>
                                 </button>
@@ -605,8 +583,8 @@
                     </div>
 
                     <div class="pb-filter-baris">
-                        <span class="pb-filter-label">Sindikat Keahlian:</span>
-                        <div class="pb-pills" role="group" aria-label="Filter Sindikat Keahlian">
+                        <span class="pb-filter-label">Spesialisasi Sindikat</span>
+                        <div class="pb-pills" role="group" aria-label="Filter Spesialisasi Sindikat">
                             <button type="button" class="pb-pill" :class="{ aktif: filterSindikat === 'Semua' }" @click="filterSindikat = 'Semua'">Semua Sindikat</button>
                             @foreach($direktori['daftar_sindikat'] as $sk)
                                 <button type="button" class="pb-pill" :class="{ aktif: filterSindikat === @js($sk) }" @click="filterSindikat = filterSindikat === @js($sk) ? 'Semua' : @js($sk)">{{ $sk }}</button>
@@ -657,7 +635,7 @@
                             </div>
 
                             <div class="pb-ins-blok" x-show="ins.sindikat.length > 0">
-                                <span class="pb-ins-sub">Sindikat Keahlian</span>
+                                <span class="pb-ins-sub">Spesialisasi Sindikat</span>
                                 <div class="pb-ins-tags">
                                     <template x-for="s in ins.sindikat" :key="ins.id + '-' + s">
                                         <span class="pb-tag sindikat" x-text="s"></span>
@@ -953,7 +931,7 @@
                     </section>
 
                     <section class="pb-profil-seksi" x-show="profilAktif.sindikat.length > 0">
-                        <h3>Sindikat Keahlian (Materi Utama)</h3>
+                        <h3>Spesialisasi Sindikat (Materi Utama)</h3>
                         <div class="pb-ins-tags">
                             <template x-for="s in profilAktif.sindikat" :key="'sk-' + s">
                                 <span class="pb-tag sindikat" x-text="s"></span>

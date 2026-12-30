@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/theme-figma.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/publik.css') }}?v=13">
+    <link rel="stylesheet" href="{{ asset('css/publik.css') }}?v=14">
     <script src="{{ asset('js/bendera-hmi.js') }}?v=3" defer></script>
 </head>
 <body class="pb">
