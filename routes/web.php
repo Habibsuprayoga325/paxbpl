@@ -47,6 +47,9 @@ Route::get('/publik/instruktur/{kader}/foto', [BerkasController::class, 'fotoIns
 Route::get('/publik/direktori/{direktori}/foto', [BerkasController::class, 'fotoDirektoriPublik'])
     ->whereNumber('direktori')
     ->name('publik.direktori.foto');
+Route::get('/publik/galeri/{berkas}', [BerkasController::class, 'fotoGaleriPublik'])
+    ->whereNumber('berkas')
+    ->name('publik.galeri.foto');
 Route::post('/daftar-lk1', [PendaftarLk1Controller::class, 'daftarPublik'])
     ->middleware('throttle:15,1')
     ->name('publik.daftar-lk1');
@@ -133,6 +136,7 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
     // ---------------- CMS GALERI KEGIATAN HALAMAN PUBLIK (SUPER ADMIN, ADMIN PEMBINAAN ANGGOTA, ADMIN BPL) ----------------
     Route::middleware('peran:super_admin,admin_pa,admin_bpl')->group(function () {
         Route::post('/galeri-publik', [GaleriPublikController::class, 'simpan'])->name('galeri-publik.simpan');
+        Route::post('/galeri-publik/unggah-gambar', [GaleriPublikController::class, 'unggahGambar'])->name('galeri-publik.unggah-gambar');
     });
 
     // ---------------- WORKSPACE DOKUMEN (SUPER ADMIN, ADMIN PA, ADMIN BPL, KOMISARIAT, & INSTRUKTUR — TANPA KADER) ----------------

@@ -93,6 +93,13 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
             ->assertSee('Himpunan Mahasiswa Islam')
             ->assertSee('Cabang (P) Kab. Bekasi')
             ->assertDontSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
+            ->assertDontSee('Laman Resmi Perkaderan')
+            ->assertSee('pb-menu-liquid', false)
+            ->assertSee('pb-menu-thumb', false)
+            ->assertSee('pb-shimmer', false)
+            ->assertSee('pb-kepala-box', false)
+            ->assertSee('pb-subkepala-box', false)
+            ->assertSee('pb-lk1-hero-box', false)
             ->assertSee("pilihHalaman('beranda')", false)
             ->assertSee("pilihHalaman('tentang-lk1')", false)
             ->assertSee("pilihHalaman('bantuan-surat')", false)
@@ -291,17 +298,40 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
 
     public function test_cms_galeri_publik_url_saja_dan_otorisasi_tiga_admin(): void
     {
+        Storage::fake('private_docs');
         [$kom, $sa, $pa, $bpl, $komUser] = $this->buatPenggunaDasar();
 
-        // Super Admin (Master Data), Admin Pembinaan Anggota & Admin BPL (Profil & Struktur) melihat tab Galeri
-        $this->actingAs($sa)->get('/master?tab=galeri')->assertOk()->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false);
-        $this->actingAs($pa)->get('/profil-struktur?tab=galeri')->assertOk()->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false);
-        $this->actingAs($bpl)->get('/profil-struktur?tab=galeri')->assertOk()->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false);
+        // Super Admin (Master Data), Admin Pembinaan Anggota & Admin BPL (Profil & Struktur) melihat tab Galeri + opsi Pilih dari Perangkat
+        $this->actingAs($sa)->get('/master?tab=galeri')->assertOk()
+            ->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false)
+            ->assertSee('Pilih dari Perangkat');
+        $this->actingAs($pa)->get('/profil-struktur?tab=galeri')->assertOk()
+            ->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false)
+            ->assertSee('Pilih dari Perangkat');
+        $this->actingAs($bpl)->get('/profil-struktur?tab=galeri')->assertOk()
+            ->assertSee('Galeri Foto &amp; Video Kegiatan Publik', false)
+            ->assertSee('Pilih dari Perangkat');
 
-        // Komisariat ditolak (403)
+        // Komisariat ditolak (403) baik simpan maupun unggah gambar
         $this->actingAs($komUser)->post('/galeri-publik', ['items' => []])->assertForbidden();
+        $pngHeader = "\x89PNG\r\n\x1A\n".str_repeat('A', 64);
+        $fileUnggah = UploadedFile::fake()->createWithContent('kegiatan_bpl.png', $pngHeader);
+        $this->actingAs($komUser)->post('/galeri-publik/unggah-gambar', ['gambar' => $fileUnggah])->assertForbidden();
 
-        // Admin Pembinaan Anggota menyimpan link foto & video YouTube
+        // Admin BPL mengunggah foto dari perangkat (Choose from Device) -> dapat langsung dipratinjau admin, tapi belum publik sebelum disimpan
+        $fileBpl = UploadedFile::fake()->createWithContent('rapat_bpl.png', $pngHeader);
+        $resUpload = $this->actingAs($bpl)->postJson('/galeri-publik/unggah-gambar', ['gambar' => $fileBpl]);
+        $resUpload->assertOk()->assertJsonPath('ok', true);
+        $urlUnggahan = (string) $resUpload->json('url');
+        $this->assertMatchesRegularExpression('#^/publik/galeri/\d+$#', $urlUnggahan);
+
+        // Pengunggah (Admin BPL) dapat mempratinjau foto sebelum disimpan
+        $this->actingAs($bpl)->get($urlUnggahan)->assertOk();
+        // Tamu publik belum bisa mengakses berkas yang belum disimpan di GALERI_PUBLIK (cegah IDOR foto privat)
+        auth()->logout();
+        $this->get($urlUnggahan)->assertNotFound();
+
+        // Admin Pembinaan Anggota menyimpan link foto, foto unggahan perangkat, & video YouTube
         $this->actingAs($pa)->post('/galeri-publik', [
             'items' => [
                 [
@@ -314,12 +344,19 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
                 [
                     'urutan' => 2,
                     'publish' => '1',
+                    'tipe' => 'image',
+                    'judul' => 'Foto Unggahan Perangkat BPL',
+                    'url' => $urlUnggahan,
+                ],
+                [
+                    'urutan' => 3,
+                    'publish' => '1',
                     'tipe' => 'video',
                     'judul' => 'Dokumentasi Video LK I',
                     'url' => 'https://youtu.be/dQw4w9WgXcQ',
                 ],
                 [
-                    'urutan' => 3,
+                    'urutan' => 4,
                     'publish' => '0',
                     'tipe' => 'image',
                     'judul' => 'Item Draf Tidak Tayang',
@@ -328,8 +365,13 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
             ],
         ])->assertRedirect();
 
+        auth()->logout();
+        // Setelah disimpan di GALERI_PUBLIK, foto unggahan perangkat tampil di publik dan dapat diakses HTTP 200
+        $this->get($urlUnggahan)->assertOk();
         $this->get('/')->assertOk()
             ->assertSee('Pelantikan Pengurus HMI Bekasi')
+            ->assertSee('Foto Unggahan Perangkat BPL')
+            ->assertSee($urlUnggahan, false)
             ->assertSee('Dokumentasi Video LK I')
             ->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
             ->assertDontSee('Item Draf Tidak Tayang');

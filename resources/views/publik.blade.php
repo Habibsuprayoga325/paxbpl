@@ -108,12 +108,13 @@
                 <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="44" height="44">
                 <span><strong>Himpunan Mahasiswa Islam</strong><span>Cabang (P) Kab. Bekasi</span></span>
             </a>
-            <nav class="pb-menu" aria-label="Menu utama">
+            <nav class="pb-menu pb-menu-liquid" aria-label="Menu utama" x-ref="menuBar" :class="{ 'pb-menu-siap': thumbSiap }">
+                <span class="pb-menu-thumb" x-ref="menuThumb" aria-hidden="true"></span>
                 @foreach($menuTab as $kode => $nama)
                     <a href="#{{ $kode }}" @click.prevent="pilihHalaman('{{ $kode }}')" :aria-current="halamanAktif === '{{ $kode }}' ? 'page' : null">{{ $nama }}</a>
                 @endforeach
             </nav>
-            <a href="#agenda-lk1" class="pb-tombol {{ $lk1Terdekat ? 'utama' : 'garis' }} ringkas pb-ajak">{{ $lk1Terdekat ? 'Daftar LK I' : 'Jadwal LK I' }}</a>
+            <a href="#agenda-lk1" class="pb-tombol utama ringkas pb-ajak pb-shimmer">{{ $lk1Terdekat ? 'Daftar LK I' : 'Jadwal LK I' }}</a>
             <button type="button" class="pb-buka-menu" @click="menu = !menu" :aria-expanded="menu" aria-expanded="false" aria-controls="menu-hp" aria-label="Menu">
                 <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path x-show="!menu" d="M4 7h16M4 12h16M4 17h16"/><path x-show="menu" x-cloak d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
@@ -132,7 +133,6 @@
             <div class="pb-bendera" data-bendera data-geser="240" data-tinggi=".74" data-tinggi-hp=".68" data-lambang="{{ asset('images/lambang-hmi.png') }}" role="img" aria-label="Bendera HMI hijau hitam"></div>
             <div class="pb-wadah pb-banner-hmi-isi">
                 <div class="pb-banner-hmi-teks">
-                    <p class="pb-banner-organisasi">Laman Resmi Perkaderan</p>
                     <h1 id="judul-organisasi">Himpunan Mahasiswa Islam Cabang (P) Kab. Bekasi</h1>
                     <p class="pb-banner-desc">Temukan jadwal dan pendaftaran Latihan Kader I, agenda kegiatan cabang, jajaran pengurus serta instruktur, hingga pengiriman surat permohonan dalam satu halaman.</p>
                     <div class="pb-banner-aksi">
@@ -167,7 +167,7 @@
         {{-- ================= HERO LK I & PANEL TUGAS (TAB TENTANG LK I) ================= --}}
         <section id="pendaftaran-lk1" class="pb-bagian pb-putih pb-lk1-hero" aria-labelledby="judul-lk1-hero" x-show="halamanAktif === 'tentang-lk1'" @if($halamanAwal !== 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah pb-lk1-hero-isi">
-                <div class="pb-lk1-hero-teks">
+                <div class="pb-lk1-hero-teks pb-lk1-hero-box">
                     <h2 id="judul-lk1-hero">Langkah Pertama di HMI Dimulai dari LK&nbsp;I</h2>
                     <p>{{ $lk1Terdekat ? 'Daftar Latihan Kader I di Kabupaten Bekasi langsung dari halaman ini. Tidak perlu membuat akun.' : 'Begitu Latihan Kader I dibuka, Anda bisa mendaftar langsung dari halaman ini. Tidak perlu membuat akun.' }}</p>
                     <a href="#tentang-lk1" class="pb-tautan pb-lk1-tautan">Apa itu LK I? <svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
@@ -279,8 +279,10 @@
         {{-- ================= TENTANG LK I (TAB TENTANG LK I) ================= --}}
         <section id="tentang-lk1" class="pb-bagian pb-putih" x-show="halamanAktif === 'tentang-lk1'" @if($halamanAwal !== 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah">
-                <h2>Kenalan Dulu dengan LK&nbsp;I</h2>
-                <p class="pb-pengantar">Latihan Kader I, atau Basic Training, adalah pelatihan pertama bagi mahasiswa yang ingin menjadi kader HMI.</p>
+                <div class="pb-kepala-box">
+                    <h2>Kenalan Dulu dengan LK&nbsp;I</h2>
+                    <p class="pb-pengantar">Latihan Kader I, atau Basic Training, adalah pelatihan pertama bagi mahasiswa yang ingin menjadi kader HMI.</p>
+                </div>
 
                 <div class="pb-kenalan">
                     <div class="pb-kartu pb-materi">
@@ -447,12 +449,14 @@
         {{-- ================= PROFIL, BAGAN STRUKTURAL & PROFIL INSTRUKTUR (TAB BERANDA) ================= --}}
         <section id="profil" class="pb-bagian pb-putih" aria-labelledby="judul-profil" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
             <div class="pb-wadah">
-                <h2 id="judul-profil">Siapa yang Mendampingi Anda</h2>
-                <p class="pb-pengantar">Kenali jajaran pengurus Bidang Pembinaan Anggota, Badan Pengelola Latihan (BPL), serta para instruktur yang mendampingi proses pelatihan di HMI Cabang (P) Kabupaten Bekasi.</p>
+                <div class="pb-kepala-box">
+                    <h2 id="judul-profil">Siapa yang Mendampingi Anda</h2>
+                    <p class="pb-pengantar">Kenali jajaran pengurus Bidang Pembinaan Anggota, Badan Pengelola Latihan (BPL), serta para instruktur yang mendampingi proses pelatihan di HMI Cabang (P) Kabupaten Bekasi.</p>
+                </div>
 
                 {{-- Bagan Struktural Hierarki Bidang Pembinaan Anggota & BPL --}}
                 <div id="section-struktural" class="pb-bagan-wrap">
-                    <div class="pb-subkepala">
+                    <div class="pb-subkepala pb-subkepala-box">
                         <h3>Bagan Struktural Bidang Pembinaan Anggota &amp; BPL</h3>
                         <p class="pb-kecil">Ketuk kartu pengurus untuk melihat riwayat pelatihan dan spesialisasi sindikatnya.</p>
                     </div>
@@ -676,8 +680,10 @@
         @if(! empty($galeriPublik))
             <section id="galeri-kegiatan" class="pb-bagian" aria-labelledby="judul-galeri" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
                 <div class="pb-wadah">
-                    <h2 id="judul-galeri">Galeri Kegiatan</h2>
-                    <p class="pb-pengantar">Momen kegiatan pelatihan, kajian, dan pembinaan kader di HMI Cabang (P) Kabupaten Bekasi.</p>
+                    <div class="pb-kepala-box">
+                        <h2 id="judul-galeri">Galeri Kegiatan</h2>
+                        <p class="pb-pengantar">Momen kegiatan pelatihan, kajian, dan pembinaan kader di HMI Cabang (P) Kabupaten Bekasi.</p>
+                    </div>
 
                     <div class="pb-galeri-grid">
                         @foreach($galeriPublik as $media)
@@ -709,7 +715,10 @@
         {{-- ================= BANTUAN: KONTAK & SURAT (TAB BERANDA & TAB BANTUAN & SURAT) ================= --}}
         <section id="surat-permohonan" class="pb-bagian pb-putih" :class="{ 'pb-bantuan-tunggal': halamanAktif === 'bantuan-surat' }" x-show="halamanAktif === 'beranda' || halamanAktif === 'bantuan-surat'" @if($halamanAwal === 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah">
-                <h2>Butuh Bantuan?</h2>
+                <div class="pb-kepala-box">
+                    <h2>Butuh Bantuan?</h2>
+                    <p class="pb-pengantar">Hubungi sekretariat HMI Cabang (P) Kabupaten Bekasi atau kirim surat permohonan langsung kepada pengurus.</p>
+                </div>
                 <div class="pb-bantuan-grid">
                 <aside class="pb-kontak" id="kontak" aria-labelledby="judul-kontak">
                     <h3 id="judul-kontak">Hubungi Sekretariat</h3>
@@ -997,6 +1006,7 @@
             direktoriInstruktur: @js($direktori['instruktur']),
             semuaProfil: @js($direktori['semua_profil']),
             halamanAktif: @js($halamanAwal),
+            thumbSiap: false,
             tampilProfilIns: false,
             cariIns: '',
             filterJenjang: '',
@@ -1021,8 +1031,12 @@
                 if (berikut) this.bulan = new Date(+berikut.slice(0, 4), +berikut.slice(5, 7) - 1, 1);
                 this.sinkronHashAwal();
                 this.pantauGulir();
-                // Formulir gagal: buka lagi dialognya. Selain itu, bawa pengunjung ke hasil atau pesan yang ditunggu.
                 this.pasangTautanPanel();
+                this.$nextTick(() => this.posisikanThumbMenu());
+                window.addEventListener('resize', () => this.posisikanThumbMenu());
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(() => this.posisikanThumbMenu());
+                }
                 this.nik = this.$refs.formDaftar.nik.value.length;
                 this.$refs.formDaftar.addEventListener('input', (e) => this.bersihkan(e.target));
                 this.$refs.formSurat.addEventListener('input', (e) => this.bersihkan(e.target));
@@ -1050,6 +1064,19 @@
                     this.$nextTick(() => document.getElementById('kabar-surat')?.scrollIntoView({ block: 'center' }));
                 @endif
             },
+            posisikanThumbMenu() {
+                const bar = this.$refs.menuBar;
+                const thumb = this.$refs.menuThumb;
+                if (!bar || !thumb) return;
+                const aktif = bar.querySelector('a[aria-current="page"]');
+                if (!aktif) return;
+                const rBar = bar.getBoundingClientRect();
+                const rBtn = aktif.getBoundingClientRect();
+                if (!rBtn.width) return;
+                thumb.style.width = rBtn.width + 'px';
+                thumb.style.transform = `translateX(${rBtn.left - rBar.left - 4}px)`;
+                this.thumbSiap = true;
+            },
             pilihHalaman(kode, gulirKeAtas = true, perbaruiHash = true) {
                 if (!['beranda', 'tentang-lk1', 'bantuan-surat'].includes(kode)) kode = 'beranda';
                 this.halamanAktif = kode;
@@ -1058,6 +1085,7 @@
                     history.replaceState(null, '', hashBaru || location.pathname + location.search);
                 }
                 this.$nextTick(() => {
+                    this.posisikanThumbMenu();
                     window.dispatchEvent(new Event('resize'));
                     if (gulirKeAtas) window.scrollTo({ top: 0, behavior: 'smooth' });
                 });
@@ -1077,7 +1105,10 @@
                 terapkan(location.hash);
                 window.addEventListener('hashchange', () => {
                     terapkan(location.hash);
-                    this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+                    this.$nextTick(() => {
+                        this.posisikanThumbMenu();
+                        window.dispatchEvent(new Event('resize'));
+                    });
                 });
             },
             // Mengatur tombol cepat di HP saat bagian atas terlewati
@@ -1114,6 +1145,7 @@
                     this.halamanAktif = 'tentang-lk1';
                     this.tab = tujuan[hash];
                     this.$nextTick(() => {
+                        this.posisikanThumbMenu();
                         window.dispatchEvent(new Event('resize'));
                         this.$refs.panel?.scrollIntoView({ block: innerWidth >= 1100 ? 'center' : 'start', behavior: 'smooth' });
                         if (fokus) document.getElementById(this.tab === 'cek' ? 'cek-nim' : 'tab-daftar')?.focus({ preventScroll: true });

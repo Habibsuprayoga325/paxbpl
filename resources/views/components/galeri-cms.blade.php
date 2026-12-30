@@ -14,6 +14,11 @@
 <div x-data="{
         items: @js($awal),
         terpilihIdx: 0,
+        mengunggahIdx: null,
+        pesanUnggah: '',
+        galatUnggah: '',
+        unggahUrl: @js(route('galeri-publik.unggah-gambar')),
+        csrfToken: @js(csrf_token()),
         tambah() {
             const nextUrutan = this.items.reduce((mx, it) => Math.max(mx, Number(it.urutan) || 0), 0) + 1;
             this.items.push({
@@ -25,6 +30,64 @@
                 url: ''
             });
             this.terpilihIdx = this.items.length - 1;
+        },
+        tambahDanPilihBerkas() {
+            this.tambah();
+            const idxBaru = this.items.length - 1;
+            this.$nextTick(() => this.bukaPemilihBerkas(idxBaru));
+        },
+        bukaPemilihBerkas(idx) {
+            this.terpilihIdx = idx;
+            const inp = this.$refs.pemilihGambar;
+            if (!inp) return;
+            inp.dataset.idx = String(idx);
+            inp.value = '';
+            inp.click();
+        },
+        async unggahDariPerangkat(ev) {
+            const file = ev.target.files?.[0];
+            const idx = Number(ev.target.dataset.idx ?? -1);
+            if (!file || idx < 0 || !this.items[idx]) return;
+
+            this.pesanUnggah = '';
+            this.galatUnggah = '';
+
+            if (file.size > 5 * 1024 * 1024) {
+                this.galatUnggah = 'Ukuran gambar melebihi 5 MB. Pilih gambar yang lebih kecil.';
+                return;
+            }
+
+            this.mengunggahIdx = idx;
+            try {
+                const fd = new FormData();
+                fd.append('gambar', file);
+                fd.append('_token', this.csrfToken);
+
+                const res = await fetch(this.unggahUrl, {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.url) {
+                    const errMsg = data?.errors?.gambar?.[0] || data?.message || 'Gagal mengunggah gambar dari perangkat.';
+                    this.galatUnggah = errMsg;
+                    return;
+                }
+                this.items[idx].tipe = 'image';
+                this.items[idx].url = data.url;
+                if (!String(this.items[idx].judul || '').trim() && data.nama) {
+                    this.items[idx].judul = String(data.nama).replace(/[_-]+/g, ' ').trim().slice(0, 140);
+                }
+                this.terpilihIdx = idx;
+                this.pesanUnggah = 'Foto berhasil diunggah dari perangkat. Klik Simpan Pengaturan agar tampil di halaman publik.';
+            } catch (_) {
+                this.galatUnggah = 'Koneksi terputus saat mengunggah gambar. Coba lagi.';
+            } finally {
+                this.mengunggahIdx = null;
+                ev.target.value = '';
+            }
         },
         hapus(idx) {
             this.items.splice(idx, 1);
@@ -52,23 +115,30 @@
     }"
      class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
 
-    {{-- Panel Kiri: Daftar Media URL (referensi CMS LED TV) --}}
+    {{-- Input file tersembunyi untuk Choose from Device (JPG, PNG, WEBP maks 5 MB) --}}
+    <input type="file" x-ref="pemilihGambar" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" class="hidden" @change="unggahDariPerangkat($event)">
+
+    {{-- Panel Kiri: Daftar Media URL & Unggah Perangkat --}}
     <form method="POST" action="{{ route('galeri-publik.simpan') }}" class="fg-card p-4 sm:p-5 xl:col-span-8 space-y-4">
         @csrf
         <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line-200">
             <div>
                 <h2 class="fg-card-title">Galeri Foto &amp; Video Kegiatan Publik</h2>
                 <p class="text-[13px] text-ink-600 mt-0.5">
-                    Cukup tempelkan tautan (URL) gambar atau video YouTube/MP4 tanpa mengunggah berkas berat ke server.
+                    Tempel tautan (URL) gambar/video YouTube, atau unggah foto langsung dari perangkat Anda (JPG/PNG/WEBP, maks. 5 MB).
                     Total: <strong class="tabular-nums" x-text="items.length"></strong> item &middot;
                     Dipublikasikan: <strong class="tabular-nums text-hmi-700" x-text="items.filter(i => i.publish && i.url.trim()).length"></strong>
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" @click="tambah()" class="fg-btn-secondary fg-btn-sm">+ Tambah Media</button>
-                <button type="submit" class="fg-btn-primary fg-btn-sm">Simpan Pengaturan</button>
+                <button type="button" @click="tambahDanPilihBerkas()" class="fg-btn-secondary fg-btn-sm">Pilih dari Perangkat</button>
+                <button type="button" @click="tambah()" class="fg-btn-secondary fg-btn-sm">+ Tambah URL</button>
+                <button type="submit" class="fg-btn-primary fg-btn-sm" :disabled="mengunggahIdx !== null">Simpan Pengaturan</button>
             </div>
         </div>
+
+        <div x-show="pesanUnggah" x-cloak class="fg-alert berhasil text-xs" role="status" x-text="pesanUnggah"></div>
+        <div x-show="galatUnggah" x-cloak class="fg-alert bahaya text-xs" role="alert" x-text="galatUnggah"></div>
 
         <div class="fg-table-wrap">
             <table class="fg-table bertumpuk">
@@ -78,7 +148,7 @@
                         <th scope="col" class="w-20 text-center">Publish</th>
                         <th scope="col" class="w-32">Tipe</th>
                         <th scope="col">Judul Kegiatan</th>
-                        <th scope="col">URL Konten (Gambar / Video)</th>
+                        <th scope="col">Sumber Konten (URL / Perangkat)</th>
                         <th scope="col" class="text-right w-24">Aksi</th>
                     </tr>
                 </thead>
@@ -107,11 +177,19 @@
                                        placeholder="Nama kegiatan..." aria-label="Judul kegiatan"
                                        class="fg-input py-1.5! px-2.5! min-w-40">
                             </td>
-                            <td data-label="URL Konten">
-                                <input type="url" :name="'items[' + idx + '][url]'" x-model="item.url" maxlength="600"
-                                       :placeholder="item.tipe === 'video' ? 'https://www.youtube.com/watch?v=...' : 'https://.../foto-kegiatan.jpg'"
-                                       aria-label="URL konten media"
-                                       class="fg-input py-1.5! px-2.5! min-w-52 font-mono text-xs!">
+                            <td data-label="Sumber Konten">
+                                <div class="flex flex-col gap-1.5 min-w-44">
+                                    <input type="text" :name="'items[' + idx + '][url]'" x-model="item.url" maxlength="600"
+                                           :placeholder="item.tipe === 'video' ? 'https://www.youtube.com/watch?v=...' : 'https://... atau pilih dari perangkat'"
+                                           aria-label="URL atau path gambar media"
+                                           class="fg-input py-1.5! px-2.5! w-full font-mono text-xs!">
+                                    <button type="button"
+                                            x-show="item.tipe === 'image'"
+                                            @click.stop="bukaPemilihBerkas(idx)"
+                                            :disabled="mengunggahIdx === idx"
+                                            class="fg-btn-secondary py-1! px-2.5! text-xs! w-fit whitespace-nowrap"
+                                            x-text="mengunggahIdx === idx ? 'Mengunggah...' : 'Pilih dari Perangkat'"></button>
+                                </div>
                             </td>
                             <td data-label="Aksi" class="sm:text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
@@ -123,7 +201,7 @@
                     </template>
                     <tr x-show="items.length === 0">
                         <td colspan="6" class="text-center py-8 text-sm text-ink-500">
-                            Belum ada tautan media. Klik <strong>+ Tambah Media</strong> untuk menambahkan foto atau video kegiatan.
+                            Belum ada media. Klik <strong>Pilih dari Perangkat</strong> atau <strong>+ Tambah URL</strong> untuk menambahkan foto/video kegiatan.
                         </td>
                     </tr>
                 </tbody>
@@ -131,7 +209,7 @@
         </div>
 
         <p class="text-xs text-ink-500">
-            Tips: Untuk video, Anda dapat menempelkan langsung tautan YouTube (<code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, atau YouTube Shorts) maupun tautan <code>.mp4</code>. Media yang dicentang <strong>Publish</strong> langsung tampil di bagian <strong>Galeri Kegiatan</strong> halaman publik.
+            Tips: Untuk foto, Anda bisa klik <strong>Pilih dari Perangkat</strong> / <strong>Pilih File</strong> (JPG, PNG, WEBP maks. 5 MB) maupun menempelkan tautan URL. Untuk video, tempelkan tautan YouTube (<code>youtube.com/watch?v=...</code>, <code>youtu.be/...</code>, atau Shorts) atau <code>.mp4</code>. Jangan lupa klik <strong>Simpan Pengaturan</strong> setelah mengunggah foto.
         </p>
     </form>
 

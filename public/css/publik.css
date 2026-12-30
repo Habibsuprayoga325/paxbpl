@@ -79,18 +79,62 @@
 .pb-tautan:hover { color: var(--pb-utama-pekat); text-decoration-thickness: 2px; }
 button.pb-tautan { background: none; border: 0; padding: 8px 0; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; }
 
-/* ================= KEPALA & MENU ================= */
-.pb-kepala { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 1px solid var(--pb-garis); }
+/* ================= KEPALA & MENU (GLASSMORPHISM + LIQUID GLASS PILL + SHIMMER) ================= */
+.pb-kepala {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(255, 255, 255, .86);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+    border-bottom: 1px solid rgba(226, 231, 227, .9);
+}
 .pb-kepala .pb-wadah { min-height: 76px; padding-block: 8px; display: flex; align-items: center; gap: 16px; }
 .pb-merek { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; color: inherit; text-decoration: none; }
 .pb-merek img { width: 42px; height: 42px; object-fit: contain; flex: none; }
 .pb-merek > span { min-width: 0; max-width: 260px; }
 .pb-merek strong { display: block; font-size: 14.5px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
 .pb-merek span span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.3; color: var(--pb-teks-2); }
-.pb-menu { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.pb-menu a { display: flex; align-items: center; min-height: 44px; padding: 8px 15px; border-radius: 12px; font-size: 14.5px; font-weight: 500; color: var(--pb-teks); text-decoration: none; white-space: nowrap; transition: background-color .15s, color .15s; }
-.pb-menu a:hover { background: var(--pb-krem); }
-.pb-kepala .pb-ajak { flex-shrink: 0; white-space: nowrap; }
+.pb-menu { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.pb-menu-liquid {
+    position: relative;
+    padding: 4px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, .88) 0%, rgba(227, 241, 232, .64) 100%);
+    border: 1px solid rgba(0, 117, 58, .16);
+    box-shadow: 0 8px 24px rgba(10, 42, 24, .11), inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(0, 117, 58, .1);
+    -webkit-backdrop-filter: blur(14px) saturate(170%);
+    backdrop-filter: blur(14px) saturate(170%);
+}
+.pb-menu-thumb {
+    position: absolute; top: 4px; left: 4px;
+    height: calc(100% - 8px); width: 0;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #0D8A4B 0%, var(--pb-utama) 100%);
+    box-shadow: 0 4px 12px rgba(0, 117, 58, .28), inset 0 1px 0 rgba(255, 255, 255, .36);
+    transition: transform .42s cubic-bezier(0.34, 1.45, 0.64, 1), width .42s cubic-bezier(0.34, 1.45, 0.64, 1);
+    pointer-events: none; z-index: 0; opacity: 0;
+}
+.pb-menu-siap .pb-menu-thumb { opacity: 1; }
+.pb-menu a {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; min-height: 40px; padding: 7px 18px;
+    border-radius: 999px; font-size: 14.5px; font-weight: 500;
+    color: var(--pb-teks); text-decoration: none; white-space: nowrap;
+    transition: color .22s ease, background-color .18s ease;
+}
+.pb-menu a:hover:not([aria-current]) { color: var(--pb-utama-gelap); background: rgba(0, 117, 58, .06); }
+.pb-kepala .pb-ajak { flex-shrink: 0; white-space: nowrap; border-radius: 13px; padding-inline: 20px; }
+.pb-shimmer { position: relative; overflow: hidden; isolation: isolate; }
+.pb-shimmer::after {
+    content: ""; position: absolute; inset: 0;
+    transform: translateX(-130%) skewX(-18deg);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .34) 50%, transparent 100%);
+    animation: pb-shimmer-sapu 4s ease-in-out infinite;
+    pointer-events: none;
+}
+@keyframes pb-shimmer-sapu {
+    0%, 58% { transform: translateX(-130%) skewX(-18deg); }
+    88%, 100% { transform: translateX(140%) skewX(-18deg); }
+}
 .pb-buka-menu { display: none; align-items: center; justify-content: center; width: 48px; height: 48px; flex: none; border: 0; border-radius: 999px; background: var(--pb-krem); color: inherit; cursor: pointer; }
 .pb-menu-hp { display: none; }
 @media (max-width: 860px) {
@@ -102,8 +146,34 @@ button.pb-tautan { background: none; border: 0; padding: 8px 0; min-height: 44px
     .pb-kepala .pb-wadah { gap: 10px; min-height: 70px; }
     .pb-kepala .pb-ajak { display: none; }
 }
-.pb-menu a[aria-current] { background: var(--pb-utama-muda); color: var(--pb-utama-gelap); font-weight: 600; }
+.pb-menu:not(.pb-menu-siap) a[aria-current] { background: linear-gradient(180deg, #0D8A4B 0%, var(--pb-utama) 100%); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(0, 117, 58, .26); }
+.pb-menu-siap a[aria-current] { background: transparent; color: #fff; font-weight: 600; }
 .pb-menu-hp a[aria-current] { color: var(--pb-utama-gelap); font-weight: 600; box-shadow: inset 4px 0 0 var(--pb-utama); }
+
+/* ================= BOX KEPALA BAGIAN (GAMBAR 3, 4, 5, 6, 7) ================= */
+.pb-kepala-box {
+    background: linear-gradient(135deg, #FFFFFF 0%, #F1F8F3 100%);
+    border: 1px solid var(--pb-utama-200);
+    border-left: 4px solid var(--pb-utama);
+    border-radius: 20px;
+    padding: clamp(20px, 2.4vw, 28px) clamp(20px, 2.8vw, 32px);
+    box-shadow: var(--pb-bayang-1);
+}
+.pb-kepala-box .pb-pengantar { margin-top: 10px !important; max-width: 66ch; }
+.pb-subkepala-box {
+    background: #FFFFFF;
+    border: 1px solid var(--pb-garis);
+    border-radius: 18px;
+    padding: 16px 22px;
+    box-shadow: var(--pb-bayang-1);
+}
+.pb-lk1-hero-box {
+    background: linear-gradient(145deg, #FFFFFF 0%, #EDF7F0 100%);
+    border: 1px solid var(--pb-utama-200);
+    border-radius: 24px;
+    padding: clamp(24px, 3vw, 36px);
+    box-shadow: var(--pb-bayang-2);
+}
 
 /* ================= BANNER BENDERA HMI ================= */
 .pb-banner-hmi { position: relative; color: #fff; background: linear-gradient(to top, var(--pb-kanvas) 0, #E4EFE7 24px, #BCDAC7 54px, #6FA987 90px, #1F6A41 128px, #0D3A22 168px, var(--pb-utama-pekat) 290px); }

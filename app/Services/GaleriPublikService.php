@@ -171,6 +171,9 @@ class GaleriPublikService
         if (str_starts_with($u, '/images/') || str_starts_with($u, '/storage/')) {
             return ! str_contains($u, '..');
         }
+        if (preg_match('#^/publik/galeri/\d+$#', $u) === 1) {
+            return true;
+        }
         $scheme = strtolower((string) parse_url($u, PHP_URL_SCHEME));
 
         return in_array($scheme, ['http', 'https'], true) && filter_var($u, FILTER_VALIDATE_URL) !== false;

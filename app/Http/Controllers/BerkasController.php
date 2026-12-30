@@ -82,6 +82,45 @@ class BerkasController extends Controller
         return $this->berkasService->responStream($direktori->foto, download: false);
     }
 
+    /**
+     * Foto kegiatan Galeri Publik yang diunggah dari perangkat oleh Super Admin / Admin PA / Admin BPL.
+     * Hanya melayani berkas gambar yang terdaftar pada GALERI_PUBLIK atau sedang dipratinjau oleh pengunggah berwenang.
+     */
+    public function fotoGaleriPublik(Request $request, Berkas $berkas): StreamedResponse
+    {
+        if (! str_starts_with((string) $berkas->mime, 'image/')) {
+            abort(404);
+        }
+
+        $targetPath = '/publik/galeri/'.$berkas->id;
+        $terdaftar = false;
+        $cfg = Pengaturan::where('kunci', \App\Services\GaleriPublikService::KUNCI)->first();
+        $list = is_array($cfg?->nilai) ? ($cfg->nilai['media_list'] ?? $cfg->nilai) : [];
+        if (is_array($list)) {
+            foreach ($list as $item) {
+                $url = trim((string) ($item['url'] ?? ''));
+                if ($url === $targetPath || str_ends_with($url, $targetPath)) {
+                    $terdaftar = true;
+                    break;
+                }
+            }
+        }
+
+        if (! $terdaftar) {
+            /** @var User|null $user */
+            $user = $request->user();
+            $peran = $user ? (string) $request->attributes->get('peran_aktif', $user->role) : '';
+            $pengunggahAdmin = $user
+                && in_array($peran, [User::ROLE_SUPER_ADMIN, User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL], true)
+                && (int) $berkas->diunggah_oleh === (int) $user->id;
+            if (! $pengunggahAdmin) {
+                abort(404);
+            }
+        }
+
+        return $this->berkasService->responStream($berkas, download: false);
+    }
+
     public function sertifikat(Request $request, Sertifikat $sertifikat): StreamedResponse
     {
         $sertifikat->load(['kader', 'berkas']);
