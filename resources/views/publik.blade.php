@@ -12,12 +12,24 @@
     $waTampil = trim((string) ($kontakPublik['wa'] ?? ''));
     $waAngka = preg_replace('/^0/', '62', preg_replace('/\D/', '', $waTampil));
     $waTautan = strlen($waAngka) >= 10 ? 'https://wa.me/'.$waAngka : null;
-    $email = trim((string) ($kontakPublik['email'] ?? '')) ?: 'sekretariat@hmi-kabbekasi.or.id';
-    $instagram = trim((string) ($kontakPublik['instagram'] ?? '')) ?: '@hmikabbekasi';
 
-    // Tautan Instagram hanya dibuat bila akunnya diisi pengurus dan bentuknya wajar
-    $igAkun = ltrim(trim((string) ($kontakPublik['instagram'] ?? '')), '@');
-    $igTautan = preg_match('/^[A-Za-z0-9._]{1,30}$/', $igAkun) ? 'https://www.instagram.com/'.$igAkun.'/' : null;
+    // Email resmi BPL mengambil dari konfigurasi .env (MAIL_FROM_ADDRESS)
+    $emailEnv = trim((string) config('mail.from.address', ''));
+    $email = ($emailEnv !== '' && $emailEnv !== 'hello@example.com') ? $emailEnv : 'bplkab.bekasisatu@gmail.com';
+
+    // Dua akun Instagram resmi (Cabang Bekasi & BPL Cabang Bekasi)
+    $instagramList = [
+        [
+            'label' => 'Cabang Bekasi',
+            'handle' => '@hmikabupatenbekasi',
+            'url' => 'https://www.instagram.com/hmikabupatenbekasi?utm_source=ig_web_button_share_sheet&fqnt=ZDNlZDc0MzIxNw==',
+        ],
+        [
+            'label' => 'BPL Cabang Bekasi',
+            'handle' => '@bplkabekasi',
+            'url' => 'https://www.instagram.com/bplkabekasi?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==',
+        ],
+    ];
 
     // Tanggal rentang ringkas: "24–26 Januari 2027" atau "30 Januari – 1 Februari 2027"
     $rentang = function ($mulai, $selesai) {
@@ -277,12 +289,41 @@
                     <div class="pb-tanya">
                         <img src="{{ asset('images/3d/roket.webp') }}" alt="" class="pb-roket" width="520" height="876" loading="lazy">
                         <h3>Yang Sering Ditanyakan</h3>
-                        @foreach($tanyaJawab as [$tanya, $jawab])
-                            <details name="tanya" @if($loop->first) open @endif>
-                                <summary>{{ $tanya }}<svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-                                <p>{{ $jawab }}</p>
-                            </details>
-                        @endforeach
+                        <div class="pb-tanya-daftar">
+                            @foreach($tanyaJawab as [$tanya, $jawab])
+                                <details name="tanya" @if($loop->first) open @endif>
+                                    <summary>{{ $tanya }}<svg class="pb-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+                                    <p>{{ $jawab }}</p>
+                                </details>
+                            @endforeach
+                        </div>
+
+                        {{-- Ornamen Animasi Bulan Bintang & Insan Cita mengisi ruang bawah kartu FAQ --}}
+                        <div class="pb-tanya-hias" aria-label="Semangat perkaderan HMI">
+                            <div class="pb-tanya-emblem" aria-hidden="true">
+                                <svg viewBox="0 0 120 120" width="104" height="104">
+                                    <circle class="pb-orbit" cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 6" opacity="0.45"/>
+                                    <circle cx="60" cy="60" r="35" fill="#E3F1E8"/>
+                                    <g class="pb-bulan-float">
+                                        <path d="M65.5 34.5c-12.5 1.8-21.5 13-20 25.8 1.5 12.7 13 21.8 25.8 20.3 4.8-.6 9.1-2.5 12.6-5.4-4.2 1.2-8.8 1.1-13.2-.6-9.5-3.6-14.3-14.2-10.7-23.7 2.1-5.4 6.5-9.4 11.7-11.2-1.9-2.2-4-4-6.2-5.2z" fill="#00753A"/>
+                                        <polygon class="pb-bintang-kelip" points="76,41 78.2,46.4 84,46.9 79.6,50.7 81,56.4 76,53.3 71,56.4 72.4,50.7 68,46.9 73.8,46.4" fill="#12211A"/>
+                                    </g>
+                                    <polygon class="pb-kelip-kecil k1" points="28,36 29.3,39.2 32.5,40.5 29.3,41.8 28,45 26.7,41.8 23.5,40.5 26.7,39.2" fill="#00753A"/>
+                                    <polygon class="pb-kelip-kecil k2" points="94,76 95.1,78.7 97.8,79.8 95.1,80.9 94,83.6 92.9,80.9 90.2,79.8 92.9,78.7" fill="#2A9D5C"/>
+                                    <circle class="pb-kelip-kecil k3" cx="32" cy="84" r="2.4" fill="#00753A"/>
+                                </svg>
+                            </div>
+                            <div class="pb-tanya-semboyan">
+                                <span class="pb-semboyan-lencana">Yakin Usaha Sampai</span>
+                                <p>Terbinanya <strong>Insan Akademis</strong>, <strong>Pencipta</strong>, dan <strong>Pengabdi</strong> yang bernafaskan Islam di HMI Cabang (P) Kabupaten Bekasi.</p>
+                                <div class="pb-semboyan-pilar">
+                                    <span>Insan Akademis</span>
+                                    <span>Pencipta</span>
+                                    <span>Pengabdi</span>
+                                </div>
+                                <a href="#kontak" class="pb-tautan pb-tanya-cta">Masih ada pertanyaan lain? Hubungi Sekretariat &rarr;</a>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -685,7 +726,17 @@
                         <div><dt>Alamat</dt><dd>{{ trim((string) ($kontakPublik['alamat'] ?? '')) ?: 'Kabupaten Bekasi, Jawa Barat' }}</dd></div>
                         @if($waTampil !== '')<div><dt>WhatsApp</dt><dd>@if($waTautan)<a class="pb-tautan" href="{{ $waTautan }}" target="_blank" rel="noopener">{{ $waTampil }}</a>@else{{ $waTampil }}@endif</dd></div>@endif
                         <div><dt>Email</dt><dd><a class="pb-tautan" href="mailto:{{ $email }}">{{ $email }}</a></dd></div>
-                        <div><dt>Instagram</dt><dd>@if($igTautan)<a class="pb-tautan" href="{{ $igTautan }}" target="_blank" rel="noopener">{{ $instagram }}</a>@else{{ $instagram }}@endif</dd></div>
+                        <div class="pb-kontak-ig">
+                            <dt>Instagram</dt>
+                            <dd class="pb-ig-links">
+                                @foreach($instagramList as $ig)
+                                    <a class="pb-tautan pb-ig-item" href="{{ $ig['url'] }}" target="_blank" rel="noopener">
+                                        <span>{{ $ig['handle'] }}</span>
+                                        <small>({{ $ig['label'] }})</small>
+                                    </a>
+                                @endforeach
+                            </dd>
+                        </div>
                     </dl>
                     @if($waTautan)
                         <a href="{{ $waTautan }}" target="_blank" rel="noopener" class="pb-tombol utama penuh">Chat WhatsApp</a>
@@ -1220,6 +1271,57 @@
                 tombol.textContent = teksAwal;
             });
         });
+
+        // Efek klik/ketuk Bulan Bintang & spark kecil HMI di seluruh halaman publik (menghormati prefers-reduced-motion)
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const warnaSpark = ['#00753A', '#19A85B', '#12211A', '#2A9D5C', '#0B8446'];
+            let terakhir = 0;
+            document.addEventListener('pointerdown', (ev) => {
+                if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+                const kini = performance.now();
+                if (kini - terakhir < 90) return;
+                terakhir = kini;
+
+                const burst = document.createElement('span');
+                burst.className = 'pb-spark-burst';
+                burst.setAttribute('aria-hidden', 'true');
+                burst.style.left = ev.clientX + 'px';
+                burst.style.top = ev.clientY + 'px';
+
+                // 1 ikon bulan sabit & bintang utama
+                const bulan = document.createElement('span');
+                bulan.className = 'pb-spark-moon';
+                bulan.innerHTML = '<svg viewBox="0 0 28 28" width="22" height="22"><path d="M16.2 3.8C10.4 4.6 6.2 9.9 7 15.8c.7 5.8 6 10 11.9 9.3 2.2-.3 4.2-1.2 5.8-2.5-2 .6-4.1.5-6.1-.3-4.4-1.7-6.6-6.6-4.9-11 1-2.5 3-4.3 5.4-5.2-.9-1-1.9-1.8-2.9-2.3z" fill="#00753A" stroke="#ffffff" stroke-width="1"/><polygon points="20.8,6.5 21.8,9 24.4,9.2 22.4,11 23,13.6 20.8,12.2 18.6,13.6 19.2,11 17.2,9.2 19.8,9" fill="#12211A" stroke="#ffffff" stroke-width="0.6"/></svg>';
+                burst.appendChild(bulan);
+
+                // 8 spark bintang & titik kecil memancar keluar
+                const jumlah = 8;
+                for (let i = 0; i < jumlah; i++) {
+                    const sudut = ((Math.PI * 2) / jumlah) * i + (Math.random() - 0.5) * 0.45;
+                    const jarak = 22 + Math.random() * 26;
+                    const dx = Math.round(Math.cos(sudut) * jarak);
+                    const dy = Math.round(Math.sin(sudut) * jarak - 6);
+                    const ukuran = 7 + Math.round(Math.random() * 5);
+                    const warna = warnaSpark[i % warnaSpark.length];
+
+                    const sp = document.createElement('span');
+                    sp.className = 'pb-spark-star';
+                    sp.style.setProperty('--dx', dx + 'px');
+                    sp.style.setProperty('--dy', dy + 'px');
+                    sp.style.setProperty('--rot', Math.round((Math.random() - 0.5) * 140) + 'deg');
+                    sp.style.animationDelay = (i * 14) + 'ms';
+                    if (i % 2 === 0) {
+                        sp.innerHTML = `<svg viewBox="0 0 16 16" width="${ukuran}" height="${ukuran}"><polygon points="8,0.5 9.8,6.2 15.5,8 9.8,9.8 8,15.5 6.2,9.8 0.5,8 6.2,6.2" fill="${warna}"/></svg>`;
+                    } else {
+                        sp.innerHTML = `<svg viewBox="0 0 10 10" width="${Math.max(5, ukuran - 3)}" height="${Math.max(5, ukuran - 3)}"><circle cx="5" cy="5" r="4" fill="${warna}"/></svg>`;
+                    }
+                    burst.appendChild(sp);
+                }
+
+                document.body.appendChild(burst);
+                setTimeout(() => burst.remove(), 850);
+            }, { passive: true });
+        }
     })();
 </script>
 @endsection

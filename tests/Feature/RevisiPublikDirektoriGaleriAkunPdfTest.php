@@ -90,6 +90,12 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
             ->assertSee('Training berjenjang khusus kader perempuan (HMI-Wati) yang berfokus pada kepemimpinan, analisis gender, dan peran keperempuanan.')
             ->assertSee('Badan khusus di dalam tubuh HMI yang berfungsi mewadahi serta mengembangkan minat, bakat, keilmuan, dan keahlian profesional kader sesuai bidang spesifiknya.')
             ->assertSee('Agenda pembinaan lanjutan pasca-Training untuk menjaga kesinambungan pemahaman materi.')
+            ->assertSee('class="pb-jenis-kegiatan"', false)
+            ->assertSee('bplkab.bekasisatu@gmail.com')
+            ->assertSee('@hmikabupatenbekasi')
+            ->assertSee('@bplkabekasi')
+            ->assertSee('pb-tanya-hias', false)
+            ->assertSee('pb-spark-burst', false)
             // Poin 3, 6, 7: Tanpa card statistik/navigasi, bagan pohon PA & BPL, Sirojudin Rumadedey, judul baru
             ->assertDontSee('class="pb-dir-stats"', false)
             ->assertDontSee('class="pb-dir-nav"', false)

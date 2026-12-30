@@ -1,5 +1,5 @@
 {{-- Penjelasan 3 jenis kegiatan perkaderan di bagian Jadwal Kegiatan --}}
-<aside class="pb-arti" aria-label="Mengenal jenis kegiatan">
+<aside class="pb-jenis-kegiatan" aria-label="Mengenal jenis kegiatan">
     <h3>Mengenal Jenis Kegiatan</h3>
     <dl>
         <div>

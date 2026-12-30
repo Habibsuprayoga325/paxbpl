@@ -1538,8 +1538,9 @@ class WorkspaceTest extends TestCase
             ['nilai' => ['email' => '', 'instagram' => '', 'alamat' => '', 'nama_ketum' => ''], 'updated_by' => $sa->id]
         );
         $this->get('/')->assertOk()
-            ->assertSee('sekretariat@hmi-kabbekasi.or.id')
-            ->assertSee('@hmikabbekasi')
+            ->assertSee('bplkab.bekasisatu@gmail.com')
+            ->assertSee('@hmikabupatenbekasi')
+            ->assertSee('@bplkabekasi')
             ->assertSee('Ihsan Nur Hidayatullah')
             ->assertSee('Kabupaten Bekasi, Jawa Barat');
     }
