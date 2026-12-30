@@ -41,7 +41,7 @@ class KaderController extends Controller
         $komisariatBolehKelolaKader = Pengaturan::komisariatBolehKelolaKader();
         $bolehTambahImpor = $bolehKelola || ($peran === User::ROLE_KOMISARIAT && $komisariatBolehKelolaKader);
         $bolehEkspor = in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_KOMISARIAT], true);
-        $bolehLihatNim = $peran !== User::ROLE_KOMISARIAT;
+        $bolehLihatNim = true;
 
         $q = trim((string) $request->query('q', ''));
         $komisariatId = $peran === User::ROLE_KOMISARIAT
@@ -67,7 +67,6 @@ class KaderController extends Controller
                     ->orWhereRaw('LOWER(COALESCE(jurusan, \'\')) LIKE ?', [$like])
                     ->orWhereRaw('LOWER(COALESCE(fakultas, \'\')) LIKE ?', [$like]);
 
-                // Per Flowchart: Komisariat tidak dapat melihat atau mencari NIM
                 if ($bolehLihatNim) {
                     $sub->orWhereRaw('LOWER(COALESCE(nim, \'\')) LIKE ?', [$like]);
                 }
@@ -134,7 +133,7 @@ class KaderController extends Controller
             'sertifikatList' => $kader->sertifikatTerurut(),
             'komisariatList' => $komisariatList,
             'bolehKelola' => $peran === User::ROLE_ADMIN_PA,
-            'bolehLihatNim' => $peran !== User::ROLE_KOMISARIAT,
+            'bolehLihatNim' => true,
             'bolehLihatPenilaian' => in_array($peran, [User::ROLE_ADMIN_PA, User::ROLE_ADMIN_BPL, User::ROLE_INSTRUKTUR], true),
             'bolehUploadSertifikatLk1' => $peran === User::ROLE_KOMISARIAT && (int) $kader->komisariat_id === (int) $user->komisariat_id,
             'peran' => $peran,
@@ -390,16 +389,16 @@ class KaderController extends Controller
                 $kader->fill([
                     'nama' => $row['nama'],
                     'nik' => $row['nik'] !== null ? $row['nik'] : $kader->nik,
-                    'nim' => $row['nim'],
+                    'nim' => $row['nim'] !== '' ? $row['nim'] : $kader->nim,
                     'jenis_kelamin' => $row['jenis_kelamin'],
-                    'alamat' => $row['alamat'],
-                    'jurusan' => $row['jurusan'],
-                    'fakultas' => $row['fakultas'],
-                    'kampus' => $row['kampus'],
+                    'alamat' => $row['alamat'] !== '' ? $row['alamat'] : $kader->alamat,
+                    'jurusan' => $row['jurusan'] !== '' ? $row['jurusan'] : $kader->jurusan,
+                    'fakultas' => $row['fakultas'] !== '' ? $row['fakultas'] : $kader->fakultas,
+                    'kampus' => $row['kampus'] !== '' ? $row['kampus'] : $kader->kampus,
                     'komisariat_id' => $paksaKomisariatId !== null ? $paksaKomisariatId : $row['komisariat_id'],
-                    'hp' => $row['hp'],
-                    'email' => $row['email'],
-                    'angkatan' => $row['angkatan'],
+                    'hp' => $row['hp'] !== null ? $row['hp'] : $kader->hp,
+                    'email' => $row['email'] !== null ? $row['email'] : $kader->email,
+                    'angkatan' => $row['angkatan'] !== null ? $row['angkatan'] : $kader->angkatan,
                 ]);
                 $kader->save();
 
@@ -490,7 +489,7 @@ class KaderController extends Controller
 
         if ($peran === User::ROLE_KOMISARIAT) {
             $ids = [(int) $user->komisariat_id];
-            $sembunyikanNim = true;
+            $sembunyikanNim = false;
         } else {
             $ids = array_values(array_filter(array_map('intval', (array) $request->input('komisariat_ids', []))));
             if ($ids === []) {

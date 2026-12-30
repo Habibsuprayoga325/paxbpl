@@ -38,14 +38,14 @@ class RbacDanMasterTest extends TestCase
         $this->actingAs($sa)->get('/instruktur')->assertForbidden();
     }
 
-    public function test_komisariat_hanya_melihat_kader_sendiri_dan_nim_disembunyikan(): void
+    public function test_komisariat_hanya_melihat_kader_sendiri_termasuk_nim_di_daftar_dan_biodata(): void
     {
         $kom1 = Komisariat::create(['nomor' => 1, 'nama' => 'KOMISARIAT SATU', 'kampus' => 'Kampus 1', 'aktif' => true]);
         $kom2 = Komisariat::create(['nomor' => 2, 'nama' => 'KOMISARIAT DUA', 'kampus' => 'Kampus 2', 'aktif' => true]);
 
         $k1 = Kader::create([
             'nama' => 'Kader Komisariat Satu',
-            'nim' => 'NIMRAHASIA111',
+            'nim' => 'NIMKOM111',
             'jenis_kelamin' => 'L',
             'alamat' => 'Bekasi',
             'kampus' => 'Kampus 1',
@@ -55,7 +55,7 @@ class RbacDanMasterTest extends TestCase
         ]);
         $k2 = Kader::create([
             'nama' => 'Kader Komisariat Dua',
-            'nim' => 'NIMRAHASIA222',
+            'nim' => 'NIMKOM222',
             'jenis_kelamin' => 'P',
             'alamat' => 'Bekasi',
             'kampus' => 'Kampus 2',
@@ -66,23 +66,29 @@ class RbacDanMasterTest extends TestCase
 
         $akunKom1 = $this->buatUser(User::ROLE_KOMISARIAT, ['komisariat_id' => $kom1->id]);
 
-        // List: melihat kader sendiri, tidak melihat kader kom lain, dan NIM tidak tampil
+        // List: melihat kader sendiri termasuk NIM-nya, tidak melihat kader komisariat lain
         $list = $this->actingAs($akunKom1)->get('/kader');
         $list->assertOk();
         $list->assertSee('Kader Komisariat Satu');
+        $list->assertSee('NIMKOM111');
         $list->assertDontSee('Kader Komisariat Dua');
-        $list->assertDontSee('NIMRAHASIA111');
+        $list->assertDontSee('NIMKOM222');
 
-        // Pencarian dengan NIM tidak mengembalikan hasil
-        $cariNim = $this->actingAs($akunKom1)->get('/kader?q=NIMRAHASIA111');
+        // Pencarian dengan NIM mengembalikan kader sendiri, tidak mengembalikan kader komisariat lain
+        $cariNim = $this->actingAs($akunKom1)->get('/kader?q=NIMKOM111');
         $cariNim->assertOk();
-        $cariNim->assertDontSee('Kader Komisariat Satu');
+        $cariNim->assertSee('Kader Komisariat Satu');
 
-        // Detail kader sendiri boleh tanpa NIM
+        $cariNimLain = $this->actingAs($akunKom1)->get('/kader?q=NIMKOM222');
+        $cariNimLain->assertOk();
+        $cariNimLain->assertDontSee('Kader Komisariat Dua');
+
+        // Detail kader sendiri menampilkan NIM di Biodata
         $detail1 = $this->actingAs($akunKom1)->get("/kader/{$k1->id}");
         $detail1->assertOk();
         $detail1->assertSee('Kader Komisariat Satu');
-        $detail1->assertDontSee('NIMRAHASIA111');
+        $detail1->assertSee('NIM');
+        $detail1->assertSee('NIMKOM111');
 
         // Detail kader komisariat lain → 403
         $this->actingAs($akunKom1)->get("/kader/{$k2->id}")->assertForbidden();

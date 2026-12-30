@@ -181,7 +181,7 @@
                                         </button>
                                     @endif
                                 </div>
-                                <dd class="mt-0.5 break-words font-medium text-ink-950 {{ $lbl === 'NIK' ? 'tabular-nums' : '' }}">{{ $isiBiodata }}</dd>
+                                <dd class="mt-0.5 break-words font-medium text-ink-950 {{ in_array($lbl, ['NIK', 'NIM'], true) ? 'tabular-nums' : '' }}">{{ $isiBiodata }}</dd>
                             </div>
                         @endforeach
                     </dl>

@@ -147,7 +147,10 @@ class ExcelService
         $existingEmailKader = [];
         /** @var array<string, Kader> $existingNamaKom */
         $existingNamaKom = [];
-        foreach (Kader::select(['id', 'nama', 'nik', 'nim', 'email', 'komisariat_id'])->get() as $kd) {
+        foreach (Kader::select([
+            'id', 'nama', 'nik', 'nim', 'jenis_kelamin', 'alamat',
+            'jurusan', 'fakultas', 'kampus', 'hp', 'email', 'angkatan', 'komisariat_id',
+        ])->get() as $kd) {
             if (! empty($kd->nim)) {
                 $existingNim[mb_strtolower(trim((string) $kd->nim))] = $kd;
             }
@@ -190,16 +193,16 @@ class ExcelService
             $data = [
                 'nama' => $ambil($row, ['nama', 'nama lengkap']),
                 'nik' => ltrim(preg_replace('/\s+/', '', $ambil($row, ['nik', 'no ktp', 'nomor induk kependudukan'])) ?? '', "'"),
-                'nim' => ltrim($ambil($row, ['nim']), "'"),
+                'nim' => ltrim($ambil($row, ['nim', 'no induk mahasiswa', 'nomor induk mahasiswa']), "'"),
                 'jk' => $ambil($row, ['jenis kelamin', 'jk']),
                 'alamat' => $ambil($row, ['alamat']),
                 'jurusan' => $ambil($row, ['jurusan', 'program studi', 'prodi']),
                 'fakultas' => $ambil($row, ['fakultas']),
                 'kampus' => $ambil($row, ['kampus', 'universitas']),
                 'komisariat' => $ambil($row, ['komisariat', 'nomor komisariat']),
-                'hp' => ltrim($ambil($row, ['no hp', 'hp', 'no. hp', 'whatsapp']), "'"),
+                'hp' => ltrim($ambil($row, ['no hp', 'hp', 'no. hp', 'whatsapp', 'no wa']), "'"),
                 'email' => $ambil($row, ['email']),
-                'angkatan' => $ambil($row, ['angkatan']),
+                'angkatan' => ltrim($ambil($row, ['angkatan', 'tahun angkatan', 'tahun masuk']), "'"),
             ];
 
             // Lewati baris kosong sepenuhnya
@@ -208,20 +211,115 @@ class ExcelService
             }
 
             $errors = [];
-            $wajibKol = [
-                'nama' => 'Nama',
-                'nim' => 'NIM',
-                'jk' => 'Jenis Kelamin',
-                'alamat' => 'Alamat',
-                'jurusan' => 'Jurusan',
-                'fakultas' => 'Fakultas',
-                'kampus' => 'Kampus',
-                'hp' => 'No HP',
-                'email' => 'Email',
-                'angkatan' => 'Angkatan',
-            ];
-            if (! $komisariatPaksa) {
-                $wajibKol['komisariat'] = 'Komisariat';
+
+            // Validasi komisariat terlebih dahulu (jika diimpor oleh Komisariat, dikunci ke komisariatnya sendiri)
+            $komObj = null;
+            if ($komisariatPaksa) {
+                $komObj = $komisariatPaksa;
+            } elseif ($data['komisariat'] !== '') {
+                if (ctype_digit($data['komisariat'])) {
+                    $komObj = $komisariatList->firstWhere('nomor', (int) $data['komisariat']);
+                }
+                if (! $komObj) {
+                    $target = $normKom($data['komisariat']);
+                    $komObj = $komisariatList->first(fn (Komisariat $k) => $normKom($k->nama) === $target);
+                }
+                if (! $komObj) {
+                    $errors[] = "Komisariat \"{$data['komisariat']}\" tidak ditemukan di daftar komisariat aktif";
+                }
+            }
+
+            $nimKeyAwal = $data['nim'] !== '' ? mb_strtolower($data['nim']) : '';
+            $nikKeyAwal = $data['nik'];
+            $emKeyAwal = $data['email'] !== '' ? mb_strtolower($data['email']) : '';
+            $nkKeyAwal = ($data['nama'] !== '' && $komObj !== null) ? ($normTeks($data['nama']).'|'.((int) $komObj->id)) : '';
+
+            // Identifikasi target kader eksisting SEBELUM cek kolom wajib jika mode timpa/perbarui aktif
+            // (prioritas: NIM -> NIK -> Nama+Komisariat -> Email)
+            /** @var Kader|null $targetKader */
+            $targetKader = null;
+            if ($timpaDataAda) {
+                if ($nimKeyAwal !== '' && isset($existingNim[$nimKeyAwal])) {
+                    $targetKader = $existingNim[$nimKeyAwal];
+                } elseif ($nikKeyAwal !== '' && preg_match('/^\d{16}$/', $nikKeyAwal) && isset($existingNik[$nikKeyAwal])) {
+                    $targetKader = $existingNik[$nikKeyAwal];
+                } elseif ($nkKeyAwal !== '' && isset($existingNamaKom[$nkKeyAwal])) {
+                    $targetKader = $existingNamaKom[$nkKeyAwal];
+                } elseif ($emKeyAwal !== '' && isset($existingEmailKader[$emKeyAwal])) {
+                    $targetKader = $existingEmailKader[$emKeyAwal];
+                }
+
+                // Keamanan isolasi Komisariat: tidak boleh menimpa kader milik komisariat lain
+                if ($targetKader && $paksaKomisariatId !== null && (int) $targetKader->komisariat_id !== $paksaKomisariatId) {
+                    $errors[] = "Data ini (NIM/NIK/Email) sudah terdaftar atas nama {$targetKader->nama} di komisariat lain dan tidak dapat ditimpa dari akun komisariat Anda";
+                    $targetKader = null;
+                } elseif ($targetKader && isset($seenTargetId[$targetKader->id])) {
+                    $errors[] = "Data ganda dalam file: baris ini menimpa kader yang sama ({$targetKader->nama}) dengan baris {$seenTargetId[$targetKader->id]}";
+                }
+            }
+
+            // Saat menimpa kader eksisting, kolom yang kosong di Excel (misalnya Angkatan saat mengunggah
+            // ulang file hasil Ekspor Excel) mewarisi nilai lama dari database agar pembaruan NIK/NIM tetap berjalan.
+            if ($targetKader !== null) {
+                if ($komObj === null && ! $komisariatPaksa && $data['komisariat'] === '') {
+                    $komObj = $komisariatList->firstWhere('id', (int) $targetKader->komisariat_id);
+                }
+                if ($data['nama'] === '' && ! empty($targetKader->nama)) {
+                    $data['nama'] = trim((string) $targetKader->nama);
+                }
+                if ($data['nim'] === '' && ! empty($targetKader->nim)) {
+                    $data['nim'] = trim((string) $targetKader->nim);
+                }
+                if ($data['jk'] === '' && ! empty($targetKader->jenis_kelamin)) {
+                    $data['jk'] = trim((string) $targetKader->jenis_kelamin);
+                }
+                if ($data['alamat'] === '' && ! empty($targetKader->alamat)) {
+                    $data['alamat'] = trim((string) $targetKader->alamat);
+                }
+                if ($data['jurusan'] === '' && ! empty($targetKader->jurusan)) {
+                    $data['jurusan'] = trim((string) $targetKader->jurusan);
+                }
+                if ($data['fakultas'] === '' && ! empty($targetKader->fakultas)) {
+                    $data['fakultas'] = trim((string) $targetKader->fakultas);
+                }
+                if ($data['kampus'] === '' && ! empty($targetKader->kampus)) {
+                    $data['kampus'] = trim((string) $targetKader->kampus);
+                }
+                if ($data['hp'] === '' && ! empty($targetKader->hp)) {
+                    $data['hp'] = trim((string) $targetKader->hp);
+                }
+                if ($data['email'] === '' && ! empty($targetKader->email) && filter_var(trim((string) $targetKader->email), FILTER_VALIDATE_EMAIL)) {
+                    $data['email'] = trim((string) $targetKader->email);
+                }
+                if ($data['angkatan'] === '' && $targetKader->angkatan !== null) {
+                    $data['angkatan'] = (string) $targetKader->angkatan;
+                }
+            }
+
+            if ($targetKader === null) {
+                $wajibKol = [
+                    'nama' => 'Nama',
+                    'nim' => 'NIM',
+                    'jk' => 'Jenis Kelamin',
+                    'alamat' => 'Alamat',
+                    'jurusan' => 'Jurusan',
+                    'fakultas' => 'Fakultas',
+                    'kampus' => 'Kampus',
+                    'hp' => 'No HP',
+                    'email' => 'Email',
+                    'angkatan' => 'Angkatan',
+                ];
+                if (! $komisariatPaksa) {
+                    $wajibKol['komisariat'] = 'Komisariat';
+                }
+            } else {
+                $wajibKol = [
+                    'nama' => 'Nama',
+                    'jk' => 'Jenis Kelamin',
+                ];
+                if (! $komisariatPaksa && $komObj === null && $data['komisariat'] === '') {
+                    $wajibKol['komisariat'] = 'Komisariat';
+                }
             }
             foreach ($wajibKol as $k => $lbl) {
                 if ($data[$k] === '') {
@@ -241,50 +339,10 @@ class ExcelService
                 }
             }
 
-            // Validasi komisariat (nama atau nomor; jika diimpor oleh Komisariat, dikunci ke komisariatnya sendiri)
-            $komObj = null;
-            if ($komisariatPaksa) {
-                $komObj = $komisariatPaksa;
-            } elseif ($data['komisariat'] !== '') {
-                if (ctype_digit($data['komisariat'])) {
-                    $komObj = $komisariatList->firstWhere('nomor', (int) $data['komisariat']);
-                }
-                if (! $komObj) {
-                    $target = $normKom($data['komisariat']);
-                    $komObj = $komisariatList->first(fn (Komisariat $k) => $normKom($k->nama) === $target);
-                }
-                if (! $komObj) {
-                    $errors[] = "Komisariat \"{$data['komisariat']}\" tidak ditemukan di daftar komisariat aktif";
-                }
-            }
-
             $nimKey = $data['nim'] !== '' ? mb_strtolower($data['nim']) : '';
             $nikKey = $data['nik'];
             $emKey = $data['email'] !== '' ? mb_strtolower($data['email']) : '';
             $nkKey = ($data['nama'] !== '' && $komObj !== null) ? ($normTeks($data['nama']).'|'.((int) $komObj->id)) : '';
-
-            // Identifikasi target kader eksisting jika mode timpa/perbarui aktif (prioritas: NIM -> NIK -> Nama+Komisariat -> Email)
-            /** @var Kader|null $targetKader */
-            $targetKader = null;
-            if ($timpaDataAda) {
-                if ($nimKey !== '' && isset($existingNim[$nimKey])) {
-                    $targetKader = $existingNim[$nimKey];
-                } elseif ($nikKey !== '' && preg_match('/^\d{16}$/', $nikKey) && isset($existingNik[$nikKey])) {
-                    $targetKader = $existingNik[$nikKey];
-                } elseif ($nkKey !== '' && isset($existingNamaKom[$nkKey])) {
-                    $targetKader = $existingNamaKom[$nkKey];
-                } elseif ($emKey !== '' && isset($existingEmailKader[$emKey])) {
-                    $targetKader = $existingEmailKader[$emKey];
-                }
-
-                // Keamanan isolasi Komisariat: tidak boleh menimpa kader milik komisariat lain
-                if ($targetKader && $paksaKomisariatId !== null && (int) $targetKader->komisariat_id !== $paksaKomisariatId) {
-                    $errors[] = "Data ini (NIM/NIK/Email) sudah terdaftar atas nama {$targetKader->nama} di komisariat lain dan tidak dapat ditimpa dari akun komisariat Anda";
-                    $targetKader = null;
-                } elseif ($targetKader && isset($seenTargetId[$targetKader->id])) {
-                    $errors[] = "Data ganda dalam file: baris ini menimpa kader yang sama ({$targetKader->nama}) dengan baris {$seenTargetId[$targetKader->id]}";
-                }
-            }
 
             $targetId = $targetKader ? (int) $targetKader->id : null;
 
@@ -418,7 +476,7 @@ class ExcelService
 
         $jenjangList = config('pabpl.urutan_jenjang');
         $headers = array_merge(
-            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Status'],
+            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan', 'Status'],
             $jenjangList
         );
 
@@ -426,7 +484,7 @@ class ExcelService
         $sheetPertama = true;
 
         $isiSheet = function ($ws, Collection $items) use ($headers, $jenjangList) {
-            $this->formatKolomTeks($ws, ['C', 'D', 'K'], max(2, $items->count() + 1));
+            $this->formatKolomTeks($ws, ['C', 'D', 'K'], max(200, $items->count() + 50));
             $this->tulisHeader($ws, $headers);
             $r = 2;
             foreach ($items->values() as $idx => $k) {
@@ -444,6 +502,7 @@ class ExcelService
                     $this->amanSel($k->komisariat?->nama ?? ''),
                     $this->amanSel($k->hp ?? ''),
                     $this->amanSel($k->email ?? ''),
+                    $k->angkatan !== null ? (string) $k->angkatan : '',
                     ucfirst($k->status),
                 ];
 
@@ -500,7 +559,7 @@ class ExcelService
 
         $jenjangList = config('pabpl.urutan_jenjang');
         $headers = array_merge(
-            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Status'],
+            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan', 'Status'],
             $jenjangList
         );
 
@@ -538,6 +597,7 @@ class ExcelService
                     $this->amanSel($k->komisariat?->nama ?? ''),
                     $this->amanSel($k->hp ?? ''),
                     $this->amanSel($k->email ?? ''),
+                    $k->angkatan !== null ? (string) $k->angkatan : '',
                     ucfirst($k->status),
                 ];
 

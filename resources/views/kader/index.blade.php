@@ -124,7 +124,7 @@
 
                 @if(count($hasil['diperbarui'] ?? []) > 0)
                     <h3 class="mb-2 {{ count($hasil['berhasil']) > 0 ? 'mt-5' : '' }} text-sm font-semibold text-hmi-800">{{ count($hasil['diperbarui']) }} kader diperbarui dengan data baru</h3>
-                    <p class="mb-2 text-xs text-ink-600">Biodata (termasuk NIK, alamat, email, dan HP) telah ditimpa dengan data terbaru dari Excel. Akun login &amp; kata sandi lama tetap aktif.</p>
+                    <p class="mb-2 text-xs text-ink-600">Biodata (termasuk NIK, NIM, alamat, email, dan HP) telah ditimpa dengan data terbaru dari Excel. Akun login &amp; kata sandi lama tetap aktif.</p>
                     <x-ui.tabel :kolom="$bolehLihatNim ? ['Nama', 'NIK Terbaru', 'NIM', 'Baris'] : ['Nama', 'NIK Terbaru', 'Baris']" keterangan="Kader yang diperbarui dari Excel">
                         @foreach($hasil['diperbarui'] as $u)
                             <tr>
@@ -307,7 +307,7 @@
                         <input type="checkbox" name="timpa_data_ada" value="1" checked class="mt-0.5 h-4 w-4 shrink-0 accent-hmi-700">
                         <span>
                             <strong class="block text-[13px] text-ink-950">Timpa / perbarui data kader yang sudah ada</strong>
-                            Jika dicentang, kader yang sudah terdaftar (cocok berdasarkan NIM, NIK, atau Nama di komisariat yang sama) akan langsung diperbarui dengan data baru (termasuk perbaikan NIK) tanpa membuat akun ganda.
+                            Jika dicentang, kader yang sudah terdaftar (cocok berdasarkan NIM, NIK, atau Nama di komisariat yang sama) akan langsung diperbarui dengan data baru (termasuk perbaikan NIK &amp; NIM) tanpa membuat akun ganda. Kolom yang dibiarkan kosong mempertahankan data lama.
                         </span>
                     </label>
                 </form>

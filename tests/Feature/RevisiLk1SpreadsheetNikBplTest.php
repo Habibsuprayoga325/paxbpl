@@ -622,6 +622,70 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
         $this->assertSame($jumlahKaderAwal + 1, Kader::count(), 'Tidak boleh muncul baris kader duplikat');
         $this->assertSame('3216099999040009', $kaderKom2->fresh()->nik, 'Kader komisariat lain tidak boleh ikut berubah');
 
+        // Kasus nyata: mengganti NIK DAN NIM sekaligus pada kader eksisting saat kolom Angkatan kosong / file dari Ekspor Excel
+        $habib = Kader::create([
+            'nama' => 'Habib Suprayoga',
+            'nik' => '0000000000000110',
+            'nim' => '312310001',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'BELUM DIISI',
+            'kampus' => 'Universitas Pelita Bangsa',
+            'fakultas' => 'Teknik',
+            'jurusan' => 'Informatika',
+            'angkatan' => 2026,
+            'hp' => '080000000000',
+            'email' => 'belumdiisi110@example.com',
+            'komisariat_id' => $kom1->id,
+            'status' => 'aktif',
+        ]);
+
+        // Ekspor Excel sekarang menyertakan kolom Angkatan
+        $eksporRes = $this->actingAs($uKom1)->post('/kader/ekspor', ['komisariat_ids' => [$kom1->id]])->assertOk();
+        $tmpExp = tempnam(sys_get_temp_dir(), 'exp_kom_').'.xlsx';
+        file_put_contents($tmpExp, $eksporRes->streamedContent());
+        $wbExp = IOFactory::load($tmpExp);
+        $rawExp = $wbExp->getActiveSheet()->toArray('', true, false, false);
+        $this->assertContains('Angkatan', $rawExp[0], 'File Ekspor Excel wajib menyertakan kolom Angkatan');
+        @unlink($tmpExp);
+
+        // Impor ulang Excel tanpa kolom Angkatan (atau kosong) sambil mengganti NIK & NIM sekaligus
+        $ssHabib = new Spreadsheet;
+        $wsHabib = $ssHabib->getActiveSheet();
+        $wsHabib->setTitle('HUMTEK UPB');
+        $wsHabib->fromArray([
+            ['No', 'Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email'],
+            [1, 'Habib Suprayoga', "'3216011205030099", '312310608', 'Laki-laki', 'BELUM DIISI', 'Informatika', 'Teknik', 'Universitas Pelita Bangsa', 'KOMISARIAT SATU', '080000000000', 'belumdiisi110@example.com'],
+        ]);
+        $tmpHabib = tempnam(sys_get_temp_dir(), 'imp_habib_').'.xlsx';
+        (new Xlsx($ssHabib))->save($tmpHabib);
+        $uploadHabib = new UploadedFile($tmpHabib, 'habib_update.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($uKom1)->post('/kader/impor', [
+            'file_excel' => $uploadHabib,
+            'timpa_data_ada' => '1',
+        ])->assertRedirect('/kader');
+        @unlink($tmpHabib);
+
+        $hasilHabib = session('hasil_impor');
+        $this->assertCount(1, $hasilHabib['diperbarui'] ?? [], 'Baris Habib tanpa kolom Angkatan wajib berhasil memperbarui data lama');
+        $this->assertCount(0, $hasilHabib['gagal'] ?? [], 'Tidak boleh gagal karena Kolom Angkatan kosong saat memperbarui kader eksisting');
+
+        $habib->refresh();
+        $this->assertSame('3216011205030099', $habib->nik);
+        $this->assertSame('312310608', $habib->nim);
+        $this->assertSame(2026, (int) $habib->angkatan, 'Angkatan lama di database wajib dipertahankan');
+
+        // Halaman Detail Kader (Biodata) & Daftar Kader untuk Komisariat menampilkan NIM terbaru
+        $this->actingAs($uKom1)->get("/kader/{$habib->id}")
+            ->assertOk()
+            ->assertSee('NIM')
+            ->assertSee('312310608')
+            ->assertSee('3216011205030099');
+        $this->actingAs($uKom1)->get('/kader?q=312310608')
+            ->assertOk()
+            ->assertSee('Habib Suprayoga')
+            ->assertSee('312310608');
+
         // Super Admin MENONAKTIFKAN sakelar Kelola Kader Komisariat di Master Data
         $this->actingAs($sa)->get('/master?tab=komisariat')
             ->assertOk()
