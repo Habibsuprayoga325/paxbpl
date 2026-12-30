@@ -64,7 +64,7 @@
     toast._t = setTimeout(() => t.classList.remove('show'), 3500);
   }
 
-  function askConfirm({ judul = 'Konfirmasi Tindakan', pesan = '', tombol = 'Ya, Lanjutkan', batal = 'Batal', jenis = 'utama' }) {
+  function askConfirm({ judul = 'Konfirmasi Tindakan', pesan = '', tombol = 'Ya, Lanjutkan', batal = 'Batal', alt = '', jenis = 'utama' }) {
     return new Promise(resolve => {
       const back = $('#sysConfirmModal');
       $('#sysConfirmBar').className = 'sys-dialog-bar' + (jenis === 'bahaya' ? ' bahaya' : '');
@@ -72,8 +72,13 @@
       $('#sysConfirmMsg').textContent = pesan;
       const btnOk = $('#sysConfirmOk');
       const btnCancel = $('#sysConfirmCancel');
+      const btnAlt = $('#sysConfirmAlt');
       btnOk.textContent = tombol;
       btnCancel.textContent = batal;
+      if (btnAlt) {
+        btnAlt.hidden = !alt;
+        if (alt) btnAlt.textContent = alt;
+      }
       btnOk.className = 'btn ' + (jenis === 'bahaya' ? 'btn-danger' : 'btn-primary');
       if (jenis === 'bahaya') {
         btnOk.style.background = '#c62828';
@@ -88,11 +93,13 @@
         back.classList.remove('open');
         btnOk.onclick = null;
         btnCancel.onclick = null;
+        if (btnAlt) btnAlt.onclick = null;
         back.onclick = null;
         resolve(val);
       };
       btnOk.onclick = () => close(true);
       btnCancel.onclick = () => close(false);
+      if (btnAlt) btnAlt.onclick = () => close('alt');
       back.onclick = e => { if (e.target === back) close(false); };
       back.classList.add('open');
       btnOk.focus();
@@ -225,29 +232,38 @@
     const el = $('#saveState');
     if (!el) return;
     el.classList.toggle('saving', state === 'saving');
+    el.classList.toggle('unsaved', state === 'unsaved');
     el.classList.toggle('error', state === 'error');
-    el.querySelector('span').textContent = text || (state === 'saving' ? 'Menyimpan…' : state === 'error' ? 'Gagal simpan' : 'Tersimpan');
+    el.querySelector('span').textContent = text || (state === 'saving' ? 'Menyimpan…' : state === 'unsaved' ? 'Belum disimpan' : state === 'error' ? 'Gagal simpan' : 'Tersimpan');
   }
 
   let saveInFlight = Promise.resolve();
   let hasPendingDirty = false;
+  let hasUnsavedManual = false;
+
+  function hasUnsavedChanges() {
+    return Boolean(hasUnsavedManual || hasPendingDirty || saveTimer);
+  }
 
   function markDirty() {
     hasPendingDirty = true;
+    hasUnsavedManual = true;
     clearTimeout(saveTimer);
     if (requiresNomor() && !hasValidNomor()) {
       setSaveState('error', 'Ambil nomor di Data Surat');
       return;
     }
-    setSaveState('saving', 'Menyimpan…');
-    saveTimer = setTimeout(() => saveNow(false), 750);
+    setSaveState('unsaved', 'Belum disimpan');
+    saveTimer = setTimeout(() => saveNow(false), 900);
   }
 
   function saveNow(manual = false, extraFlags = {}) {
     clearTimeout(saveTimer);
     saveTimer = null;
+    const isExplicitSave = Boolean(manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat || extraFlags.sinkron_pdf);
     if (requiresNomor() && !hasValidNomor()) {
       hasPendingDirty = true;
+      hasUnsavedManual = true;
       if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat) {
         return alertNomorWajib().then(() => null);
       }
@@ -256,7 +272,7 @@
     }
     hasPendingDirty = false;
     const run = async () => {
-      setSaveState('saving', extraFlags.lampirkan || extraFlags.terbitkan_mandat ? 'Membuat PDF…' : 'Menyimpan…');
+      setSaveState('saving', extraFlags.lampirkan || extraFlags.terbitkan_mandat ? 'Membuat PDF…' : (isExplicitSave ? 'Menyimpan…' : 'Menyimpan draf…'));
       try {
         const res = await fetch(routes.simpan, {
           method: 'POST',
@@ -277,6 +293,7 @@
         if (!res.ok) {
           if (res.status === 422 && data.kode === 'nomor_kosong') {
             hasPendingDirty = true;
+            hasUnsavedManual = true;
             if (manual || extraFlags.lampirkan || extraFlags.terbitkan_mandat) {
               await alertNomorWajib();
             } else {
@@ -286,10 +303,16 @@
           }
           throw new Error(data.message || ('HTTP ' + res.status));
         }
-        setSaveState('saved', 'Tersimpan');
+        if (isExplicitSave) {
+          hasUnsavedManual = false;
+          setSaveState('saved', 'Tersimpan');
+        } else {
+          setSaveState('unsaved', 'Belum disimpan');
+        }
         if (manual) toast(data.pesan || 'Surat tersimpan ke server');
         return data;
       } catch (err) {
+        hasPendingDirty = true;
         setSaveState('error', 'Gagal menyimpan');
         if (manual) toast('Gagal menyimpan surat: ' + err.message);
         return null;
@@ -300,33 +323,12 @@
     return next;
   }
 
-  function flushBeforeLeave() {
-    if (!hasPendingDirty && !saveTimer) return;
-    if (requiresNomor() && !hasValidNomor()) return;
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    hasPendingDirty = false;
-    try {
-      fetch(routes.simpan, {
-        method: 'POST',
-        keepalive: true,
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'X-CSRF-TOKEN': csrf,
-        },
-        body: JSON.stringify({
-          sumber_tipe: doc.sumber_tipe,
-          sumber_id: doc.sumber_id,
-          judul_workspace: doc.title || doc.perihal || doc.typeLabel,
-          sinkron_pdf: 1,
-          konten_json: JSON.stringify(buildKontenPayload()),
-        }),
-      });
-    } catch {}
-  }
-  window.addEventListener('pagehide', flushBeforeLeave);
-  window.addEventListener('beforeunload', flushBeforeLeave);
+  window.addEventListener('beforeunload', e => {
+    if (hasUnsavedChanges()) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   function schedulePreview() {
     clearTimeout(previewTimer);
@@ -1462,11 +1464,14 @@
     toast('Posisi tanda tangan & stempel dikembalikan ke pengaturan unit');
   });
 
-  // ---------- Ubah Ukuran Gambar Sisipan ([gambar:]) di Isi & Lampiran ----------
+  // ---------- Geser Bebas (X, Y) & Ubah Ukuran 4 Sudut Gambar Sisipan ([gambar:]) di Isi & Lampiran ----------
   let figDrag = null;
+  let selectedFigId = null;
   const r1Fig = v => Math.round(Math.max(2, Math.min(17, v)) * 10) / 10;
+  const r1FigX = v => Math.round(Math.max(-8, Math.min(8, v)) * 10) / 10;
+  const r1FigY = v => Math.round(Math.max(-4, Math.min(12, v)) * 10) / 10;
 
-  function setFigureWidth(srcPane, lineIdx, widthCm) {
+  function updateFigureTag(srcPane, lineIdx, patch = {}) {
     const targetIsLamp = srcPane === 'lampiran' && Boolean(doc.lampiranBebas);
     const rawText = targetIsLamp ? (doc.lampiranIsi || '') : (doc.body || '');
     const linesArr = rawText.replace(/\r/g, '').split('\n');
@@ -1475,16 +1480,29 @@
     if (!m) return;
     const parts = m[1].split('|').map(x => x.trim());
     const kept = [parts[0] || ''];
-    let foundW = false;
+    const opts = {};
     for (let j = 1; j < parts.length; j++) {
-      if (/^lebar\s*:/i.test(parts[j])) {
-        kept.push('lebar: ' + r1Fig(widthCm));
-        foundW = true;
+      const om = parts[j].match(/^(bingkai|garis|lebar|x|y)\s*:\s*(.*)$/i);
+      if (om) {
+        opts[om[1].toLowerCase()] = om[2].trim();
       } else if (parts[j] !== '') {
         kept.push(parts[j]);
       }
     }
-    if (!foundW) kept.push('lebar: ' + r1Fig(widthCm));
+    if (patch.w != null) opts.lebar = String(r1Fig(patch.w));
+    if (patch.x != null) {
+      const xv = r1FigX(patch.x);
+      if (Math.abs(xv) >= 0.05) opts.x = String(xv);
+      else delete opts.x;
+    }
+    if (patch.y != null) {
+      const yv = r1FigY(patch.y);
+      if (Math.abs(yv) >= 0.05) opts.y = String(yv);
+      else delete opts.y;
+    }
+    ['bingkai', 'garis', 'lebar', 'x', 'y'].forEach(k => {
+      if (opts[k] != null && opts[k] !== '') kept.push(`${k}: ${opts[k]}`);
+    });
     linesArr[lineIdx] = `[gambar: ${kept.join(' | ')}]`;
     const updated = linesArr.join('\n');
     if (targetIsLamp) {
@@ -1496,6 +1514,13 @@
     }
     markDirty();
     renderPreview();
+  }
+
+  function updateFigSelectionUi() {
+    previewBox.querySelectorAll('.rt-fig-wrap').forEach(w => {
+      const key = `${w.dataset.figSrc}:${w.dataset.figLine}`;
+      w.classList.toggle('aktif', key === selectedFigId);
+    });
   }
 
   function bindFigureControls() {
@@ -1514,7 +1539,13 @@
 
       const attrW = parseFloat(fig.dataset.imgW || '');
       const curW = Number.isFinite(attrW) && attrW >= 2 ? attrW : 10;
+      const curX = parseFloat(fig.dataset.imgX || '0') || 0;
+      const curY = parseFloat(fig.dataset.imgY || '0') || 0;
       wrap.dataset.figW = String(curW);
+      wrap.dataset.figX = String(curX);
+      wrap.dataset.figY = String(curY);
+      wrap.title = 'Seret gambar untuk memindahkan posisi, atau tarik 4 sudut hijau untuk memperbesar/memperkecil';
+      if (`${srcPane}:${lineIdx}` === selectedFigId) wrap.classList.add('aktif');
 
       fig.insertBefore(wrap, img);
       wrap.appendChild(img);
@@ -1524,10 +1555,11 @@
       bar.innerHTML = `<span data-fig-size>${fmtId(curW)} cm</span>`
         + `<button type="button" class="rt-fig-bar-btn" data-fig-act="smaller" title="Perkecil (−1 cm)">−</button>`
         + `<button type="button" class="rt-fig-bar-btn" data-fig-act="bigger" title="Perbesar (+1 cm)">+</button>`
+        + `<button type="button" class="rt-fig-bar-btn" data-fig-act="center" title="Kembalikan ke tengah (X 0 · Y 0)">Tengah</button>`
         + `<button type="button" class="rt-fig-bar-btn" data-fig-act="full" title="Lebar penuh halaman (15,5 cm)">Penuh</button>`;
       wrap.appendChild(bar);
 
-      ['sw', 'se'].forEach(c => {
+      ['nw', 'ne', 'sw', 'se'].forEach(c => {
         const h = document.createElement('span');
         h.className = 'rt-fig-corner';
         h.dataset.figCorner = c;
@@ -1546,33 +1578,60 @@
       if (!wrap) return;
       const lineIdx = Number(wrap.dataset.figLine);
       const srcPane = wrap.dataset.figSrc || 'body';
+      selectedFigId = `${srcPane}:${lineIdx}`;
       const img = wrap.querySelector('.f-img');
       const curAttr = parseFloat(wrap.dataset.figW || '');
       const curMeasured = img && img.offsetWidth > 20 ? (img.offsetWidth / 37.795) : 10;
       const curW = Number.isFinite(curAttr) && curAttr >= 2 ? curAttr : curMeasured;
       const act = btn.dataset.figAct;
-      const nextW = act === 'smaller' ? r1Fig(curW - 1) : (act === 'bigger' ? r1Fig(curW + 1) : 15.5);
-      setFigureWidth(srcPane, lineIdx, nextW);
-      toast('Ukuran gambar: ' + fmtId(nextW) + ' cm');
+      if (act === 'center') {
+        updateFigureTag(srcPane, lineIdx, { x: 0, y: 0 });
+        toast('Posisi gambar dikembalikan ke tengah');
+      } else if (act === 'full') {
+        updateFigureTag(srcPane, lineIdx, { w: 15.5, x: 0 });
+        toast('Ukuran gambar: 15,5 cm (penuh)');
+      } else {
+        const nextW = act === 'smaller' ? r1Fig(curW - 1) : r1Fig(curW + 1);
+        updateFigureTag(srcPane, lineIdx, { w: nextW });
+        toast('Ukuran gambar: ' + fmtId(nextW) + ' cm');
+      }
       return;
     }
-    const corner = e.target.closest && e.target.closest('.rt-fig-corner');
-    if (!corner || (e.button && e.button !== 0)) return;
-    const wrap = corner.closest('.rt-fig-wrap');
-    const img = wrap && wrap.querySelector('.f-img');
-    if (!wrap || !img) return;
+    const wrap = e.target.closest && e.target.closest('.rt-fig-wrap');
+    if (!wrap || (e.button && e.button !== 0)) return;
+    const fig = wrap.closest('.f-figure');
+    const img = wrap.querySelector('.f-img');
+    if (!fig || !img) return;
     e.preventDefault();
     e.stopPropagation();
+    const srcPane = wrap.dataset.figSrc || 'body';
+    const lineIdx = Number(wrap.dataset.figLine);
+    selectedFigId = `${srcPane}:${lineIdx}`;
+    updateFigSelectionUi();
+    const cornerEl = e.target.closest && e.target.closest('.rt-fig-corner');
+    const corner = cornerEl ? cornerEl.dataset.figCorner : null;
     const origW = Math.max(2, Math.min(17, Math.round((img.offsetWidth / 37.795) * 10) / 10));
+    const origX = parseFloat(wrap.dataset.figX || '0') || 0;
+    const origY = parseFloat(wrap.dataset.figY || '0') || 0;
     figDrag = {
+      fig,
       wrap,
       img,
-      srcPane: wrap.dataset.figSrc || 'body',
-      lineIdx: Number(wrap.dataset.figLine),
-      signX: corner.dataset.figCorner === 'sw' ? -1 : 1,
+      srcPane,
+      lineIdx,
+      mode: corner ? 'resize' : 'move',
+      corner,
+      signX: (corner === 'nw' || corner === 'sw') ? -1 : 1,
+      signY: (corner === 'nw' || corner === 'ne') ? -1 : 1,
+      ratio: (img.naturalWidth > 0 && img.naturalHeight > 0) ? (img.naturalWidth / img.naturalHeight) : 1.33,
       x0: e.clientX,
+      y0: e.clientY,
       origW,
+      origX,
+      origY,
       curW: origW,
+      curX: origX,
+      curY: origY,
       moved: false,
     };
     wrap.classList.add('resizing');
@@ -1583,17 +1642,31 @@
     if (!figDrag) return;
     const d = figDrag;
     const dxPx = e.clientX - d.x0;
-    if (!d.moved && Math.abs(dxPx) < 2) return;
+    const dyPx = e.clientY - d.y0;
+    if (!d.moved && Math.hypot(dxPx, dyPx) < 2) return;
     d.moved = true;
     const pxPerCm = 37.795 * Math.max(0.2, currentScale || 0.7);
-    // Karena gambar rata tengah (.f-figure text-align:center), tarikan 1 sisi mengubah lebar total ~2x dx
-    d.curW = r1Fig(d.origW + (d.signX * (dxPx / pxPerCm) * 1.6));
-    d.img.style.width = d.curW + 'cm';
-    d.img.style.maxWidth = '100%';
-    d.img.style.height = 'auto';
-    const sz = d.wrap.querySelector('[data-fig-size]');
-    if (sz) sz.textContent = fmtId(d.curW) + ' cm';
-    setLiveDragInfo('Lebar gambar: ' + fmtId(d.curW) + ' cm');
+    const dxCm = dxPx / pxPerCm;
+    const dyCm = dyPx / pxPerCm;
+    if (d.mode === 'resize') {
+      const delta = Math.abs(dxCm) >= Math.abs(dyCm * d.ratio)
+        ? (d.signX * dxCm * 1.6)
+        : (d.signY * dyCm * d.ratio);
+      d.curW = r1Fig(d.origW + delta);
+      d.img.style.width = d.curW + 'cm';
+      d.img.style.maxWidth = '100%';
+      d.img.style.height = 'auto';
+      const sz = d.wrap.querySelector('[data-fig-size]');
+      if (sz) sz.textContent = fmtId(d.curW) + ' cm';
+      setLiveDragInfo('Ukuran gambar: ' + fmtId(d.curW) + ' cm');
+    } else {
+      d.curX = r1FigX(d.origX + dxCm);
+      d.curY = r1FigY(d.origY + dyCm);
+      d.fig.style.position = 'relative';
+      d.fig.style.left = d.curX + 'cm';
+      d.fig.style.top = d.curY + 'cm';
+      setLiveDragInfo('Posisi gambar: X ' + fmtId(d.curX) + ' · Y ' + fmtId(d.curY) + ' cm');
+    }
   });
 
   function endFigDrag() {
@@ -1604,11 +1677,22 @@
     document.body.classList.remove('rt-mark-dragging');
     setLiveDragInfo('');
     if (!d.moved) return;
-    setFigureWidth(d.srcPane, d.lineIdx, d.curW);
-    toast('Ukuran gambar: ' + fmtId(d.curW) + ' cm');
+    if (d.mode === 'resize') {
+      updateFigureTag(d.srcPane, d.lineIdx, { w: d.curW });
+      toast('Ukuran gambar: ' + fmtId(d.curW) + ' cm');
+    } else {
+      updateFigureTag(d.srcPane, d.lineIdx, { x: d.curX, y: d.curY });
+      toast('Posisi gambar: X ' + fmtId(d.curX) + ' · Y ' + fmtId(d.curY) + ' cm');
+    }
   }
   window.addEventListener('pointerup', endFigDrag);
   window.addEventListener('pointercancel', endFigDrag);
+  document.addEventListener('pointerdown', e => {
+    if (!selectedFigId) return;
+    if (e.target.closest && e.target.closest('.rt-fig-wrap')) return;
+    selectedFigId = null;
+    updateFigSelectionUi();
+  });
 
   // ---------- Mode Tampilan & Fokus ----------
   function setMode(mode) {
@@ -1866,35 +1950,64 @@
     renderPreview();
   });
 
-  // Pastikan perubahan & PDF tersinkronisasi penuh sebelum keluar lewat tombol Kembali
+  // Peringatan sistem resmi bila ada perubahan yang belum disimpan sebelum keluar Workspace
   const btnBack = $('#btnBack') || document.querySelector('.ws-top a[href]');
   if (btnBack) {
     btnBack.addEventListener('click', async e => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const dest = btnBack.getAttribute('href');
-      if (requiresNomor() && !hasValidNomor() && hasPendingDirty) {
-        e.preventDefault();
-        const bukaData = await askConfirm({
-          judul: 'Nomor Surat Belum Ditentukan',
-          pesan: 'Perubahan belum disimpan karena Nomor Surat belum diambil. Buka Data Surat untuk mengambil nomor sekarang, atau keluar tanpa menyimpan?',
+      if (!hasUnsavedChanges()) return;
+      e.preventDefault();
+
+      if (requiresNomor() && !hasValidNomor()) {
+        const pilih = await askConfirm({
+          judul: 'Perubahan Belum Disimpan',
+          pesan: 'Dokumen ini memiliki perubahan yang belum disimpan karena Nomor Surat belum diambil. Ambil nomor di Data Surat sekarang, atau keluar tanpa menyimpan?',
           tombol: 'Buka Data Surat',
-          batal: 'Keluar Tanpa Simpan',
+          alt: 'Keluar Tanpa Simpan',
+          batal: 'Batal',
           jenis: 'bahaya',
         });
-        if (bukaData) {
+        if (pilih === true) {
           openData('nomor');
-        } else if (dest) {
+        } else if (pilih === 'alt' && dest) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
           hasPendingDirty = false;
+          hasUnsavedManual = false;
           window.location.href = dest;
         }
         return;
       }
-      if (!hasPendingDirty && !saveTimer) return;
-      e.preventDefault();
-      showLoading('Menyimpan perubahan terakhir…', 'Mohon tunggu sebentar sebelum kembali ke halaman sebelumnya.');
-      await saveNow(false, { sinkron_pdf: 1 });
-      if (dest) window.location.href = dest;
-      else hideLoading();
+
+      const wf = payload.workflowAction || null;
+      const pilih = await askConfirm({
+        judul: 'Perubahan Belum Disimpan',
+        pesan: wf
+          ? `Anda telah melakukan perubahan pada dokumen ini yang belum disimpan lewat "${wf.label}". Simpan perubahan terlebih dahulu sebelum keluar?`
+          : 'Anda telah melakukan perubahan pada dokumen ini yang belum disimpan. Simpan perubahan terlebih dahulu sebelum keluar dari Workspace?',
+        tombol: wf ? wf.label : 'Simpan & Keluar',
+        alt: 'Keluar Tanpa Simpan',
+        batal: 'Batal',
+      });
+      if (pilih === true) {
+        showLoading('Menyimpan perubahan…', 'Mohon tunggu sebentar sebelum kembali ke halaman sebelumnya.');
+        const flags = wf
+          ? (wf.mode === 'terbitkan_mandat' ? { terbitkan_mandat: 1, lampirkan: 1 } : { lampirkan: 1 })
+          : { sinkron_pdf: 1 };
+        const res = await saveNow(true, flags);
+        if (res && res.ok) {
+          window.location.href = res.redirect_url || dest || routes.kembali;
+        } else {
+          hideLoading();
+        }
+      } else if (pilih === 'alt' && dest) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        hasPendingDirty = false;
+        hasUnsavedManual = false;
+        window.location.href = dest;
+      }
     });
   }
 

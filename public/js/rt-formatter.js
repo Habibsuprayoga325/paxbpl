@@ -209,7 +209,7 @@ window.RTFormatter = (() => {
 
   const LINE = { tipis: '1px solid #000', tebal: '2.5px solid #000', ganda: '3px double #000', putus: '1px dashed #000' };
   const BINGKAI = ['semua', 'luar', 'dalam', 'horizontal', 'tanpa'];
-  const OPT_RE = /^(bingkai|garis|lebar)\s*:\s*(.*)$/i;
+  const OPT_RE = /^(bingkai|garis|lebar|x|y)\s*:\s*(.*)$/i;
   function parseOpts(parts) {
     const o = {}, rest = [];
     parts.forEach(p => { const m = p.match(OPT_RE); if (m) o[m[1].toLowerCase()] = m[2].trim().toLowerCase(); else rest.push(p); });
@@ -279,13 +279,23 @@ window.RTFormatter = (() => {
         const img = id && images[id];
         const rawW = parseFloat(String(o.lebar || '').replace(',', '.'));
         const wCm = Number.isFinite(rawW) && rawW >= 2 && rawW <= 17 ? Math.round(rawW * 10) / 10 : 0;
+        const rawX = parseFloat(String(o.x || '').replace(',', '.'));
+        const xCm = Number.isFinite(rawX) ? Math.max(-8, Math.min(8, Math.round(rawX * 10) / 10)) : 0;
+        const rawY = parseFloat(String(o.y || '').replace(',', '.'));
+        const yCm = Number.isFinite(rawY) ? Math.max(-4, Math.min(12, Math.round(rawY * 10) / 10)) : 0;
+        const figStyles = [];
+        if (xCm !== 0 || yCm !== 0) {
+          figStyles.push('position:relative');
+          if (xCm !== 0) figStyles.push(`left:${cm(xCm)}`);
+          if (yCm !== 0) figStyles.push(`top:${cm(yCm)}`);
+        }
         const imgStyles = [];
         if (o.bingkai && o.bingkai !== 'tanpa') imgStyles.push(`border:${LINE[o.bingkai] || LINE.tipis}`, 'padding:2px');
         if (wCm > 0) imgStyles.push(`width:${cm(wCm)}`, 'max-width:100%', 'height:auto');
         const pic = img && IMG_SRC_OK.test(img.data || '')
           ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}"${imgStyles.length ? ` style="${imgStyles.join(';')}"` : ''}>`
           : `<div class="f-figbox">${id ? '[ gambar tidak ditemukan ]' : '[ tempat gambar ]'}</div>`;
-        out.push(`<div class="f-figure" data-line="${i}" data-src="${escapeHtml(opts.src || 'body')}"${wCm > 0 ? ` data-img-w="${wCm}"` : ''}>${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
+        out.push(`<div class="f-figure" data-line="${i}" data-src="${escapeHtml(opts.src || 'body')}"${wCm > 0 ? ` data-img-w="${wCm}"` : ''} data-img-x="${xCm}" data-img-y="${yCm}"${figStyles.length ? ` style="${figStyles.join(';')}"` : ''}>${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
       } else if ((m = line.match(/^>\s?(.*)/))) {
         flushList(); flushDetail();
         if (para.length) { const q = quote; quote = []; flushPara(); quote = q; }

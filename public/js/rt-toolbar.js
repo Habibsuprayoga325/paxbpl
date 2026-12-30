@@ -262,7 +262,7 @@ window.RTToolbar = (() => {
       const m = ls[n].match(/^(\s*)\[(tabel|gambar)\s*:?\s*([^\]]*)\](.*)$/i);
       if (!m) return;
       let parts = m[3].split('|').map(x => x.trim());
-      const isOpt = p => /^(bingkai|garis|lebar)\s*:/i.test(p);
+      const isOpt = p => /^(bingkai|garis|lebar|x|y)\s*:/i.test(p);
       const head = m[2].toLowerCase() === 'gambar' ? parts.slice(0, 2).filter((p, i) => i === 0 || !isOpt(p)) : parts.filter(p => !isOpt(p));
       const opts = {};
       parts.filter(isOpt).forEach(p => { const [k, ...v] = p.split(':'); opts[k.trim().toLowerCase()] = v.join(':').trim(); });
@@ -354,17 +354,43 @@ window.RTToolbar = (() => {
 
     function imagePop(btn) {
       openPop(btn, `<form class="tb-form">
-        <b>Sisipkan gambar</b>
-        <label>Berkas gambar (PNG/JPG/WebP)<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <div class="tb-pop-head">
+          <b>Sisipkan Gambar</b>
+          <button type="button" class="tb-pop-close" data-pop-close aria-label="Tutup">&times;</button>
+        </div>
+        <label>Berkas gambar (PNG / JPG / WebP)
+          <span class="tb-file-wrap">
+            <input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+            <span class="tb-file-btn">Pilih Gambar</span>
+            <span class="tb-file-name" data-file-name>Belum ada berkas dipilih</span>
+          </span>
+        </label>
         <label>Keterangan (boleh kosong)<input name="cap" placeholder="Dokumentasi kegiatan / Denah lokasi"></label>
         <label>Lebar gambar di kertas (cm)<input name="lebar" type="number" min="2" max="17" step="0.5" value="10" placeholder="10"></label>
         <div class="tb-actions">
-          <button class="btn btn-primary btn-sm">Sisipkan</button>
-          <button type="button" class="btn btn-sm" data-empty>Tempat gambar kosong</button>
+          <button type="submit" class="btn btn-primary btn-sm" style="flex:1">Sisipkan Gambar</button>
+          <button type="button" class="btn btn-sm" data-empty>Tempat Kosong</button>
         </div>
-        <small>Ukuran gambar dapat diubah langsung di pratinjau dengan menarik sudut gambar atau tombol − / +. Bisa juga tempel (Ctrl+V) atau seret gambar ke editor.</small>
+        <small>Setelah masuk ke kertas, gambar bisa <b>digeser bebas</b> dan <b>ditarik 4 sudutnya</b> untuk memperbesar/memperkecil. Bisa juga tempel (Ctrl+V).</small>
       </form>`, () => {
         const f = pop.querySelector('form');
+        const closeBtn = f.querySelector('[data-pop-close]');
+        if (closeBtn) closeBtn.onclick = closePop;
+        const fileInp = f.file;
+        const fileLbl = f.querySelector('[data-file-name]');
+        if (fileInp && fileLbl) {
+          fileInp.addEventListener('change', () => {
+            const fl = fileInp.files && fileInp.files[0];
+            if (fl) {
+              const kb = Math.max(1, Math.round(fl.size / 1024));
+              fileLbl.textContent = `${fl.name} (${kb} KB)`;
+              fileLbl.classList.add('ada');
+            } else {
+              fileLbl.textContent = 'Belum ada berkas dipilih';
+              fileLbl.classList.remove('ada');
+            }
+          });
+        }
         f.querySelector('[data-empty]').onclick = () => {
           const cap = f.cap.value.trim();
           closePop();
@@ -373,7 +399,7 @@ window.RTToolbar = (() => {
         f.onsubmit = e => {
           e.preventDefault();
           const file = f.file.files[0];
-          if (!file) return toast('Pilih berkas gambar dulu');
+          if (!file) return toast('Pilih berkas gambar terlebih dahulu');
           const cap = f.cap.value.trim();
           const lebar = f.lebar ? f.lebar.value : '10';
           closePop();

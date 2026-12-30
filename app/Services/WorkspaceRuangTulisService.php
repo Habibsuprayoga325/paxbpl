@@ -2513,6 +2513,10 @@ class WorkspaceRuangTulisService
                 }
                 $out .= '<w:p><w:pPr><w:spacing w:before="0" w:after="'.$gapTw.'" w:line="240" w:lineRule="auto"/></w:pPr>'.$drawRuns.'</w:p>';
             } elseif ($tag === 'div' && str_contains($cls, ' f-figure ')) {
+                $figXCm = $this->parseCssCm($style, 'left', 0.0);
+                $figYCm = $this->parseCssCm($style, 'top', 0.0);
+                $beforeTw = max(0, 60 + (int) round($figYCm * 566.93));
+                $lastWCm = 10.0;
                 foreach ($child->getElementsByTagName('img') as $imgEl) {
                     $mItem = $this->tambahMediaDocx($imgEl->getAttribute('src'), $media);
                     if ($mItem) {
@@ -2522,14 +2526,29 @@ class WorkspaceRuangTulisService
                         $wCm = $explicitW > 0.5
                             ? min($maxWcm, max(2.0, $explicitW))
                             : min(min(14.0, $maxWcm * 0.85), max(2.0, $mItem['pxW'] / 37.795));
+                        $lastWCm = $wCm;
                         [$cx, $cy] = $this->hitungEmuGambar($mItem['pxW'], $mItem['pxH'], $wCm, 0.0);
-                        $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="40"/></w:pPr><w:r>'
+                        if (abs($figXCm) >= 0.05) {
+                            $wTw = (int) round($wCm * 566.93);
+                            $indLeft = max(0, (int) round((($availWTw - $wTw) / 2) + ($figXCm * 566.93)));
+                            $pPr = '<w:jc w:val="left"/><w:ind w:left="'.$indLeft.'"/><w:spacing w:before="'.$beforeTw.'" w:after="40"/>';
+                        } else {
+                            $pPr = '<w:jc w:val="center"/><w:spacing w:before="'.$beforeTw.'" w:after="40"/>';
+                        }
+                        $out .= '<w:p><w:pPr>'.$pPr.'</w:pPr><w:r>'
                             .$this->xmlGambarInline($mItem['rId'], $cx, $cy, 'Gambar', $docPrId).'</w:r></w:p>';
                     }
                 }
                 foreach ($child->getElementsByTagName('p') as $capP) {
                     $capRuns = $this->inlineKeWordRuns($capP, $fontName, max(16, $fontHalfPt - 4), ['bold' => false, 'italic' => true, 'underline' => false]);
-                    $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="80"/></w:pPr>'.$capRuns.'</w:p>';
+                    if (abs($figXCm) >= 0.05) {
+                        $wTw = (int) round($lastWCm * 566.93);
+                        $indLeft = max(0, (int) round((($availWTw - $wTw) / 2) + ($figXCm * 566.93)));
+                        $capPr = '<w:jc w:val="left"/><w:ind w:left="'.$indLeft.'"/><w:spacing w:before="0" w:after="80"/>';
+                    } else {
+                        $capPr = '<w:jc w:val="center"/><w:spacing w:before="0" w:after="80"/>';
+                    }
+                    $out .= '<w:p><w:pPr>'.$capPr.'</w:pPr>'.$capRuns.'</w:p>';
                 }
             } elseif ($tag === 'div' && str_contains($cls, ' l-sep ')) {
                 $out .= '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="12" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="40" w:after="80" w:line="40" w:lineRule="exact"/></w:pPr></w:p>';

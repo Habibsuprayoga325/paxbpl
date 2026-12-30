@@ -117,7 +117,7 @@
             <div class="editor-foot">
                 <span id="wcDoc">0 kata</span>
                 <span id="pageEst">1 halaman</span>
-                <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Tersimpan otomatis &middot; Ctrl+P PDF</span>
+                <span class="hint" title="Ctrl+B tebal · Ctrl+I miring · Ctrl+U garis bawah · Ctrl+S simpan · Ctrl+P PDF · Ctrl+Shift+F fokus">Ctrl+S simpan &middot; Ctrl+P PDF</span>
             </div>
         </section>
 
@@ -365,6 +365,7 @@
         </div>
         <div class="sys-dialog-foot">
             <button type="button" class="btn" id="sysConfirmCancel">Batal</button>
+            <button type="button" class="btn btn-danger" id="sysConfirmAlt" hidden>Keluar Tanpa Simpan</button>
             <button type="button" class="btn btn-primary" id="sysConfirmOk">Ya, Lanjutkan</button>
         </div>
     </div>

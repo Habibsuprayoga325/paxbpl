@@ -1709,7 +1709,7 @@ HTML;
         $berkasFoto = app(\App\Services\BerkasService::class)->simpanDariKonten($pngBytes, 'dokumentasi-ba.png', 'image/png', 'workspace_gambar', $userKom);
 
         $lampHtml = '<table class="l-lamp-head" style="font-weight:bold;width:100%"><tr><td class="l-lk">Lampiran</td><td class="l-lc">:</td><td class="l-lv">BERITA ACARA PENGENALAN HMI Nomor: 002/A/SEK/III/1448 PENGURUS KOMISARIAT HUMTEK UPB HMI CABANG (P) KABUPATEN BEKASI</td></tr></table>'
-            .'<div class="l-body" data-src="lampiran"><div class="f-figure" data-line="0" data-src="lampiran" data-img-w="11.5">'
+            .'<div class="l-body" data-src="lampiran"><div class="f-figure" data-line="0" data-src="lampiran" data-img-w="11.5" data-img-x="1.5" data-img-y="0.5" style="position:relative;left:1.5cm;top:0.5cm">'
             .'<img class="f-img" src="/workspace/aset/'.$berkasFoto->id.'" alt="Dokumentasi Pengenalan" style="width:11.5cm;max-width:100%;height:auto">'
             .'<p class="f-caption">Dokumentasi Pengenalan</p></div></div>';
 
@@ -1722,7 +1722,7 @@ HTML;
                 'body_text' => 'Kegiatan terlaksana dengan baik.',
                 'body_html' => '<p class="f-p">Kegiatan terlaksana dengan baik.</p>',
                 'lampiran_on' => true,
-                'lampiran_text' => '[gambar: Dokumentasi Pengenalan | imgDoc1 | lebar: 11.5]',
+                'lampiran_text' => '[gambar: Dokumentasi Pengenalan | imgDoc1 | lebar: 11.5 | x: 1.5 | y: 0.5]',
                 'lampiran_html' => $lampHtml,
                 'rt_images' => ['imgDoc1' => ['data' => '/workspace/aset/'.$berkasFoto->id, 'w' => 400, 'h' => 250]],
                 'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
@@ -1732,9 +1732,11 @@ HTML;
         $doc->refresh();
         $this->assertTrue((bool) ($doc->konten['lampiran_on'] ?? false));
         $this->assertStringContainsString('lebar: 11.5', (string) ($doc->konten['lampiran_text'] ?? ''));
+        $this->assertStringContainsString('x: 1.5', (string) ($doc->konten['lampiran_text'] ?? ''));
         $this->assertStringContainsString('width: 11.5cm', (string) ($doc->konten['lampiran_html'] ?? ''));
+        $this->assertStringContainsString('left: 1.5cm', (string) ($doc->konten['lampiran_html'] ?? ''));
 
-        // Verifikasi Word (.docx) menghasilkan lebar gambar 11.5 cm = 4140000 EMU
+        // Verifikasi Word (.docx) menghasilkan lebar gambar 11.5 cm = 4140000 EMU + indentasi geser horizontal & vertikal
         $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $doc->konten, $ws->headerFooter('komisariat', $kom->id));
         $tmpDocx = tempnam(sys_get_temp_dir(), 'test_ba_img_');
         file_put_contents($tmpDocx, $docxBytes);
@@ -1745,6 +1747,19 @@ HTML;
         @unlink($tmpDocx);
 
         $this->assertStringContainsString('cx="4140000"', $docXml, 'Gambar sisipan 11.5 cm di Word harus tepat 4140000 EMU.');
+        $this->assertStringContainsString('<w:ind w:left="', $docXml, 'Geser horizontal gambar (x: 1.5 cm) harus tersinkron ke Word.');
         $this->assertStringContainsString('Dokumentasi Pengenalan', $docXml);
+
+        // 4. Verifikasi UI/UX tombol Sisipkan Gambar, geser bebas + 4 sudut gambar, & alert sistem perubahan belum disimpan
+        $editorCss = (string) file_get_contents(public_path('css/workspace-rt-editor.css'));
+        $toolbarJs = (string) file_get_contents(public_path('js/rt-toolbar.js'));
+        $editorJs = (string) file_get_contents(public_path('js/rt-editor.js'));
+        $this->assertStringContainsString('.tb-pop .btn.btn-primary', $editorCss);
+        $this->assertStringContainsString('Sisipkan Gambar', $toolbarJs);
+        $this->assertStringContainsString('tb-file-wrap', $toolbarJs);
+        $this->assertStringContainsString('hasUnsavedChanges', $editorJs);
+        $this->assertStringContainsString('Perubahan Belum Disimpan', $editorJs);
+        $this->assertStringContainsString('Keluar Tanpa Simpan', $editorJs);
+        $resEd->assertSee('id="sysConfirmAlt"', false);
     }
 }
