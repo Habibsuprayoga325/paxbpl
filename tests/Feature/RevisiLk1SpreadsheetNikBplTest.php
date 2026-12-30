@@ -569,6 +569,58 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
         $kaderImp = Kader::where('nim', '2401002')->firstOrFail();
         $this->assertSame($kom1->id, $kaderImp->komisariat_id);
         $this->assertSame('3216012222040002', $kaderImp->nik);
+        $idAkunAwal = $kaderImp->akun?->id;
+        $jumlahKaderAwal = Kader::count();
+
+        // Impor ulang Excel oleh Komisariat 1 dengan NIM/Nama/Email sama tetapi NIK, Alamat, & HP BARU -> harus MENIMPA data lama (tanpa duplikasi & tanpa reset akun)
+        $kaderKom2 = Kader::create([
+            'nama' => 'Kader Komisariat Dua',
+            'nik' => '3216099999040009',
+            'nim' => '2409999',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Tambun',
+            'kampus' => 'STEBI',
+            'fakultas' => 'FE',
+            'jurusan' => 'Akuntansi',
+            'angkatan' => 2024,
+            'hp' => '081299990009',
+            'email' => 'kom2@contoh.id',
+            'komisariat_id' => $kom2->id,
+            'status' => 'aktif',
+        ]);
+
+        $ssTimpa = new Spreadsheet;
+        $wsTimpa = $ssTimpa->getActiveSheet();
+        $wsTimpa->setTitle('Data Kader');
+        $wsTimpa->fromArray([
+            ['Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan'],
+            ['Kader Impor Kom1', "'3216012222040999", '2401002', 'P', 'Cikarang Selatan Baru', 'Teknik Informatika', 'Fakultas Teknik', 'UPB', 'KOMISARIAT SATU', '081222220999', 'impor.kom1@contoh.id', '2024'],
+            // Upaya menimpa kader milik Komisariat 2 dari akun Komisariat 1 wajib ditolak
+            ['Kader Komisariat Dua', "'3216099999040888", '2409999', 'L', 'Coba Timpa', 'Akuntansi', 'FE', 'STEBI', 'KOMISARIAT SATU', '081299990888', 'kom2@contoh.id', '2024'],
+        ]);
+        $tmpTimpa = tempnam(sys_get_temp_dir(), 'timpa_kom_').'.xlsx';
+        (new Xlsx($ssTimpa))->save($tmpTimpa);
+        $uploadTimpa = new UploadedFile($tmpTimpa, 'timpa.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($uKom1)->post('/kader/impor', [
+            'file_excel' => $uploadTimpa,
+            'timpa_data_ada' => '1',
+        ])->assertRedirect('/kader');
+        @unlink($tmpTimpa);
+
+        $hasilTimpa = session('hasil_impor');
+        $this->assertCount(0, $hasilTimpa['berhasil'] ?? []);
+        $this->assertCount(1, $hasilTimpa['diperbarui'] ?? [], 'Baris kader eksisting Komisariat 1 dengan NIK baru harus diperbarui');
+        $this->assertCount(1, $hasilTimpa['gagal'] ?? [], 'Upaya menimpa kader komisariat lain harus ditolak');
+        $this->assertStringContainsString('komisariat lain', implode(' ', $hasilTimpa['gagal'][0]['errors'] ?? []));
+
+        $kaderImp->refresh();
+        $this->assertSame('3216012222040999', $kaderImp->nik, 'NIK baru dari impor Excel wajib tersimpan menimpa NIK lama');
+        $this->assertSame('Cikarang Selatan Baru', $kaderImp->alamat);
+        $this->assertSame('081222220999', $kaderImp->hp);
+        $this->assertSame($idAkunAwal, $kaderImp->akun?->id, 'Akun login kader lama tidak boleh dibuat ulang');
+        $this->assertSame($jumlahKaderAwal + 1, Kader::count(), 'Tidak boleh muncul baris kader duplikat');
+        $this->assertSame('3216099999040009', $kaderKom2->fresh()->nik, 'Kader komisariat lain tidak boleh ikut berubah');
 
         // Super Admin MENONAKTIFKAN sakelar Kelola Kader Komisariat di Master Data
         $this->actingAs($sa)->get('/master?tab=komisariat')

@@ -108,8 +108,8 @@
             <x-ui.kartu judul="Laporan hasil impor Excel" class="mb-5">
                 @if(count($hasil['berhasil']) > 0)
                     <x-ui.pemberitahuan nada="menunggu" class="mb-4">Catat kata sandi sementara di bawah ini sebelum meninggalkan halaman. Kata sandi hanya ditampilkan sekali.</x-ui.pemberitahuan>
-                    <h3 class="mb-2 text-sm font-semibold text-ink-950">{{ count($hasil['berhasil']) }} kader berhasil diimpor</h3>
-                    <x-ui.tabel :kolom="['Nama', 'NIM', 'Username', 'Sandi sementara', 'Baris']" keterangan="Kader yang berhasil diimpor">
+                    <h3 class="mb-2 text-sm font-semibold text-ink-950">{{ count($hasil['berhasil']) }} kader baru berhasil diimpor</h3>
+                    <x-ui.tabel :kolom="['Nama', 'NIM', 'Username', 'Sandi sementara', 'Baris']" keterangan="Kader baru yang berhasil diimpor">
                         @foreach($hasil['berhasil'] as $b)
                             <tr>
                                 <td class="font-semibold">{{ $b['nama'] }}</td>
@@ -117,6 +117,23 @@
                                 <td data-label="Username"><span class="font-mono font-semibold">{{ $b['username'] }}</span></td>
                                 <td data-label="Sandi sementara"><span class="font-mono font-semibold text-peach-700">{{ $b['sandi'] }}</span></td>
                                 <td data-label="Baris">{{ $b['baris'] }}</td>
+                            </tr>
+                        @endforeach
+                    </x-ui.tabel>
+                @endif
+
+                @if(count($hasil['diperbarui'] ?? []) > 0)
+                    <h3 class="mb-2 {{ count($hasil['berhasil']) > 0 ? 'mt-5' : '' }} text-sm font-semibold text-hmi-800">{{ count($hasil['diperbarui']) }} kader diperbarui dengan data baru</h3>
+                    <p class="mb-2 text-xs text-ink-600">Biodata (termasuk NIK, alamat, email, dan HP) telah ditimpa dengan data terbaru dari Excel. Akun login &amp; kata sandi lama tetap aktif.</p>
+                    <x-ui.tabel :kolom="$bolehLihatNim ? ['Nama', 'NIK Terbaru', 'NIM', 'Baris'] : ['Nama', 'NIK Terbaru', 'Baris']" keterangan="Kader yang diperbarui dari Excel">
+                        @foreach($hasil['diperbarui'] as $u)
+                            <tr>
+                                <td class="font-semibold">{{ $u['nama'] }}</td>
+                                <td data-label="NIK Terbaru" class="tabular-nums font-mono text-xs">{{ $u['nik'] }}</td>
+                                @if($bolehLihatNim)
+                                    <td data-label="NIM" class="tabular-nums">{{ $u['nim'] }}</td>
+                                @endif
+                                <td data-label="Baris">{{ $u['baris'] }}</td>
                             </tr>
                         @endforeach
                     </x-ui.tabel>
@@ -278,13 +295,21 @@
                         </x-ui.pemberitahuan>
                     @endif
                     <div class="fg-tile p-3.5 text-sm leading-relaxed text-ink-700">
-                        Isi data pada format resmi (kolom <strong>NIK</strong>, NIM, dan No HP sudah berformat <strong>Teks</strong> agar 16 digit NIK tidak berubah jadi nol di belakang). Data ganda (NIK, NIM, email, atau nama di komisariat yang sama) otomatis dilewati agar tidak terjadi duplikasi.
+                        Isi data pada format resmi (kolom <strong>NIK</strong>, NIM, dan No HP sudah berformat <strong>Teks</strong> agar 16 digit NIK tidak berubah jadi nol di belakang).
                         @if($peran === 'komisariat')
                             <span class="block mt-1 text-xs text-hmi-800 font-medium">Seluruh baris yang diimpor otomatis tercatat di {{ auth()->user()->komisariat?->nama }}.</span>
                         @endif
                         <x-ui.tombol varian="sekunder" kecil ikon="dokumen" class="mt-3 max-sm:min-h-11" :href="route('kader.template')">Unduh format Excel</x-ui.tombol>
                     </div>
                     <x-padat.kolom label="File Excel" name="file_excel" jenis="file" accept=".xlsx,.xls" petunjuk="Maksimal 5 MB." wajib />
+                    <label class="flex items-start gap-2.5 rounded-xl border border-line-200 bg-canvas p-3 text-xs leading-relaxed text-ink-800 cursor-pointer">
+                        <input type="hidden" name="timpa_data_ada" value="0">
+                        <input type="checkbox" name="timpa_data_ada" value="1" checked class="mt-0.5 h-4 w-4 shrink-0 accent-hmi-700">
+                        <span>
+                            <strong class="block text-[13px] text-ink-950">Timpa / perbarui data kader yang sudah ada</strong>
+                            Jika dicentang, kader yang sudah terdaftar (cocok berdasarkan NIM, NIK, atau Nama di komisariat yang sama) akan langsung diperbarui dengan data baru (termasuk perbaikan NIK) tanpa membuat akun ganda.
+                        </span>
+                    </label>
                 </form>
                 <x-slot:kaki>
                     <x-ui.tombol varian="sekunder" @click="modalImpor = false" ::disabled="sedangImpor">Batal</x-ui.tombol>

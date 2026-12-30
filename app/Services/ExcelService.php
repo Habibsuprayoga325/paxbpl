@@ -84,10 +84,10 @@ class ExcelService
             '1. Isi data pada sheet "Data Kader" mulai baris ke-2 (hapus baris contoh terlebih dahulu).',
             '2. Kolom wajib: Nama, NIM, Jenis Kelamin (isi L atau P), Alamat, Jurusan, Fakultas, Kampus, Komisariat, No HP, Email, Angkatan.',
             '3. Kolom NIK (kolom B), NIM (kolom C), dan No HP (kolom J) sudah disetel ke format Teks (@) sehingga 16 digit NIK tidak akan berubah menjadi nol atau notasi ilmiah di Excel.',
-            '4. Jika menyalin NIK dari file lain, tempel sebagai nilai (Paste Values) agar format Teks tetap terjaga. NIK wajib 16 digit angka dan tidak boleh ganda.',
+            '4. Jika menyalin NIK dari file lain, tempel sebagai nilai (Paste Values) agar format Teks tetap terjaga. NIK wajib 16 digit angka dan tidak boleh bentrok dengan kader lain.',
             '5. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
-            '6. NIM & NIK tidak boleh ganda dengan database maupun dengan baris lain pada file ini.',
-            '7. Akun kader dibuat otomatis (username nama.depan.belakang) dengan kata sandi sementara yang wajib diganti saat login pertama.',
+            '6. Jika opsi "Timpa / perbarui data kader yang sudah ada" dicentang (aktif bawaan), data kader yang sudah terdaftar (cocok berdasarkan NIM, NIK, atau Nama di komisariat yang sama) otomatis diperbarui dengan data baru tanpa membuat akun ganda.',
+            '7. Akun kader dibuat otomatis untuk kader baru (username nama.depan.belakang); kader yang diperbarui tetap memakai akun dan kata sandi lamanya.',
         ];
         foreach ($petunjuk as $idx => $teks) {
             $wsInfo->setCellValue([1, $idx + 1], $teks);
@@ -102,17 +102,20 @@ class ExcelService
 
     /**
      * Parse & validasi file Excel impor kader.
+     * Jika $timpaDataAda = true, baris yang cocok dengan kader eksisting (berdasarkan NIM, NIK,
+     * Nama + Komisariat, atau Email dalam lingkup komisariat yang diizinkan) masuk ke 'perbarui'
+     * agar data lama ditimpa dengan data baru tanpa membuat akun/data ganda.
      *
-     * @return array{siap: array<int, array<string, mixed>>, gagal: array<int, array<string, mixed>>, total: int}
+     * @return array{siap: array<int, array<string, mixed>>, perbarui: array<int, array<string, mixed>>, gagal: array<int, array<string, mixed>>, total: int}
      */
-    public function parseImporKader(UploadedFile $file, ?int $paksaKomisariatId = null): array
+    public function parseImporKader(UploadedFile $file, ?int $paksaKomisariatId = null, bool $timpaDataAda = true): array
     {
         $spreadsheet = IOFactory::load($file->getRealPath());
         $ws = $spreadsheet->getSheetByName('Data Kader') ?? $spreadsheet->getActiveSheet();
         $raw = $ws->toArray('', true, false, false);
 
         if (count($raw) < 2) {
-            return ['siap' => [], 'gagal' => [], 'total' => 0];
+            return ['siap' => [], 'perbarui' => [], 'gagal' => [], 'total' => 0];
         }
 
         $headerMap = [];
@@ -136,36 +139,48 @@ class ExcelService
         $normKom = fn (string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', preg_replace('/^\s*(komisariat|kom\.?)\s*/i', '', $s) ?? '') ?? ''));
         $normTeks = fn (string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', $s) ?? ''));
 
+        /** @var array<string, Kader> $existingNim */
         $existingNim = [];
+        /** @var array<string, Kader> $existingNik */
         $existingNik = [];
-        $existingEmail = [];
+        /** @var array<string, Kader> $existingEmailKader */
+        $existingEmailKader = [];
+        /** @var array<string, Kader> $existingNamaKom */
         $existingNamaKom = [];
-        foreach (Kader::select(['nama', 'nik', 'nim', 'email', 'komisariat_id'])->get() as $kd) {
+        foreach (Kader::select(['id', 'nama', 'nik', 'nim', 'email', 'komisariat_id'])->get() as $kd) {
             if (! empty($kd->nim)) {
-                $existingNim[mb_strtolower(trim((string) $kd->nim))] = $kd->nama;
+                $existingNim[mb_strtolower(trim((string) $kd->nim))] = $kd;
             }
             if (! empty($kd->nik)) {
-                $existingNik[trim((string) $kd->nik)] = $kd->nama;
+                $existingNik[trim((string) $kd->nik)] = $kd;
             }
             if (! empty($kd->email)) {
-                $existingEmail[mb_strtolower(trim((string) $kd->email))] = $kd->nama;
+                $existingEmailKader[mb_strtolower(trim((string) $kd->email))] = $kd;
             }
             if (! empty($kd->nama) && ! empty($kd->komisariat_id)) {
-                $existingNamaKom[$normTeks((string) $kd->nama).'|'.((int) $kd->komisariat_id)] = $kd->nim ?: $kd->nama;
+                $existingNamaKom[$normTeks((string) $kd->nama).'|'.((int) $kd->komisariat_id)] = $kd;
             }
         }
-        foreach (User::whereNotNull('email')->pluck('nama', 'email') as $uEmail => $uNama) {
-            $emKey = mb_strtolower(trim((string) $uEmail));
-            if ($emKey !== '' && ! isset($existingEmail[$emKey])) {
-                $existingEmail[$emKey] = (string) $uNama;
+        /** @var array<string, array{nama: string, kader_id: int|null}> $existingUserEmail */
+        $existingUserEmail = [];
+        foreach (User::whereNotNull('email')->select(['nama', 'email', 'kader_id'])->get() as $u) {
+            $emKey = mb_strtolower(trim((string) $u->email));
+            if ($emKey !== '') {
+                $existingUserEmail[$emKey] = [
+                    'nama' => (string) $u->nama,
+                    'kader_id' => $u->kader_id ? (int) $u->kader_id : null,
+                ];
             }
         }
+
         $seenNim = [];
         $seenNik = [];
         $seenEmail = [];
         $seenNamaKom = [];
+        $seenTargetId = [];
 
         $siap = [];
+        $perbarui = [];
         $gagal = [];
 
         for ($r = 1; $r < count($raw); $r++) {
@@ -243,59 +258,83 @@ class ExcelService
                 }
             }
 
-            // Validasi NIK (16 digit angka, tidak boleh ganda)
-            $nikVal = null;
-            if ($data['nik'] !== '') {
-                if (preg_match('/[eE]\+/', $data['nik'])) {
-                    $errors[] = "Format NIK \"{$data['nik']}\" terbaca sebagai angka ilmiah Excel (digit belakang berubah menjadi nol). Unduh ulang format Excel terbaru yang kolom NIK-nya sudah berformat Teks, lalu ketik ulang 16 digit NIK.";
-                } elseif (! preg_match('/^\d{16}$/', $data['nik'])) {
-                    $errors[] = "Format NIK \"{$data['nik']}\" tidak valid (harus tepat 16 digit angka)";
-                } elseif (isset($existingNik[$data['nik']])) {
-                    $errors[] = "Data ganda: NIK {$data['nik']} sudah terdaftar atas nama {$existingNik[$data['nik']]}";
-                } elseif (isset($seenNik[$data['nik']])) {
-                    $errors[] = "Data ganda: NIK {$data['nik']} sama dengan baris {$seenNik[$data['nik']]} di file ini";
-                } else {
-                    $seenNik[$data['nik']] = $barisExcel;
-                    $nikVal = $data['nik'];
+            $nimKey = $data['nim'] !== '' ? mb_strtolower($data['nim']) : '';
+            $nikKey = $data['nik'];
+            $emKey = $data['email'] !== '' ? mb_strtolower($data['email']) : '';
+            $nkKey = ($data['nama'] !== '' && $komObj !== null) ? ($normTeks($data['nama']).'|'.((int) $komObj->id)) : '';
+
+            // Identifikasi target kader eksisting jika mode timpa/perbarui aktif (prioritas: NIM -> NIK -> Nama+Komisariat -> Email)
+            /** @var Kader|null $targetKader */
+            $targetKader = null;
+            if ($timpaDataAda) {
+                if ($nimKey !== '' && isset($existingNim[$nimKey])) {
+                    $targetKader = $existingNim[$nimKey];
+                } elseif ($nikKey !== '' && preg_match('/^\d{16}$/', $nikKey) && isset($existingNik[$nikKey])) {
+                    $targetKader = $existingNik[$nikKey];
+                } elseif ($nkKey !== '' && isset($existingNamaKom[$nkKey])) {
+                    $targetKader = $existingNamaKom[$nkKey];
+                } elseif ($emKey !== '' && isset($existingEmailKader[$emKey])) {
+                    $targetKader = $existingEmailKader[$emKey];
+                }
+
+                // Keamanan isolasi Komisariat: tidak boleh menimpa kader milik komisariat lain
+                if ($targetKader && $paksaKomisariatId !== null && (int) $targetKader->komisariat_id !== $paksaKomisariatId) {
+                    $errors[] = "Data ini (NIM/NIK/Email) sudah terdaftar atas nama {$targetKader->nama} di komisariat lain dan tidak dapat ditimpa dari akun komisariat Anda";
+                    $targetKader = null;
+                } elseif ($targetKader && isset($seenTargetId[$targetKader->id])) {
+                    $errors[] = "Data ganda dalam file: baris ini menimpa kader yang sama ({$targetKader->nama}) dengan baris {$seenTargetId[$targetKader->id]}";
                 }
             }
 
-            // Validasi NIM & duplikasi (case-insensitive terhadap database & baris lain dalam file)
-            if ($data['nim'] !== '') {
-                $nimKey = mb_strtolower($data['nim']);
+            $targetId = $targetKader ? (int) $targetKader->id : null;
+
+            // Validasi NIK (16 digit angka, tidak boleh bentrok dengan kader lain / baris lain dalam file)
+            $nikVal = null;
+            if ($nikKey !== '') {
+                if (preg_match('/[eE]\+/', $nikKey)) {
+                    $errors[] = "Format NIK \"{$nikKey}\" terbaca sebagai angka ilmiah Excel (digit belakang berubah menjadi nol). Unduh ulang format Excel terbaru yang kolom NIK-nya sudah berformat Teks, lalu ketik ulang 16 digit NIK.";
+                } elseif (! preg_match('/^\d{16}$/', $nikKey)) {
+                    $errors[] = "Format NIK \"{$nikKey}\" tidak valid (harus tepat 16 digit angka)";
+                } elseif (isset($existingNik[$nikKey]) && (int) $existingNik[$nikKey]->id !== $targetId) {
+                    $errors[] = "Data ganda: NIK {$nikKey} sudah terdaftar atas nama {$existingNik[$nikKey]->nama}";
+                } elseif (isset($seenNik[$nikKey])) {
+                    $errors[] = "Data ganda: NIK {$nikKey} sama dengan baris {$seenNik[$nikKey]} di file ini";
+                } else {
+                    $nikVal = $nikKey;
+                }
+            }
+
+            // Validasi NIM & bentrok (case-insensitive terhadap kader lain & baris lain dalam file)
+            if ($nimKey !== '') {
                 if (! preg_match('/^[0-9A-Za-z.\-\/]+$/', $data['nim'])) {
                     $errors[] = "Format NIM \"{$data['nim']}\" tidak valid (hanya huruf/angka tanpa spasi)";
-                } elseif (isset($existingNim[$nimKey])) {
-                    $errors[] = "Data ganda: NIM {$data['nim']} sudah terdaftar atas nama {$existingNim[$nimKey]}";
+                } elseif (isset($existingNim[$nimKey]) && (int) $existingNim[$nimKey]->id !== $targetId) {
+                    $errors[] = "Data ganda: NIM {$data['nim']} sudah terdaftar atas nama {$existingNim[$nimKey]->nama}";
                 } elseif (isset($seenNim[$nimKey])) {
                     $errors[] = "Data ganda: NIM {$data['nim']} sama dengan baris {$seenNim[$nimKey]} di file ini";
-                } else {
-                    $seenNim[$nimKey] = $barisExcel;
                 }
             }
 
-            // Validasi duplikasi Nama + Komisariat agar kader yang sama tidak terimpor ganda
-            if ($data['nama'] !== '' && $komObj !== null) {
-                $nkKey = $normTeks($data['nama']).'|'.((int) $komObj->id);
-                if (isset($existingNamaKom[$nkKey])) {
-                    $errors[] = "Data ganda: kader \"{$data['nama']}\" di {$komObj->namaSingkat()} sudah terdaftar (NIM: {$existingNamaKom[$nkKey]})";
+            // Validasi Nama + Komisariat terhadap kader lain & baris lain dalam file
+            if ($nkKey !== '') {
+                if (isset($existingNamaKom[$nkKey]) && (int) $existingNamaKom[$nkKey]->id !== $targetId) {
+                    $pemilik = $existingNamaKom[$nkKey];
+                    $errors[] = "Data ganda: kader \"{$data['nama']}\" di {$komObj->namaSingkat()} sudah terdaftar (NIM: ".($pemilik->nim ?: $pemilik->nama).')';
                 } elseif (isset($seenNamaKom[$nkKey])) {
                     $errors[] = "Data ganda: kader \"{$data['nama']}\" di {$komObj->namaSingkat()} sama dengan baris {$seenNamaKom[$nkKey]} di file ini";
-                } else {
-                    $seenNamaKom[$nkKey] = $barisExcel;
                 }
             }
 
-            if ($data['email'] !== '') {
-                $emKey = mb_strtolower($data['email']);
+            // Validasi Email terhadap kader lain, akun user lain, & baris lain dalam file
+            if ($emKey !== '') {
                 if (! filter_var($data['email'], FILTER_VALIDATE_EMAIL)) {
                     $errors[] = "Format email \"{$data['email']}\" tidak valid";
-                } elseif (isset($existingEmail[$emKey])) {
-                    $errors[] = "Data ganda: email {$data['email']} sudah terdaftar atas nama {$existingEmail[$emKey]}";
+                } elseif (isset($existingEmailKader[$emKey]) && (int) $existingEmailKader[$emKey]->id !== $targetId) {
+                    $errors[] = "Data ganda: email {$data['email']} sudah terdaftar atas nama {$existingEmailKader[$emKey]->nama}";
+                } elseif (isset($existingUserEmail[$emKey]) && ($targetId === null || $existingUserEmail[$emKey]['kader_id'] !== $targetId)) {
+                    $errors[] = "Data ganda: email {$data['email']} sudah terdaftar pada akun {$existingUserEmail[$emKey]['nama']}";
                 } elseif (isset($seenEmail[$emKey])) {
                     $errors[] = "Data ganda: email {$data['email']} sama dengan baris {$seenEmail[$emKey]} di file ini";
-                } else {
-                    $seenEmail[$emKey] = $barisExcel;
                 }
             }
 
@@ -316,8 +355,23 @@ class ExcelService
                     'errors' => $errors,
                 ];
             } else {
-                $siap[] = [
+                // Tandai kunci unik yang telah dipakai dalam file ini hanya untuk baris valid
+                if ($nikVal !== null) {
+                    $seenNik[$nikVal] = $barisExcel;
+                }
+                if ($nimKey !== '') {
+                    $seenNim[$nimKey] = $barisExcel;
+                }
+                if ($nkKey !== '') {
+                    $seenNamaKom[$nkKey] = $barisExcel;
+                }
+                if ($emKey !== '') {
+                    $seenEmail[$emKey] = $barisExcel;
+                }
+
+                $payload = [
                     'baris' => $barisExcel,
+                    'kader_id' => $targetId,
                     'nama' => FormatTeks::titleCasePuebi($data['nama']) ?: $data['nama'],
                     'nik' => $nikVal,
                     'nim' => $data['nim'],
@@ -328,16 +382,24 @@ class ExcelService
                     'kampus' => FormatTeks::titleCasePuebi($data['kampus']) ?: $data['kampus'],
                     'komisariat_id' => $komObj->id,
                     'hp' => $data['hp'] ?: null,
-                    'email' => $data['email'] ?: null,
+                    'email' => $emKey !== '' ? $emKey : null,
                     'angkatan' => $angkatan,
                 ];
+
+                if ($targetId !== null) {
+                    $seenTargetId[$targetId] = $barisExcel;
+                    $perbarui[] = $payload;
+                } else {
+                    $siap[] = $payload;
+                }
             }
         }
 
         return [
             'siap' => $siap,
+            'perbarui' => $perbarui,
             'gagal' => $gagal,
-            'total' => count($siap) + count($gagal),
+            'total' => count($siap) + count($perbarui) + count($gagal),
         ];
     }
 

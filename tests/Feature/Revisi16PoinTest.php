@@ -454,12 +454,19 @@ class Revisi16PoinTest extends TestCase
         (new Xlsx($ss))->save($tmpXlsx);
 
         $uploaded = new UploadedFile($tmpXlsx, 'impor.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
-        $hasil = app(ExcelService::class)->parseImporKader($uploaded);
+        // Mode ketat (tanpa timpa): 4 baris duplikat tersaring di gagal
+        $hasilKetat = app(ExcelService::class)->parseImporKader($uploaded, null, false);
+        $this->assertCount(1, $hasilKetat['siap'], 'Hanya 1 baris kader baru yang boleh lolos impor pada mode tanpa timpa');
+        $this->assertSame('NIM-2001', $hasilKetat['siap'][0]['nim']);
+        $this->assertCount(4, $hasilKetat['gagal'], 'Keempat baris duplikat (NIM, Email, Nama+Komisariat DB & dalam file) wajib tersaring');
+
+        // Mode timpa bawaan (upsert): baris 1 baru (siap), baris 2 menimpa Budi Santoso (perbarui), 3 baris konflik lainnya tetap ditolak (gagal)
+        $hasilTimpa = app(ExcelService::class)->parseImporKader($uploaded, null, true);
         @unlink($tmpXlsx);
 
-        $this->assertCount(1, $hasil['siap'], 'Hanya 1 baris kader baru yang boleh lolos impor');
-        $this->assertSame('NIM-2001', $hasil['siap'][0]['nim']);
-        $this->assertCount(4, $hasil['gagal'], 'Keempat baris duplikat (NIM, Email, Nama+Komisariat DB & dalam file) wajib tersaring');
+        $this->assertCount(1, $hasilTimpa['siap']);
+        $this->assertCount(1, $hasilTimpa['perbarui']);
+        $this->assertCount(3, $hasilTimpa['gagal']);
     }
 
     public function test_poin_12_surat_masuk_terkoneksi_workspace_kembali_dan_kirim_email_pdf(): void

@@ -334,9 +334,10 @@ class KaderController extends Controller
         ]);
 
         $paksaKomisariatId = $peran === User::ROLE_KOMISARIAT ? (int) $user->komisariat_id : null;
+        $timpaDataAda = $request->has('timpa_data_ada') ? $request->boolean('timpa_data_ada') : true;
 
         try {
-            $hasil = $this->excelService->parseImporKader($request->file('file_excel'), $paksaKomisariatId);
+            $hasil = $this->excelService->parseImporKader($request->file('file_excel'), $paksaKomisariatId, $timpaDataAda);
         } catch (\Throwable $e) {
             return back()->with('galat', 'File Excel tidak dapat dibaca. Pastikan menggunakan template resmi (.xlsx).');
         }
@@ -346,8 +347,9 @@ class KaderController extends Controller
         }
 
         $akunTerbuat = [];
+        $diperbarui = [];
 
-        DB::transaction(function () use ($hasil, &$akunTerbuat) {
+        DB::transaction(function () use ($hasil, $paksaKomisariatId, &$akunTerbuat, &$diperbarui) {
             foreach ($hasil['siap'] as $row) {
                 $kader = Kader::create([
                     'nama' => $row['nama'],
@@ -369,14 +371,57 @@ class KaderController extends Controller
                 $akunTerbuat[] = [
                     'baris' => $row['baris'],
                     'nama' => $kader->nama,
+                    'nik' => $kader->nik,
                     'nim' => $kader->nim,
                     'username' => $akun['user']->username,
                     'sandi' => $akun['sandi_sementara'],
                 ];
             }
+
+            foreach ($hasil['perbarui'] ?? [] as $row) {
+                $kader = Kader::with('akun')->find($row['kader_id']);
+                if (! $kader) {
+                    continue;
+                }
+                if ($paksaKomisariatId !== null && (int) $kader->komisariat_id !== $paksaKomisariatId) {
+                    continue;
+                }
+
+                $kader->fill([
+                    'nama' => $row['nama'],
+                    'nik' => $row['nik'] !== null ? $row['nik'] : $kader->nik,
+                    'nim' => $row['nim'],
+                    'jenis_kelamin' => $row['jenis_kelamin'],
+                    'alamat' => $row['alamat'],
+                    'jurusan' => $row['jurusan'],
+                    'fakultas' => $row['fakultas'],
+                    'kampus' => $row['kampus'],
+                    'komisariat_id' => $paksaKomisariatId !== null ? $paksaKomisariatId : $row['komisariat_id'],
+                    'hp' => $row['hp'],
+                    'email' => $row['email'],
+                    'angkatan' => $row['angkatan'],
+                ]);
+                $kader->save();
+
+                if ($kader->akun) {
+                    $updateAkun = ['nama' => $kader->nama];
+                    if ($kader->email && ! User::where('email', $kader->email)->where('id', '!=', $kader->akun->id)->exists()) {
+                        $updateAkun['email'] = $kader->email;
+                    }
+                    $kader->akun->update($updateAkun);
+                }
+
+                $diperbarui[] = [
+                    'baris' => $row['baris'],
+                    'nama' => $kader->nama,
+                    'nik' => $kader->nik ?: '-',
+                    'nim' => $kader->nim,
+                ];
+            }
         });
 
         $jmlBerhasil = count($akunTerbuat);
+        $jmlDiperbarui = count($diperbarui);
         $jmlGagal = count($hasil['gagal']);
 
         if ($jmlBerhasil > 0) {
@@ -393,13 +438,26 @@ class KaderController extends Controller
         $this->audit->catat(
             $request,
             'Impor data kader dari Excel',
-            "Berhasil: {$jmlBerhasil} baris, Gagal: {$jmlGagal} baris"
+            "Baru: {$jmlBerhasil} baris, Diperbarui: {$jmlDiperbarui} baris, Gagal: {$jmlGagal} baris"
         );
 
+        $bagianPesan = [];
+        if ($jmlBerhasil > 0) {
+            $bagianPesan[] = "{$jmlBerhasil} kader baru ditambahkan";
+        }
+        if ($jmlDiperbarui > 0) {
+            $bagianPesan[] = "{$jmlDiperbarui} kader diperbarui dengan data baru";
+        }
+        if ($jmlGagal > 0) {
+            $bagianPesan[] = "{$jmlGagal} baris dilewati karena tidak valid";
+        }
+        $ringkasan = $bagianPesan !== [] ? implode(', ', $bagianPesan).'.' : 'Tidak ada perubahan data.';
+
         return redirect()->route('kader.index')
-            ->with('sukses', "Impor selesai: {$jmlBerhasil} kader berhasil disimpan".($jmlGagal > 0 ? ", {$jmlGagal} baris dilewati karena tidak valid." : '.'))
+            ->with('sukses', 'Impor selesai: '.$ringkasan)
             ->with('hasil_impor', [
                 'berhasil' => $akunTerbuat,
+                'diperbarui' => $diperbarui,
                 'gagal' => $hasil['gagal'],
             ]);
     }
