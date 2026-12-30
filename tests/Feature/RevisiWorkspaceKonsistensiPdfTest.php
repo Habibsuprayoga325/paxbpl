@@ -1425,4 +1425,129 @@ HTML;
         $this->assertSame(1, substr_count($txtOut, 'Jl. Raya Rawa Sentul, Cikarang Timur'));
         $this->assertSame(1, substr_count($txtOut, 'Email: hmifatekupb1947@gmail.com'));
     }
+
+    public function test_overlay_loading_pemblokir_layar_hadir_di_semua_layout_utama_dan_workspace(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+
+        // 1. Halaman publik, login (/masuk), dashboard internal, dan editor workspace semua memuat #pabplLoadingOverlay
+        $this->get('/')->assertOk()
+            ->assertSee('id="pabplLoadingOverlay"', false)
+            ->assertSee('role="alertdialog"', false)
+            ->assertSee('aria-modal="true"', false);
+
+        $this->get('/masuk')->assertOk()
+            ->assertSee('id="pabplLoadingOverlay"', false)
+            ->assertSee('role="alertdialog"', false);
+
+        $this->actingAs($sa)->get('/workspace/admin')->assertOk()
+            ->assertSee('id="pabplLoadingOverlay"', false)
+            ->assertSee('aria-modal="true"', false);
+
+        $this->actingAs($sa)->get(route('workspace.editor', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]))->assertOk()
+            ->assertSee('id="pabplLoadingOverlay"', false)
+            ->assertSee('role="alertdialog"', false)
+            ->assertSee('tarik sudut TTD/Stempel', false);
+    }
+
+    public function test_ttd_dan_stempel_otomatis_rata_tengah_di_kotak_dan_simpan_ubah_ukuran_manual(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $ws = app(WorkspaceService::class);
+
+        // 1. Uji kalkulasi posisi tengah otomatis: stempel bulat & TTD tak terpotong yang tintanya di bawah
+        $stampUri = null;
+        $sigBawahUri = null;
+        if (function_exists('imagecreatetruecolor')) {
+            // Stempel bulat penuh 100x100 px
+            $imSt = imagecreatetruecolor(100, 100);
+            imagesavealpha($imSt, true);
+            $trans = imagecolorallocatealpha($imSt, 0, 0, 0, 127);
+            imagefill($imSt, 0, 0, $trans);
+            $hijau = imagecolorallocate($imSt, 11, 59, 33);
+            imagefilledellipse($imSt, 50, 50, 92, 92, $hijau);
+            ob_start();
+            imagepng($imSt);
+            $stampUri = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+            imagedestroy($imSt);
+
+            // TTD 120x120 px yang goresan tintanya hanya di bagian bawah (y=80..112)
+            $imSg = imagecreatetruecolor(120, 120);
+            imagesavealpha($imSg, true);
+            $trans2 = imagecolorallocatealpha($imSg, 0, 0, 0, 127);
+            imagefill($imSg, 0, 0, $trans2);
+            $hitam = imagecolorallocate($imSg, 15, 15, 15);
+            imagefilledrectangle($imSg, 15, 80, 105, 110, $hitam);
+            ob_start();
+            imagepng($imSg);
+            $sigBawahUri = 'data:image/png;base64,'.base64_encode((string) ob_get_clean());
+            imagedestroy($imSg);
+        }
+
+        $boxW = 7.79;
+        $boxH = 2.20;
+        $posStamp = $ws->hitungPosisiTengahMark(null, $stampUri, $boxW, $boxH, 'stamp', false);
+        $this->assertGreaterThanOrEqual(0.0, $posStamp['y']);
+        $this->assertLessThanOrEqual($boxH + 0.05, $posStamp['y'] + $posStamp['h']);
+        $this->assertEqualsWithDelta($boxW / 2, $posStamp['x'] + ($posStamp['w'] * $posStamp['inkCenterX']), 0.10);
+        $this->assertEqualsWithDelta($boxH / 2, $posStamp['y'] + ($posStamp['h'] * $posStamp['inkCenterY']), 0.10);
+
+        $posSig = $ws->hitungPosisiTengahMark(null, $sigBawahUri, 8.0, $boxH, 'sig', false);
+        // Titik tengah tinta (bukan kanvas kosong) wajib jatuh tepat di tengah kotak (4.0 cm, 1.1 cm)
+        $this->assertEqualsWithDelta(4.0, $posSig['x'] + ($posSig['w'] * $posSig['inkCenterX']), 0.10);
+        $this->assertEqualsWithDelta(1.1, $posSig['y'] + ($posSig['h'] * $posSig['inkCenterY']), 0.10);
+
+        // 2. Surat baru saat pertama kali dibuka langsung mengisi markAutoDefaults & custom=false (bukan koordinat lama 0.3/0/-1.5)
+        $resBuat = $this->actingAs($sa)->post(route('workspace.surat-baru'), [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'unit' => 'bpl',
+        ]);
+        $resBuat->assertRedirect();
+        $doc = WorkspaceDokumen::where('created_by', $sa->id)->latest('id')->firstOrFail();
+
+        $resEditor = $this->actingAs($sa)->get(route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $doc->sumber_id,
+        ]));
+        $resEditor->assertOk()
+            ->assertSee('"markAutoDefaults":', false)
+            ->assertSee('"custom":false', false);
+
+        // 3. Setelah user menggeser & memperbesar manual (custom=true), posisi & ukuran baru tersimpan persis dan tidak ditimpa ulang
+        $payloadCustom = [
+            'nomor' => '002/A/SEK/VII/1448',
+            'perihal' => 'UJI GESER RESIZE TTD STEMPEL',
+            'body_text' => 'Isi surat uji tanda tangan & stempel.',
+            'body_html' => '<p class="f-p">Isi surat uji tanda tangan &amp; stempel.</p>',
+            'rt_marks' => [
+                'sig1' => ['on' => true, 'x' => 1.75, 'y' => -0.15, 'w' => 4.35, 'custom' => true],
+                'sig2' => ['on' => true, 'x' => 2.15, 'y' => 0.10, 'w' => 3.90, 'custom' => true],
+                'stamp' => ['on' => true, 'x' => 1.40, 'y' => -0.05, 'w' => 3.25, 'custom' => true],
+            ],
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'bpl'],
+        ];
+        $this->actingAs($sa)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $doc->sumber_id,
+            'konten_json' => json_encode($payloadCustom, JSON_THROW_ON_ERROR),
+        ])->assertOk();
+
+        $doc->refresh();
+        $savedMarks = $doc->konten['rt_marks'] ?? [];
+        $this->assertTrue((bool) ($savedMarks['sig1']['custom'] ?? false));
+        $this->assertSame(4.35, (float) ($savedMarks['sig1']['w'] ?? 0));
+        $this->assertSame(3.25, (float) ($savedMarks['stamp']['w'] ?? 0));
+        $this->assertSame(1.4, (float) ($savedMarks['stamp']['x'] ?? 0));
+
+        // Reload editor tetap menjaga posisi & ukuran manual hasil tarik sudut
+        $this->actingAs($sa)->get(route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $doc->sumber_id,
+        ]))->assertOk()
+            ->assertSee('"w":4.35', false)
+            ->assertSee('"w":3.25', false)
+            ->assertSee('"custom":true', false);
+    }
 }

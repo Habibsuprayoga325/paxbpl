@@ -30,5 +30,6 @@
             @yield('konten')
         </div>
     </main>
+    <x-ui.loading-blocker />
 </body>
 </html>

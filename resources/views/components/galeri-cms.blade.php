@@ -58,6 +58,7 @@
             }
 
             this.mengunggahIdx = idx;
+            window.tampilMemuat?.('Mengunggah foto galeri…', 'Mohon tunggu hingga gambar selesai tersimpan di server.');
             try {
                 const fd = new FormData();
                 fd.append('gambar', file);
@@ -87,6 +88,7 @@
             } finally {
                 this.mengunggahIdx = null;
                 ev.target.value = '';
+                window.tutupMemuat?.();
             }
         },
         hapus(idx) {

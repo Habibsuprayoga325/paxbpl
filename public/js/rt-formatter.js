@@ -498,7 +498,7 @@ window.RTFormatter = (() => {
   }
 
   const ph = (text, plain) => plain ? '…………' : `<span class="l-ph">${escapeHtml(text)}</span>`;
-  const MARK_DEF = { sig1: { x: 0.3, y: 0, w: 3.6 }, sig2: { x: 0.3, y: 0, w: 3.6 }, stamp: { x: -1.1, y: -0.15, w: 2.8 } };
+  const MARK_DEF = { sig1: { x: 2.3, y: 0.2, w: 3.0 }, sig2: { x: 2.1, y: 0.2, w: 3.0 }, stamp: { x: 2.1, y: 0.05, w: 2.1 } };
   const SALAM_K = 1.8, SALAM_C = 0.4;
 
   let measureCtx = null;
@@ -537,8 +537,8 @@ window.RTFormatter = (() => {
 
   function markOf(doc, k) {
     const m = ((doc.marks || {})[k]) || {};
-    const d = MARK_DEF[k];
-    return { on: !!m.on, x: numOr(m.x, d.x), y: numOr(m.y, d.y), w: Math.max(0.5, numOr(m.w, d.w)) };
+    const d = ((doc.markAutoDefaults || {})[k]) || MARK_DEF[k];
+    return { on: !!m.on, x: numOr(m.x, d.x), y: numOr(m.y, d.y), w: Math.max(0.5, numOr(m.w, d.w)), custom: !!m.custom };
   }
   function markImg(doc, k) {
     const m = markOf(doc, k);

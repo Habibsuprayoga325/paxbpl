@@ -118,7 +118,7 @@
             <div class="preview-layout-bar" id="previewLayoutBar">
                 <div class="plb-hint">
                     <span class="plb-dot" aria-hidden="true"></span>
-                    <span>Tarik handle hijau langsung di kertas: <b>Blok kanan (&larr;&rarr;)</b>, <b>TTD kiri (&larr;&rarr;)</b>, <b>Ruang TTD (&uarr;&darr;)</b>, &amp; <b>Jarak paragraf/salam (&uarr;&darr;)</b>.</span>
+                    <span>Tarik handle hijau langsung di kertas: <b>Blok kanan (&larr;&rarr;)</b>, <b>TTD kiri (&larr;&rarr;)</b>, <b>Ruang TTD (&uarr;&darr;)</b>, &amp; <b>Jarak paragraf/salam (&uarr;&darr;)</b> &middot; klik &amp; <b>tarik sudut TTD/Stempel</b> untuk geser/ubah ukuran.</span>
                     <span class="plb-live" id="dragLiveInfo" hidden></span>
                 </div>
                 <div class="plb-actions">
@@ -363,6 +363,29 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+{{-- OVERLAY PEMBLOKIR LAYAR SAAT WORKSPACE MENYIMPAN / MENGUNGGAH / EKSPOR --}}
+<div id="pabplLoadingOverlay"
+     class="rt-loading-overlay"
+     role="alertdialog"
+     aria-modal="true"
+     aria-live="assertive"
+     aria-busy="true"
+     aria-labelledby="pabplLoadingJudul"
+     aria-describedby="pabplLoadingSub"
+     tabindex="-1"
+     hidden>
+    <div class="rt-loading-card">
+        <div class="rt-loading-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" opacity="0.22"/>
+                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <h2 id="pabplLoadingJudul">Memproses permintaan…</h2>
+        <p id="pabplLoadingSub">Mohon tunggu sebentar, jangan menutup halaman atau mengklik tombol lain.</p>
+    </div>
+</div>
 
 <script id="rtPayloadData" type="application/json">{!! json_encode($rtPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 <script src="{{ asset('js/rt-formatter.js') }}?v={{ @filemtime(public_path('js/rt-formatter.js')) ?: '1' }}"></script>

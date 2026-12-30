@@ -18,5 +18,6 @@
 </head>
 <body class="pb">
     @yield('konten')
+    <x-ui.loading-blocker />
 </body>
 </html>

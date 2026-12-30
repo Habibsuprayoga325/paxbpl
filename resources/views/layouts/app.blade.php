@@ -486,5 +486,6 @@
             window.bukaPratinjauPdf(link.href, judul);
         });
     </script>
+    <x-ui.loading-blocker />
 </body>
 </html>

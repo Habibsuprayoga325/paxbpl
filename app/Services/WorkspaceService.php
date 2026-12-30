@@ -2028,19 +2028,9 @@ HTML;
         $sekNama = $esc((string) ($p2['nama'] ?? $hf['sekretaris_nama'] ?? 'Sekretaris Umum'));
         $sekJab = $esc((string) ($p2['jabatan'] ?? $hf['sekretaris_jabatan'] ?? 'Sekretaris Umum'));
 
-        $ttd1Id = $p1['ttd_berkas_id'] ?? ($hf['ttd_ketua_berkas_id'] ?? null);
-        $ttd2Id = $p2['ttd_berkas_id'] ?? ($hf['ttd_sekretaris_berkas_id'] ?? null);
-        $stempelId = $hf['stempel_berkas_id'] ?? null;
-
-        $markSig1 = $ttd1Id
-            ? '<img class="l-mark l-mark-sig" src="/workspace/aset/'.((int) $ttd1Id).'" alt="TTD 1" style="left:0.2cm;top:0cm;width:3.4cm;">'
-            : '';
-        $markSig2 = $ttd2Id
-            ? '<img class="l-mark l-mark-sig" src="/workspace/aset/'.((int) $ttd2Id).'" alt="TTD 2" style="left:0.2cm;top:0cm;width:3.4cm;">'
-            : '';
-        $markStamp = $stempelId
-            ? '<img class="l-mark l-mark-stamp" src="/workspace/aset/'.((int) $stempelId).'" alt="Stempel" style="left:-1.0cm;top:-0.15cm;width:2.7cm;">'
-            : '';
+        $ttd1Id = ! empty($p1['ttd_berkas_id']) ? (int) $p1['ttd_berkas_id'] : (! empty($hf['ttd_ketua_berkas_id']) ? (int) $hf['ttd_ketua_berkas_id'] : null);
+        $ttd2Id = ! empty($p2['ttd_berkas_id']) ? (int) $p2['ttd_berkas_id'] : (! empty($hf['ttd_sekretaris_berkas_id']) ? (int) $hf['ttd_sekretaris_berkas_id'] : null);
+        $stempelId = ! empty($hf['stempel_berkas_id']) ? (int) $hf['stempel_berkas_id'] : null;
 
         $tglCarbon = ! empty($konten['tanggal_iso']) ? \Carbon\Carbon::parse((string) $konten['tanggal_iso']) : now();
         $hij = $rt->tanggalHijriah($tglCarbon, (int) ($penomoran['koreksi_hijriah'] ?? 0));
@@ -2058,8 +2048,23 @@ HTML;
         $rightColW = round(max(3.5, $contentW - $blokKananCm), 2);
         $leftIndentCm = round(max(0.0, min(8.0, (float) ($signLayoutKonten['leftIndent'] ?? $jenisDef['jorok_kiri_cm'] ?? 0))), 2);
         $tinggiTtdCm = round(max(1.0, min(5.0, (float) ($signLayoutKonten['gap'] ?? $jenisDef['tinggi_ttd_cm'] ?? 2.2))), 2);
+        $leftBoxW = round(max(3.5, $blokKananCm - $leftIndentCm), 2);
         $gayaTgl = (string) ($jenisDef['gaya_tanggal'] ?? 'kota');
         $wrapKiri = static fn (string $isi): string => $leftIndentCm > 0 ? '<div style="padding-left:'.$leftIndentCm.'cm">'.$isi.'</div>' : $isi;
+
+        $posSig1 = $ttd1Id ? $this->hitungPosisiTengahMark($ttd1Id, null, $leftBoxW, $tinggiTtdCm, 'sig', false) : null;
+        $posSig2 = $ttd2Id ? $this->hitungPosisiTengahMark($ttd2Id, null, $rightColW, $tinggiTtdCm, 'sig', false) : null;
+        $posStamp = $stempelId ? $this->hitungPosisiTengahMark($stempelId, null, $rightColW, $tinggiTtdCm, 'stamp', (bool) $ttd2Id) : null;
+
+        $markSig1 = $posSig1
+            ? '<img class="l-mark l-mark-sig" src="/workspace/aset/'.$ttd1Id.'" alt="TTD 1" style="left:'.$posSig1['x'].'cm;top:'.$posSig1['y'].'cm;width:'.$posSig1['w'].'cm;">'
+            : '';
+        $markSig2 = $posSig2
+            ? '<img class="l-mark l-mark-sig" src="/workspace/aset/'.$ttd2Id.'" alt="TTD 2" style="left:'.$posSig2['x'].'cm;top:'.$posSig2['y'].'cm;width:'.$posSig2['w'].'cm;">'
+            : '';
+        $markStamp = $posStamp
+            ? '<img class="l-mark l-mark-stamp" src="/workspace/aset/'.$stempelId.'" alt="Stempel" style="left:'.$posStamp['x'].'cm;top:'.$posStamp['y'].'cm;width:'.$posStamp['w'].'cm;">'
+            : '';
 
         $pihakBarisResolved = $rt->resolusiPihakBerwenang($jenisDef, $unit, $komisariatId, $konten);
         $authHtml = '';
@@ -3353,6 +3358,145 @@ HTML;
         }
 
         return false;
+    }
+
+    /**
+     * Hitung posisi (x, y) & lebar (w) dalam cm agar gambar tanda tangan atau stempel
+     * berada tepat di tengah kotak .l-sign-gap saat pertama kali dibuka (memperhitungkan
+     * rasio gambar dan area tinta non-transparan/non-putih agar tidak meluber menimpa nama).
+     *
+     * @return array{x: float, y: float, w: float, h: float, ratio: float}
+     */
+    public function hitungPosisiTengahMark(
+        ?int $berkasId,
+        ?string $dataUri,
+        float $boxWCm,
+        float $boxHCm,
+        string $jenis = 'sig',
+        bool $bersamaTtdKanan = false
+    ): array {
+        $boxW = max(3.2, $boxWCm);
+        $boxH = max(1.0, $boxHCm);
+        $isStamp = $jenis === 'stamp';
+
+        $ratio = $isStamp ? 1.0 : 1.75;
+        $inkCenterX = 0.5;
+        $inkCenterY = 0.5;
+        $inkWFrac = 1.0;
+        $inkHFrac = 1.0;
+
+        $raw = null;
+        if ($berkasId && $berkasId > 0) {
+            $berkas = Berkas::find($berkasId);
+            if ($berkas && Storage::disk($berkas->disk)->exists($berkas->path)) {
+                $raw = Storage::disk($berkas->disk)->get($berkas->path);
+            }
+        } elseif ($dataUri && str_contains($dataUri, ',')) {
+            [, $b64] = explode(',', $dataUri, 2);
+            $decoded = base64_decode($b64, true);
+            if ($decoded !== false && $decoded !== '') {
+                $raw = $decoded;
+            }
+        }
+
+        if (is_string($raw) && $raw !== '') {
+            $info = @getimagesizefromstring($raw);
+            if (is_array($info) && ($info[0] ?? 0) > 0 && ($info[1] ?? 0) > 0) {
+                $ratio = max(0.25, min(6.0, ((float) $info[0]) / ((float) $info[1])));
+            }
+            if (function_exists('imagecreatefromstring')) {
+                $gd = @imagecreatefromstring($raw);
+                if ($gd) {
+                    $pw = imagesx($gd);
+                    $ph = imagesy($gd);
+                    if ($pw > 2 && $ph > 2) {
+                        $ratio = max(0.25, min(6.0, $pw / $ph));
+                        $stepX = max(1, (int) floor($pw / 96));
+                        $stepY = max(1, (int) floor($ph / 96));
+                        $minX = $pw;
+                        $maxX = -1;
+                        $minY = $ph;
+                        $maxY = -1;
+                        for ($py = 0; $py < $ph; $py += $stepY) {
+                            for ($px = 0; $px < $pw; $px += $stepX) {
+                                $rgba = imagecolorat($gd, $px, $py);
+                                $alpha = ($rgba >> 24) & 0x7F;
+                                if ($alpha >= 115) {
+                                    continue;
+                                }
+                                $r = ($rgba >> 16) & 0xFF;
+                                $g = ($rgba >> 8) & 0xFF;
+                                $b = $rgba & 0xFF;
+                                if ($r >= 246 && $g >= 246 && $b >= 246) {
+                                    continue;
+                                }
+                                if ($px < $minX) {
+                                    $minX = $px;
+                                }
+                                if ($px > $maxX) {
+                                    $maxX = $px;
+                                }
+                                if ($py < $minY) {
+                                    $minY = $py;
+                                }
+                                if ($py > $maxY) {
+                                    $maxY = $py;
+                                }
+                            }
+                        }
+                        if ($maxX >= $minX && $maxY >= $minY) {
+                            $leftF = $minX / $pw;
+                            $rightF = min(1.0, ($maxX + $stepX) / $pw);
+                            $topF = $minY / $ph;
+                            $botF = min(1.0, ($maxY + $stepY) / $ph);
+                            $inkCenterX = ($leftF + $rightF) / 2;
+                            $inkCenterY = ($topF + $botF) / 2;
+                            $inkWFrac = max(0.22, min(1.0, $rightF - $leftF));
+                            $inkHFrac = max(0.22, min(1.0, $botF - $topF));
+                        }
+                    }
+                    imagedestroy($gd);
+                }
+            }
+        }
+
+        if ($isStamp) {
+            $targetMaxH = max(1.2, min(2.35, $boxH * 0.92));
+            $targetMaxW = max(1.4, min(2.45, $boxW * 0.44));
+            $wMin = 1.4;
+            $wMax = 3.4;
+        } else {
+            $targetMaxH = max(1.0, min(2.0, $boxH * 0.84));
+            $targetMaxW = max(1.6, min(3.4, $boxW * 0.56));
+            $wMin = 1.4;
+            $wMax = 4.6;
+        }
+
+        $wByInkW = $targetMaxW / $inkWFrac;
+        $wByInkH = ($targetMaxH / $inkHFrac) * $ratio;
+        $w = round(max($wMin, min($wMax, min($wByInkW, $wByInkH))), 2);
+        $h = round($w / $ratio, 2);
+
+        $targetCX = $boxW / 2;
+        if ($isStamp && $bersamaTtdKanan) {
+            $targetCX = max(($targetMaxW / 2) + 0.15, ($boxW / 2) - 0.65);
+        }
+        $targetCY = $boxH / 2;
+
+        $x = round($targetCX - ($w * $inkCenterX), 2);
+        $y = round($targetCY - ($h * $inkCenterY), 2);
+
+        return [
+            'x' => $x,
+            'y' => $y,
+            'w' => $w,
+            'h' => $h,
+            'ratio' => round($ratio, 3),
+            'inkCenterX' => round($inkCenterX, 4),
+            'inkCenterY' => round($inkCenterY, 4),
+            'inkWFrac' => round($inkWFrac, 4),
+            'inkHFrac' => round($inkHFrac, 4),
+        ];
     }
 
     /**

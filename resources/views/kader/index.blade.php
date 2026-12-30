@@ -41,6 +41,10 @@
                 ? '{{ route('kader.ekspor-pdf') }}'
                 : '{{ route('kader.ekspor') }}';
             this.sedangEkspor = true;
+            window.tampilMemuat?.(
+                this.modeEkspor === 'pdf' ? 'Menyiapkan PDF data kader…' : 'Menyiapkan Excel data kader…',
+                'Mohon tunggu sebentar hingga berkas selesai diunduh.'
+            );
             try {
                 const body = new FormData(formEl);
                 const csrfMeta = document.querySelector('meta[name=csrf-token]')?.content || '';
@@ -77,6 +81,7 @@
                 }
             } finally {
                 this.sedangEkspor = false;
+                window.tutupMemuat?.();
             }
         }
     }">

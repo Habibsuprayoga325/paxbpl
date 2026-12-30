@@ -16,7 +16,45 @@
   const previewBox = $('#preview');
   let saveTimer = null, previewTimer = null, currentScale = 1, fmtBefore = null;
 
-  // ---------- Toast & Dialog Konfirmasi Sistem (NOL Chrome alert/confirm) ----------
+  // ---------- Toast, Overlay Loading Pemblokir Layar, & Dialog Konfirmasi Sistem (NOL Chrome alert/confirm) ----------
+  let loadingCount = 0;
+  let loadingAutoTimer = null;
+  function showLoading(pesan = 'Memproses permintaan…', sub = 'Mohon tunggu sebentar, jangan menutup halaman atau mengklik tombol lain.', opsi = {}) {
+    const ov = $('#pabplLoadingOverlay');
+    if (!ov) return;
+    loadingCount += 1;
+    clearTimeout(loadingAutoTimer);
+    const jEl = $('#pabplLoadingJudul');
+    const sEl = $('#pabplLoadingSub');
+    if (jEl) jEl.textContent = String(pesan || 'Memproses permintaan…');
+    if (sEl) sEl.textContent = String(sub || 'Mohon tunggu sebentar, jangan menutup halaman atau mengklik tombol lain.');
+    ov.hidden = false;
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    ov.focus({ preventScroll: true });
+    if (opsi && Number(opsi.autoTutupMs) > 0) {
+      loadingAutoTimer = setTimeout(() => hideLoading(true), Number(opsi.autoTutupMs));
+    }
+  }
+  function hideLoading(paksa = false) {
+    clearTimeout(loadingAutoTimer);
+    loadingAutoTimer = null;
+    loadingCount = paksa ? 0 : Math.max(0, loadingCount - 1);
+    if (loadingCount > 0) return;
+    const ov = $('#pabplLoadingOverlay');
+    if (ov) ov.hidden = true;
+  }
+  window.tampilMemuat = showLoading;
+  window.tutupMemuat = hideLoading;
+  document.addEventListener('keydown', ev => {
+    if (loadingCount > 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+  }, true);
+  window.addEventListener('pageshow', () => hideLoading(true));
+
   function toast(msg) {
     const t = $('#toast');
     if (!t) return;
@@ -491,6 +529,7 @@
     }
     const btn = $('#btnNomor');
     btn.disabled = true;
+    showLoading('Mengambil nomor surat resmi…', 'Sedang mencatatkan nomor urut terbaru ke buku agenda.');
     try {
       const res = await fetch(routes.ambilNomor, {
         method: 'POST',
@@ -515,6 +554,7 @@
       toast('Gagal mengambil nomor: ' + err.message);
     } finally {
       btn.disabled = false;
+      hideLoading();
     }
   };
 
@@ -581,16 +621,21 @@
   });
 
   async function uploadImage(file) {
-    const fd = new FormData();
-    fd.append('gambar', file);
-    const res = await fetch(routes.unggahGambar, {
-      method: 'POST',
-      headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
-      body: fd,
-    });
-    const json = await res.json();
-    if (!res.ok || !json.url) throw new Error(json.message || 'Gagal mengunggah gambar');
-    return { url: json.url, w: 600, h: 400 };
+    showLoading('Mengunggah gambar ke dokumen…', 'Mohon tunggu sebentar hingga gambar selesai tersimpan.');
+    try {
+      const fd = new FormData();
+      fd.append('gambar', file);
+      const res = await fetch(routes.unggahGambar, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf },
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.url) throw new Error(json.message || 'Gagal mengunggah gambar');
+      return { url: json.url, w: 600, h: 400 };
+    } finally {
+      hideLoading();
+    }
   }
 
   const tools = window.RTToolbar.attach({
@@ -847,7 +892,7 @@
 
   previewBox.addEventListener('pointerdown', ev => {
     if (!handlesOn) return;
-    if (ev.target.closest && (ev.target.closest('.l-mark') || ev.target.closest('.f-table'))) return;
+    if (ev.target.closest && (ev.target.closest('.rt-mark-wrap') || ev.target.closest('.l-mark') || ev.target.closest('.f-table'))) return;
     const target = ev.target.closest && ev.target.closest('[data-rt-drag]');
     if (!target) return;
     ev.preventDefault();
@@ -1029,8 +1074,10 @@
     if (!visible && !force) return;
     previewBox.innerHTML = F.render(doc, settings);
     if (!visible && !forPrint) return;
-    if (!forPrint) bindLayoutHandles();
-    else previewBox.classList.remove('handles-on');
+    if (!forPrint) {
+      bindLayoutHandles();
+      bindMarkControls();
+    } else previewBox.classList.remove('handles-on');
     if (!visible) return;
     fitPreview();
     let total = 0, no = 0;
@@ -1111,48 +1158,218 @@
     toast('Lebar kolom: ' + r.join('% · ') + '%');
   });
 
-  // Seret & ubah ukuran Tanda Tangan & Stempel di pratinjau
+  // ---------- Seret & Ubah Ukuran Tanda Tangan & Stempel (4 Sudut + Toolbar Mini + Auto-Tengah) ----------
   let markDrag = null;
-  const nearCorner = (img, e) => { const r = img.getBoundingClientRect(); return e.clientX > r.right - 14 && e.clientY > r.bottom - 14; };
-  previewBox.addEventListener('mousemove', e => {
-    if (markDrag || colDrag) return;
-    const img = e.target.closest && e.target.closest('.l-mark');
-    if (img) img.style.cursor = nearCorner(img, e) ? 'nwse-resize' : 'move';
-  });
-  previewBox.addEventListener('mousedown', e => {
-    const img = e.target.closest && e.target.closest('.l-mark');
-    if (!img) return;
+  let selectedMarkKey = null;
+  const MARK_LABEL = { sig1: 'TTD 1', sig2: 'TTD 2', stamp: 'Stempel' };
+  const r2Mark = v => Math.round(v * 100) / 100;
+
+  function computeCenteredMark(k, wrapEl) {
+    const gapEl = wrapEl ? wrapEl.closest('.l-sign-gap') : null;
+    const imgEl = wrapEl ? wrapEl.querySelector('.l-mark') : null;
+    const autoDef = (doc.markAutoDefaults && doc.markAutoDefaults[k]) || F.MARK_DEF[k];
+    if (gapEl && gapEl.offsetWidth > 20 && gapEl.offsetHeight > 12) {
+      const boxW = gapEl.offsetWidth / 37.795;
+      const boxH = gapEl.offsetHeight / 37.795;
+      const isStamp = k === 'stamp';
+      const natW = imgEl && imgEl.naturalWidth > 0 ? imgEl.naturalWidth : 0;
+      const natH = imgEl && imgEl.naturalHeight > 0 ? imgEl.naturalHeight : 0;
+      const ratio = (natW > 0 && natH > 0)
+        ? Math.max(0.25, Math.min(6, natW / natH))
+        : (Number(autoDef.ratio) > 0 ? Number(autoDef.ratio) : (isStamp ? 1.0 : 1.75));
+      const inkCX = Number(autoDef.inkCenterX) > 0 ? Number(autoDef.inkCenterX) : 0.5;
+      const inkCY = Number(autoDef.inkCenterY) > 0 ? Number(autoDef.inkCenterY) : 0.5;
+      const inkWF = Number(autoDef.inkWFrac) > 0 ? Number(autoDef.inkWFrac) : 1.0;
+      const inkHF = Number(autoDef.inkHFrac) > 0 ? Number(autoDef.inkHFrac) : 1.0;
+      const maxH = isStamp ? Math.max(1.2, Math.min(2.35, boxH * 0.92)) : Math.max(1.0, Math.min(2.0, boxH * 0.84));
+      const maxW = isStamp ? Math.max(1.4, Math.min(2.45, boxW * 0.44)) : Math.max(1.6, Math.min(3.4, boxW * 0.56));
+      const w = r2Mark(Math.max(1.4, Math.min(isStamp ? 3.4 : 4.6, Math.min(maxW / inkWF, (maxH / inkHF) * ratio))));
+      const h = w / ratio;
+      let targetCX = boxW / 2;
+      if (isStamp) {
+        const two = Number(doc.signCount) === 2;
+        const hasTtdSameBox = two
+          ? (F.markOf(doc, 'sig2').on && doc.ttd2 && doc.ttd2.img)
+          : (F.markOf(doc, 'sig1').on && doc.ttd && doc.ttd.img);
+        if (hasTtdSameBox) targetCX = Math.max((maxW / 2) + 0.15, (boxW / 2) - 0.65);
+      }
+      return {
+        x: r2Mark(targetCX - (w * inkCX)),
+        y: r2Mark((boxH / 2) - (h * inkCY)),
+        w,
+      };
+    }
+    return { x: Number(autoDef.x || 0), y: Number(autoDef.y || 0), w: Number(autoDef.w || 2.8) };
+  }
+
+  function updateMarkSelectionUi() {
+    previewBox.querySelectorAll('.rt-mark-wrap').forEach(w => {
+      w.classList.toggle('aktif', w.dataset.markWrap === selectedMarkKey);
+    });
+  }
+
+  function bindMarkControls() {
+    previewBox.querySelectorAll('.l-sign-gap .l-mark').forEach(img => {
+      if (img.parentElement && img.parentElement.classList.contains('rt-mark-wrap')) return;
+      const k = img.dataset.mark || 'sig1';
+      const m = F.markOf(doc, k);
+      const wrap = document.createElement('div');
+      wrap.className = 'rt-mark-wrap ' + (k === 'stamp' ? 'rt-mark-stamp' : 'rt-mark-sig') + (selectedMarkKey === k ? ' aktif' : '');
+      wrap.dataset.markWrap = k;
+      wrap.title = (MARK_LABEL[k] || 'Gambar') + ': seret untuk memindahkan, tarik 4 sudut untuk ubah ukuran';
+      wrap.style.left = m.x + 'cm';
+      wrap.style.top = m.y + 'cm';
+      wrap.style.width = m.w + 'cm';
+
+      img.parentNode.insertBefore(wrap, img);
+      wrap.appendChild(img);
+
+      ['nw', 'ne', 'sw', 'se'].forEach(pos => {
+        const c = document.createElement('span');
+        c.className = 'rt-mark-corner';
+        c.setAttribute('data-corner', pos);
+        c.title = 'Tarik sudut untuk memperbesar / memperkecil ' + (MARK_LABEL[k] || 'gambar');
+        wrap.appendChild(c);
+      });
+
+      const bar = document.createElement('div');
+      bar.className = 'rt-mark-bar';
+      bar.innerHTML = `<span data-mark-size>${MARK_LABEL[k] || k} · ${fmtId(m.w)} cm</span>`
+        + `<button type="button" class="rt-mark-bar-btn" data-mark-act="shrink" title="Perkecil (−0,25 cm)">&minus;</button>`
+        + `<button type="button" class="rt-mark-bar-btn" data-mark-act="grow" title="Perbesar (+0,25 cm)">+</button>`
+        + `<button type="button" class="rt-mark-bar-btn" data-mark-act="center" title="Pusatkan di tengah kotak">Tengah</button>`;
+      wrap.appendChild(bar);
+    });
+  }
+
+  previewBox.addEventListener('pointerdown', e => {
+    const actBtn = e.target.closest && e.target.closest('[data-mark-act]');
+    if (actBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const wrap = actBtn.closest('.rt-mark-wrap');
+      if (!wrap) return;
+      const k = wrap.dataset.markWrap;
+      const act = actBtn.dataset.markAct;
+      const cur = F.markOf(doc, k);
+      doc.marks = doc.marks || {};
+      selectedMarkKey = k;
+      if (act === 'center') {
+        const centered = computeCenteredMark(k, wrap);
+        doc.marks[k] = { ...cur, x: centered.x, y: centered.y, w: centered.w, custom: false };
+        toast((MARK_LABEL[k] || 'Gambar') + ' dipusatkan di tengah kotak');
+      } else {
+        const delta = act === 'grow' ? 0.25 : -0.25;
+        const imgEl = wrap.querySelector('.l-mark');
+        const ratio = (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0)
+          ? (imgEl.naturalWidth / imgEl.naturalHeight)
+          : (k === 'stamp' ? 1.0 : 1.75);
+        const newW = r2Mark(Math.max(0.8, Math.min(12, cur.w + delta)));
+        const dw = newW - cur.w;
+        const dh = dw / ratio;
+        doc.marks[k] = { ...cur, x: r2Mark(cur.x - dw / 2), y: r2Mark(cur.y - dh / 2), w: newW, custom: true };
+      }
+      markDirty();
+      renderPreview();
+      return;
+    }
+
+    const wrap = e.target.closest && e.target.closest('.rt-mark-wrap');
+    if (!wrap) return;
     e.preventDefault();
-    const k = img.dataset.mark, m = F.markOf(doc, k);
-    markDrag = { k, img, m, x0: e.clientX, y0: e.clientY, resize: nearCorner(img, e), cur: { ...m } };
-    img.classList.add('dragging');
+    e.stopPropagation();
+    const k = wrap.dataset.markWrap;
+    selectedMarkKey = k;
+    updateMarkSelectionUi();
+    const cornerEl = e.target.closest && e.target.closest('.rt-mark-corner');
+    const corner = cornerEl ? cornerEl.getAttribute('data-corner') : null;
+    const m = F.markOf(doc, k);
+    const imgEl = wrap.querySelector('.l-mark');
+    const rect = wrap.getBoundingClientRect();
+    const ratio = (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0)
+      ? (imgEl.naturalWidth / imgEl.naturalHeight)
+      : (rect.height > 4 ? (rect.width / rect.height) : (k === 'stamp' ? 1.0 : 1.75));
+    markDrag = {
+      k,
+      wrap,
+      m,
+      corner,
+      ratio: Math.max(0.25, Math.min(6, ratio)),
+      x0: e.clientX,
+      y0: e.clientY,
+      moved: false,
+      cur: { x: m.x, y: m.y, w: m.w },
+    };
+    wrap.classList.add('dragging');
+    document.body.classList.add('rt-mark-dragging');
   });
-  window.addEventListener('mousemove', e => {
+
+  window.addEventListener('pointermove', e => {
     if (!markDrag) return;
-    const d = markDrag, px = 37.795 * currentScale;
-    const dx = (e.clientX - d.x0) / px, dy = (e.clientY - d.y0) / px;
-    const r2 = v => Math.round(v * 100) / 100;
-    if (d.resize) { d.cur.w = r2(Math.max(0.8, Math.min(12, d.m.w + dx))); d.img.style.width = d.cur.w + 'cm'; }
-    else { d.cur.x = r2(d.m.x + dx); d.cur.y = r2(d.m.y + dy); d.img.style.left = d.cur.x + 'cm'; d.img.style.top = d.cur.y + 'cm'; }
+    const d = markDrag;
+    const dxPx = e.clientX - d.x0;
+    const dyPx = e.clientY - d.y0;
+    if (!d.moved && Math.hypot(dxPx, dyPx) < 2) return;
+    d.moved = true;
+    const px = 37.795 * Math.max(0.2, currentScale || 0.7);
+    const dx = dxPx / px;
+    const dy = dyPx / px;
+    if (d.corner) {
+      const signX = (d.corner === 'ne' || d.corner === 'se') ? 1 : -1;
+      const signY = (d.corner === 'sw' || d.corner === 'se') ? 1 : -1;
+      const deltaW = (Math.abs(dx) >= Math.abs(dy * d.ratio)) ? (signX * dx) : (signY * dy * d.ratio);
+      const newW = r2Mark(Math.max(0.8, Math.min(12, d.m.w + deltaW)));
+      const actualDw = newW - d.m.w;
+      const actualDh = actualDw / d.ratio;
+      d.cur.w = newW;
+      d.cur.x = signX < 0 ? r2Mark(d.m.x - actualDw) : d.m.x;
+      d.cur.y = signY < 0 ? r2Mark(d.m.y - actualDh) : d.m.y;
+      d.wrap.style.width = d.cur.w + 'cm';
+      d.wrap.style.left = d.cur.x + 'cm';
+      d.wrap.style.top = d.cur.y + 'cm';
+    } else {
+      d.cur.x = r2Mark(d.m.x + dx);
+      d.cur.y = r2Mark(d.m.y + dy);
+      d.wrap.style.left = d.cur.x + 'cm';
+      d.wrap.style.top = d.cur.y + 'cm';
+    }
+    const szEl = d.wrap.querySelector('[data-mark-size]');
+    if (szEl) szEl.textContent = (MARK_LABEL[d.k] || d.k) + ' · ' + fmtId(d.cur.w) + ' cm';
+    setLiveDragInfo((MARK_LABEL[d.k] || d.k) + ': ' + fmtId(d.cur.w) + ' cm (X ' + fmtId(d.cur.x) + ' · Y ' + fmtId(d.cur.y) + ' cm)');
   });
-  window.addEventListener('mouseup', () => {
+
+  function endMarkDrag() {
     if (!markDrag) return;
-    const d = markDrag; markDrag = null;
-    d.img.classList.remove('dragging');
+    const d = markDrag;
+    markDrag = null;
+    d.wrap.classList.remove('dragging');
+    document.body.classList.remove('rt-mark-dragging');
+    setLiveDragInfo('');
+    if (!d.moved) return;
     doc.marks = doc.marks || {};
-    doc.marks[d.k] = { ...F.markOf(doc, d.k), x: d.cur.x, y: d.cur.y, w: d.cur.w };
+    doc.marks[d.k] = { ...F.markOf(doc, d.k), x: d.cur.x, y: d.cur.y, w: d.cur.w, custom: true };
     markDirty();
     renderPreview();
+  }
+  window.addEventListener('pointerup', endMarkDrag);
+  window.addEventListener('pointercancel', endMarkDrag);
+  document.addEventListener('pointerdown', e => {
+    if (!selectedMarkKey) return;
+    if (e.target.closest && e.target.closest('.rt-mark-wrap')) return;
+    selectedMarkKey = null;
+    updateMarkSelectionUi();
   });
+
   $('[data-mark-reset]').addEventListener('click', () => {
     ['sig1', 'sig2', 'stamp'].forEach(k => {
       const on = F.markOf(doc, k).on;
+      const autoDef = (doc.markAutoDefaults && doc.markAutoDefaults[k]) || F.MARK_DEF[k];
       doc.marks = doc.marks || {};
-      doc.marks[k] = { ...F.MARK_DEF[k], on };
+      doc.marks[k] = { x: autoDef.x, y: autoDef.y, w: autoDef.w, on, custom: false };
     });
     markDirty();
     renderPreview();
-    toast('Posisi tanda tangan & stempel dikembalikan');
+    toast('Posisi tanda tangan & stempel dikembalikan ke tengah kotak');
   });
 
   // ---------- Mode Tampilan & Fokus ----------
@@ -1246,15 +1463,20 @@
   }
   $('#fmtCancel').onclick = () => closeFmt(false);
   $('#fmtModal').addEventListener('click', e => { if (e.target.id === 'fmtModal') closeFmt(false); });
-  fmtForm.onsubmit = e => {
+  fmtForm.onsubmit = async e => {
     e.preventDefault();
     if (settings.lockFormat) return closeFmt(false);
     doc.format = readFmt();
-    saveNow(false);
-    applyFormat(doc.format);
-    renderPreview();
-    closeFmt(true);
-    toast('Format surat disimpan');
+    showLoading('Menyimpan format surat…', 'Sedang memperbarui tata letak kertas dan margin.');
+    try {
+      await saveNow(false);
+      applyFormat(doc.format);
+      renderPreview();
+      closeFmt(true);
+      toast('Format surat disimpan');
+    } finally {
+      hideLoading();
+    }
   };
 
   // ---------- Ekspor (Word .docx, PDF 1:1 Server, PDF Cetak Browser, CSV, Teks Polos) ----------
@@ -1302,11 +1524,11 @@
       });
       if (!lanjut) return;
     }
-    if (t === 'docx') { toast('Menyiapkan berkas Word (.docx)…'); submitExportForm(routes.docx); }
-    else if (t === 'pdf') { toast('Menyiapkan PDF 1:1…'); submitExportForm(routes.pdf); }
+    if (t === 'docx') { showLoading('Menyiapkan berkas Word (.docx)…', 'Mohon tunggu sebentar hingga unduhan dimulai.', { autoTutupMs: 2800 }); submitExportForm(routes.docx); }
+    else if (t === 'pdf') { showLoading('Menyiapkan dokumen PDF 1:1…', 'Mohon tunggu sebentar hingga unduhan dimulai.', { autoTutupMs: 3000 }); submitExportForm(routes.pdf); }
     else if (t === 'print') { renderPreview(true, true); window.print(); }
-    else if (t === 'csv') { submitExportForm(routes.csv); }
-    else if (t === 'txt') { submitExportForm(routes.txt); }
+    else if (t === 'csv') { showLoading('Menyiapkan berkas CSV…', 'Mohon tunggu sebentar hingga unduhan dimulai.', { autoTutupMs: 2400 }); submitExportForm(routes.csv); }
+    else if (t === 'txt') { showLoading('Menyiapkan berkas teks polos…', 'Mohon tunggu sebentar hingga unduhan dimulai.', { autoTutupMs: 2400 }); submitExportForm(routes.txt); }
   };
 
   const btnSaveManual = $('#btnSaveManual');
@@ -1319,9 +1541,14 @@
       btnSaveManual.disabled = true;
       const oldText = btnSaveManual.textContent;
       btnSaveManual.textContent = 'Menyimpan…';
-      await saveNow(true, { sinkron_pdf: 1 });
-      btnSaveManual.disabled = false;
-      btnSaveManual.textContent = oldText;
+      showLoading('Menyimpan dokumen…', 'Sedang menyinkronkan isi surat dan PDF resmi ke server.');
+      try {
+        await saveNow(true, { sinkron_pdf: 1 });
+      } finally {
+        hideLoading();
+        btnSaveManual.disabled = false;
+        btnSaveManual.textContent = oldText;
+      }
     };
   }
 
@@ -1344,6 +1571,10 @@
       btnWorkflow.disabled = true;
       const oldText = btnWorkflow.textContent;
       btnWorkflow.textContent = 'Memproses PDF…';
+      showLoading(
+        wf.mode === 'terbitkan_mandat' ? 'Menerbitkan Surat Mandat & mengirim notifikasi…' : 'Menyimpan & melampirkan PDF resmi…',
+        'Mohon tunggu sebentar, halaman akan dialihkan secara otomatis setelah selesai.'
+      );
       const flags = wf.mode === 'terbitkan_mandat' ? { terbitkan_mandat: 1, lampirkan: 1 } : { lampirkan: 1 };
       const data = await saveNow(true, flags);
       if (data && data.ok) {
@@ -1351,10 +1582,11 @@
         const dest = data.redirect_url || wf.urlKembali;
         if (dest) {
           btnWorkflow.textContent = 'Mengalihkan…';
-          setTimeout(() => { window.location.href = dest; }, 650);
+          setTimeout(() => { window.location.href = dest; }, 450);
           return;
         }
       }
+      hideLoading();
       btnWorkflow.disabled = false;
       btnWorkflow.textContent = oldText;
     };
@@ -1421,15 +1653,22 @@
       }
       if (!hasPendingDirty && !saveTimer) return;
       e.preventDefault();
+      showLoading('Menyimpan perubahan terakhir…', 'Mohon tunggu sebentar sebelum kembali ke halaman sebelumnya.');
       await saveNow(false, { sinkron_pdf: 1 });
       if (dest) window.location.href = dest;
+      else hideLoading();
     });
   }
 
   // ---------- Pintasan Keyboard (Persis Ruang Tulis) ----------
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase();
-    if (mod && !e.shiftKey && !e.altKey && k === 's') { e.preventDefault(); saveNow(true, { sinkron_pdf: 1 }); }
+    if (mod && !e.shiftKey && !e.altKey && k === 's') {
+      e.preventDefault();
+      if (requiresNomor() && !hasValidNomor()) { alertNomorWajib(); return; }
+      showLoading('Menyimpan dokumen…', 'Sedang menyinkronkan isi surat dan PDF resmi ke server.');
+      saveNow(true, { sinkron_pdf: 1 }).finally(() => hideLoading());
+    }
     else if (mod && !e.shiftKey && !e.altKey && k === 'p') {
       e.preventDefault();
       if (requiresNomor() && !hasValidNomor()) { alertNomorWajib(); return; }

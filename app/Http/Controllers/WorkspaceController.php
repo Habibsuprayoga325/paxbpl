@@ -1977,12 +1977,89 @@ class WorkspaceController extends Controller
         $p1Img = ! empty($p1['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p1['ttd_berkas_id']) : ($p1['ttd_base64'] ?? null);
         $p2Img = ! empty($p2['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p2['ttd_berkas_id']) : ($p2['ttd_base64'] ?? null);
         $stempelImg = ! empty($hf['stempel_berkas_id']) ? '/workspace/aset/'.((int) $hf['stempel_berkas_id']) : ($hf['stempel_base64'] ?? null);
-        $marksSaved = is_array($konten['rt_marks'] ?? null) ? $konten['rt_marks'] : [];
-        $marks = [
-            'sig1' => array_merge(['on' => (bool) ($jenisDef['bubuhkan_ttd_1'] ?? true), 'x' => 0.3, 'y' => 0, 'w' => 3.8], is_array($marksSaved['sig1'] ?? null) ? $marksSaved['sig1'] : []),
-            'sig2' => array_merge(['on' => (bool) ($jenisDef['bubuhkan_ttd_2'] ?? true), 'x' => 0.3, 'y' => 0, 'w' => 3.8], is_array($marksSaved['sig2'] ?? null) ? $marksSaved['sig2'] : []),
-            'stamp' => array_merge(['on' => (bool) ($jenisDef['bubuhkan_stempel'] ?? true), 'x' => -1.5, 'y' => -0.1, 'w' => 3.4], is_array($marksSaved['stamp'] ?? null) ? $marksSaved['stamp'] : []),
+
+        // Hitung posisi default TTD & Stempel tepat di tengah kotak .l-sign-gap
+        $paperWMap = ['Legal' => 21.59, 'A4' => 21.0, 'F4' => 21.5];
+        $paperW = $paperWMap[$paperCode] ?? 21.59;
+        $contentW = max(8.0, $paperW - (float) $formatDoc['left'] - (float) $formatDoc['right']);
+        $savedSignPre = is_array($konten['rt_sign_layout'] ?? null) ? $konten['rt_sign_layout'] : [];
+        $effRs = isset($savedSignPre['rightStart']) ? (float) $savedSignPre['rightStart'] : (float) ($jenisDef['blok_kanan_cm'] ?? 9.8);
+        $effRs = max(3.0, min($contentW - 3.5, $effRs));
+        $effLi = (isset($savedSignPre['leftIndent']) ? (float) $savedSignPre['leftIndent'] : (float) ($jenisDef['jorok_kiri_cm'] ?? 0)) + ($isSalam ? 1.8 : 0.0);
+        $effGap = max(1.0, min(5.0, isset($savedSignPre['gap']) ? (float) $savedSignPre['gap'] : (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2)));
+        $signCountPre = (int) ($jenisDef['jumlah_ttd'] ?? 2);
+        $rightBoxW = max(3.5, round($contentW - $effRs, 2));
+        $leftBoxW = $signCountPre === 2 ? max(3.5, round($effRs - $effLi, 2)) : $rightBoxW;
+
+        $p1BerkasId = ! empty($p1['ttd_berkas_id']) ? (int) $p1['ttd_berkas_id'] : null;
+        $p2BerkasId = ! empty($p2['ttd_berkas_id']) ? (int) $p2['ttd_berkas_id'] : null;
+        $stempelBerkasId = ! empty($hf['stempel_berkas_id']) ? (int) $hf['stempel_berkas_id'] : null;
+
+        $autoSig1 = $this->workspace->hitungPosisiTengahMark($p1BerkasId, $p1['ttd_base64'] ?? null, $leftBoxW, $effGap, 'sig', false);
+        $autoSig2 = $this->workspace->hitungPosisiTengahMark($p2BerkasId, $p2['ttd_base64'] ?? null, $rightBoxW, $effGap, 'sig', false);
+        $adaTtdBersamaStamp = $signCountPre === 2
+            ? ((bool) ($jenisDef['bubuhkan_ttd_2'] ?? true) && ! empty($p2Img))
+            : ((bool) ($jenisDef['bubuhkan_ttd_1'] ?? true) && ! empty($p1Img));
+        $autoStamp = $this->workspace->hitungPosisiTengahMark($stempelBerkasId, $hf['stempel_base64'] ?? null, $rightBoxW, $effGap, 'stamp', $adaTtdBersamaStamp);
+
+        $markAutoDefaults = [
+            'sig1' => $autoSig1,
+            'sig2' => $autoSig2,
+            'stamp' => $autoStamp,
         ];
+
+        $marksSaved = is_array($konten['rt_marks'] ?? null) ? $konten['rt_marks'] : [];
+        $pakaiPosisiTersimpan = static function (string $mk, mixed $saved): bool {
+            if (! is_array($saved)) {
+                return false;
+            }
+            if (! empty($saved['custom'])) {
+                return true;
+            }
+            if (array_key_exists('custom', $saved) && ! $saved['custom']) {
+                return false;
+            }
+            $sx = isset($saved['x']) ? round((float) $saved['x'], 2) : null;
+            $sy = isset($saved['y']) ? round((float) $saved['y'], 2) : null;
+            $sw = isset($saved['w']) ? round((float) $saved['w'], 2) : null;
+            if ($sx === null || $sy === null || $sw === null) {
+                return false;
+            }
+            // Abaikan koordinat bawaan lama yang belum pernah digeser manual pengguna agar otomatis rata tengah di kotak
+            if ($mk === 'sig1' || $mk === 'sig2') {
+                return ! ($sx === 0.3 && $sy === 0.0 && in_array($sw, [3.6, 3.8], true));
+            }
+            if ($mk === 'stamp') {
+                return ! (($sx === -1.5 && $sy === -0.1 && $sw === 3.4) || ($sx === -1.1 && $sy === -0.15 && $sw === 2.8));
+            }
+
+            return true;
+        };
+
+        $marks = [];
+        foreach (['sig1' => 'bubuhkan_ttd_1', 'sig2' => 'bubuhkan_ttd_2', 'stamp' => 'bubuhkan_stempel'] as $mk => $flagKey) {
+            $savedM = is_array($marksSaved[$mk] ?? null) ? $marksSaved[$mk] : null;
+            $onVal = $savedM !== null && array_key_exists('on', $savedM)
+                ? (bool) $savedM['on']
+                : (bool) ($jenisDef[$flagKey] ?? true);
+            if ($pakaiPosisiTersimpan($mk, $savedM)) {
+                $marks[$mk] = [
+                    'on' => $onVal,
+                    'x' => (float) $savedM['x'],
+                    'y' => (float) $savedM['y'],
+                    'w' => (float) $savedM['w'],
+                    'custom' => true,
+                ];
+            } else {
+                $marks[$mk] = [
+                    'on' => $onVal,
+                    'x' => $markAutoDefaults[$mk]['x'],
+                    'y' => $markAutoDefaults[$mk]['y'],
+                    'w' => $markAutoDefaults[$mk]['w'],
+                    'custom' => false,
+                ];
+            }
+        }
 
         $judulLines = [];
         if (! empty($konten['judul_dokumen'])) {
@@ -2244,6 +2321,7 @@ class WorkspaceController extends Controller
                 ],
                 'stampImg' => $stempelImg,
                 'marks' => $marks,
+                'markAutoDefaults' => $markAutoDefaults,
                 'style' => $rtStyle,
                 'images' => is_array($konten['rt_images'] ?? null) ? $konten['rt_images'] : [],
                 'body' => $bodyText,
@@ -2940,6 +3018,7 @@ class WorkspaceController extends Controller
                         'x' => max(-15, min(15, round((float) ($m['x'] ?? 0), 2))),
                         'y' => max(-15, min(15, round((float) ($m['y'] ?? 0), 2))),
                         'w' => max(0.5, min(14, round((float) ($m['w'] ?? 3.5), 2))),
+                        'custom' => ! empty($m['custom']),
                     ];
                 }
             }
