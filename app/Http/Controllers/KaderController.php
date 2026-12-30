@@ -348,7 +348,22 @@ class KaderController extends Controller
         $akunTerbuat = [];
         $diperbarui = [];
 
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+
         DB::transaction(function () use ($hasil, $paksaKomisariatId, &$akunTerbuat, &$diperbarui) {
+            $dipakaiUsernames = [];
+            $dipakaiEmails = [];
+            if (! empty($hasil['siap'])) {
+                foreach (User::select(['username', 'email'])->get() as $uEx) {
+                    $dipakaiUsernames[mb_strtolower(trim((string) $uEx->username))] = true;
+                    if (! empty($uEx->email)) {
+                        $dipakaiEmails[mb_strtolower(trim((string) $uEx->email))] = true;
+                    }
+                }
+            }
+
             foreach ($hasil['siap'] as $row) {
                 $kader = Kader::create([
                     'nama' => $row['nama'],
@@ -366,7 +381,7 @@ class KaderController extends Controller
                     'status' => 'aktif',
                 ]);
 
-                $akun = $this->akunService->buatAkunKader($kader);
+                $akun = $this->akunService->buatAkunKader($kader, null, $dipakaiUsernames, $dipakaiEmails);
                 $akunTerbuat[] = [
                     'baris' => $row['baris'],
                     'nama' => $kader->nama,
@@ -377,8 +392,13 @@ class KaderController extends Controller
                 ];
             }
 
-            foreach ($hasil['perbarui'] ?? [] as $row) {
-                $kader = Kader::with('akun')->find($row['kader_id']);
+            $perbaruiRows = $hasil['perbarui'] ?? [];
+            $kaderMap = $perbaruiRows !== []
+                ? Kader::with('akun')->whereIn('id', array_column($perbaruiRows, 'kader_id'))->get()->keyBy('id')
+                : collect();
+
+            foreach ($perbaruiRows as $row) {
+                $kader = $kaderMap->get($row['kader_id']);
                 if (! $kader) {
                     continue;
                 }

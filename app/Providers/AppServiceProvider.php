@@ -16,7 +16,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->scoped(TugasService::class);
     }
 
     public function boot(): void
@@ -38,7 +38,16 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $user->loadMissing(['kader.sertifikat', 'komisariat']);
+            $relasi = [];
+            if ($user->kader_id) {
+                $relasi[] = 'kader';
+            }
+            if ($user->komisariat_id) {
+                $relasi[] = 'komisariat';
+            }
+            if ($relasi !== []) {
+                $user->loadMissing($relasi);
+            }
             $peranAktif = (string) ($request->attributes->get('peran_aktif')
                 ?? $request->session()->get('peran_aktif', $user->role));
 

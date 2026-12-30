@@ -62,6 +62,12 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <span id="admin-surat-dirty-badge"
+                      class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-peach-50 border border-peach-200 text-xs font-semibold text-peach-800"
+                      role="status" aria-live="polite">
+                    <span class="w-2 h-2 rounded-full bg-peach-500"></span>
+                    Perubahan belum disimpan
+                </span>
                 <a href="{{ route('workspace.index', ['unit' => $unitAktif]) }}" class="rt-btn rt-btn-sm">
                     &larr; Buka Workspace
                 </a>
@@ -143,18 +149,227 @@
         @endif
 
         {{-- Konten Tab Admin Surat --}}
-        @if($tampilan === 'pedoman')
-            @include('workspace.partials.tab-pedoman')
-        @elseif($tampilan === 'jenis')
-            @include('workspace.partials.tab-jenis')
-        @elseif($tampilan === 'kop_surat')
-            @include('workspace.partials.tab-kop')
-        @elseif($tampilan === 'pejabat')
-            @include('workspace.partials.tab-pejabat')
-        @elseif($tampilan === 'penomoran')
-            @include('workspace.partials.tab-penomoran')
-        @elseif($tampilan === 'pengguna' || $tampilan === 'keamanan')
-            @include('workspace.partials.tab-pengguna-keamanan')
-        @endif
+        <div id="admin-surat-konten">
+            @if($tampilan === 'pedoman')
+                @include('workspace.partials.tab-pedoman')
+            @elseif($tampilan === 'jenis')
+                @include('workspace.partials.tab-jenis')
+            @elseif($tampilan === 'kop_surat')
+                @include('workspace.partials.tab-kop')
+            @elseif($tampilan === 'pejabat')
+                @include('workspace.partials.tab-pejabat')
+            @elseif($tampilan === 'penomoran')
+                @include('workspace.partials.tab-penomoran')
+            @elseif($tampilan === 'pengguna' || $tampilan === 'keamanan')
+                @include('workspace.partials.tab-pengguna-keamanan')
+            @endif
+        </div>
     </div>
+
+    {{-- Dialog Resmi Sistem: Peringatan Perubahan Belum Disimpan di Admin Surat --}}
+    <div id="admin-surat-guard-modal"
+         class="hidden fixed inset-0 z-[110] bg-ink-950/55 items-center justify-center p-4"
+         role="dialog" aria-modal="true" aria-labelledby="admin-surat-guard-judul">
+        <div class="bg-white rounded-2xl border border-line-200 shadow-xl max-w-md w-full overflow-hidden">
+            <div class="p-5 flex items-start gap-3.5">
+                <div class="w-9 h-9 rounded-xl border bg-peach-50 border-peach-200 text-peach-700 flex items-center justify-center shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/>
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="admin-surat-guard-judul" class="text-base font-bold text-ink-950 leading-snug">Perubahan Belum Disimpan</h3>
+                    <p id="admin-surat-guard-pesan" class="mt-1.5 text-sm text-ink-600 leading-relaxed">
+                        Anda telah melakukan perubahan pada pengaturan ini. Apakah Anda tidak ingin menyimpannya terlebih dahulu sebelum berpindah?
+                    </p>
+                </div>
+            </div>
+            <div class="px-5 py-3.5 bg-canvas border-t border-line-200 flex flex-wrap items-center justify-end gap-2">
+                <button type="button" id="admin-surat-guard-tetap"
+                        class="px-3.5 py-2 rounded-xl border border-line-300 bg-white hover:bg-canvas text-ink-700 text-xs sm:text-sm font-semibold cursor-pointer">
+                    Tetap di Sini
+                </button>
+                <button type="button" id="admin-surat-guard-buang"
+                        class="px-3.5 py-2 rounded-xl border border-danger-200 bg-white hover:bg-danger-50 text-danger-700 text-xs sm:text-sm font-semibold cursor-pointer">
+                    Pindah Tanpa Simpan
+                </button>
+                <button type="button" id="admin-surat-guard-simpan"
+                        class="px-4 py-2 rounded-xl bg-hmi-700 hover:bg-hmi-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const konten = document.getElementById('admin-surat-konten');
+            const badge = document.getElementById('admin-surat-dirty-badge');
+            const modal = document.getElementById('admin-surat-guard-modal');
+            const pesanEl = document.getElementById('admin-surat-guard-pesan');
+            const btnTetap = document.getElementById('admin-surat-guard-tetap');
+            const btnBuang = document.getElementById('admin-surat-guard-buang');
+            const btnSimpan = document.getElementById('admin-surat-guard-simpan');
+            if (!konten || !modal) return;
+
+            let dirty = false;
+            let submitting = false;
+            let activeForm = null;
+            let pendingAction = null;
+
+            function cariFormSimpan(target) {
+                if (target && typeof target.closest === 'function') {
+                    const f = target.closest('form[data-admin-simpan]');
+                    if (f) return f;
+                }
+                return activeForm || konten.querySelector('form[data-admin-simpan]');
+            }
+
+            function sinkronBadge() {
+                if (!badge) return;
+                if (dirty) {
+                    badge.classList.remove('hidden');
+                    badge.classList.add('inline-flex');
+                } else {
+                    badge.classList.add('hidden');
+                    badge.classList.remove('inline-flex');
+                }
+            }
+
+            function tandaiDiubah(target) {
+                if (submitting) return;
+                const form = cariFormSimpan(target);
+                if (!form) return;
+                activeForm = form;
+                dirty = true;
+                sinkronBadge();
+            }
+
+            function resetDiubah() {
+                dirty = false;
+                activeForm = null;
+                sinkronBadge();
+            }
+
+            function tutupModal() {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                pendingAction = null;
+            }
+
+            function bukaModal(aksiPindah) {
+                pendingAction = aksiPindah;
+                const form = cariFormSimpan(activeForm);
+                const namaKonfig = form?.getAttribute('data-admin-simpan') || 'Admin Surat';
+                if (pesanEl) {
+                    pesanEl.textContent = 'Anda telah melakukan perubahan pada konfigurasi ' + namaKonfig + '. Apakah Anda ingin menyimpannya terlebih dahulu sebelum berpindah?';
+                }
+                if (btnSimpan) {
+                    btnSimpan.classList.toggle('hidden', !form);
+                }
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => (btnSimpan && !btnSimpan.classList.contains('hidden') ? btnSimpan : btnTetap)?.focus(), 10);
+            }
+
+            window.adminSuratTandaiDiubah = tandaiDiubah;
+            window.adminSuratResetDiubah = resetDiubah;
+            window.adminSuratCekPindah = function (aksi) {
+                if (!dirty || submitting) {
+                    if (typeof aksi === 'function') aksi();
+                    return;
+                }
+                bukaModal(aksi);
+            };
+
+            // Deteksi perubahan input/select/textarea pada seluruh form konfigurasi Admin Surat
+            konten.addEventListener('input', function (ev) {
+                const el = ev.target;
+                if (!el || el.hasAttribute?.('data-no-dirty') || el.type === 'search') return;
+                if (el.closest?.('form[data-admin-simpan]')) tandaiDiubah(el);
+            }, true);
+
+            konten.addEventListener('change', function (ev) {
+                const el = ev.target;
+                if (!el || el.hasAttribute?.('data-no-dirty') || el.type === 'search') return;
+                if (el.closest?.('form[data-admin-simpan]')) tandaiDiubah(el);
+            }, true);
+
+            // Deteksi tombol aksi pemformatan / tambah-hapus baris di dalam form konfigurasi
+            konten.addEventListener('click', function (ev) {
+                const btn = ev.target?.closest?.('button[type="button"]');
+                if (!btn || btn.hasAttribute('data-no-dirty') || btn.closest?.('[role="tablist"]')) return;
+                const form = btn.closest?.('form[data-admin-simpan]');
+                if (!form) return;
+                const txt = (btn.textContent || '').trim().toLowerCase();
+                if (txt === 'batal' || txt === 'tutup' || txt === 'perbesar' || txt === 'geser' || txt === 'edit teks' || txt === '100%' || txt === 'sesuai') return;
+                tandaiDiubah(form);
+            }, true);
+
+            // Izinkan submit resmi tanpa memunculkan peringatan
+            konten.addEventListener('submit', function (ev) {
+                const form = ev.target;
+                if (!form || !form.matches?.('form[data-admin-simpan]')) return;
+                setTimeout(() => {
+                    if (!ev.defaultPrevented) {
+                        submitting = true;
+                        resetDiubah();
+                    }
+                }, 0);
+            });
+
+            // Cegah perpindahan tab Admin Surat, unit, atau menu sidebar/topbar sebelum menyimpan
+            document.addEventListener('click', function (ev) {
+                if (!dirty || submitting) return;
+                if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+                const link = ev.target?.closest?.('a[href]');
+                if (!link || link.hasAttribute('download') || link.target === '_blank' || link.hasAttribute('data-pdf-preview')) return;
+                const href = link.getAttribute('href') || '';
+                if (!href || href.startsWith('#') || href.startsWith('javascript:')) return;
+                if (link.href === window.location.href) return;
+
+                ev.preventDefault();
+                ev.stopPropagation();
+                const tujuan = link.href;
+                bukaModal(function () {
+                    resetDiubah();
+                    window.location.href = tujuan;
+                });
+            }, true);
+
+            btnTetap?.addEventListener('click', tutupModal);
+            modal.addEventListener('click', function (ev) {
+                if (ev.target === modal) tutupModal();
+            });
+            window.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape' && !modal.classList.contains('hidden')) tutupModal();
+            });
+
+            btnBuang?.addEventListener('click', function () {
+                const fn = pendingAction;
+                tutupModal();
+                resetDiubah();
+                if (typeof fn === 'function') fn();
+            });
+
+            btnSimpan?.addEventListener('click', function () {
+                const form = cariFormSimpan(activeForm);
+                tutupModal();
+                if (!form) return;
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    submitting = true;
+                    resetDiubah();
+                    form.submit();
+                }
+            });
+
+            window.addEventListener('beforeunload', function (ev) {
+                if (!dirty || submitting) return;
+                ev.preventDefault();
+                ev.returnValue = '';
+            });
+        })();
+    </script>
 @endsection

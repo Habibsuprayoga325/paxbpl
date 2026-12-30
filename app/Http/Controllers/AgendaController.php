@@ -545,16 +545,18 @@ class AgendaController extends Controller
     {
         $kaderIds = $agenda->penerima()->whereNotNull('kader_id')->pluck('kader_id');
         if ($kaderIds->isNotEmpty()) {
-            foreach (User::whereIn('kader_id', $kaderIds)->where('aktif', true)->pluck('id') as $uid) {
-                $this->notifikasi->kirimKeUser($uid, $pesan, '/agenda');
-            }
+            $userIds = User::whereIn('kader_id', $kaderIds)->where('aktif', true)->pluck('id')->all();
+            $this->notifikasi->kirimKeBanyakUser($userIds, $pesan, '/agenda');
         }
         $komKeys = $agenda->penerima()->where('penerima_key', 'like', 'kom:%')->pluck('penerima_key');
-        foreach ($komKeys as $k) {
-            $komId = (int) str_replace('kom:', '', $k);
-            if ($komId > 0) {
-                $this->notifikasi->kirimKeKomisariat($komId, $pesan, '/agenda');
-            }
+        $komIds = $komKeys->map(fn ($k) => (int) str_replace('kom:', '', (string) $k))->filter(fn ($id) => $id > 0)->values();
+        if ($komIds->isNotEmpty()) {
+            $komUserIds = User::where('role', User::ROLE_KOMISARIAT)
+                ->whereIn('komisariat_id', $komIds)
+                ->where('aktif', true)
+                ->pluck('id')
+                ->all();
+            $this->notifikasi->kirimKeBanyakUser($komUserIds, $pesan, '/agenda');
         }
     }
 
@@ -622,18 +624,21 @@ class AgendaController extends Controller
             $userIds = User::whereIn('kader_id', $kaderIds)
                 ->where('aktif', true)
                 ->where('id', '!=', (int) $agenda->pembuat_id)
-                ->pluck('id');
-            foreach ($userIds as $uid) {
-                $this->notifikasi->kirimKeUser($uid, $pesan, '/agenda');
-            }
+                ->pluck('id')
+                ->all();
+            $this->notifikasi->kirimKeBanyakUser($userIds, $pesan, '/agenda');
         }
 
         $komKeys = $agenda->penerima()->where('penerima_key', 'like', 'kom:%')->pluck('penerima_key');
-        foreach ($komKeys as $k) {
-            $komId = (int) str_replace('kom:', '', $k);
-            if ($komId > 0) {
-                $this->notifikasi->kirimKeKomisariat($komId, $pesan, '/agenda');
-            }
+        $komIds = $komKeys->map(fn ($k) => (int) str_replace('kom:', '', (string) $k))->filter(fn ($id) => $id > 0)->values();
+        if ($komIds->isNotEmpty()) {
+            $komUserIds = User::where('role', User::ROLE_KOMISARIAT)
+                ->whereIn('komisariat_id', $komIds)
+                ->where('aktif', true)
+                ->where('id', '!=', (int) $agenda->pembuat_id)
+                ->pluck('id')
+                ->all();
+            $this->notifikasi->kirimKeBanyakUser($komUserIds, $pesan, '/agenda');
         }
 
         if ($agenda->pemateri_kader_id) {

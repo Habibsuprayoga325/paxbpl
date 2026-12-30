@@ -647,4 +647,59 @@ class Revisi16PoinTest extends TestCase
         $agIns->setRelation('pembuat', $ins);
         $this->assertSame('Fajar Ramadhan (Instruktur)', $agIns->namaPenyelenggara());
     }
+
+    public function test_admin_surat_memiliki_peringatan_sistem_belum_simpan_dan_notifikasi_massal_mengantrekan_whatsapp(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+
+        // 1. Semua tab konfigurasi Admin Surat memuat modal sistem perubahan belum disimpan & penanda form simpan
+        foreach ([
+            'pedoman' => 'Pedoman Format',
+            'jenis' => 'Jenis Surat',
+            'kop_surat' => 'Kop Surat',
+            'pejabat' => 'Penanda Tangan',
+            'penomoran' => 'Pola Nomor Surat',
+        ] as $tab => $labelForm) {
+            $this->actingAs($sa)->get("/workspace/admin?tab={$tab}&unit=bpl")
+                ->assertOk()
+                ->assertSee('id="admin-surat-guard-modal"', false)
+                ->assertSee('Perubahan Belum Disimpan')
+                ->assertSee('Simpan Perubahan')
+                ->assertSee('Pindah Tanpa Simpan')
+                ->assertSee('data-admin-simpan="'.$labelForm.'"', false);
+        }
+
+        // Tab pengguna mendukung pencarian & paginasi server-side agar ringan saat akun ratusan
+        $this->actingAs($sa)->get('/workspace/admin?tab=pengguna&unit=bpl')
+            ->assertOk()
+            ->assertSee('name="q_pengguna"', false);
+
+        // 2. Pengiriman notifikasi massal menggunakan batch INSERT + antrean KirimWhatsappJob (tidak blocking)
+        \Illuminate\Support\Facades\Queue::fake();
+        config(['pabpl.whatsapp.enabled' => true]);
+
+        $kom = Komisariat::create(['nomor' => 9, 'nama' => 'KOMISARIAT UJI QUEUE', 'kampus' => 'UPB', 'aktif' => true]);
+        $userIds = [];
+        for ($i = 1; $i <= 5; $i++) {
+            $k = Kader::create([
+                'nama' => "Kader Queue {$i}",
+                'nim' => "31239000{$i}",
+                'jenis_kelamin' => 'L',
+                'alamat' => 'Bekasi',
+                'hp' => "08123456000{$i}",
+                'kampus' => 'UPB',
+                'fakultas' => 'FT',
+                'jurusan' => 'TI',
+                'komisariat_id' => $kom->id,
+                'status' => 'aktif',
+            ]);
+            $u = $this->buatUser(User::ROLE_KADER, ['nama' => $k->nama, 'kader_id' => $k->id]);
+            $userIds[] = $u->id;
+        }
+
+        app(\App\Services\NotifikasiService::class)->kirimKeBanyakUser($userIds, 'Uji notifikasi massal cepat', '/agenda');
+
+        $this->assertSame(5, \App\Models\Notifikasi::whereIn('user_id', $userIds)->count());
+        \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\KirimWhatsappJob::class, 5);
+    }
 }

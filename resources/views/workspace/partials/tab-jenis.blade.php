@@ -171,69 +171,79 @@
         get p1() { return this.pejabatById(this.form.penanda_tangan_1_id, 0); },
         get p2() { return this.pejabatById(this.form.penanda_tangan_2_id, 1); },
         pilih(item) {
-            const c = JSON.parse(JSON.stringify(item));
-            c.judul_teks = (c.judul_baris || []).map(b => b.teks).join('\n');
-            c.tentang_teks = (c.tentang_baris || []).map(b => b.teks).join('\n');
-            this.ensurePihakBaris(c);
-            this.form = c;
-            this.subtab = 'umum';
-            this.$nextTick(() => this.renderPreviews());
+            const jalankan = () => {
+                const c = JSON.parse(JSON.stringify(item));
+                c.judul_teks = (c.judul_baris || []).map(b => b.teks).join('\n');
+                c.tentang_teks = (c.tentang_baris || []).map(b => b.teks).join('\n');
+                this.ensurePihakBaris(c);
+                this.form = c;
+                this.subtab = 'umum';
+                window.adminSuratResetDiubah?.();
+                this.$nextTick(() => this.renderPreviews());
+            };
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         },
         buatBaru() {
-            const c = {
-                id: '',
-                nama: 'Jenis Surat Baru',
-                kode: 'SRT',
-                keterangan: 'Keterangan singkat jenis surat',
-                bentuk: 'surat_bersalam',
-                pakai_kop: true,
-                sifat: 'Biasa',
-                instansi_bawaan: 'internal',
-                pedoman_id: this.pedomanStandarId,
-                pakai_tentang: false,
-                sistem_inti: false,
-                judul_teks: 'JUDUL SURAT',
-                tentang_teks: '',
-                perihal_bawaan: '',
-                kepada_bawaan: 'Yth. ...\ndi\nTempat',
-                salam_pembuka: 'Assalamu\'alaikum Wr. Wb.',
-                salam_penutup: 'Billahittaufiq Wal Hidayah',
-                salam_akhir: 'Wassalamu\'alaikum Wr. Wb.',
-                baris_kosong_kepada: 2,
-                rincian_sejajar: true,
-                isi_baku: 'Tulis isi baku surat di sini...',
-                tembusan_bawaan: '',
-                jumlah_ttd: 2,
-                letak_jabatan: 'bawah',
-                penanda_tangan_1_id: 'ketua',
-                penanda_tangan_2_id: 'sekretaris',
-                bubuhkan_ttd_1: true,
-                bubuhkan_ttd_2: true,
-                bubuhkan_stempel: true,
-                pihak_berwenang: 'PENGURUS',
-                pihak_berwenang_baris: [{ teks: 'PENGURUS', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false }],
-                blok_kanan_cm: 9.8,
-                jorok_kiri_cm: 0,
-                tinggi_ttd_cm: 2.2,
-                spasi_sebelum_pt: 0,
-                spasi_sesudah_pt: 6,
-                gaya_tanggal: 'kota',
-                jarak_naskah: { bismillah: 6, judul: 6, nomor: 6, tentang: 8, garis: 6, isi: 6 },
-                pakai_lampiran: false,
-                kepala_lampiran: '{judul} Nomor: {nomor} Tentang {tentang}',
-                tebal_kepala: true,
-                baris_lampiran: '-',
-                isi_lampiran: ''
+            const jalankan = () => {
+                const c = {
+                    id: '',
+                    nama: 'Jenis Surat Baru',
+                    kode: 'SRT',
+                    keterangan: 'Keterangan singkat jenis surat',
+                    bentuk: 'surat_bersalam',
+                    pakai_kop: true,
+                    sifat: 'Biasa',
+                    instansi_bawaan: 'internal',
+                    pedoman_id: this.pedomanStandarId,
+                    pakai_tentang: false,
+                    sistem_inti: false,
+                    judul_teks: 'JUDUL SURAT',
+                    tentang_teks: '',
+                    perihal_bawaan: '',
+                    kepada_bawaan: 'Yth. ...\ndi\nTempat',
+                    salam_pembuka: 'Assalamu\'alaikum Wr. Wb.',
+                    salam_penutup: 'Billahittaufiq Wal Hidayah',
+                    salam_akhir: 'Wassalamu\'alaikum Wr. Wb.',
+                    baris_kosong_kepada: 2,
+                    rincian_sejajar: true,
+                    isi_baku: 'Tulis isi baku surat di sini...',
+                    tembusan_bawaan: '',
+                    jumlah_ttd: 2,
+                    letak_jabatan: 'bawah',
+                    penanda_tangan_1_id: 'ketua',
+                    penanda_tangan_2_id: 'sekretaris',
+                    bubuhkan_ttd_1: true,
+                    bubuhkan_ttd_2: true,
+                    bubuhkan_stempel: true,
+                    pihak_berwenang: 'PENGURUS',
+                    pihak_berwenang_baris: [{ teks: 'PENGURUS', ukuran: 11, warna: '#000000', bold: true, italic: false, underline: false }],
+                    blok_kanan_cm: 9.8,
+                    jorok_kiri_cm: 0,
+                    tinggi_ttd_cm: 2.2,
+                    spasi_sebelum_pt: 0,
+                    spasi_sesudah_pt: 6,
+                    gaya_tanggal: 'kota',
+                    jarak_naskah: { bismillah: 6, judul: 6, nomor: 6, tentang: 8, garis: 6, isi: 6 },
+                    pakai_lampiran: false,
+                    kepala_lampiran: '{judul} Nomor: {nomor} Tentang {tentang}',
+                    tebal_kepala: true,
+                    baris_lampiran: '-',
+                    isi_lampiran: ''
+                };
+                this.form = c;
+                this.subtab = 'umum';
+                window.adminSuratResetDiubah?.();
+                this.$nextTick(() => this.renderPreviews());
             };
-            this.form = c;
-            this.subtab = 'umum';
-            this.$nextTick(() => this.renderPreviews());
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         },
         geserBlok(delta) {
             this.form.blok_kanan_cm = Math.max(4, Math.min(16, Math.round((Number(this.form.blok_kanan_cm || 9.8) + delta) * 10) / 10));
+            window.adminSuratTandaiDiubah?.();
         },
         ubahSpasi(key, delta) {
             this.form[key] = Math.max(0, Math.min(24, Number(this.form[key] || 0) + delta));
+            window.adminSuratTandaiDiubah?.();
         },
         activePedoman() {
             return (this.pedomanList || []).find(p => p.id === this.form.pedoman_id)
@@ -680,6 +690,7 @@
             this.dragState = null;
             this.dragInfo = '';
             this.renderPreviews();
+            window.adminSuratTandaiDiubah?.();
         },
         updateScale() {
             const vp = this.$refs.jenisViewport;
@@ -759,7 +770,7 @@
 
     {{-- Form Ubah Jenis Surat (5 Sub-Tab) + Pratinjau Sticky 1:1 dengan Drag Langsung --}}
     <div class="rt-admin-split">
-        <form method="POST" action="{{ route('workspace.jenis.simpan') }}" class="rt-card" novalidate
+        <form method="POST" action="{{ route('workspace.jenis.simpan') }}" data-admin-simpan="Jenis Surat" class="rt-card" novalidate
               @submit="syncPihakPlain(); if (!String(form.nama || '').trim() || !String(form.kode || '').trim()) { $event.preventDefault(); subtab = 'umum'; window.tampilPesan?.({ judul: 'Lengkapi Identitas Jenis Surat', pesan: 'Nama jenis surat dan kode nomor pada sub-tab Umum wajib diisi.', tombol: 'Mengerti' }); }">
             @csrf
             <input type="hidden" name="id" x-model="form.id">

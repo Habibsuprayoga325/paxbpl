@@ -639,11 +639,12 @@
             if (!this.dragState) return;
             this.dragState = null;
             this.renderPreviews();
+            window.adminSuratTandaiDiubah?.();
         }
     }" class="rt-admin-split rt-kop-split">
 
     {{-- FORM KOP SURAT KIRI --}}
-    <form method="POST" action="{{ route('workspace.kop-surat') }}" enctype="multipart/form-data" class="rt-card space-y-4" novalidate
+    <form method="POST" action="{{ route('workspace.kop-surat') }}" enctype="multipart/form-data" data-admin-simpan="Kop Surat" class="rt-card space-y-4" novalidate
           @submit="if (!alamat.trim() || !kontak.trim()) { $event.preventDefault(); window.tampilPesan?.({ judul: 'Lengkapi Data Kop Surat', pesan: 'Alamat sekretariat dan kontak wajib diisi sebelum menyimpan Kop Surat.', tombol: 'Mengerti' }); } else { const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; } }">
         @csrf
         <input type="hidden" name="bidang" value="{{ $unitAktif }}">

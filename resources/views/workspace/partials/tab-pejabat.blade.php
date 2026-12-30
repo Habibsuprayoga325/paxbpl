@@ -10,16 +10,24 @@
         form: @js($pejabatAwal),
         hapusTtd: false,
         pilih(item) {
-            this.form = JSON.parse(JSON.stringify(item));
-            this.hapusTtd = false;
-            const inp = document.getElementById('ptTtd');
-            if (inp) inp.value = '';
+            const jalankan = () => {
+                this.form = JSON.parse(JSON.stringify(item));
+                this.hapusTtd = false;
+                const inp = document.getElementById('ptTtd');
+                if (inp) inp.value = '';
+                window.adminSuratResetDiubah?.();
+            };
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         },
         tambahBaru() {
-            this.form = { id: '', nama: '', jabatan: '', ttd_berkas_id: null, ttd_base64: null };
-            this.hapusTtd = false;
-            const inp = document.getElementById('ptTtd');
-            if (inp) inp.value = '';
+            const jalankan = () => {
+                this.form = { id: '', nama: '', jabatan: '', ttd_berkas_id: null, ttd_base64: null };
+                this.hapusTtd = false;
+                const inp = document.getElementById('ptTtd');
+                if (inp) inp.value = '';
+                window.adminSuratResetDiubah?.();
+            };
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         }
     }" class="rt-grid-2">
 
@@ -65,7 +73,7 @@
     </div>
 
     {{-- KANAN: FORM UBAH / TAMBAH PENANDA TANGAN --}}
-    <form method="POST" action="{{ route('workspace.pejabat.simpan') }}" enctype="multipart/form-data" class="rt-card">
+    <form method="POST" action="{{ route('workspace.pejabat.simpan') }}" enctype="multipart/form-data" data-admin-simpan="Penanda Tangan" class="rt-card">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
         <input type="hidden" name="id" x-model="form.id">
@@ -272,7 +280,7 @@
     }" class="rt-grid-2 mt-4">
 
     {{-- KIRI: EDITOR BARIS PIHAK BERWENANG --}}
-    <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" class="rt-card space-y-3" novalidate
+    <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" data-admin-simpan="Pihak Berwenang" class="rt-card space-y-3" novalidate
           @submit="if (!baris.some(r => String(r.teks || '').trim() !== '')) { $event.preventDefault(); window.tampilPesan?.({ judul: 'Isi Pihak Berwenang', pesan: 'Isi minimal satu baris teks Pihak Berwenang sebelum menyimpan.', tombol: 'Mengerti' }); } else { const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; } }">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">

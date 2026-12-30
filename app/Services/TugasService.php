@@ -11,19 +11,26 @@ use Illuminate\Support\Collection;
 
 class TugasService
 {
+    /** @var array<string, array{total: int, kelompok: array<string, int>}> */
+    private array $memoRingkasan = [];
+
     /**
-     * Ringkasan tugas menunggu per kelompok untuk Admin PA atau Admin BPL.
+     * Ringkasan tugas menunggu per kelompok untuk Admin PA atau Admin BPL (di-memoize per request).
      *
      * @return array{total: int, kelompok: array<string, int>}
      */
     public function ringkasan(string $peran): array
     {
+        if (isset($this->memoRingkasan[$peran])) {
+            return $this->memoRingkasan[$peran];
+        }
+
         if ($peran === User::ROLE_ADMIN_PA) {
             $lk1 = PengajuanLk1::whereIn('status', PengajuanLk1::statusMenungguAdminPa())->count();
             $mandat = SuratMandat::whereIn('jenjang', SuratMandat::JENJANG_ADMIN_PA)->where('status', 'menunggu')->count();
             $absensi = $this->agendaAbsensiAdminQuery(User::ROLE_ADMIN_PA)->count();
 
-            return [
+            return $this->memoRingkasan[$peran] = [
                 'total' => $lk1 + $mandat + $absensi,
                 'kelompok' => [
                     'Tahapan LK I' => $lk1,
@@ -40,7 +47,7 @@ class TugasService
             $riwayat = RiwayatPengelolaan::where('status', 'menunggu')->count();
             $absensi = $this->agendaAbsensiAdminQuery(User::ROLE_ADMIN_BPL)->count();
 
-            return [
+            return $this->memoRingkasan[$peran] = [
                 'total' => $sk + $mandat + $agenda + $riwayat + $absensi,
                 'kelompok' => [
                     'Penerbitan SK MoT & Screener' => $sk,
@@ -52,7 +59,7 @@ class TugasService
             ];
         }
 
-        return ['total' => 0, 'kelompok' => []];
+        return $this->memoRingkasan[$peran] = ['total' => 0, 'kelompok' => []];
     }
 
     /**

@@ -34,7 +34,7 @@
     }" class="rt-grid-2">
 
     {{-- KIRI: POLA NOMOR SURAT --}}
-    <form method="POST" action="{{ route('workspace.penomoran.pola') }}" class="rt-card">
+    <form method="POST" action="{{ route('workspace.penomoran.pola') }}" data-admin-simpan="Pola Nomor Surat" class="rt-card">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
 
@@ -128,7 +128,7 @@
     </form>
 
     {{-- KANAN: NOMOR TERAKHIR PER KODE JENIS SURAT --}}
-    <form method="POST" action="{{ route('workspace.penomoran.terakhir') }}" class="rt-card">
+    <form method="POST" action="{{ route('workspace.penomoran.terakhir') }}" data-admin-simpan="Nomor Terakhir" class="rt-card">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
 

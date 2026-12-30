@@ -37,8 +37,10 @@ class AkunService
 
     /**
      * Format username kader sesuai Flowchart: nama.depan.belakang (jika sama -> tambah angka).
+     *
+     * @param  array<string, true>|null  $dipakaiUsernames  Peta opsional username eksisting untuk impor massal tanpa N+1 query
      */
-    public function usernameDariNama(string $nama): string
+    public function usernameDariNama(string $nama, ?array &$dipakaiUsernames = null): string
     {
         $ascii = Str::ascii(mb_strtolower($nama));
         $kata = preg_split('/\s+/', preg_replace('/[^a-z\s]/', ' ', $ascii) ?? '') ?: [];
@@ -48,7 +50,7 @@ class AkunService
             ? $kata[0].'.'.$kata[count($kata) - 1]
             : ($kata[0] ?? 'kader');
 
-        return $this->pastikanUsernameUnik($dasar);
+        return $this->pastikanUsernameUnik($dasar, $dipakaiUsernames);
     }
 
     /**
@@ -59,11 +61,24 @@ class AkunService
         return $this->pastikanUsernameUnik("kom{$nomor}.bekasi");
     }
 
-    public function pastikanUsernameUnik(string $dasar): string
+    /**
+     * @param  array<string, true>|null  $dipakaiUsernames
+     */
+    public function pastikanUsernameUnik(string $dasar, ?array &$dipakaiUsernames = null): string
     {
         $bersih = mb_substr(preg_replace('/[^a-z0-9._]/', '', mb_strtolower($dasar)) ?: 'akun', 0, 28);
         $kandidat = $bersih;
         $i = 2;
+
+        if ($dipakaiUsernames !== null) {
+            while (isset($dipakaiUsernames[$kandidat])) {
+                $kandidat = mb_substr($bersih, 0, 25).$i;
+                $i++;
+            }
+            $dipakaiUsernames[$kandidat] = true;
+
+            return $kandidat;
+        }
 
         while (User::where('username', $kandidat)->exists()) {
             $kandidat = mb_substr($bersih, 0, 25).$i;
@@ -74,14 +89,27 @@ class AkunService
     }
 
     /**
+     * @param  array<string, true>|null  $dipakaiUsernames
+     * @param  array<string, true>|null  $dipakaiEmails
      * @return array{user: User, sandi_sementara: string}
      */
-    public function buatAkunKader(Kader $kader, ?string $sandiTetap = null): array
+    public function buatAkunKader(Kader $kader, ?string $sandiTetap = null, ?array &$dipakaiUsernames = null, ?array &$dipakaiEmails = null): array
     {
         $sandi = $sandiTetap ?? $this->buatSandiAcak();
+        $emailKader = $kader->email ? mb_strtolower(trim((string) $kader->email)) : null;
+
+        if ($dipakaiEmails !== null) {
+            $emailFinal = ($emailKader && ! isset($dipakaiEmails[$emailKader])) ? $emailKader : null;
+            if ($emailFinal !== null) {
+                $dipakaiEmails[$emailFinal] = true;
+            }
+        } else {
+            $emailFinal = ($emailKader && ! User::where('email', $emailKader)->exists()) ? $emailKader : null;
+        }
+
         $user = User::create([
-            'username' => $this->usernameDariNama($kader->nama),
-            'email' => $kader->email && ! User::where('email', $kader->email)->exists() ? $kader->email : null,
+            'username' => $this->usernameDariNama($kader->nama, $dipakaiUsernames),
+            'email' => $emailFinal,
             'password' => $sandi,
             'role' => User::ROLE_KADER,
             'nama' => $kader->nama,

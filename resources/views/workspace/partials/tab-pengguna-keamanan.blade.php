@@ -1,16 +1,28 @@
 {{-- TAB 7 & 8: PENGGUNA WORKSPACE & KEAMANAN & DATA ALA RUANG TULIS --}}
 @if($tampilan === 'pengguna')
-    <div x-data="{ cari: '' }" class="rt-card">
+    @php
+        $totalPenggunaWs = method_exists($penggunaWs, 'total') ? $penggunaWs->total() : ($penggunaWs?->count() ?? 0);
+        $qPengguna = (string) request()->query('q_pengguna', '');
+    @endphp
+    <div class="rt-card">
         <div class="rt-card-head">
             <div>
                 <h2 class="rt-card-title">Pengguna Terkorelasi Workspace</h2>
                 <span class="text-xs text-ink-500">
-                    {{ $penggunaWs->count() }} akun sistem terdaftar &middot;
+                    {{ $totalPenggunaWs }} akun sistem terdaftar &middot;
                     Super Admin, Admin BPL, &amp; Admin Pembinaan Anggota mengelola pengaturan Workspace; Komisariat, Instruktur, &amp; Kader menulis surat sesuai hak akses.
                 </span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <input aria-label="Cari nama, username, peran" type="text" x-model="cari" placeholder="Cari nama, username, peran..." class="rt-input" style="width: 230px; padding: 6px 10px;">
+                <form method="GET" action="{{ route('workspace.admin') }}" class="flex items-center gap-1.5">
+                    <input type="hidden" name="tab" value="pengguna">
+                    <input type="hidden" name="unit" value="{{ $unitAktif }}">
+                    <input aria-label="Cari nama, username, peran" type="search" name="q_pengguna" value="{{ $qPengguna }}" placeholder="Cari nama, username..." class="rt-input" style="width: 210px; padding: 6px 10px;">
+                    <button type="submit" class="rt-btn rt-btn-sm">Cari</button>
+                    @if($qPengguna !== '')
+                        <a href="{{ route('workspace.admin', ['tab' => 'pengguna', 'unit' => $unitAktif]) }}" class="rt-btn rt-btn-sm">Reset</a>
+                    @endif
+                </form>
                 @if($peran === \App\Models\User::ROLE_SUPER_ADMIN)
                     <a href="{{ route('akun.index') }}" class="rt-btn rt-btn-sm rt-btn-primary">+ Kelola Akun Sistem</a>
                 @endif
@@ -30,12 +42,11 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($penggunaWs as $u)
+                    @forelse($penggunaWs ?? [] as $u)
                         @php
                             $isAdmWs = in_array($u['role'], [\App\Models\User::ROLE_SUPER_ADMIN, \App\Models\User::ROLE_ADMIN_PA, \App\Models\User::ROLE_ADMIN_BPL], true);
-                            $searchKey = strtolower($u['nama'].' '.$u['username'].' '.$u['label_peran']);
                         @endphp
-                        <tr x-show="cari.trim() === '' || @js($searchKey).includes(cari.trim().toLowerCase())">
+                        <tr>
                             <td class="font-semibold text-xs text-ink-950">{{ $u['nama'] }}</td>
                             <td class="font-mono text-xs text-ink-600">
                                 &#64;{{ $u['username'] }}
@@ -50,10 +61,19 @@
                             <td class="font-mono text-xs font-bold">{{ $u['jumlah_surat'] }}</td>
                             <td class="text-xs text-ink-500">{{ $u['terakhir'] }}</td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="6" class="text-center text-xs text-ink-500 py-6">Tidak ada akun yang cocok dengan pencarian.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
+        @if($penggunaWs && method_exists($penggunaWs, 'hasPages') && $penggunaWs->hasPages())
+            <div class="mt-3 pt-3 border-t border-line-200">
+                {{ $penggunaWs->links('kader.partials.halaman') }}
+            </div>
+        @endif
     </div>
 @else
     {{-- TAB KEAMANAN & DATA WORKSPACE --}}

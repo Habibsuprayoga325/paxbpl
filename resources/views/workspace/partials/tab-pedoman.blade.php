@@ -99,27 +99,35 @@
             window.addEventListener('pointercancel', () => this.onPointerUp());
         },
         pilih(item) {
-            this.form = JSON.parse(JSON.stringify(item));
-            this.$nextTick(() => this.renderPreviews());
+            const jalankan = () => {
+                this.form = JSON.parse(JSON.stringify(item));
+                window.adminSuratResetDiubah?.();
+                this.$nextTick(() => this.renderPreviews());
+            };
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         },
         buatBaru() {
-            this.form = {
-                id: '',
-                nama: 'Pedoman Baru',
-                font_family: 'bookman',
-                font_size: 11,
-                judul_size: 13,
-                line_height: 1.15,
-                align: 'justify',
-                indent_cm: 0,
-                gap_pt: 6,
-                paper_size: 'legal',
-                margin_top_cm: 1.8,
-                margin_right_cm: 2.0,
-                margin_bottom_cm: 1.8,
-                margin_left_cm: 2.0
+            const jalankan = () => {
+                this.form = {
+                    id: '',
+                    nama: 'Pedoman Baru',
+                    font_family: 'bookman',
+                    font_size: 11,
+                    judul_size: 13,
+                    line_height: 1.15,
+                    align: 'justify',
+                    indent_cm: 0,
+                    gap_pt: 6,
+                    paper_size: 'legal',
+                    margin_top_cm: 1.8,
+                    margin_right_cm: 2.0,
+                    margin_bottom_cm: 1.8,
+                    margin_left_cm: 2.0
+                };
+                window.adminSuratResetDiubah?.();
+                this.$nextTick(() => this.renderPreviews());
             };
-            this.$nextTick(() => this.renderPreviews());
+            if (window.adminSuratCekPindah) { window.adminSuratCekPindah(jalankan); } else { jalankan(); }
         },
         currentFormatObj() {
             const fontMap = { tahoma: 'Tahoma', bookman: 'Bookman Old Style', serif: 'Georgia', times: 'Times New Roman', arial: 'Arial', calibri: 'Calibri', sans: 'Tahoma' };
@@ -334,6 +342,7 @@
             this.dragState = null;
             this.dragInfo = '';
             this.renderPreviews();
+            window.adminSuratTandaiDiubah?.();
         },
         updateScale() {
             const vp = this.$refs.pedViewport;
@@ -445,7 +454,7 @@
 
     {{-- Form Ubah Pedoman (Kiri) + Pratinjau Sticky 1:1 dengan Drag Margin & Jorok (Kanan) --}}
     <div class="rt-admin-split">
-        <form method="POST" action="{{ route('workspace.pedoman.simpan') }}" class="rt-card">
+        <form method="POST" action="{{ route('workspace.pedoman.simpan') }}" data-admin-simpan="Pedoman Format" class="rt-card">
             @csrf
             <input type="hidden" name="id" x-model="form.id">
             <div class="rt-card-head">

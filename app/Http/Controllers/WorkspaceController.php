@@ -324,14 +324,16 @@ class WorkspaceController extends Controller
         $daftarJenis = $this->rt->daftarJenisSurat();
         $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif, $komisariatId);
         $pihakBerwenangUnit = $this->rt->pihakBerwenangUnit($unitAktif, $komisariatId);
-        $kandidatPejabat = $this->hydrator->kandidatPenandaTangan($unitAktif, $user, $peran);
+        $kandidatPejabat = $tampilan === 'pejabat'
+            ? $this->hydrator->kandidatPenandaTangan($unitAktif, $user, $peran)
+            : [];
         $penomoran = $this->rt->konfigurasiPenomoran($unitAktif, $komisariatId);
         $hijriahHariIni = $this->rt->tanggalHijriah(now(), (int) ($penomoran['koreksi_hijriah'] ?? 0));
         $tanggalMasehiHariIni = now()->translatedFormat('l, d F Y');
 
-        $berkasKopPa = ! empty($kopPa['berkas_id']) ? Berkas::find((int) $kopPa['berkas_id']) : null;
-        $berkasKopBpl = ! empty($kopBpl['berkas_id']) ? Berkas::find((int) $kopBpl['berkas_id']) : null;
-        $berkasKopKom = ! empty($kopKom['berkas_id']) ? Berkas::find((int) $kopKom['berkas_id']) : null;
+        $berkasKopPa = $tampilan === 'kop_surat' && ! empty($kopPa['berkas_id']) ? Berkas::find((int) $kopPa['berkas_id']) : null;
+        $berkasKopBpl = $tampilan === 'kop_surat' && ! empty($kopBpl['berkas_id']) ? Berkas::find((int) $kopBpl['berkas_id']) : null;
+        $berkasKopKom = $tampilan === 'kop_surat' && ! empty($kopKom['berkas_id']) ? Berkas::find((int) $kopKom['berkas_id']) : null;
 
         $daftarKodeNomor = collect($daftarJenis)
             ->map(fn (array $j): array => ['kode' => $j['kode'], 'nama' => $j['nama'], 'id' => $j['id']])
@@ -339,7 +341,8 @@ class WorkspaceController extends Controller
             ->sortBy('kode')
             ->values();
 
-        $penggunaWs = collect();
+        $penggunaWs = null;
+        $penggunaCari = trim((string) $request->query('q_pengguna', ''));
         if ($tampilan === 'pengguna' && $bolehAdminPenuh) {
             $jumlahPerUser = WorkspaceDokumen::where('sumber_tipe', WorkspaceDokumen::SUMBER_MANDIRI)
                 ->select('created_by', DB::raw('COUNT(*) as total'), DB::raw('MAX(updated_at) as terakhir'))
@@ -347,20 +350,35 @@ class WorkspaceController extends Controller
                 ->get()
                 ->keyBy('created_by');
 
-            $penggunaWs = User::orderBy('role')->orderBy('nama')->get()->map(function (User $u) use ($jumlahPerUser): array {
-                $stat = $jumlahPerUser->get($u->id);
+            $qUser = User::select(['id', 'nama', 'username', 'role', 'aktif'])
+                ->orderBy('role')
+                ->orderBy('nama');
+            if ($penggunaCari !== '') {
+                $like = '%'.mb_strtolower($penggunaCari).'%';
+                $qUser->where(function ($sub) use ($like) {
+                    $sub->whereRaw('LOWER(nama) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(username) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(role) LIKE ?', [$like]);
+                });
+            }
 
-                return [
-                    'id' => $u->id,
-                    'nama' => $u->nama,
-                    'username' => $u->username,
-                    'role' => $u->role,
-                    'label_peran' => User::labelPeran($u->role),
-                    'aktif' => (bool) $u->aktif,
-                    'jumlah_surat' => (int) ($stat->total ?? 0),
-                    'terakhir' => $stat?->terakhir ? Carbon::parse($stat->terakhir)->diffForHumans() : 'Belum ada',
-                ];
-            });
+            $penggunaWs = $qUser->paginate(25, ['*'], 'hal_pengguna')->withQueryString();
+            $penggunaWs->setCollection(
+                $penggunaWs->getCollection()->map(function (User $u) use ($jumlahPerUser): array {
+                    $stat = $jumlahPerUser->get($u->id);
+
+                    return [
+                        'id' => $u->id,
+                        'nama' => $u->nama,
+                        'username' => $u->username,
+                        'role' => $u->role,
+                        'label_peran' => User::labelPeran($u->role),
+                        'aktif' => (bool) $u->aktif,
+                        'jumlah_surat' => (int) ($stat->total ?? 0),
+                        'terakhir' => $stat?->terakhir ? Carbon::parse($stat->terakhir)->diffForHumans() : 'Belum ada',
+                    ];
+                })
+            );
         }
 
         $pengaturanJson = $tampilan === 'keamanan' && $bolehKeamananData
