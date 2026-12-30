@@ -1,6 +1,6 @@
 @extends('layouts.publik')
 
-@section('judul', 'Sistem Integrasi Kaderisasi dan Administrasi Elektronik — HMI Cabang (P) Kabupaten Bekasi')
+@section('judul', 'Himpunan Mahasiswa Islam Cabang (P) Kab. Bekasi')
 
 @section('konten')
 @php
@@ -84,15 +84,18 @@
         ['Apakah Data Saya Terlihat Orang Lain?', 'Tidak. Cek Status hanya menampilkan hasil dan jadwal LK I, tanpa nama atau data pribadi Anda.'],
     ];
 
-    $menu = [
-        '#sambutan' => 'Sambutan',
-        '#cek-status' => 'Cek Status',
-        '#tentang-lk1' => 'Tentang LK I',
-        '#jadwal-kegiatan' => 'Jadwal',
-        '#profil' => 'Profil',
-        '#galeri-kegiatan' => 'Galeri',
-        '#surat-permohonan' => 'Bantuan & Surat',
+    $menuTab = [
+        'beranda' => 'Beranda',
+        'tentang-lk1' => 'Tentang LK I',
+        'bantuan-surat' => 'Bantuan & Surat',
     ];
+
+    $halamanAwal = 'beranda';
+    if ($cekNim !== '' || $formDaftarGagal || session('sukses_publik') || session('galat_publik')) {
+        $halamanAwal = 'tentang-lk1';
+    } elseif ($formSuratGagal || session('sukses_surat')) {
+        $halamanAwal = 'bantuan-surat';
+    }
 @endphp
 
 <div x-data="halamanPublik()">
@@ -101,12 +104,14 @@
     {{-- ================= KEPALA & MENU ================= --}}
     <header class="pb-kepala" x-data="{ menu: false }" @keydown.escape.window="menu = false" @click.outside="menu = false">
         <div class="pb-wadah">
-            <a href="{{ route('publik') }}" class="pb-merek">
+            <a href="{{ route('publik') }}" class="pb-merek" @click.prevent="pilihHalaman('beranda')">
                 <img src="{{ asset('images/ikon/ikon-terang.svg') }}" alt="" width="44" height="44">
-                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>HMI Cabang (P) Kab. Bekasi</span></span>
+                <span><strong>Himpunan Mahasiswa Islam</strong><span>Cabang (P) Kab. Bekasi</span></span>
             </a>
             <nav class="pb-menu" aria-label="Menu utama">
-                @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}" :aria-current="bagian === '{{ $tujuan }}' ? 'location' : null">{{ $nama }}</a>@endforeach
+                @foreach($menuTab as $kode => $nama)
+                    <a href="#{{ $kode }}" @click.prevent="pilihHalaman('{{ $kode }}')" :aria-current="halamanAktif === '{{ $kode }}' ? 'page' : null">{{ $nama }}</a>
+                @endforeach
             </nav>
             <a href="#agenda-lk1" class="pb-tombol {{ $lk1Terdekat ? 'utama' : 'garis' }} ringkas pb-ajak">{{ $lk1Terdekat ? 'Daftar LK I' : 'Jadwal LK I' }}</a>
             <button type="button" class="pb-buka-menu" @click="menu = !menu" :aria-expanded="menu" aria-expanded="false" aria-controls="menu-hp" aria-label="Menu">
@@ -114,20 +119,22 @@
             </button>
         </div>
         <nav id="menu-hp" class="pb-menu-hp" aria-label="Menu utama" x-show="menu" x-cloak @click="menu = false">
-            <a href="#agenda-lk1">Daftar LK I</a>
-            @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}" :aria-current="bagian === '{{ $tujuan }}' ? 'location' : null">{{ $nama }}</a>@endforeach
+            @foreach($menuTab as $kode => $nama)
+                <a href="#{{ $kode }}" @click.prevent="pilihHalaman('{{ $kode }}')" :aria-current="halamanAktif === '{{ $kode }}' ? 'page' : null">{{ $nama }}</a>
+            @endforeach
+            <a href="#agenda-lk1">{{ $lk1Terdekat ? 'Daftar LK I' : 'Jadwal LK I' }}</a>
         </nav>
     </header>
 
     <main id="isi">
-        {{-- ================= BANNER BENDERA HMI ================= --}}
-        <section class="pb-banner-hmi" aria-labelledby="judul-sistem">
+        {{-- ================= BANNER BENDERA HMI (TAB BERANDA) ================= --}}
+        <section id="beranda" class="pb-banner-hmi" aria-labelledby="judul-organisasi" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
             <div class="pb-bendera" data-bendera data-geser="240" data-tinggi=".74" data-tinggi-hp=".68" data-lambang="{{ asset('images/lambang-hmi.png') }}" role="img" aria-label="Bendera HMI hijau hitam"></div>
             <div class="pb-wadah pb-banner-hmi-isi">
                 <div class="pb-banner-hmi-teks">
-                    <p class="pb-banner-organisasi">HMI Cabang (P) Kabupaten Bekasi</p>
-                    <h1 id="judul-sistem">Sistem Integrasi Kaderisasi dan Administrasi Elektronik</h1>
-                    <p class="pb-banner-desc">Portal resmi layanan kaderisasi, pendaftaran Latihan Kader I, jadwal kegiatan, dan persuratan Bidang Pembinaan Anggota serta Badan Pengelola Latihan (BPL).</p>
+                    <p class="pb-banner-organisasi">Laman Resmi Perkaderan</p>
+                    <h1 id="judul-organisasi">Himpunan Mahasiswa Islam Cabang (P) Kab. Bekasi</h1>
+                    <p class="pb-banner-desc">Temukan jadwal dan pendaftaran Latihan Kader I, agenda kegiatan cabang, jajaran pengurus serta instruktur, hingga pengiriman surat permohonan dalam satu halaman.</p>
                     <div class="pb-banner-aksi">
                         <a href="#agenda-lk1" class="pb-tombol aksen">{{ $lk1Terdekat ? 'Daftar LK I' : 'Jadwal LK I' }}</a>
                         <a href="#cek-status" class="pb-tombol garis-terang">Cek Status Pendaftaran</a>
@@ -136,8 +143,8 @@
             </div>
         </section>
 
-        {{-- ================= SAMBUTAN KETUA UMUM CABANG ================= --}}
-        <section id="sambutan" class="pb-bagian pb-bagian-sambutan" aria-labelledby="judul-sambutan">
+        {{-- ================= SAMBUTAN KETUA UMUM CABANG (TAB BERANDA) ================= --}}
+        <section id="sambutan" class="pb-bagian pb-bagian-sambutan" aria-labelledby="judul-sambutan" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
             <div class="pb-wadah">
                 <figure class="pb-sambutan">
                     <img src="{{ asset('images/lambang-hmi.png') }}" alt="Lambang HMI" width="150" height="406">
@@ -147,8 +154,8 @@
                             @if(! empty($kontakPublik['sambutan_ketum']))
                                 <p style="white-space: pre-line">{{ $kontakPublik['sambutan_ketum'] }}</p>
                             @else
-                                <p><em>Assalamu'alaikum Warahmatullahi Wabarakatuh.</em> Selamat datang di Sistem Integrasi Kaderisasi dan Administrasi Elektronik HMI Cabang (P) Kabupaten Bekasi. Di sini Anda bisa mengikuti agenda perkaderan kami dan mendaftar Latihan Kader I.</p>
-                                <p>Semoga setiap prosesnya mengantar kita menjadi insan cita. <em>Billahitaufiq wal hidayah, Wassalamu'alaikum Warahmatullahi Wabarakatuh.</em></p>
+                                <p><em>Assalamu'alaikum Warahmatullahi Wabarakatuh.</em> Selamat datang di laman resmi Himpunan Mahasiswa Islam Cabang (P) Kabupaten Bekasi. Di sini Anda bisa mengikuti jadwal kegiatan perkaderan, mengenal para pengurus dan instruktur, serta mendaftar Latihan Kader I.</p>
+                                <p>Semoga setiap langkah prosesnya mengantar kita menjadi insan cita. <em>Billahitaufiq wal hidayah, Wassalamu'alaikum Warahmatullahi Wabarakatuh.</em></p>
                             @endif
                         </blockquote>
                         <figcaption><strong>{{ trim((string) ($kontakPublik['nama_ketum'] ?? '')) ?: 'Ihsan Nur Hidayatullah' }}</strong>Ketua Umum HMI Cabang (P) Kabupaten Bekasi</figcaption>
@@ -157,8 +164,8 @@
             </div>
         </section>
 
-        {{-- ================= HERO LK I & PANEL TUGAS ================= --}}
-        <section id="pendaftaran-lk1" class="pb-bagian pb-putih pb-lk1-hero" aria-labelledby="judul-lk1-hero">
+        {{-- ================= HERO LK I & PANEL TUGAS (TAB TENTANG LK I) ================= --}}
+        <section id="pendaftaran-lk1" class="pb-bagian pb-putih pb-lk1-hero" aria-labelledby="judul-lk1-hero" x-show="halamanAktif === 'tentang-lk1'" @if($halamanAwal !== 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah pb-lk1-hero-isi">
                 <div class="pb-lk1-hero-teks">
                     <h2 id="judul-lk1-hero">Langkah Pertama di HMI Dimulai dari LK&nbsp;I</h2>
@@ -254,8 +261,8 @@
             </div>
         </section>
 
-        {{-- ================= ALUR ================= --}}
-        <section class="pb-bagian pb-bagian-alur" aria-labelledby="judul-alur">
+        {{-- ================= ALUR (TAB TENTANG LK I) ================= --}}
+        <section class="pb-bagian pb-bagian-alur" aria-labelledby="judul-alur" x-show="halamanAktif === 'tentang-lk1'" @if($halamanAwal !== 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah">
                 <div class="pb-kartu pb-alur-kartu">
                     <h2 id="judul-alur" class="pb-judul-kecil">Cara Mendaftar</h2>
@@ -269,8 +276,8 @@
             </div>
         </section>
 
-        {{-- ================= TENTANG LK I ================= --}}
-        <section id="tentang-lk1" class="pb-bagian pb-putih">
+        {{-- ================= TENTANG LK I (TAB TENTANG LK I) ================= --}}
+        <section id="tentang-lk1" class="pb-bagian pb-putih" x-show="halamanAktif === 'tentang-lk1'" @if($halamanAwal !== 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah">
                 <h2>Kenalan Dulu dengan LK&nbsp;I</h2>
                 <p class="pb-pengantar">Latihan Kader I, atau Basic Training, adalah pelatihan pertama bagi mahasiswa yang ingin menjadi kader HMI.</p>
@@ -369,8 +376,8 @@
             </div>
         </section>
 
-        {{-- ================= JADWAL KEGIATAN ================= --}}
-        <section id="jadwal-kegiatan" class="pb-bagian">
+        {{-- ================= JADWAL KEGIATAN (TAB BERANDA) ================= --}}
+        <section id="jadwal-kegiatan" class="pb-bagian" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
             <div class="pb-wadah">
                 <div class="pb-panggung">
                     <div>
@@ -437,17 +444,17 @@
             </div>
         </section>
 
-        {{-- ================= PROFIL, BAGAN STRUKTURAL & DIREKTORI INSTRUKTUR ================= --}}
-        <section id="profil" class="pb-bagian pb-putih" aria-labelledby="judul-profil">
+        {{-- ================= PROFIL, BAGAN STRUKTURAL & PROFIL INSTRUKTUR (TAB BERANDA) ================= --}}
+        <section id="profil" class="pb-bagian pb-putih" aria-labelledby="judul-profil" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
             <div class="pb-wadah">
                 <h2 id="judul-profil">Siapa yang Mendampingi Anda</h2>
-                <p class="pb-pengantar">Pusat Data Struktural Bidang Pembinaan Anggota dan Badan Pengelola Latihan (BPL), Rekam Jejak Jenjang Training, serta Direktori Spesialisasi Materi Sindikat Instruktur HMI Cabang (P) Kabupaten Bekasi.</p>
+                <p class="pb-pengantar">Kenali jajaran pengurus Bidang Pembinaan Anggota, Badan Pengelola Latihan (BPL), serta para instruktur yang mendampingi proses pelatihan di HMI Cabang (P) Kabupaten Bekasi.</p>
 
                 {{-- Bagan Struktural Hierarki Bidang Pembinaan Anggota & BPL --}}
                 <div id="section-struktural" class="pb-bagan-wrap">
                     <div class="pb-subkepala">
                         <h3>Bagan Struktural Bidang Pembinaan Anggota &amp; BPL</h3>
-                        <p class="pb-kecil">Klik kartu pengurus untuk melihat detail rekam jejak jenjang training dan spesialisasi materi sindikatnya.</p>
+                        <p class="pb-kecil">Ketuk kartu pengurus untuk melihat riwayat pelatihan dan spesialisasi sindikatnya.</p>
                     </div>
 
                     <div class="pb-org-stack">
@@ -555,27 +562,27 @@
                     </div>
                 </div>
 
-                {{-- Pencarian & Filter Pintar Real-Time --}}
+                {{-- Pencarian & Filter Profil Instruktur (kartu disembunyikan sampai filter diklik) --}}
                 <div id="section-filter" class="pb-filter-box">
                     <div class="pb-subkepala">
                         <h3>Profil Instruktur</h3>
-                        <p class="pb-kecil">Saring instruktur berdasarkan nama, cabang pelaksana training, jenjang, atau spesialisasi sindikat secara langsung.</p>
+                        <p class="pb-kecil">Pilih jenjang pelatihan, spesialisasi sindikat, atau ketik nama untuk menampilkan profil instruktur.</p>
                     </div>
 
                     <div class="pb-filter-cari">
                         <label for="cari-instruktur" class="sr-only">Cari nama instruktur, asal cabang training, atau materi sindikat</label>
-                        <input id="cari-instruktur" x-ref="cariInstruktur" type="search" x-model="cariIns" class="pb-isian"
+                        <input id="cari-instruktur" x-ref="cariInstruktur" type="search" x-model="cariIns" @input="if (cariIns.trim() !== '') tampilProfilIns = true" class="pb-isian"
                                placeholder="Cari nama instruktur, asal cabang training, atau materi sindikat...">
-                        <button type="button" class="pb-tombol garis ringkas" x-show="cariIns || filterJenjang !== 'Semua' || filterSindikat !== 'Semua'" x-cloak
-                                @click="resetFilterIns()">Reset</button>
+                        <button type="button" class="pb-tombol garis ringkas" x-show="tampilProfilIns || cariIns || filterJenjang || filterSindikat" x-cloak
+                                @click="resetFilterIns()">Sembunyikan</button>
                     </div>
 
                     <div class="pb-filter-baris">
                         <span class="pb-filter-label">Jenjang Training:</span>
                         <div class="pb-pills" role="group" aria-label="Filter Jenjang Training">
-                            <button type="button" class="pb-pill" :class="{ aktif: filterJenjang === 'Semua' }" @click="filterJenjang = 'Semua'">Semua</button>
+                            <button type="button" class="pb-pill" :class="{ aktif: tampilProfilIns && filterJenjang === 'Semua' }" @click="pilihJenjang('Semua')">Semua</button>
                             @foreach(['LK III', 'LKK'] as $jj)
-                                <button type="button" class="pb-pill" :class="{ aktif: filterJenjang === '{{ $jj }}' }" @click="filterJenjang = filterJenjang === '{{ $jj }}' ? 'Semua' : '{{ $jj }}'">
+                                <button type="button" class="pb-pill" :class="{ aktif: tampilProfilIns && filterJenjang === '{{ $jj }}' }" @click="pilihJenjang('{{ $jj }}')">
                                     {{ $jj }} <span class="pb-pill-jml tabular-nums">{{ $direktori['statistik']['hitung_jenjang'][$jj] ?? 0 }}</span>
                                 </button>
                             @endforeach
@@ -585,14 +592,20 @@
                     <div class="pb-filter-baris">
                         <span class="pb-filter-label">Spesialisasi Sindikat</span>
                         <div class="pb-pills" role="group" aria-label="Filter Spesialisasi Sindikat">
-                            <button type="button" class="pb-pill" :class="{ aktif: filterSindikat === 'Semua' }" @click="filterSindikat = 'Semua'">Semua Sindikat</button>
+                            <button type="button" class="pb-pill" :class="{ aktif: tampilProfilIns && filterSindikat === 'Semua' }" @click="pilihSindikat('Semua')">Semua Sindikat</button>
                             @foreach($direktori['daftar_sindikat'] as $sk)
-                                <button type="button" class="pb-pill" :class="{ aktif: filterSindikat === @js($sk) }" @click="filterSindikat = filterSindikat === @js($sk) ? 'Semua' : @js($sk)">{{ $sk }}</button>
+                                <button type="button" class="pb-pill" :class="{ aktif: tampilProfilIns && filterSindikat === @js($sk) }" @click="pilihSindikat(@js($sk))">{{ $sk }}</button>
                             @endforeach
                         </div>
                     </div>
 
-                    <div class="pb-filter-meta">
+                    <div class="pb-filter-meta" x-show="!tampilProfilIns">
+                        <p class="pb-kecil">
+                            Klik salah satu tombol filter di atas untuk menampilkan profil dari <strong class="tabular-nums">{{ count($direktori['instruktur']) }}</strong> instruktur.
+                        </p>
+                    </div>
+
+                    <div class="pb-filter-meta" x-show="tampilProfilIns" x-cloak>
                         <p class="pb-kecil" aria-live="polite">
                             Menampilkan <strong class="tabular-nums" x-text="instrukturTersaring().length"></strong> dari <strong class="tabular-nums">{{ count($direktori['instruktur']) }}</strong> Instruktur
                         </p>
@@ -607,8 +620,8 @@
                     </div>
                 </div>
 
-                {{-- Grid Kartu Profil Instruktur --}}
-                <div id="section-direktori" class="pb-ins-grid">
+                {{-- Grid Kartu Profil Instruktur (tersembunyi di awal hingga filter diklik) --}}
+                <div id="section-direktori" class="pb-ins-grid" x-show="tampilProfilIns && instrukturTersaring().length > 0" x-cloak>
                     <template x-for="ins in instrukturTersaring()" :key="ins.id">
                         <article class="pb-ins-kartu">
                             <div class="pb-ins-kepala">
@@ -652,19 +665,19 @@
                     </template>
                 </div>
 
-                <div class="pb-ins-kosong" x-show="instrukturTersaring().length === 0" x-cloak>
+                <div class="pb-ins-kosong" x-show="tampilProfilIns && instrukturTersaring().length === 0" x-cloak>
                     <p><strong>Tidak ada instruktur yang sesuai filter.</strong></p>
-                    <button type="button" class="pb-tombol garis ringkas" @click="resetFilterIns()">Tampilkan Semua Instruktur</button>
+                    <button type="button" class="pb-tombol garis ringkas" @click="pilihJenjang('Semua'); filterSindikat = 'Semua'; cariIns = ''">Tampilkan Semua Instruktur</button>
                 </div>
             </div>
         </section>
 
-        {{-- ================= GALERI KEGIATAN ================= --}}
+        {{-- ================= GALERI KEGIATAN (TAB BERANDA) ================= --}}
         @if(! empty($galeriPublik))
-            <section id="galeri-kegiatan" class="pb-bagian" aria-labelledby="judul-galeri">
+            <section id="galeri-kegiatan" class="pb-bagian" aria-labelledby="judul-galeri" x-show="halamanAktif === 'beranda'" @if($halamanAwal !== 'beranda') x-cloak @endif>
                 <div class="pb-wadah">
                     <h2 id="judul-galeri">Galeri Kegiatan</h2>
-                    <p class="pb-pengantar">Dokumentasi foto dan video kegiatan perkaderan Bidang Pembinaan Anggota serta Badan Pengelola Latihan (BPL) HMI Cabang (P) Kabupaten Bekasi.</p>
+                    <p class="pb-pengantar">Momen kegiatan pelatihan, kajian, dan pembinaan kader di HMI Cabang (P) Kabupaten Bekasi.</p>
 
                     <div class="pb-galeri-grid">
                         @foreach($galeriPublik as $media)
@@ -693,8 +706,8 @@
             </section>
         @endif
 
-        {{-- ================= BANTUAN: KONTAK & SURAT (SEBELUM FOOTER) ================= --}}
-        <section id="surat-permohonan" class="pb-bagian pb-putih">
+        {{-- ================= BANTUAN: KONTAK & SURAT (TAB BERANDA & TAB BANTUAN & SURAT) ================= --}}
+        <section id="surat-permohonan" class="pb-bagian pb-putih" :class="{ 'pb-bantuan-tunggal': halamanAktif === 'bantuan-surat' }" x-show="halamanAktif === 'beranda' || halamanAktif === 'bantuan-surat'" @if($halamanAwal === 'tentang-lk1') x-cloak @endif>
             <div class="pb-wadah">
                 <h2>Butuh Bantuan?</h2>
                 <div class="pb-bantuan-grid">
@@ -756,14 +769,16 @@
     {{-- ================= KAKI HALAMAN ================= --}}
     <footer class="pb-kaki">
         <div class="pb-wadah">
-            <a href="{{ route('publik') }}" class="pb-merek">
+            <a href="{{ route('publik') }}" class="pb-merek" @click.prevent="pilihHalaman('beranda')">
                 <img src="{{ asset('images/ikon/ikon-gelap.svg') }}" alt="" width="44" height="44" loading="lazy">
-                <span><strong>Sistem Integrasi Kaderisasi dan Administrasi Elektronik</strong><span>HMI Cabang (P) Kabupaten Bekasi</span></span>
+                <span><strong>Himpunan Mahasiswa Islam</strong><span>Cabang (P) Kab. Bekasi</span></span>
             </a>
             <nav aria-label="Menu bawah">
-                @foreach($menu as $tujuan => $nama)<a href="{{ $tujuan }}">{{ $nama }}</a>@endforeach
+                @foreach($menuTab as $kode => $nama)
+                    <a href="#{{ $kode }}" @click.prevent="pilihHalaman('{{ $kode }}')">{{ $nama }}</a>
+                @endforeach
             </nav>
-            <small>&copy; {{ date('Y') }} Sistem Integrasi Kaderisasi dan Administrasi Elektronik &mdash; HMI Cabang (P) Kabupaten Bekasi. Yakin Usaha Sampai.</small>
+            <small>&copy; {{ date('Y') }} Himpunan Mahasiswa Islam Cabang (P) Kab. Bekasi. Yakin Usaha Sampai.</small>
         </div>
     </footer>
 
@@ -913,7 +928,7 @@
                     </section>
 
                     <section class="pb-profil-seksi">
-                        <h3>Timeline Jenjang Training</h3>
+                        <h3>Riwayat Jenjang Training</h3>
                         <template x-if="profilAktif.jenjang.length > 0">
                             <ol class="pb-timeline">
                                 <template x-for="j in profilAktif.jenjang" :key="'tl-' + j.jenjang">
@@ -949,7 +964,7 @@
                     </section>
 
                     <div class="pb-dialog-kaki">
-                        <button type="button" class="pb-tombol garis" @click="$refs.modalProfil.close()">Kembali ke Direktori</button>
+                        <button type="button" class="pb-tombol garis" @click="$refs.modalProfil.close()">Tutup Profil</button>
                     </div>
                 </div>
             </div>
@@ -981,16 +996,17 @@
             jumlahPerTanggal: @js((object) $jadwalKalender->map->count()->all()),
             direktoriInstruktur: @js($direktori['instruktur']),
             semuaProfil: @js($direktori['semua_profil']),
+            halamanAktif: @js($halamanAwal),
+            tampilProfilIns: false,
             cariIns: '',
-            filterJenjang: 'Semua',
-            filterSindikat: 'Semua',
+            filterJenjang: '',
+            filterSindikat: '',
             urutIns: 'struktural',
             profilAktif: null,
             galeriAktif: { url: '', judul: '' },
             hariIni: '{{ now()->format('Y-m-d') }}',
             bulan: awal,
             tanggal: null,
-            bagian: '',
             cepat: false,
             tab: '{{ $cekNim === '' ? 'daftar' : 'cek' }}',
             semua: false,
@@ -1003,6 +1019,7 @@
                 // Kalender langsung membuka bulan kegiatan terdekat, bukan bulan ini yang mungkin sudah kosong
                 const berikut = Object.keys(this.jumlahPerTanggal).filter((k) => k >= this.hariIni).sort()[0];
                 if (berikut) this.bulan = new Date(+berikut.slice(0, 4), +berikut.slice(5, 7) - 1, 1);
+                this.sinkronHashAwal();
                 this.pantauGulir();
                 // Formulir gagal: buka lagi dialognya. Selain itu, bawa pengunjung ke hasil atau pesan yang ditunggu.
                 this.pasangTautanPanel();
@@ -1010,6 +1027,7 @@
                 this.$refs.formDaftar.addEventListener('input', (e) => this.bersihkan(e.target));
                 this.$refs.formSurat.addEventListener('input', (e) => this.bersihkan(e.target));
                 @if($formDaftarGagal)
+                    this.halamanAktif = 'tentang-lk1';
                     this.$nextTick(() => {
                         const salah = this.$refs.formDaftar.querySelector('[aria-invalid="true"], .pb-galat');
                         const kolom = [...this.$refs.formDaftar.querySelectorAll('fieldset')];
@@ -1019,56 +1037,106 @@
                         this.$nextTick(() => (this.$refs.formDaftar.querySelector('[aria-invalid="true"]') || this.$refs.daftar.querySelector('[role="alert"]'))?.focus());
                     });
                 @elseif($formSuratGagal)
+                    this.halamanAktif = 'bantuan-surat';
                     this.$nextTick(() => {
                         this.$refs.surat.showModal();
                         this.$refs.formSurat.querySelector('[aria-invalid="true"]')?.focus();
                     });
                 @elseif(session('sukses_publik') || session('galat_publik'))
+                    this.halamanAktif = 'tentang-lk1';
                     this.$nextTick(() => document.getElementById('kabar-daftar')?.scrollIntoView({ block: 'center' }));
                 @elseif(session('sukses_surat'))
+                    this.halamanAktif = 'bantuan-surat';
                     this.$nextTick(() => document.getElementById('kabar-surat')?.scrollIntoView({ block: 'center' }));
                 @endif
             },
-            // Menandai menu bagian yang sedang dibaca dan mengatur tombol cepat di HP
+            pilihHalaman(kode, gulirKeAtas = true, perbaruiHash = true) {
+                if (!['beranda', 'tentang-lk1', 'bantuan-surat'].includes(kode)) kode = 'beranda';
+                this.halamanAktif = kode;
+                if (perbaruiHash) {
+                    const hashBaru = kode === 'beranda' ? '' : '#' + kode;
+                    history.replaceState(null, '', hashBaru || location.pathname + location.search);
+                }
+                this.$nextTick(() => {
+                    window.dispatchEvent(new Event('resize'));
+                    if (gulirKeAtas) window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+            },
+            sinkronHashAwal() {
+                const terapkan = (hash) => {
+                    if (['#agenda-lk1', '#cek-status', '#pendaftaran-lk1', '#tentang-lk1'].includes(hash)) {
+                        this.halamanAktif = 'tentang-lk1';
+                        if (hash === '#cek-status') this.tab = 'cek';
+                        if (hash === '#agenda-lk1') this.tab = 'daftar';
+                    } else if (['#bantuan-surat', '#surat-permohonan', '#kontak'].includes(hash)) {
+                        this.halamanAktif = 'bantuan-surat';
+                    } else if (hash === '#beranda') {
+                        this.halamanAktif = 'beranda';
+                    }
+                };
+                terapkan(location.hash);
+                window.addEventListener('hashchange', () => {
+                    terapkan(location.hash);
+                    this.$nextTick(() => window.dispatchEvent(new Event('resize')));
+                });
+            },
+            // Mengatur tombol cepat di HP saat bagian atas terlewati
             pantauGulir() {
-                const tautan = [...document.querySelectorAll('.pb-menu a')].map((a) => a.getAttribute('href'));
                 let menunggu = false;
                 const hitung = () => {
                     menunggu = false;
                     const kotak = (id) => document.querySelector(id)?.getBoundingClientRect();
-                    const garis = innerHeight * 0.35;
-                    this.bagian = tautan.filter((id) => {
-                        if (id === '#cek-status') return false; // berada di panel tugas, bukan bagian tersendiri
-                        const k = kotak(id);
-                        return k && k.top <= garis && k.bottom > 72;
-                    }).pop() || '';
-                    const kPanel = kotak('.pb-panel');
                     const kKaki = kotak('.pb-kaki');
-                    const panelTerlewati = kPanel ? kPanel.bottom < 80 : false;
                     const kakiTerlihat = kKaki ? (kKaki.top < innerHeight - 80 && kKaki.bottom > 80) : false;
-                    this.cepat = panelTerlewati && !kakiTerlihat;
+                    if (this.halamanAktif === 'bantuan-surat') {
+                        this.cepat = false;
+                        return;
+                    }
+                    if (this.halamanAktif === 'tentang-lk1') {
+                        const kPanel = kotak('.pb-panel');
+                        const panelTerlewati = kPanel ? kPanel.bottom < 80 : false;
+                        this.cepat = panelTerlewati && !kakiTerlihat;
+                        return;
+                    }
+                    const kBanner = kotak('.pb-banner-hmi');
+                    const bannerTerlewati = kBanner ? kBanner.bottom < 80 : scrollY > 360;
+                    this.cepat = bannerTerlewati && !kakiTerlihat;
                 };
                 const jadwalkan = () => { if (!menunggu) { menunggu = true; requestAnimationFrame(hitung); } };
                 addEventListener('scroll', jadwalkan, { passive: true });
                 addEventListener('resize', jadwalkan);
                 this.$nextTick(hitung);
             },
-            // Tautan ke pendaftaran dan cek status membuka tab yang sesuai di panel LK I
+            // Tautan pendaftaran, cek status, dan kontak otomatis mengarahkan ke tab yang sesuai
             pasangTautanPanel() {
                 const tujuan = { '#agenda-lk1': 'daftar', '#cek-status': 'cek' };
                 const buka = (hash, fokus) => {
+                    this.halamanAktif = 'tentang-lk1';
                     this.tab = tujuan[hash];
                     this.$nextTick(() => {
-                        this.$refs.panel.scrollIntoView({ block: innerWidth >= 1100 ? 'center' : 'start' });
+                        window.dispatchEvent(new Event('resize'));
+                        this.$refs.panel?.scrollIntoView({ block: innerWidth >= 1100 ? 'center' : 'start', behavior: 'smooth' });
                         if (fokus) document.getElementById(this.tab === 'cek' ? 'cek-nim' : 'tab-daftar')?.focus({ preventScroll: true });
                     });
                 };
                 document.addEventListener('click', (e) => {
-                    const a = e.target.closest?.('a[href="#agenda-lk1"], a[href="#cek-status"]');
-                    if (!a) return;
-                    e.preventDefault();
-                    history.replaceState(null, '', a.getAttribute('href'));
-                    buka(a.getAttribute('href'), true);
+                    const aPanel = e.target.closest?.('a[href="#agenda-lk1"], a[href="#cek-status"]');
+                    if (aPanel) {
+                        e.preventDefault();
+                        const href = aPanel.getAttribute('href');
+                        history.replaceState(null, '', href);
+                        buka(href, true);
+                        return;
+                    }
+                    const aKontak = e.target.closest?.('a[href="#kontak"], a[href="#surat-permohonan"]');
+                    if (aKontak) {
+                        e.preventDefault();
+                        if (this.halamanAktif === 'tentang-lk1') {
+                            this.pilihHalaman('bantuan-surat', true, true);
+                        } else {
+                            document.getElementById('kontak')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
                 });
                 if (tujuan[location.hash]) buka(location.hash, false);
             },
@@ -1160,14 +1228,30 @@
                 return this.tanggal ? new Date(this.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
             },
 
+            pilihJenjang(val) {
+                if (val === 'Semua') {
+                    this.filterJenjang = 'Semua';
+                } else {
+                    this.filterJenjang = this.filterJenjang === val ? 'Semua' : val;
+                }
+                this.tampilProfilIns = true;
+            },
+            pilihSindikat(val) {
+                if (val === 'Semua') {
+                    this.filterSindikat = 'Semua';
+                } else {
+                    this.filterSindikat = this.filterSindikat === val ? 'Semua' : val;
+                }
+                this.tampilProfilIns = true;
+            },
             instrukturTersaring() {
                 const q = this.cariIns.trim().toLowerCase();
                 let daftar = this.direktoriInstruktur.filter((ins) => {
-                    if (this.filterJenjang !== 'Semua') {
+                    if (this.filterJenjang && this.filterJenjang !== 'Semua') {
                         const punyaJenjang = (ins.jenjang || []).some((j) => j.jenjang === this.filterJenjang);
                         if (!punyaJenjang) return false;
                     }
-                    if (this.filterSindikat !== 'Semua') {
+                    if (this.filterSindikat && this.filterSindikat !== 'Semua') {
                         const punyaSindikat = (ins.sindikat || []).includes(this.filterSindikat);
                         if (!punyaSindikat) return false;
                     }
@@ -1195,9 +1279,10 @@
             },
             resetFilterIns() {
                 this.cariIns = '';
-                this.filterJenjang = 'Semua';
-                this.filterSindikat = 'Semua';
+                this.filterJenjang = '';
+                this.filterSindikat = '';
                 this.urutIns = 'struktural';
+                this.tampilProfilIns = false;
             },
             fokusFilterSindikat() {
                 document.getElementById('section-filter')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

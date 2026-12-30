@@ -33,5 +33,4 @@
     </form>
 
     <p class="pb-auth-bantuan">Lupa kata sandi atau akun terkunci? Hubungi Super Admin cabang untuk mendapat kata sandi sementara.</p>
-    <p class="pb-auth-bantuan">Ingin ikut LK I? Anda tidak perlu akun. <a class="pb-tautan" href="{{ route('publik') }}#agenda-lk1">Lihat jadwal dan daftar</a></p>
 @endsection

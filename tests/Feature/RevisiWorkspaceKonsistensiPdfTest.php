@@ -315,7 +315,9 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
     {
         $resPub = $this->get('/');
         $resPub->assertOk()
-            ->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
+            ->assertSee('Himpunan Mahasiswa Islam')
+            ->assertSee('Cabang (P) Kab. Bekasi')
+            ->assertDontSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
             ->assertSee('images/ikon/ikon-terang.svg', false)
             ->assertSee('images/ikon/ikon-gelap.svg', false)
             ->assertSee('images/ikon/favicon.svg', false)

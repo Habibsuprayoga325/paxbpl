@@ -25,11 +25,19 @@ class AuthKeamananTest extends TestCase
         $res = $this->get('/');
 
         $res->assertOk();
-        $res->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik');
+        $res->assertSee('Himpunan Mahasiswa Islam');
+        $res->assertSee('Cabang (P) Kab. Bekasi');
+        $res->assertDontSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik');
         $res->assertHeader('X-Content-Type-Options', 'nosniff');
         $res->assertHeader('X-Frame-Options', 'SAMEORIGIN');
         $res->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $this->assertNotEmpty($res->headers->get('Content-Security-Policy'));
+
+        // Halaman masuk internal tetap memuat nama sistem namun tanpa tautan "Ingin ikut LK I?"
+        $this->get('/masuk')
+            ->assertOk()
+            ->assertSee('Sistem Integrasi Kaderisasi dan Administrasi Elektronik')
+            ->assertDontSee('Ingin ikut LK I?');
     }
 
     public function test_login_berhasil_memakai_username_dan_email_serta_header_no_cache(): void
