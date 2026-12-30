@@ -108,6 +108,7 @@
       nomor: doc.nomor || '',
       kode_instansi: doc.tujuan || 'internal',
       perihal: doc.perihal || '',
+      perihal_underline: doc.perihalUnderline !== false,
       tentang: doc.useTentang ? (doc.perihal || '') : '',
       kepada: doc.kepada || '',
       judul_dokumen: doc.judul || '',
@@ -121,20 +122,20 @@
       body_text: doc.body || '',
       lampiran_text: doc.lampiranIsi || '',
       lampiran_fill: doc.lampiranFill || [],
-      salam_gap: Number.isFinite(Number(doc.salamGap)) ? Math.max(0, Math.min(8, Math.round(Number(doc.salamGap)))) : 5,
+      salam_gap: Number.isFinite(Number(doc.salamGap)) ? Math.max(0, Math.min(8, Math.round(Number(doc.salamGap) * 2) / 2)) : 5,
       rt_sign_layout: (settings.template && settings.template.signLayout) ? {
         rightStart: Math.max(4, Math.min(16, Math.round(Number(settings.template.signLayout.rightStart || 9.8) * 100) / 100)),
         leftIndent: Math.max(0, Math.min(8, Math.round(Number(settings.template.signLayout.leftIndent || 0) * 100) / 100)),
         gap: Math.max(1, Math.min(5, Math.round(Number(settings.template.signLayout.gap || 2.2) * 100) / 100)),
       } : {},
       rt_spacing: (settings.template && settings.template.spacing) ? {
-        bismKop: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.bismKop ?? 2)))),
-        judulBism: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.judulBism ?? 0)))),
-        nomorJudul: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.nomorJudul ?? 4)))),
-        tentangNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.tentangNomor ?? 6)))),
-        garisTentang: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.garisTentang ?? 6)))),
-        isiGaris: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiGaris ?? 6)))),
-        isiNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiNomor ?? 14)))),
+        bismKop: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.bismKop ?? 2) * 2) / 2)),
+        judulBism: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.judulBism ?? 0) * 2) / 2)),
+        nomorJudul: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.nomorJudul ?? 4) * 2) / 2)),
+        tentangNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.tentangNomor ?? 6) * 2) / 2)),
+        garisTentang: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.garisTentang ?? 6) * 2) / 2)),
+        isiGaris: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiGaris ?? 6) * 2) / 2)),
+        isiNomor: Math.max(0, Math.min(36, Math.round(Number(settings.template.spacing.isiNomor ?? 14) * 2) / 2)),
       } : {},
       rt_style: doc.style || {},
       rt_marks: doc.marks || {},
@@ -348,6 +349,7 @@
     $('#unitChip').textContent = doc.unitLabel || '';
     $('#babLabel').textContent = 'ISI ' + (doc.typeLabel || 'SURAT').toUpperCase();
     const N = settings.numbering || {};
+    if (e.perihal_underline) e.perihal_underline.checked = doc.perihalUnderline !== false;
     e.tujuan.options[0].textContent = `Internal (${N.internal || 'A'})`;
     e.tujuan.options[1].textContent = `Eksternal (${N.external || 'B'})`;
     $('#lblPerihal2').textContent = doc.useTentang ? 'Tentang (pokok keputusan, dicetak)' : 'Perihal (untuk daftar, tidak dicetak)';
@@ -431,7 +433,9 @@
   mf.addEventListener('input', e => {
     const el = e.target, k = el.name, v = el.value;
     if (!k) return;
-    if (k === 'perihal' || k === 'perihal2') {
+    if (k === 'perihal_underline') {
+      doc.perihalUnderline = Boolean(el.checked);
+    } else if (k === 'perihal' || k === 'perihal2') {
       if (!doc.title || doc.title === doc.perihal) {
         doc.title = v.replace(/\n/g, ' ');
         $('#docTitle').value = doc.title;
@@ -697,6 +701,9 @@
     }
   }
 
+  const snapHalf = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number(v) * 2) / 2));
+  const fmtId = v => String(v).replace('.', ',');
+
   function bindLayoutHandles() {
     previewBox.classList.toggle('handles-on', handlesOn);
     if (!handlesOn) return;
@@ -714,10 +721,10 @@
     const rs = Math.max(4, Math.min(maxRs, Math.round(Number(L.rightStart ?? 9.8) * 10) / 10));
     const li = Math.round(Number(L.leftIndent ?? 0) * 10) / 10;
     const gap = Math.round(Number(L.gap ?? 2.2) * 10) / 10;
-    const salamGap = Number.isFinite(Number(doc.salamGap)) ? Math.round(Number(doc.salamGap)) : 5;
-    const spBefore = Number.isFinite(Number(doc.style.isi.before)) ? Math.round(Number(doc.style.isi.before)) : 0;
-    const spAfter = Number.isFinite(Number(doc.style.isi.after)) ? Math.round(Number(doc.style.isi.after)) : Math.round(Number(fmt.gap ?? 6));
-    const judulGap = Math.round(Number(SP.judulBism ?? 0));
+    const salamGap = Number.isFinite(Number(doc.salamGap)) ? snapHalf(doc.salamGap, 0, 8) : 5;
+    const spBefore = Number.isFinite(Number(doc.style.isi.before)) ? snapHalf(doc.style.isi.before, 0, 24) : 0;
+    const spAfter = Number.isFinite(Number(doc.style.isi.after)) ? snapHalf(doc.style.isi.after, 0, 24) : snapHalf(fmt.gap ?? 6, 0, 24);
+    const judulGap = snapHalf(SP.judulBism ?? 0, 0, 36);
 
     // 1. Garis vertikal penuh Blok Kanan (←→)
     const rail = document.createElement('div');
@@ -728,14 +735,14 @@
     const pill = document.createElement('span');
     pill.className = 'rt-drag-pill';
     pill.style.top = '58%';
-    pill.textContent = '↔ Blok kanan ' + rs + ' cm';
+    pill.textContent = '↔ Blok kanan ' + fmtId(rs) + ' cm';
     rail.appendChild(pill);
     page.appendChild(rail);
 
     // 2. Blok kanan juga bisa langsung diseret
     page.querySelectorAll('.l-mto, .l-close td.l-cr').forEach(el => {
       el.setAttribute('data-rt-drag', 'right');
-      el.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (' + rs + ' cm)';
+      el.title = 'Seret kiri/kanan untuk menggeser Blok Kanan (' + fmtId(rs) + ' cm)';
     });
 
     // 3. Penanda tangan kiri (←→) jika 2 penanda tangan
@@ -743,7 +750,7 @@
       const clCells = page.querySelectorAll('.l-close td.l-cl');
       clCells.forEach((el, idx) => {
         el.setAttribute('data-rt-drag', 'left');
-        el.title = 'Seret kiri/kanan untuk menggeser Penanda Tangan Kiri (' + li + ' cm)';
+        el.title = 'Seret kiri/kanan untuk menggeser Penanda Tangan Kiri (' + fmtId(li) + ' cm)';
         if (idx === clCells.length - 1) {
           const badge = document.createElement('span');
           badge.className = 'rt-drag-pill';
@@ -753,7 +760,7 @@
           badge.style.transform = 'none';
           badge.style.marginTop = '4px';
           badge.style.fontSize = '11.5px';
-          badge.textContent = '↔ TTD kiri ' + li + ' cm';
+          badge.textContent = '↔ TTD kiri ' + fmtId(li) + ' cm';
           el.appendChild(badge);
         }
       });
@@ -763,7 +770,7 @@
     const signGaps = page.querySelectorAll('.l-sign-gap');
     signGaps.forEach((el, idx) => {
       el.setAttribute('data-rt-drag', 'gap');
-      el.title = 'Seret atas/bawah untuk mengubah Tinggi Ruang TTD (' + gap + ' cm)';
+      el.title = 'Seret atas/bawah untuk mengubah Tinggi Ruang TTD (' + fmtId(gap) + ' cm)';
       if (idx === signGaps.length - 1) {
         const gBar = document.createElement('div');
         gBar.className = 'rt-v-handle';
@@ -775,64 +782,64 @@
         const gp = document.createElement('span');
         gp.className = 'rt-drag-pill';
         gp.setAttribute('data-gap-pill', '1');
-        gp.textContent = '↕ Ruang TTD ' + gap + ' cm';
+        gp.textContent = '↕ Ruang TTD ' + fmtId(gap) + ' cm';
         gBar.appendChild(gp);
         el.appendChild(gBar);
       }
     });
 
-    // 5. Handle jarak Kepada Yth -> Salam (↑↓) untuk surat bersalam
+    // 5. Handle jarak Kepada Yth -> Salam (↑↓) untuk surat bersalam (kelipatan 0,5 baris)
     const metaSalam = page.querySelector('.l-meta-salam');
     if (metaSalam) {
       const sg = document.createElement('div');
       sg.className = 'rt-v-handle';
       sg.setAttribute('data-rt-drag', 'salamGap');
-      sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam';
+      sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam (kelipatan 0,5 baris)';
       const sp = document.createElement('span');
       sp.className = 'rt-drag-pill';
       sp.setAttribute('data-salamgap-pill', '1');
-      sp.textContent = '↕ Jarak salam ' + salamGap + ' baris';
+      sp.textContent = '↕ Jarak salam ' + fmtId(salamGap) + ' baris';
       sg.appendChild(sp);
       metaSalam.insertAdjacentElement('afterend', sg);
     }
 
-    // 6. Handle jarak judul (↑↓) untuk naskah berjudul (SK / Berita Acara)
+    // 6. Handle jarak judul (↑↓) untuk naskah berjudul (SK / Berita Acara) (kelipatan 0,5 pt)
     const titleEl = page.querySelector('.l-title');
     if (titleEl && doc.layout === 'naskah') {
       const jh = document.createElement('div');
       jh.className = 'rt-v-handle';
       jh.setAttribute('data-rt-drag', 'jarak_judul');
-      jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (pt)';
+      jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (kelipatan 0,5 pt)';
       const jp = document.createElement('span');
       jp.className = 'rt-drag-pill';
       jp.setAttribute('data-judulgap-pill', '1');
-      jp.textContent = '↕ Jarak judul ' + judulGap + ' pt';
+      jp.textContent = '↕ Jarak judul ' + fmtId(judulGap) + ' pt';
       jh.appendChild(jp);
       titleEl.insertAdjacentElement('beforebegin', jh);
     }
 
-    // 7. Handle spasi sebelum & sesudah paragraf pada isi surat (↑↓)
+    // 7. Handle spasi sebelum & sesudah paragraf pada isi surat (↑↓) (kelipatan 0,5 pt)
     const bodyEl = page.querySelector('.l-body');
     if (bodyEl) {
       const sb = document.createElement('div');
       sb.className = 'rt-v-handle';
       sb.setAttribute('data-rt-drag', 'spasiBefore');
-      sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (pt)';
+      sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (kelipatan 0,5 pt)';
       const sbp = document.createElement('span');
       sbp.className = 'rt-drag-pill';
       sbp.setAttribute('data-before-pill', '1');
-      sbp.textContent = '↕ Sebelum ' + spBefore + ' pt';
+      sbp.textContent = '↕ Sebelum ' + fmtId(spBefore) + ' pt';
       sb.appendChild(sbp);
       bodyEl.insertAdjacentElement('beforebegin', sb);
 
       const sa = document.createElement('div');
       sa.className = 'rt-v-handle';
       sa.setAttribute('data-rt-drag', 'spasiAfter');
-      sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (pt)';
+      sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (kelipatan 0,5 pt)';
       const sap = document.createElement('span');
       sap.className = 'rt-drag-pill';
       sap.setAttribute('data-after-pill', '1');
-      sap.textContent = '↕ Sesudah ' + spAfter + ' pt';
+      sap.textContent = '↕ Sesudah ' + fmtId(spAfter) + ' pt';
       sa.appendChild(sap);
       bodyEl.insertAdjacentElement('afterend', sa);
     }
@@ -894,12 +901,12 @@
       const val = Math.max(4, Math.min(maxRs, Math.round((st.origRight + dxCm) * 10) / 10));
       const rightW = Math.max(3.5, Math.round((st.contentW - val) * 100) / 100);
       settings.template.signLayout.rightStart = val;
-      setLiveDragInfo('Blok kanan: ' + val + ' cm');
+      setLiveDragInfo('Blok kanan: ' + fmtId(val) + ' cm');
       const rail = page.querySelector('.rt-col-rail');
       if (rail) {
         rail.style.left = (st.marginLeft + val) + 'cm';
         const p = rail.querySelector('.rt-drag-pill');
-        if (p) p.textContent = '↔ Blok kanan ' + val + ' cm';
+        if (p) p.textContent = '↔ Blok kanan ' + fmtId(val) + ' cm';
       }
       const cols = page.querySelectorAll('.l-close colgroup col');
       if (cols[0]) cols[0].style.width = val + 'cm';
@@ -913,50 +920,50 @@
     } else if (st.kind === 'left') {
       const val = Math.max(0, Math.min(8, Math.round((st.origLeft + dxCm) * 10) / 10));
       settings.template.signLayout.leftIndent = val;
-      setLiveDragInfo('TTD kiri: ' + val + ' cm');
+      setLiveDragInfo('TTD kiri: ' + fmtId(val) + ' cm');
       const baseOff = doc.salam ? 1.8 : 0;
       page.querySelectorAll('.l-close td.l-cl > div').forEach(div => div.style.paddingLeft = (val + baseOff) + 'cm');
       const p = page.querySelector('[data-left-pill]');
-      if (p) p.textContent = '↔ TTD kiri ' + val + ' cm';
+      if (p) p.textContent = '↔ TTD kiri ' + fmtId(val) + ' cm';
     } else if (st.kind === 'gap') {
       const val = Math.max(1, Math.min(5, Math.round((st.origGap + dyCm) * 10) / 10));
       settings.template.signLayout.gap = val;
-      setLiveDragInfo('Ruang TTD: ' + val + ' cm');
+      setLiveDragInfo('Ruang TTD: ' + fmtId(val) + ' cm');
       page.querySelectorAll('.l-sign-gap').forEach(g => g.style.height = val + 'cm');
       const p = page.querySelector('[data-gap-pill]');
-      if (p) p.textContent = '↕ Ruang TTD ' + val + ' cm';
+      if (p) p.textContent = '↕ Ruang TTD ' + fmtId(val) + ' cm';
     } else if (st.kind === 'salamGap') {
-      const val = Math.max(0, Math.min(8, Math.round(st.origSalamGap + dyCm * 2)));
+      const val = snapHalf(st.origSalamGap + dyCm * 2, 0, 8);
       doc.salamGap = val;
-      setLiveDragInfo('Jarak salam: ' + val + ' baris');
+      setLiveDragInfo('Jarak salam: ' + fmtId(val) + ' baris');
       const ms = page.querySelector('.l-meta-salam');
       if (ms) ms.style.marginBottom = (Math.round(val * 1.15 * 1000) / 1000) + 'em';
       const p = page.querySelector('[data-salamgap-pill]');
-      if (p) p.textContent = '↕ Jarak salam ' + val + ' baris';
+      if (p) p.textContent = '↕ Jarak salam ' + fmtId(val) + ' baris';
     } else if (st.kind === 'spasiBefore') {
-      const val = Math.max(0, Math.min(24, Math.round(st.origBefore + dyPt)));
+      const val = snapHalf(st.origBefore + dyPt, 0, 24);
       doc.style.isi.before = val;
-      setLiveDragInfo('Spasi sebelum: ' + val + ' pt');
+      setLiveDragInfo('Spasi sebelum: ' + fmtId(val) + ' pt');
       const b = page.querySelector('.l-body');
       if (b) b.style.setProperty('--f-before', val + 'pt');
       const p = page.querySelector('[data-before-pill]');
-      if (p) p.textContent = '↕ Sebelum ' + val + ' pt';
+      if (p) p.textContent = '↕ Sebelum ' + fmtId(val) + ' pt';
     } else if (st.kind === 'spasiAfter') {
-      const val = Math.max(0, Math.min(24, Math.round(st.origAfter + dyPt)));
+      const val = snapHalf(st.origAfter + dyPt, 0, 24);
       doc.style.isi.after = val;
-      setLiveDragInfo('Spasi sesudah: ' + val + ' pt');
+      setLiveDragInfo('Spasi sesudah: ' + fmtId(val) + ' pt');
       const b = page.querySelector('.l-body');
       if (b) b.style.setProperty('--f-gap', val + 'pt');
       const p = page.querySelector('[data-after-pill]');
-      if (p) p.textContent = '↕ Sesudah ' + val + ' pt';
+      if (p) p.textContent = '↕ Sesudah ' + fmtId(val) + ' pt';
     } else if (st.kind === 'jarak_judul') {
-      const val = Math.max(0, Math.min(36, Math.round(st.origJarakJudul + dyPt)));
+      const val = snapHalf(st.origJarakJudul + dyPt, 0, 36);
       settings.template.spacing.judulBism = val;
-      setLiveDragInfo('Jarak judul: ' + val + ' pt');
+      setLiveDragInfo('Jarak judul: ' + fmtId(val) + ' pt');
       const t = page.querySelector('.l-title');
       if (t) t.style.marginTop = val + 'pt';
       const p = page.querySelector('[data-judulgap-pill]');
-      if (p) p.textContent = '↕ Jarak judul ' + val + ' pt';
+      if (p) p.textContent = '↕ Jarak judul ' + fmtId(val) + ' pt';
     }
   });
 

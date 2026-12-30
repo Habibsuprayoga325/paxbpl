@@ -7,15 +7,15 @@
     $lineHeight = max(1.0, min(3.0, (float) ($layout['line_height'] ?? 1.5)));
     $paraAlign = in_array((string) ($layout['align'] ?? 'justify'), ['justify', 'left'], true) ? (string) ($layout['align'] ?? 'justify') : 'justify';
     $paraIndentCm = round(max(0.0, min(3.0, (float) ($layout['indent_cm'] ?? 0))), 2);
-    $paraBeforePt = isset($isiStyle['before']) && is_numeric($isiStyle['before']) ? max(0, min(72, (int) $isiStyle['before'])) : 0;
+    $paraBeforePt = isset($isiStyle['before']) && is_numeric($isiStyle['before']) ? round(max(0.0, min(72.0, (float) $isiStyle['before'])) * 2) / 2 : 0.0;
     $paraGapPt = isset($isiStyle['after']) && is_numeric($isiStyle['after'])
-        ? max(0, min(72, (int) $isiStyle['after']))
-        : max(0, min(24, (int) ($layout['gap_pt'] ?? 6)));
+        ? round(max(0.0, min(72.0, (float) $isiStyle['after'])) * 2) / 2
+        : round(max(0.0, min(24.0, (float) ($layout['gap_pt'] ?? 6))) * 2) / 2;
     $isiFontSizePt = isset($isiStyle['size']) && is_numeric($isiStyle['size']) ? round(max(6.0, min(40.0, (float) $isiStyle['size'])), 1) : null;
     $isiColorHex = isset($isiStyle['color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $isiStyle['color']) ? (string) $isiStyle['color'] : null;
     $bismTopPt = isset($jenisDef['jarak_naskah']['bismillah']) && is_numeric($jenisDef['jarak_naskah']['bismillah'])
-        ? max(0, min(36, (int) $jenisDef['jarak_naskah']['bismillah']))
-        : 2;
+        ? round(max(0.0, min(36.0, (float) $jenisDef['jarak_naskah']['bismillah'])) * 2) / 2
+        : 2.0;
     $pakaiKopTampil = (isset($pakaiKop) ? (bool) $pakaiKop : true) && ! empty($hf['tampilkan_kop']);
     $bismSizePt = max(10, min(60, (int) ($hf['bismillah_size_pt'] ?? 22)));
     $gutter = round(max(0.0, min(30.0, (float) ($layout['gutter'] ?? 0))), 1);
@@ -167,7 +167,7 @@
             padding-bottom: 0;
             margin-bottom: 0;
         }
-        .kop table { width: 100%; border-collapse: collapse; }
+        .kop table { width: 100%; border-collapse: collapse; table-layout: fixed; }
         .kop table td { border: 0; padding: 0; }
         .kop-rich { font-family: {!! $headerFontStack !!}; position: relative; z-index: 5; line-height: 1; }
         .kop-rich p { margin: 0; line-height: 1; }
@@ -366,13 +366,22 @@
                 if ($rightAbs && ! empty($hf['logo_kanan_base64'])) {
                     $html .= '<img src="'.$hf['logo_kanan_base64'].'" style="position: absolute; right: '.(-$logoRX).'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">';
                 }
-                $html .= '<table><tr>';
-                if ($logoWrapL === 'inline' && ! empty($hf['logo_base64'])) {
-                    $html .= '<td style="width: '.($logoFit['w'] + 14).'px; vertical-align: middle;">'
-                        .'<img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; margin-left: '.$logoFit['pad_x'].'px; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">'
-                        .'</td>';
+                $hasLeftInline = ($logoWrapL === 'inline' && ! empty($hf['logo_base64']));
+                $hasRightInline = ($logoWrapR === 'inline' && ! empty($hf['logo_kanan_base64']));
+                $symInlinePx = ($hasLeftInline || $hasRightInline)
+                    ? max($hasLeftInline ? ($logoFit['w'] + 6) : 0, $hasRightInline ? ($logoRFit['w'] + 6) : 0)
+                    : 0;
+                $html .= '<table style="width: 100%; border-collapse: collapse; table-layout: fixed;"><tr>';
+                if ($symInlinePx > 0) {
+                    if ($hasLeftInline) {
+                        $html .= '<td style="width: '.$symInlinePx.'px; vertical-align: middle; text-align: center;">'
+                            .'<img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; z-index: '.$logoZ.'; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;">'
+                            .'</td>';
+                    } else {
+                        $html .= '<td style="width: '.$symInlinePx.'px;"><div style="width: '.$symInlinePx.'px; height: 1px; font-size: 0; line-height: 0;">&nbsp;</div></td>';
+                    }
                 }
-                $html .= '<td style="vertical-align: middle; position: relative; z-index: 5;">';
+                $html .= '<td style="vertical-align: middle; text-align: center; position: relative; z-index: 5;">';
                 if ($leftTb && ! empty($hf['logo_base64'])) {
                     $html .= '<div style="text-align: left; margin-bottom: 4pt;"><img src="'.$hf['logo_base64'].'" style="position: relative; left: '.$logoX.'px; top: '.$logoY.'px; width: '.$logoFit['w'].'px; height: '.$logoFit['h'].'px;"></div>';
                 }
@@ -398,7 +407,7 @@
                         $bFallback = in_array(strtolower((string) ($bi['font'] ?? '')), $sansFonts, true)
                             ? 'Tahoma, DejaVu Sans, sans-serif'
                             : 'Georgia, DejaVu Serif, serif';
-                        $bSz = max(9, min(40, (int) ($bi['ukuran'] ?? 12)));
+                        $bSz = round(max(6.0, min(40.0, (float) ($bi['ukuran'] ?? 12))), 1);
                         $bClr = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($bi['warna'] ?? '')) === 1 ? (string) $bi['warna'] : '#141A17';
                         $lsPt = round(max(0.0, min(72.0, (float) ($bi['line_spacing_pt'] ?? 0))), 1);
                         $lsMult = round(max(0.0, min(4.0, (float) ($bi['line_spacing_mult'] ?? 0))), 2);
@@ -426,7 +435,7 @@
                         $spMode = strtolower((string) ($bi['spacing_mode'] ?? 'normal'));
                         $spBy = round(max(0.0, min(30.0, (float) ($bi['spacing_by'] ?? 0))), 1);
                         if ($spMode === 'expanded' && $spBy > 0) {
-                            $bSt .= " letter-spacing: {$spBy}pt;";
+                            $bSt .= " letter-spacing: {$spBy}pt; padding-left: {$spBy}pt;";
                         } elseif ($spMode === 'condensed' && $spBy > 0) {
                             $bSt .= " letter-spacing: -{$spBy}pt;";
                         }
@@ -445,10 +454,16 @@
                         }
                         $html .= '<p style="'.$bSt.'">'.$teksHtml.'</p>';
                     }
-                    foreach (['alamat', 'kontak'] as $metaKey) {
-                        $metaLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($hf[$metaKey] ?? '')) ?: []));
-                        foreach ($metaLines as $mlText) {
-                            $html .= '<p style="text-align: center; margin: 1pt 0 0; font-size: 8.5pt; line-height: 1.05; color: #333333;">'.e($mlText).'</p>';
+                    if (empty($hf['baris_terpadu'])) {
+                        $existingRowsLower = array_map(static fn ($r): string => mb_strtolower(trim((string) ($r['teks'] ?? ''))), $barisInstansi);
+                        foreach (['alamat', 'kontak'] as $metaKey) {
+                            $metaLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) ($hf[$metaKey] ?? '')) ?: []));
+                            foreach ($metaLines as $mlText) {
+                                if (in_array(mb_strtolower($mlText), $existingRowsLower, true)) {
+                                    continue;
+                                }
+                                $html .= '<p style="text-align: center; margin: 1pt 0 0; font-size: 8.5pt; line-height: 1.05; color: #333333;">'.e($mlText).'</p>';
+                            }
                         }
                     }
                     $html .= '</div>';
@@ -465,10 +480,14 @@
                     $html .= '<div style="clear: both;"></div>';
                 }
                 $html .= '</td>';
-                if ($logoWrapR === 'inline' && ! empty($hf['logo_kanan_base64'])) {
-                    $html .= '<td style="width: '.($logoRFit['w'] + 14).'px; vertical-align: middle; text-align: right;">'
-                        .'<img src="'.$hf['logo_kanan_base64'].'" style="position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">'
-                        .'</td>';
+                if ($symInlinePx > 0) {
+                    if ($hasRightInline) {
+                        $html .= '<td style="width: '.$symInlinePx.'px; vertical-align: middle; text-align: center;">'
+                            .'<img src="'.$hf['logo_kanan_base64'].'" style="position: relative; left: '.$logoRX.'px; top: '.$logoRY.'px; z-index: '.$logoRZ.'; width: '.$logoRFit['w'].'px; height: '.$logoRFit['h'].'px;">'
+                            .'</td>';
+                    } else {
+                        $html .= '<td style="width: '.$symInlinePx.'px;"><div style="width: '.$symInlinePx.'px; height: 1px; font-size: 0; line-height: 0;">&nbsp;</div></td>';
+                    }
                 }
                 $html .= '</tr></table>';
                 if ($garisGaya !== 'tanpa') {

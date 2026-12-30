@@ -847,7 +847,7 @@ class WorkspaceController extends Controller
             'salam_pembuka' => ['nullable', 'string', 'max:120'],
             'salam_penutup' => ['nullable', 'string', 'max:120'],
             'salam_akhir' => ['nullable', 'string', 'max:120'],
-            'baris_kosong_kepada' => ['nullable', 'integer', 'min:0', 'max:8'],
+            'baris_kosong_kepada' => ['nullable', 'numeric', 'min:0', 'max:8'],
             'rincian_sejajar' => ['nullable', 'boolean'],
             'isi_baku' => ['nullable', 'string', 'max:20000'],
             'tembusan_bawaan' => ['nullable', 'string', 'max:600'],
@@ -863,15 +863,15 @@ class WorkspaceController extends Controller
             'blok_kanan_cm' => ['nullable', 'numeric', 'min:4', 'max:16'],
             'jorok_kiri_cm' => ['nullable', 'numeric', 'min:0', 'max:8'],
             'tinggi_ttd_cm' => ['nullable', 'numeric', 'min:1', 'max:5'],
-            'spasi_sebelum_pt' => ['nullable', 'integer', 'min:0', 'max:24'],
-            'spasi_sesudah_pt' => ['nullable', 'integer', 'min:0', 'max:24'],
+            'spasi_sebelum_pt' => ['nullable', 'numeric', 'min:0', 'max:24'],
+            'spasi_sesudah_pt' => ['nullable', 'numeric', 'min:0', 'max:24'],
             'gaya_tanggal' => ['nullable', 'in:kota,ditetapkan'],
-            'jarak_bismillah' => ['nullable', 'integer', 'min:0', 'max:36'],
-            'jarak_judul' => ['nullable', 'integer', 'min:0', 'max:36'],
-            'jarak_nomor' => ['nullable', 'integer', 'min:0', 'max:36'],
-            'jarak_tentang' => ['nullable', 'integer', 'min:0', 'max:36'],
-            'jarak_garis' => ['nullable', 'integer', 'min:0', 'max:36'],
-            'jarak_isi' => ['nullable', 'integer', 'min:0', 'max:36'],
+            'jarak_bismillah' => ['nullable', 'numeric', 'min:0', 'max:36'],
+            'jarak_judul' => ['nullable', 'numeric', 'min:0', 'max:36'],
+            'jarak_nomor' => ['nullable', 'numeric', 'min:0', 'max:36'],
+            'jarak_tentang' => ['nullable', 'numeric', 'min:0', 'max:36'],
+            'jarak_garis' => ['nullable', 'numeric', 'min:0', 'max:36'],
+            'jarak_isi' => ['nullable', 'numeric', 'min:0', 'max:36'],
             'pakai_lampiran' => ['nullable', 'boolean'],
             'kepala_lampiran' => ['nullable', 'string', 'max:300'],
             'tebal_kepala' => ['nullable', 'boolean'],
@@ -961,12 +961,12 @@ class WorkspaceController extends Controller
             'pihak_berwenang' => $pihakPlain,
             'pihak_berwenang_baris' => $pihakBaris,
             'jarak_naskah' => [
-                'bismillah' => (int) ($val['jarak_bismillah'] ?? 6),
-                'judul' => (int) ($val['jarak_judul'] ?? 6),
-                'nomor' => (int) ($val['jarak_nomor'] ?? 6),
-                'tentang' => (int) ($val['jarak_tentang'] ?? 8),
-                'garis' => (int) ($val['jarak_garis'] ?? 6),
-                'isi' => (int) ($val['jarak_isi'] ?? 6),
+                'bismillah' => round(max(0.0, min(36.0, (float) ($val['jarak_bismillah'] ?? 6))) * 2) / 2,
+                'judul' => round(max(0.0, min(36.0, (float) ($val['jarak_judul'] ?? 6))) * 2) / 2,
+                'nomor' => round(max(0.0, min(36.0, (float) ($val['jarak_nomor'] ?? 6))) * 2) / 2,
+                'tentang' => round(max(0.0, min(36.0, (float) ($val['jarak_tentang'] ?? 8))) * 2) / 2,
+                'garis' => round(max(0.0, min(36.0, (float) ($val['jarak_garis'] ?? 6))) * 2) / 2,
+                'isi' => round(max(0.0, min(36.0, (float) ($val['jarak_isi'] ?? 6))) * 2) / 2,
             ],
         ]);
 
@@ -1191,8 +1191,9 @@ class WorkspaceController extends Controller
             'baris2' => ['nullable', 'string', 'max:150'],
             'baris3' => ['nullable', 'string', 'max:180'],
             'baris_instansi_json' => ['nullable', 'string', 'max:40000'],
-            'alamat' => ['required', 'string', 'max:250'],
-            'kontak' => ['required', 'string', 'max:180'],
+            'baris_terpadu' => ['nullable', 'boolean'],
+            'alamat' => ['nullable', 'string', 'max:250'],
+            'kontak' => ['nullable', 'string', 'max:180'],
             'kota' => ['nullable', 'string', 'max:100'],
             'kode_unit' => ['nullable', 'string', 'max:16'],
             'logo' => ['nullable', 'file', "max:{$maxKb}"],
@@ -1230,6 +1231,9 @@ class WorkspaceController extends Controller
             if (is_array($decodedBaris)) {
                 $val['baris_instansi'] = $decodedBaris;
             }
+        }
+        if ($request->has('baris_terpadu')) {
+            $val['baris_terpadu'] = $request->boolean('baris_terpadu');
         }
         if ($request->has('bismillah_show')) {
             $val['bismillah_show'] = $request->boolean('bismillah_show');
@@ -2129,11 +2133,11 @@ class WorkspaceController extends Controller
         $rtStyle = is_array($konten['rt_style'] ?? null) ? $konten['rt_style'] : [];
         if (empty($rtStyle['isi'])) {
             $isiDef = [];
-            if (isset($jenisDef['spasi_sebelum_pt']) && (int) $jenisDef['spasi_sebelum_pt'] > 0) {
-                $isiDef['before'] = (int) $jenisDef['spasi_sebelum_pt'];
+            if (isset($jenisDef['spasi_sebelum_pt']) && (float) $jenisDef['spasi_sebelum_pt'] > 0) {
+                $isiDef['before'] = round((float) $jenisDef['spasi_sebelum_pt'] * 2) / 2;
             }
-            if (isset($jenisDef['spasi_sesudah_pt']) && (int) $jenisDef['spasi_sesudah_pt'] !== 6) {
-                $isiDef['after'] = (int) $jenisDef['spasi_sesudah_pt'];
+            if (isset($jenisDef['spasi_sesudah_pt']) && (float) $jenisDef['spasi_sesudah_pt'] !== 6.0) {
+                $isiDef['after'] = round((float) $jenisDef['spasi_sesudah_pt'] * 2) / 2;
             }
             if ($isiDef !== []) {
                 $rtStyle['isi'] = $isiDef;
@@ -2198,6 +2202,7 @@ class WorkspaceController extends Controller
                 'tempat' => (string) ($konten['tempat_tetap'] ?? ($kopUnit['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi')),
                 'tanggal' => (string) ($konten['tanggal_iso'] ?? now()->format('Y-m-d')),
                 'perihal' => $perihalAwal,
+                'perihalUnderline' => array_key_exists('perihal_underline', $konten) ? (bool) $konten['perihal_underline'] : true,
                 'kepada' => (string) ($konten['kepada'] ?? ($jenisDef['kepada_bawaan'] ?? '')),
                 'judul' => implode("\n", $judulLines),
                 'judulStyle' => $judulStyle,
@@ -2207,8 +2212,8 @@ class WorkspaceController extends Controller
                 'salamBuka' => (string) ($jenisDef['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
                 'salamTutup' => implode("\n", $salamTutupArr),
                 'salamGap' => array_key_exists('salam_gap', $konten)
-                    ? max(0, min(8, (int) $konten['salam_gap']))
-                    : max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5)),
+                    ? round(max(0.0, min(8.0, (float) $konten['salam_gap'])) * 2) / 2
+                    : round(max(0.0, min(8.0, (float) ($jenisDef['baris_kosong_kepada'] ?? 5))) * 2) / 2,
                 'useTentang' => $pakaiTentang,
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
@@ -2252,6 +2257,7 @@ class WorkspaceController extends Controller
                 'pedomanJenisId' => (string) ($pedomanJenis['id'] ?? $pedomanCfg['standar_id'] ?? 'umum'),
                 'kop' => [
                     'rows' => $kopRows,
+                    'barisTerpadu' => ! empty($kopUnit['baris_terpadu']),
                     'kop_html' => (string) ($kopUnit['kop_html'] ?? $hf['kop_html'] ?? ''),
                     'alamat' => (string) ($kopUnit['alamat'] ?? $hf['alamat'] ?? ''),
                     'kontak' => (string) ($kopUnit['kontak'] ?? $hf['kontak'] ?? ''),
@@ -2307,13 +2313,13 @@ class WorkspaceController extends Controller
                         'gap' => (float) ($jenisDef['tinggi_ttd_cm'] ?? 2.2),
                     ];
                     $defSpacing = [
-                        'bismKop' => (int) ($jenisDef['jarak_naskah']['bismillah'] ?? 2),
-                        'judulBism' => (int) ($jenisDef['jarak_naskah']['judul'] ?? 0),
-                        'nomorJudul' => (int) ($jenisDef['jarak_naskah']['nomor'] ?? 4),
-                        'tentangNomor' => (int) ($jenisDef['jarak_naskah']['tentang'] ?? 6),
-                        'garisTentang' => (int) ($jenisDef['jarak_naskah']['garis'] ?? 6),
-                        'isiGaris' => (int) ($jenisDef['jarak_naskah']['isi'] ?? 6),
-                        'isiNomor' => 14,
+                        'bismKop' => round((float) ($jenisDef['jarak_naskah']['bismillah'] ?? 2) * 2) / 2,
+                        'judulBism' => round((float) ($jenisDef['jarak_naskah']['judul'] ?? 0) * 2) / 2,
+                        'nomorJudul' => round((float) ($jenisDef['jarak_naskah']['nomor'] ?? 4) * 2) / 2,
+                        'tentangNomor' => round((float) ($jenisDef['jarak_naskah']['tentang'] ?? 6) * 2) / 2,
+                        'garisTentang' => round((float) ($jenisDef['jarak_naskah']['garis'] ?? 6) * 2) / 2,
+                        'isiGaris' => round((float) ($jenisDef['jarak_naskah']['isi'] ?? 6) * 2) / 2,
+                        'isiNomor' => 14.0,
                     ];
                     $savedSign = is_array($konten['rt_sign_layout'] ?? null) ? $konten['rt_sign_layout'] : [];
                     $savedSp = is_array($konten['rt_spacing'] ?? null) ? $konten['rt_spacing'] : [];
@@ -2326,20 +2332,20 @@ class WorkspaceController extends Controller
                             'gap' => isset($savedSign['gap']) ? (float) $savedSign['gap'] : $defSignLayout['gap'],
                         ],
                         'spacing' => [
-                            'bismKop' => isset($savedSp['bismKop']) ? (int) $savedSp['bismKop'] : $defSpacing['bismKop'],
-                            'judulBism' => isset($savedSp['judulBism']) ? (int) $savedSp['judulBism'] : $defSpacing['judulBism'],
-                            'nomorJudul' => isset($savedSp['nomorJudul']) ? (int) $savedSp['nomorJudul'] : $defSpacing['nomorJudul'],
-                            'tentangNomor' => isset($savedSp['tentangNomor']) ? (int) $savedSp['tentangNomor'] : $defSpacing['tentangNomor'],
-                            'garisTentang' => isset($savedSp['garisTentang']) ? (int) $savedSp['garisTentang'] : $defSpacing['garisTentang'],
-                            'isiGaris' => isset($savedSp['isiGaris']) ? (int) $savedSp['isiGaris'] : $defSpacing['isiGaris'],
-                            'isiNomor' => isset($savedSp['isiNomor']) ? (int) $savedSp['isiNomor'] : $defSpacing['isiNomor'],
+                            'bismKop' => isset($savedSp['bismKop']) ? round((float) $savedSp['bismKop'] * 2) / 2 : $defSpacing['bismKop'],
+                            'judulBism' => isset($savedSp['judulBism']) ? round((float) $savedSp['judulBism'] * 2) / 2 : $defSpacing['judulBism'],
+                            'nomorJudul' => isset($savedSp['nomorJudul']) ? round((float) $savedSp['nomorJudul'] * 2) / 2 : $defSpacing['nomorJudul'],
+                            'tentangNomor' => isset($savedSp['tentangNomor']) ? round((float) $savedSp['tentangNomor'] * 2) / 2 : $defSpacing['tentangNomor'],
+                            'garisTentang' => isset($savedSp['garisTentang']) ? round((float) $savedSp['garisTentang'] * 2) / 2 : $defSpacing['garisTentang'],
+                            'isiGaris' => isset($savedSp['isiGaris']) ? round((float) $savedSp['isiGaris'] * 2) / 2 : $defSpacing['isiGaris'],
+                            'isiNomor' => isset($savedSp['isiNomor']) ? round((float) $savedSp['isiNomor'] * 2) / 2 : $defSpacing['isiNomor'],
                         ],
                         'defaults' => [
                             'signLayout' => $defSignLayout,
                             'spacing' => $defSpacing,
-                            'salamGap' => max(5, (int) ($jenisDef['baris_kosong_kepada'] ?? 5)),
-                            'spasiBefore' => (int) ($jenisDef['spasi_sebelum_pt'] ?? 0),
-                            'spasiAfter' => (int) ($jenisDef['spasi_sesudah_pt'] ?? 6),
+                            'salamGap' => round(max(0.0, min(8.0, (float) ($jenisDef['baris_kosong_kepada'] ?? 5))) * 2) / 2,
+                            'spasiBefore' => round((float) ($jenisDef['spasi_sebelum_pt'] ?? 0) * 2) / 2,
+                            'spasiAfter' => round((float) ($jenisDef['spasi_sesudah_pt'] ?? 6) * 2) / 2,
                         ],
                     ];
                 })(),
@@ -2880,8 +2886,11 @@ class WorkspaceController extends Controller
                 unset($hasil['pihak_berwenang_baris']);
             }
         }
+        if (array_key_exists('perihal_underline', $decoded)) {
+            $hasil['perihal_underline'] = (bool) $decoded['perihal_underline'];
+        }
         if (array_key_exists('salam_gap', $decoded) && is_numeric($decoded['salam_gap'])) {
-            $hasil['salam_gap'] = max(0, min(8, (int) $decoded['salam_gap']));
+            $hasil['salam_gap'] = round(max(0.0, min(8.0, (float) $decoded['salam_gap'])) * 2) / 2;
         }
         if (is_array($decoded['rt_sign_layout'] ?? null)) {
             $sl = $decoded['rt_sign_layout'];
@@ -2899,7 +2908,7 @@ class WorkspaceController extends Controller
             $cleanSp = [];
             foreach (['bismKop', 'judulBism', 'nomorJudul', 'tentangNomor', 'garisTentang', 'isiGaris', 'isiNomor'] as $spKey) {
                 if (isset($sp[$spKey]) && is_numeric($sp[$spKey])) {
-                    $cleanSp[$spKey] = max(0, min(36, (int) $sp[$spKey]));
+                    $cleanSp[$spKey] = round(max(0.0, min(36.0, (float) $sp[$spKey])) * 2) / 2;
                 }
             }
             if ($cleanSp !== []) {
@@ -2914,8 +2923,8 @@ class WorkspaceController extends Controller
                     $cleanStyle[$sc] = array_filter([
                         'size' => isset($st['size']) && is_numeric($st['size']) ? max(6, min(72, (float) $st['size'])) : null,
                         'color' => isset($st['color']) && preg_match('/^#[0-9a-fA-F]{6}$/', (string) $st['color']) ? (string) $st['color'] : null,
-                        'before' => isset($st['before']) && is_numeric($st['before']) ? max(0, min(72, (int) $st['before'])) : null,
-                        'after' => isset($st['after']) && is_numeric($st['after']) ? max(0, min(72, (int) $st['after'])) : null,
+                        'before' => isset($st['before']) && is_numeric($st['before']) ? round(max(0.0, min(72.0, (float) $st['before'])) * 2) / 2 : null,
+                        'after' => isset($st['after']) && is_numeric($st['after']) ? round(max(0.0, min(72.0, (float) $st['after'])) * 2) / 2 : null,
                     ], static fn ($v) => $v !== null);
                 }
             }

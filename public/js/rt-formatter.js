@@ -153,7 +153,7 @@ window.RTFormatter = (() => {
     if (kop) {
       const spMode = String(r.spacingMode ?? r.spacing_mode ?? 'normal').toLowerCase();
       const spBy = Math.max(0, Math.min(30, Number(r.spacingBy ?? r.spacing_by ?? 0) || 0));
-      if (spMode === 'expanded' && spBy > 0) st.push(`letter-spacing:${spBy}pt`);
+      if (spMode === 'expanded' && spBy > 0) st.push(`letter-spacing:${spBy}pt`, `padding-left:${spBy}pt`);
       else if (spMode === 'condensed' && spBy > 0) st.push(`letter-spacing:-${spBy}pt`);
 
       const posMode = String(r.positionMode ?? r.position_mode ?? 'normal').toLowerCase();
@@ -442,8 +442,12 @@ window.RTFormatter = (() => {
     const L = logoOf(k, 'left'), R = logoOf(k, 'right');
     if (!rows.some(r => String(r.text || '').trim()) && !k.kop_html && !L && !R) return '';
 
+    const rowTexts = new Set(rows.map(r => String(r && r.text || '').trim().toLowerCase()).filter(Boolean));
+    const extraMeta = k.barisTerpadu
+      ? []
+      : lines(k.alamat).concat(lines(k.kontak)).filter(l => !rowTexts.has(l.toLowerCase()));
     const textHtml = rows.some(r => String(r.text || '').trim())
-      ? rowsHtml(rows, 'l-kop-l', true) + lines(k.alamat).concat(lines(k.kontak)).map(l => `<p class="l-kop-addr">${inline(l)}</p>`).join('')
+      ? rowsHtml(rows, 'l-kop-l', true) + extraMeta.map(l => `<p class="l-kop-addr">${inline(l)}</p>`).join('')
       : (k.kop_html || '');
 
     const logos = [[L, 'left'], [R, 'right']].filter(x => x[0]);
@@ -451,9 +455,16 @@ window.RTFormatter = (() => {
     const abs = of('front', 'behind').map(([l, s]) => logoPic(l, s)).join('');
     const tb = of('topBottom').map(([l, s]) => `<div class="l-kop-tb l-kop-tb-${s}">${logoPic(l, s)}</div>`).join('');
     const floats = of('square', 'tight', 'through').map(([l, s]) => logoPic(l, s)).join('');
+    const leftInline = logos.find(([l, side]) => side === 'left' && l.wrap === 'inline');
+    const rightInline = logos.find(([l, side]) => side === 'right' && l.wrap === 'inline');
+    const symInlineW = (leftInline || rightInline)
+      ? Math.max(leftInline ? leftInline[0].w : 0, rightInline ? rightInline[0].w : 0) + 0.15
+      : 0;
     const cell = s => {
-      const x = logos.find(([l, side]) => side === s && l.wrap === 'inline');
-      return x ? `<td class="l-kop-logo" style="width:${cm(x[0].w + 0.25)};vertical-align:middle">${logoPic(x[0], s)}</td>` : '';
+      if (symInlineW <= 0) return '';
+      const x = s === 'left' ? leftInline : rightInline;
+      if (x) return `<td class="l-kop-logo" style="width:${cm(symInlineW)};vertical-align:middle">${logoPic(x[0], s)}</td>`;
+      return `<td class="l-kop-logo l-kop-spacer" style="width:${cm(symInlineW)}" aria-hidden="true"><div style="width:${cm(symInlineW)};height:1px"></div></td>`;
     };
 
     const g = k.garis || { gaya: 'tebal_tipis', atas: 3, bawah: 1, jarak: 2, warna: '#000000', kiri: 0, lebar: 100 };
@@ -471,7 +482,8 @@ window.RTFormatter = (() => {
       }
     }
 
-    return `<div class="l-kop-wrap">${abs}<table class="l-kop"><tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${textHtml}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div>${lineHtml}`;
+    const tblStyle = symInlineW > 0 ? ' style="width:100%;table-layout:fixed"' : '';
+    return `<div class="l-kop-wrap">${abs}<table class="l-kop"${tblStyle}><tr>${cell('left')}<td class="l-kop-text">${tb}${floats}${textHtml}<div class="l-kop-clear"></div></td>${cell('right')}</tr></table></div>${lineHtml}`;
   }
 
   function bismillah(k, sp) {
@@ -700,20 +712,28 @@ window.RTFormatter = (() => {
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b style="font-weight:bold"><u style="text-decoration:underline">${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b style="font-weight:bold">${inline(l)}</b>`).join('<br>');
       const gapLines = numOr(doc.salamGap, 5);
       const mst = [(ka.match(/style="([^"]*)"/) || [])[1], `margin-bottom:${Math.round(gapLines * 1.15 * 1000) / 1000}em`].filter(Boolean).join(';');
+      const perihalText = doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain);
+      const perihalHtml = doc.perihalUnderline === false
+        ? `<b style="font-weight:bold">${perihalText}</b>`
+        : `<b style="font-weight:bold"><u style="text-decoration:underline">${perihalText}</u></b>`;
       parts.push(`<table class="l-meta l-meta-salam" style="${mst}"><colgroup><col style="width:${cm(SALAM_K)}"><col style="width:${cm(SALAM_C)}"><col style="width:${cm(vw)}"><col></colgroup>
         ${row('Nomor', no)}
         ${row('Lamp', escapeHtml(doc.lampiran || '-'))}
-        ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`, `<p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p>`)}
+        ${row('Perihal', perihalHtml, `<p>Kepada Yth.<br>${to.length ? toHtml : ph('Nama/jabatan penerima', plain)}</p>`)}
       </table>`);
       const sb = lines(doc.salamBuka);
       if (sb.length) parts.push(`<div class="l-salam l-salam-buka"${sty2(ka, SALAM_K)}>${sb.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
     } else {
       const row = (k, v, right = '') => `<tr><td class="l-mk">${k}</td><td class="l-mc">:</td><td class="l-mv">${v}</td><td class="l-md">${right}</td></tr>`;
+      const perihalText = doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain);
+      const perihalHtml = doc.perihalUnderline === false
+        ? `<b style="font-weight:bold">${perihalText}</b>`
+        : `<b style="font-weight:bold"><u style="text-decoration:underline">${perihalText}</u></b>`;
       parts.push(`<table class="l-meta"${ka}>
         ${row('Nomor', no, `${place}${place && date ? ', ' : ''}${escapeHtml(date)}`)}
         ${doc.sifat && doc.sifat !== '-' ? row('Sifat', escapeHtml(doc.sifat)) : ''}
         ${row('Lampiran', escapeHtml(doc.lampiran || '-'))}
-        ${row('Perihal', `<b>${doc.perihal ? inline(doc.perihal) : ph('Perihal surat', plain)}</b>`)}
+        ${row('Perihal', perihalHtml)}
       </table>`);
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><u style="text-decoration:underline">${inline(l)}</u></span>` : inline(l)).join('<br>');

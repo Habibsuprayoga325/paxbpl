@@ -22,6 +22,7 @@
 
     $kopPrvPayload = [
         'rows' => $kopRowsPrv,
+        'barisTerpadu' => ! empty($hf['baris_terpadu']),
         'lines' => implode("\n", array_filter([
             (string) ($hf['baris1'] ?? ''),
             (string) ($hf['baris2'] ?? ''),
@@ -242,7 +243,7 @@
             window.adminSuratTandaiDiubah?.();
         },
         ubahSpasi(key, delta) {
-            this.form[key] = Math.max(0, Math.min(24, Number(this.form[key] || 0) + delta));
+            this.form[key] = Math.max(0, Math.min(24, Math.round((Number(this.form[key] || 0) + delta) * 2) / 2));
             window.adminSuratTandaiDiubah?.();
         },
         activePedoman() {
@@ -511,16 +512,17 @@
             });
 
             // 5. Handle jarak Kepada Yth -> Salam (untuk surat bersalam)
+            const fmtKoma = v => String(v).replace('.', ',');
             const metaSalam = host.querySelector('.l-meta-salam');
             if (metaSalam) {
                 const sg = document.createElement('div');
                 sg.className = 'rt-v-handle';
                 sg.setAttribute('data-rt-drag', 'salamGap');
-                sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam';
+                sg.title = 'Seret atas/bawah untuk mengubah baris kosong antara Kepada Yth. & salam (kelipatan 0,5)';
                 const sp = document.createElement('span');
                 sp.className = 'rt-drag-pill';
                 sp.setAttribute('data-salamgap-pill', '1');
-                sp.textContent = '↕ Jarak salam ' + Number(this.form.baris_kosong_kepada ?? 2) + ' baris';
+                sp.textContent = '↕ Jarak salam ' + fmtKoma(Number(this.form.baris_kosong_kepada ?? 2)) + ' baris';
                 sg.appendChild(sp);
                 metaSalam.insertAdjacentElement('afterend', sg);
             }
@@ -531,11 +533,11 @@
                 const jh = document.createElement('div');
                 jh.className = 'rt-v-handle';
                 jh.setAttribute('data-rt-drag', 'jarak_judul');
-                jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (pt)';
+                jh.title = 'Seret atas/bawah untuk mengubah jarak Judul dari Bismillah (kelipatan 0,5 pt)';
                 const jp = document.createElement('span');
                 jp.className = 'rt-drag-pill';
                 jp.setAttribute('data-judulgap-pill', '1');
-                jp.textContent = '↕ Jarak judul ' + Number((this.form.jarak_naskah || {}).judul ?? 6) + ' pt';
+                jp.textContent = '↕ Jarak judul ' + fmtKoma(Number((this.form.jarak_naskah || {}).judul ?? 6)) + ' pt';
                 jh.appendChild(jp);
                 titleEl.insertAdjacentElement('beforebegin', jh);
             }
@@ -546,22 +548,22 @@
                 const sb = document.createElement('div');
                 sb.className = 'rt-v-handle';
                 sb.setAttribute('data-rt-drag', 'spasiBefore');
-                sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (pt)';
+                sb.title = 'Seret atas/bawah untuk mengubah spasi sebelum paragraf (kelipatan 0,5 pt)';
                 const sbp = document.createElement('span');
                 sbp.className = 'rt-drag-pill';
                 sbp.setAttribute('data-before-pill', '1');
-                sbp.textContent = '↕ Sebelum ' + Number(this.form.spasi_sebelum_pt || 0) + ' pt';
+                sbp.textContent = '↕ Sebelum ' + fmtKoma(Number(this.form.spasi_sebelum_pt || 0)) + ' pt';
                 sb.appendChild(sbp);
                 bodyEl.insertAdjacentElement('beforebegin', sb);
 
                 const sa = document.createElement('div');
                 sa.className = 'rt-v-handle';
                 sa.setAttribute('data-rt-drag', 'spasiAfter');
-                sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (pt)';
+                sa.title = 'Seret atas/bawah untuk mengubah spasi sesudah paragraf (kelipatan 0,5 pt)';
                 const sap = document.createElement('span');
                 sap.className = 'rt-drag-pill';
                 sap.setAttribute('data-after-pill', '1');
-                sap.textContent = '↕ Sesudah ' + Number(this.form.spasi_sesudah_pt ?? 6) + ' pt';
+                sap.textContent = '↕ Sesudah ' + fmtKoma(Number(this.form.spasi_sesudah_pt ?? 6)) + ' pt';
                 sa.appendChild(sap);
                 bodyEl.insertAdjacentElement('afterend', sa);
             }
@@ -643,40 +645,43 @@
                     if (p) p.textContent = '↕ Ruang TTD ' + val + ' cm';
                 });
             } else if (st.kind === 'salamGap') {
-                const val = Math.max(0, Math.min(8, Math.round(st.origSalamGap + dyCm * 2)));
+                const val = Math.max(0, Math.min(8, Math.round((st.origSalamGap + dyCm * 2) * 2) / 2));
                 this.form.baris_kosong_kepada = val;
-                this.dragInfo = 'Jarak salam: ' + val + ' baris';
+                const valLabel = String(val).replace('.', ',');
+                this.dragInfo = 'Jarak salam: ' + valLabel + ' baris';
                 hosts.forEach(h => {
                     const ms = h.querySelector('.l-meta-salam');
                     if (ms) ms.style.marginBottom = (Math.round(val * 1.15 * 1000) / 1000) + 'em';
                     const p = h.querySelector('[data-salamgap-pill]');
-                    if (p) p.textContent = '↕ Jarak salam ' + val + ' baris';
+                    if (p) p.textContent = '↕ Jarak salam ' + valLabel + ' baris';
                 });
             } else if (st.kind === 'spasiBefore') {
-                const val = Math.max(0, Math.min(24, Math.round(st.origBefore + dyPt)));
+                const val = Math.max(0, Math.min(24, Math.round((st.origBefore + dyPt) * 2) / 2));
                 this.form.spasi_sebelum_pt = val;
-                this.dragInfo = 'Spasi sebelum: ' + val + ' pt';
+                const valLabel = String(val).replace('.', ',');
+                this.dragInfo = 'Spasi sebelum: ' + valLabel + ' pt';
                 hosts.forEach(h => {
                     const b = h.querySelector('.l-body');
                     if (b) b.style.setProperty('--f-before', val + 'pt');
                     const p = h.querySelector('[data-before-pill]');
-                    if (p) p.textContent = '↕ Sebelum ' + val + ' pt';
+                    if (p) p.textContent = '↕ Sebelum ' + valLabel + ' pt';
                 });
             } else if (st.kind === 'spasiAfter') {
-                const val = Math.max(0, Math.min(24, Math.round(st.origAfter + dyPt)));
+                const val = Math.max(0, Math.min(24, Math.round((st.origAfter + dyPt) * 2) / 2));
                 this.form.spasi_sesudah_pt = val;
-                this.dragInfo = 'Spasi sesudah: ' + val + ' pt';
+                const valLabel = String(val).replace('.', ',');
+                this.dragInfo = 'Spasi sesudah: ' + valLabel + ' pt';
                 hosts.forEach(h => {
                     const b = h.querySelector('.l-body');
                     if (b) b.style.setProperty('--f-gap', val + 'pt');
                     const p = h.querySelector('[data-after-pill]');
-                    if (p) p.textContent = '↕ Sesudah ' + val + ' pt';
+                    if (p) p.textContent = '↕ Sesudah ' + valLabel + ' pt';
                 });
             } else if (st.kind === 'jarak_judul') {
-                const val = Math.max(0, Math.min(36, Math.round(st.origJarakJudul + dyPt)));
+                const val = Math.max(0, Math.min(36, Math.round((st.origJarakJudul + dyPt) * 2) / 2));
                 if (!this.form.jarak_naskah) this.form.jarak_naskah = { bismillah: 6, judul: 6, nomor: 6, tentang: 8, garis: 6, isi: 6 };
                 this.form.jarak_naskah.judul = val;
-                this.dragInfo = 'Jarak judul: ' + val + ' pt';
+                this.dragInfo = 'Jarak judul: ' + String(val).replace('.', ',') + ' pt';
                 hosts.forEach(h => {
                     const t = h.querySelector('.l-title');
                     if (t) t.style.marginTop = val + 'pt';
@@ -870,7 +875,7 @@
                     </div>
                     <div class="rt-field">
                         <label for="partials-tab-jenis-baris_kosong_kepada">Baris kosong antara Kepada Yth. &amp; salam</label>
-                        <input id="partials-tab-jenis-baris_kosong_kepada" type="number" name="baris_kosong_kepada" min="0" max="8" x-model="form.baris_kosong_kepada" class="rt-input">
+                        <input id="partials-tab-jenis-baris_kosong_kepada" type="number" step="0.5" name="baris_kosong_kepada" min="0" max="8" x-model.number="form.baris_kosong_kepada" class="rt-input">
                     </div>
                 </div>
                 <div class="rt-field" x-show="form.bentuk !== 'naskah'">
@@ -1041,11 +1046,11 @@
                     <div class="rt-row rt-row-3">
                         <div class="rt-field">
                             <label for="partials-tab-jenis-spasi_sebelum_pt">Sebelum paragraf (pt)</label>
-                            <input id="partials-tab-jenis-spasi_sebelum_pt" type="number" name="spasi_sebelum_pt" min="0" max="24" x-model.number="form.spasi_sebelum_pt" class="rt-input">
+                            <input id="partials-tab-jenis-spasi_sebelum_pt" type="number" step="0.5" name="spasi_sebelum_pt" min="0" max="24" x-model.number="form.spasi_sebelum_pt" class="rt-input">
                         </div>
                         <div class="rt-field">
                             <label for="partials-tab-jenis-spasi_sesudah_pt">Sesudah paragraf (pt)</label>
-                            <input id="partials-tab-jenis-spasi_sesudah_pt" type="number" name="spasi_sesudah_pt" min="0" max="24" x-model.number="form.spasi_sesudah_pt" class="rt-input">
+                            <input id="partials-tab-jenis-spasi_sesudah_pt" type="number" step="0.5" name="spasi_sesudah_pt" min="0" max="24" x-model.number="form.spasi_sesudah_pt" class="rt-input">
                         </div>
                         <div class="rt-field">
                             <label for="partials-tab-jenis-gaya_tanggal">Tempat &amp; tanggal surat</label>
@@ -1155,17 +1160,17 @@
                     <div class="flex items-center gap-1.5">
                         <span class="text-ink-600 font-medium">Sebelum</span>
                         <span class="rt-stepper">
-                            <button type="button" @click="ubahSpasi('spasi_sebelum_pt', -1)">&minus;</button>
-                            <span class="px-1.5 font-mono text-xs font-bold" x-text="form.spasi_sebelum_pt + ' pt'"></span>
-                            <button type="button" @click="ubahSpasi('spasi_sebelum_pt', 1)">+</button>
+                            <button type="button" @click="ubahSpasi('spasi_sebelum_pt', -0.5)">&minus;</button>
+                            <span class="px-1.5 font-mono text-xs font-bold" x-text="String(form.spasi_sebelum_pt).replace('.', ',') + ' pt'"></span>
+                            <button type="button" @click="ubahSpasi('spasi_sebelum_pt', 0.5)">+</button>
                         </span>
                     </div>
                     <div class="flex items-center gap-1.5">
                         <span class="text-ink-600 font-medium">Sesudah</span>
                         <span class="rt-stepper">
-                            <button type="button" @click="ubahSpasi('spasi_sesudah_pt', -1)">&minus;</button>
-                            <span class="px-1.5 font-mono text-xs font-bold" x-text="form.spasi_sesudah_pt + ' pt'"></span>
-                            <button type="button" @click="ubahSpasi('spasi_sesudah_pt', 1)">+</button>
+                            <button type="button" @click="ubahSpasi('spasi_sesudah_pt', -0.5)">&minus;</button>
+                            <span class="px-1.5 font-mono text-xs font-bold" x-text="String(form.spasi_sesudah_pt).replace('.', ',') + ' pt'"></span>
+                            <button type="button" @click="ubahSpasi('spasi_sesudah_pt', 0.5)">+</button>
                         </span>
                     </div>
                 </div>

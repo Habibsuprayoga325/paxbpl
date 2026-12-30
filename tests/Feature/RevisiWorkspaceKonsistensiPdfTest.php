@@ -1088,4 +1088,341 @@ HTML;
         $resSkTanpaNomor->assertOk();
         $this->assertSame('attachment; filename="PENETAPAN KELULUSAN PESERTA LK I HUMTEK UPB.pdf"', (string) $resSkTanpaNomor->headers->get('Content-Disposition'));
     }
+
+    public function test_perihal_default_bergaris_bawah_dan_handle_hijau_mendukung_kelipatan_setengah(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $ws = app(WorkspaceService::class);
+
+        // 1. Editor baru otomatis menyalakan perihalUnderline = true & checkbox #mPerihalUnderline
+        $resBuat = $this->actingAs($sa)->post(route('workspace.surat-baru'), [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'unit' => 'bpl',
+        ]);
+        $resBuat->assertRedirect();
+        $doc = WorkspaceDokumen::where('created_by', $sa->id)->latest('id')->firstOrFail();
+
+        $resEditor = $this->actingAs($sa)->get(route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $doc->sumber_id,
+        ]));
+        $resEditor->assertOk()
+            ->assertSee('"perihalUnderline":true', false)
+            ->assertSee('id="mPerihalUnderline"', false);
+
+        // 2. Fallback server HTML membungkus Perihal dengan <u> secara default, dan dapat dimatikan
+        $htmlDefault = (string) ($ws->bangunHtmlDariStruktur(WorkspaceDokumen::JENIS_PERMOHONAN, [
+            'nomor' => '001/A/SEK/VII/1448',
+            'perihal' => 'PEMINJAMAN TEMPAT',
+            'body_text' => 'Isi surat permohonan.',
+        ])['body_html'] ?? '');
+        $this->assertStringContainsString('<u style="text-decoration: underline;">PEMINJAMAN TEMPAT</u>', $htmlDefault);
+
+        $htmlTanpaGaris = (string) ($ws->bangunHtmlDariStruktur(WorkspaceDokumen::JENIS_PERMOHONAN, [
+            'nomor' => '001/A/SEK/VII/1448',
+            'perihal' => 'PEMINJAMAN TEMPAT',
+            'perihal_underline' => false,
+            'body_text' => 'Isi surat permohonan.',
+        ])['body_html'] ?? '');
+        $this->assertStringNotContainsString('<u style="text-decoration: underline;">PEMINJAMAN TEMPAT</u>', $htmlTanpaGaris);
+        $this->assertStringContainsString('PEMINJAMAN TEMPAT', $htmlTanpaGaris);
+
+        // 3. Simpan nilai handle hijau kelipatan 0,5 (2.5 baris, 0.5 pt, 6.5 pt, 3.5 pt) tidak terpotong jadi integer
+        $payloadSimpan = [
+            'nomor' => '001/A/SEK/VII/1448',
+            'perihal' => 'PEMINJAMAN TEMPAT',
+            'perihal_underline' => true,
+            'salam_gap' => 2.5,
+            'rt_style' => [
+                'isi' => ['before' => 0.5, 'after' => 6.5],
+            ],
+            'rt_spacing' => [
+                'judulBism' => 3.5,
+            ],
+            'body_text' => 'Isi surat permohonan.',
+            'body_html' => '<p class="f-p">Isi surat permohonan.</p>',
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'bpl'],
+        ];
+        $this->actingAs($sa)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $doc->sumber_id,
+            'konten_json' => json_encode($payloadSimpan, JSON_THROW_ON_ERROR),
+        ])->assertOk();
+
+        $doc->refresh();
+        $kontenTersimpan = is_array($doc->konten) ? $doc->konten : [];
+        $this->assertSame(2.5, (float) ($kontenTersimpan['salam_gap'] ?? 0));
+        $this->assertSame(0.5, (float) ($kontenTersimpan['rt_style']['isi']['before'] ?? -1));
+        $this->assertSame(6.5, (float) ($kontenTersimpan['rt_style']['isi']['after'] ?? -1));
+        $this->assertSame(3.5, (float) ($kontenTersimpan['rt_spacing']['judulBism'] ?? -1));
+
+        // 4. Reload editor memuat kembali angka 0,5 persis dan PDF merender 0.5pt / 6.5pt
+        $this->actingAs($sa)->get(route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $doc->sumber_id,
+        ]))->assertOk()
+            ->assertSee('"salamGap":2.5', false)
+            ->assertSee('"before":0.5', false)
+            ->assertSee('"after":6.5', false);
+
+        $pdfView = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'hf' => ['tampilkan_kop' => false, 'bismillah_show' => false],
+            'konten' => $kontenTersimpan,
+            'pakaiKop' => false,
+            'jenisDef' => [],
+        ])->render();
+        $this->assertStringContainsString('margin: 0.5pt 0 6.5pt;', $pdfView);
+
+        // 5. Simpan Jenis Surat di Admin Surat juga mempertahankan kelipatan 0,5
+        $jenisAwal = app(WorkspaceRuangTulisService::class)->daftarJenisSurat()[0];
+        $this->actingAs($sa)->post(route('workspace.jenis.simpan'), [
+            'id' => $jenisAwal['id'],
+            'nama' => $jenisAwal['nama'],
+            'kode' => $jenisAwal['kode'] ?: 'SEK',
+            'bentuk' => 'surat_bersalam',
+            'instansi_bawaan' => 'internal',
+            'pedoman_id' => $jenisAwal['pedoman_id'] ?? 'umum',
+            'jumlah_ttd' => 2,
+            'letak_jabatan' => 'bawah',
+            'baris_kosong_kepada' => 2.5,
+            'spasi_sebelum_pt' => 0.5,
+            'spasi_sesudah_pt' => 6.5,
+            'jarak_judul' => 3.5,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $jenisTersimpan = collect(app(WorkspaceRuangTulisService::class)->daftarJenisSurat())
+            ->firstWhere('id', $jenisAwal['id']);
+        $this->assertNotNull($jenisTersimpan);
+        $this->assertSame(2.5, (float) $jenisTersimpan['baris_kosong_kepada']);
+        $this->assertSame(0.5, (float) $jenisTersimpan['spasi_sebelum_pt']);
+        $this->assertSame(6.5, (float) $jenisTersimpan['spasi_sesudah_pt']);
+        $this->assertSame(3.5, (float) ($jenisTersimpan['jarak_naskah']['judul'] ?? 0));
+    }
+
+    public function test_kop_surat_tetap_presisi_tengah_meski_hanya_logo_kiri_di_pdf_dan_word(): void
+    {
+        $png1x1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $hf = [
+            'tampilkan_kop' => true,
+            'bismillah_show' => false,
+            'baris_terpadu' => true,
+            'baris_instansi' => [
+                [
+                    'teks' => 'HIMPUNAN MAHASISWA ISLAM',
+                    'font' => 'Bookman Old Style',
+                    'ukuran' => 16.0,
+                    'warna' => '#0B3B21',
+                    'bold' => true,
+                    'spacing_mode' => 'expanded',
+                    'spacing_by' => 2.0,
+                ],
+                [
+                    'teks' => 'KOMISARIAT HUMTEK UPB',
+                    'font' => 'Bookman Old Style',
+                    'ukuran' => 12.0,
+                    'warna' => '#141A17',
+                    'bold' => true,
+                ],
+                [
+                    'teks' => 'Jl. Raya Rawa Sentul, Cikarang Timur',
+                    'font' => 'Tahoma',
+                    'ukuran' => 8.5,
+                    'warna' => '#333333',
+                    'bold' => false,
+                ],
+            ],
+            'logo_base64' => $png1x1,
+            'logo_left_meta' => ['wrap' => 'inline', 'w' => 1.6, 'h' => 0, 'x' => 0, 'y' => 0],
+            'logo_kanan_base64' => null,
+            'logo_right_meta' => ['wrap' => 'inline', 'w' => 1.6, 'h' => 0, 'x' => 0, 'y' => 0],
+            'garis_gaya' => 'tebal_tipis',
+            'garis_atas_px' => 3,
+            'garis_bawah_px' => 1,
+            'garis_jarak_px' => 2,
+            'garis_warna' => '#000000',
+            'garis_kiri_px' => 0,
+            'garis_lebar_pct' => 100,
+        ];
+
+        $viewHtml = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'hf' => $hf,
+            'konten' => [
+                'body_html' => '<p class="f-p">Isi surat uji kop tengah.</p>',
+                'lampiran_html' => '',
+                'layout' => [
+                    'paper_size' => 'legal',
+                    'font_family' => 'tahoma',
+                    'font_size' => 11,
+                    'line_height' => 1.15,
+                    'margin_top' => 18,
+                    'margin_right' => 20,
+                    'margin_bottom' => 18,
+                    'margin_left' => 20,
+                ],
+            ],
+            'pakaiKop' => true,
+            'jenisDef' => [],
+        ])->render();
+
+        // Kompensasi optik letter-spacing Expanded agar tetap center
+        $this->assertStringContainsString('letter-spacing: 2pt; padding-left: 2pt;', $viewHtml);
+
+        // Verifikasi geometri DomPDF: titik tengah blok .kop-rich harus tepat di tengah kertas Legal (21.59 / 2 = 10.795 cm)
+        $ptToCm = static fn (float $pt): float => round($pt / 28.3465, 3);
+        $kopRichCenterCm = null;
+        $dompdf = new \Dompdf\Dompdf(['fontHeightRatio' => 0.95]);
+        $dompdf->setCallbacks([
+            'cek_kop_center' => [
+                'event' => 'end_frame',
+                'f' => static function ($frame) use ($ptToCm, &$kopRichCenterCm): void {
+                    $node = $frame->get_node();
+                    if (! $node instanceof \DOMElement) {
+                        return;
+                    }
+                    if ($node->tagName === 'div' && str_contains(' '.$node->getAttribute('class').' ', ' kop-rich ')) {
+                        $box = $frame->get_border_box();
+                        $kopRichCenterCm = round($ptToCm((float) $box['x'] + ((float) $box['w'] / 2)), 2);
+                    }
+                },
+            ],
+        ]);
+        $dompdf->setPaper([0, 0, 612.0, 1008.0], 'portrait');
+        $dompdf->loadHtml($viewHtml);
+        $dompdf->render();
+
+        $this->assertNotNull($kopRichCenterCm, 'Blok teks kop (.kop-rich) harus ter-render.');
+        $this->assertEqualsWithDelta(10.80, $kopRichCenterCm, 0.05, 'Blok nama instansi di Kop Surat harus tepat di sumbu tengah kertas meski hanya memakai logo kiri.');
+
+        // Verifikasi Word (.docx): memiliki 3 gridCol simetris (kiri == kanan)
+        $docxBytes = app(WorkspaceRuangTulisService::class)->bangunDocxBytes(WorkspaceDokumen::JENIS_PERMOHONAN, [
+            'body_html' => '<p class="f-p">Isi surat uji kop tengah.</p>',
+            'layout' => ['paper_size' => 'legal', 'font_family' => 'tahoma', 'font_size' => 11, 'margin_left' => 20, 'margin_right' => 20],
+        ], $hf);
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'test_kop_center_');
+        file_put_contents($tmpDocx, $docxBytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($tmpDocx) === true);
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmpDocx);
+
+        $this->assertMatchesRegularExpression('/<w:tblGrid><w:gridCol w:w="(\d+)"\/><w:gridCol w:w="\d+"\/><w:gridCol w:w="\1"\/><\/w:tblGrid>/', $docXml);
+    }
+
+    public function test_alamat_dan_kontak_disatukan_ke_baris_kop_surat_dengan_fitur_lengkap_tanpa_duplikasi(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+        $ws = app(WorkspaceService::class);
+        $rt = app(WorkspaceRuangTulisService::class);
+
+        // 1. Halaman Admin Surat tab Kop Surat sudah menyatukan alamat & kontak ke baris terpadu
+        $this->actingAs($sa)->get(route('workspace.admin', ['tab' => 'kop_surat', 'unit' => 'pa']))
+            ->assertOk()
+            ->assertSee('Nama instansi, alamat, &amp; kontak (satu baris satu tingkat)', false)
+            ->assertSee('+ Tambah alamat / kontak')
+            ->assertSee('name="baris_terpadu" value="1"', false)
+            ->assertDontSee('id="kop-alamat"', false)
+            ->assertDontSee('id="kop-kontak"', false);
+
+        // 2. Migrasi otomatis data lama (tanpa baris_terpadu) memindahkan alamat & kontak ke baris_instansi
+        \App\Models\Pengaturan::updateOrCreate(
+            ['kunci' => WorkspaceService::KUNCI_KOP_PA],
+            [
+                'nilai' => [
+                    'baris1' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+                    'baris2' => 'CABANG (P) KABUPATEN BEKASI',
+                    'baris3' => 'BIDANG PEMBINAAN ANGGOTA',
+                    'baris_instansi' => [
+                        ['teks' => 'HIMPUNAN MAHASISWA ISLAM (HMI)', 'font' => 'Bookman Old Style', 'ukuran' => 14, 'warna' => '#0B3B21', 'bold' => true],
+                    ],
+                    'alamat' => 'Jl. Sekretariat Lama No. 10',
+                    'kontak' => 'Email: pa.lama@hmi-bekasi.or.id',
+                ],
+                'updated_by' => $sa->id,
+            ]
+        );
+        $kopMigrasi = $ws->kopSuratBidang('pa');
+        $this->assertTrue((bool) ($kopMigrasi['baris_terpadu'] ?? false));
+        $teksMigrasi = array_column($kopMigrasi['baris_instansi'], 'teks');
+        $this->assertContains('Jl. Sekretariat Lama No. 10', $teksMigrasi);
+        $this->assertContains('Email: pa.lama@hmi-bekasi.or.id', $teksMigrasi);
+
+        // 3. Simpan Kop Surat terpadu (baris_terpadu = 1, tanpa field alamat/kontak terpisah) dengan fitur Character Spacing & Line/Paragraph Spacing
+        $barisTerpadu = [
+            [
+                'teks' => 'HIMPUNAN MAHASISWA ISLAM (HMI)',
+                'font' => 'Bookman Old Style',
+                'ukuran' => 16.0,
+                'warna' => '#0B3B21',
+                'bold' => true,
+                'italic' => false,
+                'underline' => false,
+                'spacing_mode' => 'expanded',
+                'spacing_by' => 1.5,
+            ],
+            [
+                'teks' => 'Jl. Raya Rawa Sentul, Cikarang Timur',
+                'font' => 'Tahoma',
+                'ukuran' => 8.5,
+                'warna' => '#333333',
+                'bold' => false,
+                'italic' => true,
+                'underline' => false,
+                'spacing_mode' => 'expanded',
+                'spacing_by' => 0.5,
+                'line_spacing_mode' => 'exact',
+                'line_spacing_pt' => 11.5,
+                'space_before_pt' => 2.0,
+                'space_after_pt' => 1.0,
+            ],
+            [
+                'teks' => 'Email: hmifatekupb1947@gmail.com',
+                'font' => 'Tahoma',
+                'ukuran' => 8.5,
+                'warna' => '#0B3B21',
+                'bold' => false,
+                'italic' => false,
+                'underline' => true,
+                'space_before_pt' => 0.5,
+                'space_after_pt' => 0.0,
+            ],
+        ];
+        $this->actingAs($sa)->post(route('workspace.kop-surat'), [
+            'bidang' => 'pa',
+            'baris_terpadu' => '1',
+            'baris_instansi_json' => json_encode($barisTerpadu, JSON_THROW_ON_ERROR),
+            'kota' => 'Kabupaten Bekasi',
+        ])->assertRedirect('/workspace/admin?tab=kop_surat&kop=pa&unit=pa');
+
+        $hfPa = $ws->headerFooter('pa');
+        $this->assertCount(3, $hfPa['baris_instansi']);
+        $this->assertSame(8.5, (float) $hfPa['baris_instansi'][1]['ukuran']);
+        $this->assertSame('expanded', $hfPa['baris_instansi'][1]['spacing_mode']);
+        $this->assertSame(0.5, (float) $hfPa['baris_instansi'][1]['spacing_by']);
+        $this->assertSame(11.5, (float) $hfPa['baris_instansi'][1]['line_spacing_pt']);
+        $this->assertSame(2.0, (float) $hfPa['baris_instansi'][1]['space_before_pt']);
+        $this->assertTrue((bool) $hfPa['baris_instansi'][2]['underline']);
+
+        // 4. Tidak ada duplikasi baris alamat/kontak pada PDF, Word, dan TXT
+        $pdfHtml = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'hf' => $hfPa,
+            'konten' => ['body_html' => '<p class="f-p">Uji kop terpadu.</p>', 'layout' => ['paper_size' => 'legal']],
+            'pakaiKop' => true,
+            'jenisDef' => [],
+        ])->render();
+        $this->assertSame(1, substr_count($pdfHtml, 'Jl. Raya Rawa Sentul, Cikarang Timur'));
+        $this->assertSame(1, substr_count($pdfHtml, 'Email: hmifatekupb1947@gmail.com'));
+        $this->assertStringContainsString('font-size: 8.5pt;', $pdfHtml);
+        $this->assertStringContainsString('letter-spacing: 0.5pt; padding-left: 0.5pt;', $pdfHtml);
+        $this->assertStringContainsString('line-height: 11.5pt;', $pdfHtml);
+
+        $txtOut = $rt->buatTeksPolos(['body_html' => '<p>Uji kop terpadu.</p>'], $hfPa);
+        $this->assertSame(1, substr_count($txtOut, 'Jl. Raya Rawa Sentul, Cikarang Timur'));
+        $this->assertSame(1, substr_count($txtOut, 'Email: hmifatekupb1947@gmail.com'));
+    }
 }

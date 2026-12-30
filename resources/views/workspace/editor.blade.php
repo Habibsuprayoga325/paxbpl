@@ -187,7 +187,16 @@
                 <div class="data-col">
                     <div data-layout="surat">
                         <div class="lp-title">Perihal &amp; tujuan</div>
-                        <div class="field"><label for="mPerihal">Perihal</label><input id="mPerihal" name="perihal"></div>
+                        <div class="field">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                                <label for="mPerihal" style="margin:0">Perihal</label>
+                                <label style="display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;color:#37433c;cursor:pointer;margin:0">
+                                    <input type="checkbox" id="mPerihalUnderline" name="perihal_underline" style="width:auto;margin:0;accent-color:#00753a" checked>
+                                    <span><u>Garis bawah</u></span>
+                                </label>
+                            </div>
+                            <input id="mPerihal" name="perihal">
+                        </div>
                         <div class="field">
                             <label for="mKepada">Kepada Yth.</label>
                             <textarea id="mKepada" name="kepada" rows="4" placeholder="Ketua Umum ...&#10;di&#10;Tempat"></textarea>

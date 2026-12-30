@@ -116,7 +116,7 @@ class WorkspaceService
                 $lsModeRaw = 'auto';
             }
         }
-        $ukuranNorm = max(9, min(40, (int) ($row['ukuran'] ?? ($row['size'] ?? $defaultUkuran))));
+        $ukuranNorm = round(max(6.0, min(40.0, (float) ($row['ukuran'] ?? ($row['size'] ?? $defaultUkuran)))), 1);
         $lineSpacingMult = $lsModeRaw === 'multiple'
             ? round(max(0.8, min(4.0, $lsMultRaw > 0 ? $lsMultRaw : 1.15)), 2)
             : 0.0;
@@ -302,6 +302,39 @@ class WorkspaceService
             unset($biRow);
         }
 
+        // Migrasi otomatis satu kali: satukan Alamat sekretariat & Kontak ke baris_instansi agar semua baris punya fitur tipografi penuh
+        $barisTerpaduSudah = ! empty($saved['baris_terpadu']);
+        if (! $barisTerpaduSudah) {
+            $sudahAda = array_map(
+                static fn (array $r): string => mb_strtolower(trim((string) ($r['teks'] ?? ''))),
+                $barisInstansi
+            );
+            foreach ([$alamat, $kontak] as $extraStr) {
+                $extraLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $extraStr) ?: []));
+                foreach ($extraLines as $exLine) {
+                    $exKey = mb_strtolower($exLine);
+                    if ($exKey === '' || in_array($exKey, $sudahAda, true)) {
+                        continue;
+                    }
+                    $normExtra = $this->normalisasiBarisInstansi([
+                        'teks' => $exLine,
+                        'font' => 'Tahoma',
+                        'ukuran' => 8.5,
+                        'warna' => '#333333',
+                        'bold' => false,
+                        'italic' => false,
+                        'underline' => false,
+                        'space_before_pt' => 1.0,
+                        'space_after_pt' => 0.0,
+                    ], 8.5);
+                    if ($normExtra !== null) {
+                        $barisInstansi[] = $normExtra;
+                        $sudahAda[] = $exKey;
+                    }
+                }
+            }
+        }
+
         $logoW = max(28, min(180, (int) ($saved['logo_width'] ?? 58)));
         $logoH = max(28, min(180, (int) ($saved['logo_height'] ?? 58)));
         $logoLeftMeta = $this->normalisasiLogoMeta(
@@ -329,8 +362,8 @@ class WorkspaceService
         );
 
         $kopHtml = trim((string) ($saved['kop_html'] ?? ''));
-        if ($kopHtml === '') {
-            $kopHtml = $this->buatKopHtmlDariBaris($barisInstansi, $alamat, $kontak);
+        if ($kopHtml === '' || ! $barisTerpaduSudah) {
+            $kopHtml = $this->buatKopHtmlDariBaris($barisInstansi, $alamat, $kontak, true);
         }
 
         $garisGaya = in_array((string) ($saved['garis_gaya'] ?? ''), ['tebal_tipis', 'ganda', 'tunggal', 'tanpa'], true)
@@ -346,6 +379,7 @@ class WorkspaceService
             'baris2' => $baris2,
             'baris3' => $baris3,
             'baris_instansi' => $barisInstansi,
+            'baris_terpadu' => true,
             'alamat' => $alamat,
             'kontak' => $kontak,
             'kota' => $kota,
@@ -385,10 +419,11 @@ class WorkspaceService
     /**
      * @param  array<int, array<string, mixed>>  $barisInstansi
      */
-    public function buatKopHtmlDariBaris(array $barisInstansi, string $alamat, string $kontak): string
+    public function buatKopHtmlDariBaris(array $barisInstansi, string $alamat, string $kontak, bool $barisTerpadu = false): string
     {
         $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
         $kopHtml = '';
+        $existingLower = [];
         foreach ($barisInstansi as $rawBi) {
             if (! is_array($rawBi)) {
                 continue;
@@ -398,6 +433,7 @@ class WorkspaceService
                 continue;
             }
             $teks = $bi['teks'];
+            $existingLower[] = mb_strtolower(trim($teks));
             $font = $bi['font'];
             $ukuran = $bi['ukuran'];
             $warna = $bi['warna'];
@@ -425,7 +461,7 @@ class WorkspaceService
                 $st .= ' text-decoration: underline;';
             }
             if ($bi['spacing_mode'] === 'expanded' && $bi['spacing_by'] > 0) {
-                $st .= ' letter-spacing: '.$bi['spacing_by'].'pt;';
+                $st .= ' letter-spacing: '.$bi['spacing_by'].'pt; padding-left: '.$bi['spacing_by'].'pt;';
             } elseif ($bi['spacing_mode'] === 'condensed' && $bi['spacing_by'] > 0) {
                 $st .= ' letter-spacing: -'.$bi['spacing_by'].'pt;';
             }
@@ -441,9 +477,14 @@ class WorkspaceService
             }
             $kopHtml .= '<p style="'.$st.'">'.$inner.'</p>';
         }
-        $meta = array_values(array_filter([trim($alamat), trim($kontak)], static fn (string $v): bool => $v !== ''));
-        if ($meta !== []) {
-            $kopHtml .= '<p style="text-align: center; margin: 2px 0 0; font-size: 9pt; color: #526058;">'.$e(implode(' · ', $meta)).'</p>';
+        if (! $barisTerpadu) {
+            $meta = array_values(array_filter(
+                [trim($alamat), trim($kontak)],
+                static fn (string $v): bool => $v !== '' && ! in_array(mb_strtolower($v), $existingLower, true)
+            ));
+            if ($meta !== []) {
+                $kopHtml .= '<p style="text-align: center; margin: 2px 0 0; font-size: 9pt; color: #526058;">'.$e(implode(' · ', $meta)).'</p>';
+            }
         }
 
         return $kopHtml;
@@ -570,11 +611,16 @@ class WorkspaceService
             }
         }
 
+        $isUnified = ! empty($data['baris_terpadu']);
         $baris1 = trim((string) ($data['baris1'] ?? ($barisInstansi[0]['teks'] ?? ($lama['baris1'] ?? 'HIMPUNAN MAHASISWA ISLAM (HMI)'))));
         $baris2 = trim((string) ($data['baris2'] ?? ($barisInstansi[1]['teks'] ?? ($lama['baris2'] ?? 'CABANG (PERSIAPAN) KABUPATEN BEKASI'))));
         $baris3 = trim((string) ($data['baris3'] ?? ($barisInstansi[2]['teks'] ?? ($lama['baris3'] ?? $defaultB3))));
-        $alamat = trim((string) ($data['alamat'] ?? ($lama['alamat'] ?? 'Sekretariat HMI Cabang (P) Kabupaten Bekasi, Jawa Barat')));
-        $kontak = trim((string) ($data['kontak'] ?? ($lama['kontak'] ?? 'Email: sekretariat@hmi-kabbekasi.or.id')));
+        $alamat = $isUnified
+            ? trim((string) ($data['alamat'] ?? ''))
+            : trim((string) ($data['alamat'] ?? ($lama['alamat'] ?? 'Sekretariat HMI Cabang (P) Kabupaten Bekasi, Jawa Barat')));
+        $kontak = $isUnified
+            ? trim((string) ($data['kontak'] ?? ''))
+            : trim((string) ($data['kontak'] ?? ($lama['kontak'] ?? 'Email: sekretariat@hmi-kabbekasi.or.id')));
         $kota = trim((string) ($data['kota'] ?? ($lama['kota'] ?? 'Kabupaten Bekasi')));
         $kodeUnit = strtoupper(mb_substr(preg_replace('/[^A-Za-z0-9.-]/', '', (string) ($data['kode_unit'] ?? ($lama['kode_unit'] ?? ($bidang === 'komisariat' ? 'KOM' : $bidang)))) ?: 'BPL', 0, 16));
 
@@ -587,7 +633,37 @@ class WorkspaceService
                     ['teks' => $baris2, 'font' => 'Bookman Old Style', 'ukuran' => 12, 'warna' => '#141A17', 'bold' => true, 'italic' => false, 'underline' => false],
                     ['teks' => $baris3, 'font' => 'Bookman Old Style', 'ukuran' => 11, 'warna' => '#141A17', 'bold' => true, 'italic' => false, 'underline' => false],
                 ]);
-        $kopHtml = $this->buatKopHtmlDariBaris($finalBaris, $alamat, $kontak);
+        if (! $isUnified) {
+            $sudahAda = array_map(
+                static fn (array $r): string => mb_strtolower(trim((string) ($r['teks'] ?? ''))),
+                $finalBaris
+            );
+            foreach ([$alamat, $kontak] as $extraStr) {
+                $extraLines = array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $extraStr) ?: []));
+                foreach ($extraLines as $exLine) {
+                    $exKey = mb_strtolower($exLine);
+                    if ($exKey === '' || in_array($exKey, $sudahAda, true)) {
+                        continue;
+                    }
+                    $normExtra = $this->normalisasiBarisInstansi([
+                        'teks' => $exLine,
+                        'font' => 'Tahoma',
+                        'ukuran' => 8.5,
+                        'warna' => '#333333',
+                        'bold' => false,
+                        'italic' => false,
+                        'underline' => false,
+                        'space_before_pt' => 1.0,
+                        'space_after_pt' => 0.0,
+                    ], 8.5);
+                    if ($normExtra !== null) {
+                        $finalBaris[] = $normExtra;
+                        $sudahAda[] = $exKey;
+                    }
+                }
+            }
+        }
+        $kopHtml = $this->buatKopHtmlDariBaris($finalBaris, $alamat, $kontak, true);
 
         $logoLeftMetaInput = $data['logo_left_meta'] ?? null;
         if (is_string($data['logo_left_meta_json'] ?? null) && $data['logo_left_meta_json'] !== '') {
@@ -665,6 +741,7 @@ class WorkspaceService
             'baris2' => $baris2,
             'baris3' => $baris3,
             'baris_instansi' => $finalBaris,
+            'baris_terpadu' => true,
             'alamat' => $alamat,
             'kontak' => $kontak,
             'kota' => $kota,
@@ -712,8 +789,8 @@ class WorkspaceService
                         'baris1' => $nilai['baris1'],
                         'baris2' => $nilai['baris2'],
                         'baris3' => $nilai['baris3'],
-                        'alamat' => $nilai['alamat'],
-                        'kontak' => $nilai['kontak'],
+                        'alamat' => $nilai['alamat'] !== '' ? $nilai['alamat'] : (string) ($finalBaris[3]['teks'] ?? ''),
+                        'kontak' => $nilai['kontak'] !== '' ? $nilai['kontak'] : (string) ($finalBaris[4]['teks'] ?? ''),
                         'berkas_id' => $berkasId ?? ($lamaKop['berkas_id'] ?? null),
                         'diperbarui_at' => now()->toIso8601String(),
                     ]),
@@ -836,6 +913,7 @@ class WorkspaceService
             'baris2' => $kopAktif['baris2'],
             'baris3' => $kopAktif['baris3'],
             'baris_instansi' => $kopAktif['baris_instansi'] ?? [],
+            'baris_terpadu' => ! empty($kopAktif['baris_terpadu']),
             'alamat' => $kopAktif['alamat'],
             'kontak' => $kopAktif['kontak'],
             'kota' => $kopAktif['kota'] ?? 'Kabupaten Bekasi',
@@ -2253,7 +2331,7 @@ HTML;
                     .'<table class="ws-meta" style="width: 100%; border-collapse: collapse;"><tbody>'
                     .'<tr><td style="width: 56px; padding: 1px 2px; white-space: nowrap;">Nomor</td><td style="width: 10px; padding: 1px 2px; text-align: center;">:</td><td style="padding: 1px 2px;">'.$nomorTampil.'</td></tr>'
                     .'<tr><td style="width: 56px; padding: 1px 2px; white-space: nowrap;">Lamp.</td><td style="width: 10px; padding: 1px 2px; text-align: center;">:</td><td style="padding: 1px 2px;">'.$lampKet.'</td></tr>'
-                    .'<tr><td style="width: 56px; padding: 1px 2px; vertical-align: top; white-space: nowrap;">Perihal</td><td style="width: 10px; padding: 1px 2px; vertical-align: top; text-align: center;">:</td><td style="padding: 1px 2px; font-weight: bold;">'.$perihal.'</td></tr>'
+                    .'<tr><td style="width: 56px; padding: 1px 2px; vertical-align: top; white-space: nowrap;">Perihal</td><td style="width: 10px; padding: 1px 2px; vertical-align: top; text-align: center;">:</td><td style="padding: 1px 2px; font-weight: bold;">'.((! array_key_exists('perihal_underline', $konten) || ! empty($konten['perihal_underline'])) ? '<u style="text-decoration: underline;">'.$perihal.'</u>' : $perihal).'</td></tr>'
                     .'</tbody></table></td>';
                 $body .= '<td style="width: 42%; vertical-align: top; padding-left: 14px;">'
                     .'<p style="margin: 0;">Kepada Yth.</p>'

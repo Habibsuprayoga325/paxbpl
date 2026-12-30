@@ -2,6 +2,7 @@
 @php
     $kopDataPrv = [
         'rows' => app(\App\Services\WorkspaceService::class)->barisInstansiUntukJs(is_array($hf['baris_instansi'] ?? null) ? $hf['baris_instansi'] : []),
+        'barisTerpadu' => ! empty($hf['baris_terpadu']),
         'alamat' => (string) ($hf['alamat'] ?? ''),
         'kontak' => (string) ($hf['kontak'] ?? ''),
         'logoLeft' => ! empty($hf['logo_base64']) ? array_merge(

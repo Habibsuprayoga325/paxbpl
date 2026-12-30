@@ -844,7 +844,7 @@ class WorkspaceRuangTulisService
             'salam_pembuka' => (string) ($j['salam_pembuka'] ?? "Assalamu'alaikum Wr. Wb."),
             'salam_penutup' => (string) ($j['salam_penutup'] ?? 'Billahittaufiq Wal Hidayah'),
             'salam_akhir' => (string) ($j['salam_akhir'] ?? "Wassalamu'alaikum Wr. Wb."),
-            'baris_kosong_kepada' => max(0, min(8, (int) ($j['baris_kosong_kepada'] ?? 2))),
+            'baris_kosong_kepada' => round(max(0.0, min(8.0, (float) ($j['baris_kosong_kepada'] ?? 2))) * 2) / 2,
             'rincian_sejajar' => array_key_exists('rincian_sejajar', $j) ? (bool) $j['rincian_sejajar'] : true,
             'isi_baku' => (string) ($j['isi_baku'] ?? ''),
             'tembusan_bawaan' => (string) ($j['tembusan_bawaan'] ?? ''),
@@ -859,16 +859,16 @@ class WorkspaceRuangTulisService
             'blok_kanan_cm' => round(max(4.0, min(16.0, (float) ($j['blok_kanan_cm'] ?? 9.8))), 2),
             'jorok_kiri_cm' => round(max(0.0, min(8.0, (float) ($j['jorok_kiri_cm'] ?? 0.0))), 2),
             'tinggi_ttd_cm' => round(max(1.0, min(5.0, (float) ($j['tinggi_ttd_cm'] ?? 2.2))), 2),
-            'spasi_sebelum_pt' => max(0, min(24, (int) ($j['spasi_sebelum_pt'] ?? 0))),
-            'spasi_sesudah_pt' => max(0, min(24, (int) ($j['spasi_sesudah_pt'] ?? 6))),
+            'spasi_sebelum_pt' => round(max(0.0, min(24.0, (float) ($j['spasi_sebelum_pt'] ?? 0))) * 2) / 2,
+            'spasi_sesudah_pt' => round(max(0.0, min(24.0, (float) ($j['spasi_sesudah_pt'] ?? 6))) * 2) / 2,
             'gaya_tanggal' => ($j['gaya_tanggal'] ?? 'kota') === 'ditetapkan' ? 'ditetapkan' : 'kota',
             'jarak_naskah' => [
-                'bismillah' => max(0, min(36, (int) ($jarak['bismillah'] ?? 6))),
-                'judul' => max(0, min(36, (int) ($jarak['judul'] ?? 6))),
-                'nomor' => max(0, min(36, (int) ($jarak['nomor'] ?? 6))),
-                'tentang' => max(0, min(36, (int) ($jarak['tentang'] ?? 8))),
-                'garis' => max(0, min(36, (int) ($jarak['garis'] ?? 6))),
-                'isi' => max(0, min(36, (int) ($jarak['isi'] ?? 6))),
+                'bismillah' => round(max(0.0, min(36.0, (float) ($jarak['bismillah'] ?? 6))) * 2) / 2,
+                'judul' => round(max(0.0, min(36.0, (float) ($jarak['judul'] ?? 6))) * 2) / 2,
+                'nomor' => round(max(0.0, min(36.0, (float) ($jarak['nomor'] ?? 6))) * 2) / 2,
+                'tentang' => round(max(0.0, min(36.0, (float) ($jarak['tentang'] ?? 8))) * 2) / 2,
+                'garis' => round(max(0.0, min(36.0, (float) ($jarak['garis'] ?? 6))) * 2) / 2,
+                'isi' => round(max(0.0, min(36.0, (float) ($jarak['isi'] ?? 6))) * 2) / 2,
             ],
             'pakai_lampiran' => (bool) ($j['pakai_lampiran'] ?? false),
             'kepala_lampiran' => (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', (string) ($j['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}')),
@@ -1899,7 +1899,7 @@ class WorkspaceRuangTulisService
                         continue;
                     }
                     $bFont = trim((string) ($bi['font'] ?? $fontName)) ?: $fontName;
-                    $sz = max(16, min(80, (int) round(((float) ($bi['ukuran'] ?? 12)) * 2)));
+                    $sz = max(12, min(80, (int) round(((float) ($bi['ukuran'] ?? 12)) * 2)));
                     $bColor = $hexColor($bi['warna'] ?? '#000000');
                     $bBold = (! array_key_exists('bold', $bi) || ! empty($bi['bold'])) ? '<w:b/>' : '';
                     $bItal = ! empty($bi['italic']) ? '<w:i/>' : '';
@@ -1954,11 +1954,14 @@ class WorkspaceRuangTulisService
                         .'<w:t xml:space="preserve">'.$esc($b).'</w:t></w:r></w:p>';
                 }
             }
-            foreach ([trim((string) ($hf['alamat'] ?? '')), trim((string) ($hf['kontak'] ?? ''))] as $subBaris) {
-                if ($subBaris !== '') {
-                    $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="10" w:after="10" w:line="220" w:lineRule="auto"/></w:pPr>'
-                        .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:color w:val="333333"/><w:sz w:val="17"/></w:rPr>'
-                        .'<w:t xml:space="preserve">'.$esc($subBaris).'</w:t></w:r></w:p>';
+            if (empty($hf['baris_terpadu'])) {
+                $existingRowsLower = array_map(static fn ($r): string => mb_strtolower(trim((string) ($r['teks'] ?? ''))), $barisInstansi);
+                foreach ([trim((string) ($hf['alamat'] ?? '')), trim((string) ($hf['kontak'] ?? ''))] as $subBaris) {
+                    if ($subBaris !== '' && ! in_array(mb_strtolower($subBaris), $existingRowsLower, true)) {
+                        $textCellXml .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="10" w:after="10" w:line="220" w:lineRule="auto"/></w:pPr>'
+                            .'<w:r><w:rPr><w:rFonts w:ascii="'.$esc($fontName).'" w:hAnsi="'.$esc($fontName).'"/><w:color w:val="333333"/><w:sz w:val="17"/></w:rPr>'
+                            .'<w:t xml:space="preserve">'.$esc($subBaris).'</w:t></w:r></w:p>';
+                    }
                 }
             }
             if ($textCellXml === '') {
@@ -1967,29 +1970,38 @@ class WorkspaceRuangTulisService
 
             $logoLTw = $logoL ? max(900, min(3200, (int) round($logoLWcm * 566.93) + 180)) : 0;
             $logoRTw = $logoR ? max(900, min(3200, (int) round($logoRWcm * 566.93) + 180)) : 0;
-            $textWTw = max(3500, $contentWTw - $logoLTw - $logoRTw);
+            $symLogoTw = max($logoLTw, $logoRTw);
+            $textWTw = $symLogoTw > 0 ? max(3500, $contentWTw - ($symLogoTw * 2)) : $contentWTw;
 
             $kopGrid = '';
             $kopCells = '';
-            if ($logoL) {
-                $kopGrid .= '<w:gridCol w:w="'.$logoLTw.'"/>';
-                [$cx, $cy] = $this->hitungEmuGambar($logoL['pxW'], $logoL['pxH'], $logoLWcm, $logoLHcm);
-                $draw = $this->xmlGambarInline($logoL['rId'], $cx, $cy, 'Logo Kiri', $docPrId);
-                $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$logoLTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
-                    .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>'
-                    .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+            if ($symLogoTw > 0) {
+                $kopGrid .= '<w:gridCol w:w="'.$symLogoTw.'"/>';
+                if ($logoL) {
+                    [$cx, $cy] = $this->hitungEmuGambar($logoL['pxW'], $logoL['pxH'], $logoLWcm, $logoLHcm);
+                    $draw = $this->xmlGambarInline($logoL['rId'], $cx, $cy, 'Logo Kiri', $docPrId);
+                    $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$symLogoTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
+                        .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar></w:tcPr>'
+                        .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+                } else {
+                    $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$symLogoTw.'" w:type="dxa"/></w:tcPr><w:p/></w:tc>';
+                }
             }
             $kopGrid .= '<w:gridCol w:w="'.$textWTw.'"/>';
             $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$textWTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
                 .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tcMar></w:tcPr>'
                 .$textCellXml.'</w:tc>';
-            if ($logoR) {
-                $kopGrid .= '<w:gridCol w:w="'.$logoRTw.'"/>';
-                [$cx, $cy] = $this->hitungEmuGambar($logoR['pxW'], $logoR['pxH'], $logoRWcm, $logoRHcm);
-                $draw = $this->xmlGambarInline($logoR['rId'], $cx, $cy, 'Logo Kanan', $docPrId);
-                $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$logoRTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
-                    .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar></w:tcPr>'
-                    .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+            if ($symLogoTw > 0) {
+                $kopGrid .= '<w:gridCol w:w="'.$symLogoTw.'"/>';
+                if ($logoR) {
+                    [$cx, $cy] = $this->hitungEmuGambar($logoR['pxW'], $logoR['pxH'], $logoRWcm, $logoRHcm);
+                    $draw = $this->xmlGambarInline($logoR['rId'], $cx, $cy, 'Logo Kanan', $docPrId);
+                    $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$symLogoTw.'" w:type="dxa"/><w:vAlign w:val="center"/>'
+                        .'<w:tcMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar></w:tcPr>'
+                        .'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="0" w:after="0"/></w:pPr><w:r>'.$draw.'</w:r></w:p></w:tc>';
+                } else {
+                    $kopCells .= '<w:tc><w:tcPr><w:tcW w:w="'.$symLogoTw.'" w:type="dxa"/></w:tcPr><w:p/></w:tc>';
+                }
             }
 
             $noBdr = '<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>';
@@ -2875,9 +2887,14 @@ class WorkspaceRuangTulisService
                     trim((string) ($hf['baris2'] ?? '')),
                     trim((string) ($hf['baris3'] ?? '')),
                 ]));
-            foreach (['alamat', 'kontak'] as $mf) {
-                if (trim((string) ($hf[$mf] ?? '')) !== '') {
-                    $kop[] = trim((string) $hf[$mf]);
+            if (empty($hf['baris_terpadu'])) {
+                $kopLower = array_map(static fn (string $v): string => mb_strtolower($v), $kop);
+                foreach (['alamat', 'kontak'] as $mf) {
+                    $metaVal = trim((string) ($hf[$mf] ?? ''));
+                    if ($metaVal !== '' && ! in_array(mb_strtolower($metaVal), $kopLower, true)) {
+                        $kop[] = $metaVal;
+                        $kopLower[] = mb_strtolower($metaVal);
+                    }
                 }
             }
             $bagian[] = implode("\n", $kop)."\n".str_repeat('=', 60);

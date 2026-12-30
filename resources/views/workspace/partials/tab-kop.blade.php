@@ -101,7 +101,7 @@
             const spMode = ['normal', 'expanded', 'condensed'].includes(String(b?.spacing_mode || 'normal')) ? String(b.spacing_mode) : 'normal';
             const posMode = ['normal', 'raised', 'lowered'].includes(String(b?.position_mode || 'normal')) ? String(b.position_mode) : 'normal';
             const scRaw = Math.round(Number(b?.scale || 100));
-            const ukuranNorm = Math.max(9, Math.min(40, Number(b?.ukuran) || 12));
+            const ukuranNorm = Math.max(6, Math.min(40, Math.round((Number(b?.ukuran) || 12) * 10) / 10));
             const lsRaw = Number(b?.line_spacing_pt ?? b?.lineSpacingPt ?? 0);
             const lsMultRaw = Number(b?.line_spacing_mult ?? b?.lineSpacingMult ?? 0);
             const lsModeIn = String(b?.line_spacing_mode ?? b?.lineSpacingMode ?? '').toLowerCase();
@@ -165,7 +165,7 @@
             } else {
                 b.line_spacing_mult = 0;
                 if (!Number(b.line_spacing_pt) || Number(b.line_spacing_pt) < 6) {
-                    const sz = Math.max(9, Math.min(40, Number(b.ukuran) || 12));
+                    const sz = Math.max(6, Math.min(40, Number(b.ukuran) || 12));
                     b.line_spacing_pt = Math.max(6, Math.round(sz * 1.2 * 2) / 2);
                 }
             }
@@ -243,7 +243,21 @@
             this.$watch('zoomMode', () => this.$nextTick(() => this.updateScale()));
             this.$watch('perbesar', () => this.$nextTick(() => this.renderPreviews()));
         },
-        tambahBaris() {
+        tambahBaris(jenis = 'instansi') {
+            if (jenis === 'alamat') {
+                this.baris.push(this.normalisasiBaris({
+                    teks: 'Jl. Sekretariat ... / Email: ...',
+                    font: 'Tahoma',
+                    ukuran: 8.5,
+                    warna: '#333333',
+                    bold: false,
+                    italic: false,
+                    underline: false,
+                    space_before_pt: 1,
+                    space_after_pt: 0,
+                }));
+                return;
+            }
             this.baris.push(this.normalisasiBaris({ teks: 'BARIS BARU', font: 'Bookman Old Style', ukuran: 11, warna: '#141A17', bold: true }));
         },
         hapusBaris(i) {
@@ -397,7 +411,7 @@
                 w: Number(this.bismillahWidthCm) || 5.5,
                 data: (!this.hapusBismillah && this.bismillahSrc) ? this.bismillahSrc : '',
             };
-            return { rows, alamat: this.alamat, kontak: this.kontak, logoLeft: left, logoRight: right, garis: this.garis, bismillah: bism };
+            return { rows, barisTerpadu: true, alamat: '', kontak: '', logoLeft: left, logoRight: right, garis: this.garis, bismillah: bism };
         },
         setPreviewMode(mode) {
             this.previewMode = mode;
@@ -419,25 +433,10 @@
                     barisEls.forEach((p, idx) => {
                         p.setAttribute('contenteditable', 'true');
                         p.setAttribute('data-rt-edit', 'baris-' + idx);
-                        p.title = 'Klik untuk mengedit baris nama instansi langsung';
+                        p.title = 'Klik untuk mengedit baris kop surat langsung';
                         p.addEventListener('focus', () => { this.isEditingInline = true; });
                         p.addEventListener('blur', () => {
                             if (this.baris[idx]) this.baris[idx].teks = (p.innerText || '').trim();
-                            this.isEditingInline = false;
-                            this.$nextTick(() => this.renderPreviews());
-                        });
-                    });
-                    const addrEls = el.querySelectorAll('.l-kop-addr');
-                    const alamatCount = String(this.alamat || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).length || 1;
-                    addrEls.forEach((p, idx) => {
-                        p.setAttribute('contenteditable', 'true');
-                        p.setAttribute('data-rt-edit', idx < alamatCount ? 'alamat' : 'kontak');
-                        p.title = idx < alamatCount ? 'Klik untuk mengedit alamat sekretariat' : 'Klik untuk mengedit kontak';
-                        p.addEventListener('focus', () => { this.isEditingInline = true; });
-                        p.addEventListener('blur', () => {
-                            const allAddr = Array.from(el.querySelectorAll('.l-kop-addr')).map(x => (x.innerText || '').trim());
-                            this.alamat = allAddr.slice(0, alamatCount).filter(Boolean).join('\n');
-                            this.kontak = allAddr.slice(alamatCount).filter(Boolean).join('\n');
                             this.isEditingInline = false;
                             this.$nextTick(() => this.renderPreviews());
                         });
@@ -645,9 +644,10 @@
 
     {{-- FORM KOP SURAT KIRI --}}
     <form method="POST" action="{{ route('workspace.kop-surat') }}" enctype="multipart/form-data" data-admin-simpan="Kop Surat" class="rt-card space-y-4" novalidate
-          @submit="if (!alamat.trim() || !kontak.trim()) { $event.preventDefault(); window.tampilPesan?.({ judul: 'Lengkapi Data Kop Surat', pesan: 'Alamat sekretariat dan kontak wajib diisi sebelum menyimpan Kop Surat.', tombol: 'Mengerti' }); } else { const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; } }">
+          @submit="if (!baris.some(b => String(b?.teks || '').trim() !== '')) { $event.preventDefault(); window.tampilPesan?.({ judul: 'Lengkapi Data Kop Surat', pesan: 'Isi minimal satu baris nama instansi, alamat, atau kontak sebelum menyimpan Kop Surat.', tombol: 'Mengerti' }); } else { const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; } }">
         @csrf
         <input type="hidden" name="bidang" value="{{ $unitAktif }}">
+        <input type="hidden" name="baris_terpadu" value="1">
         <input type="hidden" name="baris_instansi_json" :value="JSON.stringify(baris)">
         <input type="hidden" name="baris1" :value="baris[0]?.teks || 'HIMPUNAN MAHASISWA ISLAM (HMI)'">
         <input type="hidden" name="baris2" :value="baris[1]?.teks || 'CABANG (P) KABUPATEN BEKASI'">
@@ -673,14 +673,15 @@
             </div>
         </div>
 
-        {{-- 1. NAMA INSTANSI PER BARIS --}}
+        {{-- 1. NAMA INSTANSI, ALAMAT SEKRETARIAT, & KONTAK PER BARIS (TERPADU DENGAN FITUR LENGKAP) --}}
         <fieldset class="rt-fieldset">
-            <legend>Nama instansi (satu baris satu tingkat)</legend>
+            <legend>Nama instansi, alamat, &amp; kontak (satu baris satu tingkat)</legend>
+            <p class="text-[11px] text-ink-500 mb-2">Setiap baris (termasuk alamat sekretariat, telepon, dan email) memiliki pengaturan huruf, ukuran (6–40 pt), warna, B/I/U, Character Spacing, dan Line &amp; Paragraph Spacing yang sama.</p>
             <div class="space-y-2">
                 <template x-for="(b, idx) in baris" :key="idx">
                     <div class="rt-line-row">
                         <div class="flex items-center gap-2">
-                            <input aria-label="Teks baris kop" type="text" x-model="b.teks" @input="renderPreviews()" class="rt-input font-semibold" placeholder="Nama instansi / lembaga">
+                            <input aria-label="Teks baris kop" type="text" x-model="b.teks" @input="renderPreviews()" class="rt-input font-semibold" placeholder="Nama instansi, alamat sekretariat, atau email/kontak">
                             <div class="rt-line-move-btns">
                                 <button type="button" @click="pindahBaris(idx, -1)" class="rt-mini-icon-btn" title="Naikkan" aria-label="Naikkan baris">&uarr;</button>
                                 <button type="button" @click="pindahBaris(idx, 1)" class="rt-mini-icon-btn" title="Turunkan" aria-label="Turunkan baris">&darr;</button>
@@ -697,7 +698,7 @@
                             </select>
                             <label class="inline-flex items-center gap-1 text-ink-600 font-medium">
                                 <span>pt</span>
-                                <input aria-label="Ukuran huruf baris (pt)" type="number" x-model.number="b.ukuran" @input="renderPreviews()" min="9" max="40" class="rt-input" style="width: 64px; padding: 5px 7px;">
+                                <input aria-label="Ukuran huruf baris (pt)" type="number" step="0.5" x-model.number="b.ukuran" @wheel.prevent @input="renderPreviews()" min="6" max="40" class="rt-input tabular-nums" style="width: 66px; padding: 5px 7px;">
                             </label>
                             <input aria-label="Warna huruf baris" type="color" x-model="b.warna" @input="renderPreviews()" style="width: 34px; height: 32px; border: 1px solid var(--color-line-300); border-radius: 6px; padding: 1px; cursor: pointer;">
                             <button type="button" @click="b.bold = !b.bold; renderPreviews()" :class="b.bold ? 'rt-style-toggle aktif' : 'rt-style-toggle'" title="Tebal"><strong>B</strong></button>
@@ -840,18 +841,13 @@
                     </div>
                 </template>
             </div>
-            <button type="button" @click="tambahBaris()" class="rt-btn rt-btn-sm mt-2.5">+ Tambah baris</button>
+            <div class="flex flex-wrap items-center gap-2 mt-2.5">
+                <button type="button" @click="tambahBaris('instansi')" class="rt-btn rt-btn-sm">+ Tambah baris instansi</button>
+                <button type="button" @click="tambahBaris('alamat')" class="rt-btn rt-btn-sm">+ Tambah alamat / kontak</button>
+            </div>
         </fieldset>
 
-        {{-- 2. ALAMAT, KONTAK, KOTA, & KODE UNIT --}}
-        <div class="rt-field">
-            <label for="kop-alamat">Alamat sekretariat</label>
-            <textarea id="kop-alamat" name="alamat" rows="2" required x-model="alamat" class="rt-textarea"></textarea>
-        </div>
-        <div class="rt-field">
-            <label for="kop-kontak">Telepon, email, &amp; kontak</label>
-            <input id="kop-kontak" type="text" name="kontak" required x-model="kontak" class="rt-input">
-        </div>
+        {{-- 2. KOTA & KODE UNIT --}}
         <div class="rt-row rt-row-2">
             <div class="rt-field">
                 <label for="kop-kota">Kota (tempat surat)</label>
