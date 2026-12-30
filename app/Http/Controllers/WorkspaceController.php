@@ -1714,12 +1714,12 @@ class WorkspaceController extends Controller
         $komisariatId = $this->komisariatIdKonteks($user, $peran, $sumberTipe, $sumberId);
         $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, null, $komisariatId);
 
-        $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.pdf';
+        $namaFile = $this->workspace->namaFileEkspor($jenis, $konten, 'pdf');
         $this->audit->catat($request, 'Mengekspor PDF dari Workspace', $namaFile);
 
         return response($pdfBytes, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="'.$namaFile.'"',
+            'Content-Disposition' => $this->workspace->headerContentDisposition($namaFile),
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -1745,12 +1745,12 @@ class WorkspaceController extends Controller
         $hf = $this->workspace->headerFooter($kopTipe, $komisariatId);
         $docxBytes = $this->rt->bangunDocxBytes($jenis, $konten, $hf);
 
-        $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.docx';
+        $namaFile = $this->workspace->namaFileEkspor($jenis, $konten, 'docx');
         $this->audit->catat($request, 'Mengekspor Word (.docx) dari Workspace', $namaFile);
 
         return response($docxBytes, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'Content-Disposition' => 'attachment; filename="'.$namaFile.'"',
+            'Content-Disposition' => $this->workspace->headerContentDisposition($namaFile),
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -1773,12 +1773,12 @@ class WorkspaceController extends Controller
         $konten = $this->ekstrakKontenDariRequest($request, $jenis, $peran, $sumberTipe, $sumberId);
         $csv = $this->workspace->buatCsv($jenis, $konten);
 
-        $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.csv';
+        $namaFile = $this->workspace->namaFileEkspor($jenis, $konten, 'csv');
         $this->audit->catat($request, 'Mengekspor CSV dari Workspace', $namaFile);
 
         return response($csv, 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$namaFile.'"',
+            'Content-Disposition' => $this->workspace->headerContentDisposition($namaFile),
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -1804,12 +1804,12 @@ class WorkspaceController extends Controller
         $hf = $this->workspace->headerFooter($kopTipe, $komisariatId);
         $txt = $this->rt->buatTeksPolos($konten, $hf);
 
-        $namaFile = 'Workspace_'.strtoupper($jenis).'_'.now()->format('Ymd_His').'.txt';
+        $namaFile = $this->workspace->namaFileEkspor($jenis, $konten, 'txt');
         $this->audit->catat($request, 'Mengekspor Teks (.txt) dari Workspace', $namaFile);
 
         return response($txt, 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$namaFile.'"',
+            'Content-Disposition' => $this->workspace->headerContentDisposition($namaFile),
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
@@ -3162,8 +3162,8 @@ class WorkspaceController extends Controller
                 return null;
             }
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_KOMISARIAT, (int) $pengajuan->komisariat_id);
-            $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
-            $namaFile = $slotInfo['slot']."_{$slugKom}_".now()->format('Ymd_His').'.pdf';
+            $fallbackNama = trim(($slotInfo['label'] ?? $slotInfo['slot']).' '.($pengajuan->komisariat?->namaSingkat() ?? ''));
+            $namaFile = $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', $fallbackNama);
             $baru = $this->berkasService->simpanDariKonten($pdfBytes, $namaFile, 'application/pdf', 'pdf', $user);
 
             $berkasLama = null;
@@ -3198,9 +3198,9 @@ class WorkspaceController extends Controller
                 return null;
             }
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
-            $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
+            $fallbackSk = 'SK Kelulusan LK I '.($pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
             $lama = $pengajuan->skKelulusanBerkas;
-            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "SK_Kelulusan_LK1_{$slugKom}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', $fallbackSk), 'application/pdf', 'pdf', $user);
 
             DB::transaction(function () use ($pengajuan, $baru): void {
                 $pengajuan->update(['sk_kelulusan_berkas_id' => $baru->id]);
@@ -3234,9 +3234,8 @@ class WorkspaceController extends Controller
                 default => WorkspaceDokumen::UNIT_BPL,
             };
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit, $komisariatId);
-            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));
             $lama = $agenda->lampiran;
-            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Lampiran_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Lampiran '.$agenda->judul), 'application/pdf', 'pdf', $user);
             $agenda->update(['lampiran_berkas_id' => $baru->id]);
             if ($lama && $lama->id !== $baru->id) {
                 $this->berkasService->hapusJikaTidakDipakai($lama);
@@ -3251,9 +3250,8 @@ class WorkspaceController extends Controller
                 return null;
             }
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
-            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr((string) ($surat->perihal ?: $surat->dari), 0, 40));
             $lama = $surat->berkasBalasan;
-            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Surat_Balasan_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Balasan '.($surat->perihal ?: $surat->dari)), 'application/pdf', 'pdf', $user);
             $surat->update(['berkas_balasan_id' => $baru->id]);
             if ($lama && $lama->id !== $baru->id) {
                 $this->berkasService->hapusJikaTidakDipakai($lama);
@@ -3269,9 +3267,8 @@ class WorkspaceController extends Controller
             }
             $komPengirimId = (int) $balasan->komisariat_pengirim_id;
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_KOMISARIAT, $komPengirimId);
-            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $balasan->komisariatPengirim?->namaSingkat() ?? 'Komisariat');
             $lama = $balasan->berkas;
-            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Balasan_Delegasi_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Balasan Delegasi '.($balasan->komisariatPengirim?->namaSingkat() ?? 'Komisariat')), 'application/pdf', 'pdf', $user);
             $updateBalasan = ['berkas_id' => $baru->id];
             if (! $balasan->dikirim_at || $kirimNotif) {
                 $updateBalasan['dikirim_at'] = now();
@@ -3310,9 +3307,8 @@ class WorkspaceController extends Controller
             }
             $kopUnit = $mandat->adalahWewenangBpl() ? WorkspaceDokumen::UNIT_BPL : WorkspaceDokumen::UNIT_PA;
             $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit);
-            $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $mandat->kader?->nama ?? 'Kader');
             $lama = $mandat->berkas;
-            $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Surat_Mandat_{$mandat->jenjang}_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+            $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Surat Mandat '.$mandat->labelJenjang().' '.($mandat->kader?->nama ?? '')), 'application/pdf', 'pdf', $user);
 
             $baruDisetujui = $terbitkanMandat && $mandat->status === 'menunggu';
             $update = ['berkas_id' => $baru->id];
@@ -3343,17 +3339,16 @@ class WorkspaceController extends Controller
             $sk = SkLk1::with('pengajuan.komisariat')->find($sumberId);
             if ($sk) {
                 $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_BPL);
-                $slugKom = preg_replace('/[^A-Za-z0-9]+/', '_', $sk->pengajuan?->komisariat?->namaSingkat() ?? 'Komisariat');
-                $prefix = $sk->jenis === 'mot' ? 'SK_MoT' : 'SK_Screener';
+                $fallbackSkLk = ($sk->jenis === 'mot' ? 'SK MoT ' : 'SK Screener ').($sk->pengajuan?->komisariat?->namaSingkat() ?? 'Komisariat');
                 $lama = $sk->pdfBerkas;
                 $lamaDocx = $sk->docxBerkas;
-                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "{$prefix}_{$slugKom}_".now()->format('Ymd').'.pdf', 'application/pdf', 'pdf', $user);
+                $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', $fallbackSkLk), 'application/pdf', 'pdf', $user);
 
                 $updateSk = ['nomor' => ! empty($konten['nomor']) ? (string) $konten['nomor'] : $sk->nomor, 'pdf_berkas_id' => $baru->id];
                 try {
                     $hfBpl = $this->workspace->headerFooter(WorkspaceDokumen::UNIT_BPL);
                     $docxBytes = $this->rt->bangunDocxBytes($jenis, $konten, $hfBpl, $this->workspace);
-                    $baruDocx = $this->berkasService->simpanDariKonten($docxBytes, "{$prefix}_{$slugKom}_".now()->format('Ymd').'.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx', $user);
+                    $baruDocx = $this->berkasService->simpanDariKonten($docxBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'docx', $fallbackSkLk), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx', $user);
                     $updateSk['docx_berkas_id'] = $baruDocx->id;
                 } catch (\Throwable) {
                     // PDF tetap tersimpan
@@ -3381,9 +3376,8 @@ class WorkspaceController extends Controller
                     ? ($agenda->pembuat?->komisariat_id ? (int) $agenda->pembuat->komisariat_id : $komisariatId)
                     : null;
                 $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, $kopUnit, $komAgenda);
-                $slug = preg_replace('/[^A-Za-z0-9]+/', '_', mb_substr($agenda->judul, 0, 40));
                 $lama = $agenda->beritaAcara;
-                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+                $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Berita Acara '.$agenda->judul), 'application/pdf', 'pdf', $user);
                 $agenda->update(['berita_acara_berkas_id' => $baru->id]);
                 if ($lama && $lama->id !== $baru->id) {
                     $this->berkasService->hapusJikaTidakDipakai($lama);
@@ -3395,9 +3389,8 @@ class WorkspaceController extends Controller
             $pengajuan = PengajuanLk1::with('komisariat')->find($sumberId);
             if ($pengajuan) {
                 $pdfBytes = $this->workspace->renderPdfBytes($jenis, $konten, WorkspaceDokumen::UNIT_PA);
-                $slug = preg_replace('/[^A-Za-z0-9]+/', '_', $pengajuan->komisariat?->namaSingkat() ?? 'Komisariat');
                 $lama = $pengajuan->beritaAcaraBerkas;
-                $baru = $this->berkasService->simpanDariKonten($pdfBytes, "Berita_Acara_LK1_{$slug}_".now()->format('Ymd_His').'.pdf', 'application/pdf', 'pdf', $user);
+                $baru = $this->berkasService->simpanDariKonten($pdfBytes, $this->workspace->namaFileEkspor($jenis, $konten, 'pdf', 'Berita Acara LK I '.($pengajuan->komisariat?->namaSingkat() ?? 'Komisariat')), 'application/pdf', 'pdf', $user);
                 $pengajuan->update(['berita_acara_berkas_id' => $baru->id]);
                 if ($lama && $lama->id !== $baru->id) {
                     $this->berkasService->hapusJikaTidakDipakai($lama);

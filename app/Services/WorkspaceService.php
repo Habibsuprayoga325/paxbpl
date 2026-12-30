@@ -1421,6 +1421,86 @@ class WorkspaceService
     }
 
     /**
+     * Susun nama berkas ekspor otomatis mengikuti Nomor Surat dan Perihal.
+     * Bila dokumen tidak memiliki nomor surat (kosong / draf / SK Kelulusan tanpa nomor),
+     * nama berkas hanya memakai Perihal (atau Tentang / Judul Dokumen sebagai fallback).
+     *
+     * @param  array<string, mixed>  $konten
+     */
+    public function namaFileEkspor(string $jenis, array $konten, string $ekstensi = 'pdf', ?string $perihalFallback = null): string
+    {
+        $ext = strtolower(ltrim(trim($ekstensi), '.')) ?: 'pdf';
+
+        $bersihkanSegmen = static function (string $teks): string {
+            $s = preg_replace('/[\r\n\t]+/u', ' ', $teks) ?? $teks;
+            $s = str_replace(['/', '\\'], '-', $s);
+            $s = preg_replace('/[<>:"|?*\x00-\x1F;]+/u', '', $s) ?? $s;
+            $s = preg_replace('/\s+/u', ' ', $s) ?? $s;
+            $s = preg_replace('/\s*-\s*-+\s*/u', '-', $s) ?? $s;
+
+            return trim($s, " .-\t\n\r\0\x0B");
+        };
+
+        $nomorRaw = trim((string) ($konten['nomor'] ?? ''));
+        $punyaNomor = $nomorRaw !== ''
+            && $nomorRaw !== '-'
+            && preg_match('/belum|draf|draft|^\.{2,}$|^…+$/iu', $nomorRaw) !== 1;
+        $nomorAman = $punyaNomor ? $bersihkanSegmen($nomorRaw) : '';
+
+        $kandidatPerihal = [
+            $konten['perihal'] ?? null,
+            $konten['tentang'] ?? null,
+            $konten['nama_kegiatan'] ?? null,
+            $perihalFallback,
+            $konten['judul_dokumen'] ?? null,
+            WorkspaceDokumen::labelJenis($jenis),
+        ];
+        $perihalAman = '';
+        foreach ($kandidatPerihal as $kand) {
+            $t = trim((string) $kand);
+            if ($t === '' || $t === '-' || preg_match('/^[\.…\s]+$/u', $t) === 1) {
+                continue;
+            }
+            $clean = $bersihkanSegmen($t);
+            if ($clean !== '') {
+                $perihalAman = $clean;
+                break;
+            }
+        }
+
+        if ($nomorAman !== '' && $perihalAman !== '') {
+            $base = $nomorAman.' - '.$perihalAman;
+        } elseif ($perihalAman !== '') {
+            $base = $perihalAman;
+        } elseif ($nomorAman !== '') {
+            $base = $nomorAman;
+        } else {
+            $base = $bersihkanSegmen(WorkspaceDokumen::labelJenis($jenis)) ?: 'Dokumen_Workspace';
+        }
+
+        if (mb_strlen($base) > 140) {
+            $base = trim(mb_substr($base, 0, 140), " .-");
+        }
+
+        return ($base !== '' ? $base : 'Dokumen_Workspace').'.'.$ext;
+    }
+
+    /**
+     * Bangun nilai header Content-Disposition yang aman untuk seluruh browser (mendukung spasi, tanda hubung, & UTF-8).
+     */
+    public function headerContentDisposition(string $namaFile, string $disposisi = 'attachment'): string
+    {
+        $disp = $disposisi === 'inline' ? 'inline' : 'attachment';
+        $safe = str_replace(['"', '\\', "\r", "\n"], '', $namaFile);
+        $ascii = preg_replace('/[^\x20-\x7E]/', '', $safe) ?: 'dokumen.pdf';
+        if ($ascii !== $safe) {
+            return $disp.'; filename="'.$ascii.'"; filename*=UTF-8\'\''.rawurlencode($safe);
+        }
+
+        return $disp.'; filename="'.$ascii.'"';
+    }
+
+    /**
      * Render PDF Legal (21,59 x 35,56 cm / 8,5 x 14 in) atau A4/F4 1:1 identik dengan pratinjau live Workspace.
      *
      * @param  array<string, mixed>  $konten
@@ -1895,11 +1975,13 @@ HTML;
         $jenisAktif = trim((string) ($konten['jenis'] ?? ''));
         $jenisDef = $jenisAktif !== '' ? $rt->detailJenis($jenisAktif) : null;
         $signLayoutKonten = is_array($konten['rt_sign_layout'] ?? null) ? $konten['rt_sign_layout'] : [];
-        $blokKananCm = round(max(4.0, min(14.5, (float) ($signLayoutKonten['rightStart'] ?? $jenisDef['blok_kanan_cm'] ?? ($jenisAktif === WorkspaceDokumen::JENIS_BERITA_ACARA ? 10.6 : 9.8)))), 2);
+        $blokKananCm = round(max(4.0, min(14.0, (float) ($signLayoutKonten['rightStart'] ?? $jenisDef['blok_kanan_cm'] ?? ($jenisAktif === WorkspaceDokumen::JENIS_BERITA_ACARA ? 10.6 : 9.8)))), 2);
         $contentW = 17.59;
         $rightColW = round(max(3.5, $contentW - $blokKananCm), 2);
+        $leftIndentCm = round(max(0.0, min(8.0, (float) ($signLayoutKonten['leftIndent'] ?? $jenisDef['jorok_kiri_cm'] ?? 0))), 2);
         $tinggiTtdCm = round(max(1.0, min(5.0, (float) ($signLayoutKonten['gap'] ?? $jenisDef['tinggi_ttd_cm'] ?? 2.2))), 2);
         $gayaTgl = (string) ($jenisDef['gaya_tanggal'] ?? 'kota');
+        $wrapKiri = static fn (string $isi): string => $leftIndentCm > 0 ? '<div style="padding-left:'.$leftIndentCm.'cm">'.$isi.'</div>' : $isi;
 
         $pihakBarisResolved = $rt->resolusiPihakBerwenang($jenisDef, $unit, $komisariatId, $konten);
         $authHtml = '';
@@ -1930,10 +2012,10 @@ HTML;
             .'<colgroup><col style="width:'.$blokKananCm.'cm"><col style="width:'.$rightColW.'cm"></colgroup>'
             .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"></td><td class="l-cr" style="width:'.$rightColW.'cm">'.$penetapan.'</td></tr>'
             .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"></td><td class="l-cr" style="width:'.$rightColW.'cm"><div class="l-auth-wrap">'.$authHtml.'</div></td></tr>'
-            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"><div class="l-sign-gap" style="height:'.$tinggiTtdCm.'cm">'.$markSig1.'</div></td>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm">'.$wrapKiri('<div class="l-sign-gap" style="height:'.$tinggiTtdCm.'cm">'.$markSig1.'</div>').'</td>'
             .'<td class="l-cr" style="width:'.$rightColW.'cm"><div class="l-sign-gap" style="height:'.$tinggiTtdCm.'cm">'.$markSig2.$markStamp.'</div></td></tr>'
-            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm"><b style="font-weight:bold"><u style="text-decoration:underline">'.$ketuaNama.'</u></b></td><td class="l-cr" style="width:'.$rightColW.'cm"><b style="font-weight:bold"><u style="text-decoration:underline">'.$sekNama.'</u></b></td></tr>'
-            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm">'.$ketuaJab.'</td><td class="l-cr" style="width:'.$rightColW.'cm">'.$sekJab.'</td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm">'.$wrapKiri('<b style="font-weight:bold"><u style="text-decoration:underline">'.$ketuaNama.'</u></b>').'</td><td class="l-cr" style="width:'.$rightColW.'cm"><b style="font-weight:bold"><u style="text-decoration:underline">'.$sekNama.'</u></b></td></tr>'
+            .'<tr><td class="l-cl" style="width:'.$blokKananCm.'cm">'.$wrapKiri($ketuaJab).'</td><td class="l-cr" style="width:'.$rightColW.'cm">'.$sekJab.'</td></tr>'
             .'</table>';
     }
 

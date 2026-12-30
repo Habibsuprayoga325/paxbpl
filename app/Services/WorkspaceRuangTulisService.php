@@ -2315,7 +2315,7 @@ class WorkspaceRuangTulisService
             if ($child->nodeType === XML_TEXT_NODE) {
                 $t = trim($child->nodeValue ?? '');
                 if ($t !== '') {
-                    $out .= $this->buatParagrafWord($t, 'left', false, false, false, $fontName, $fontHalfPt, $lineSpacing);
+                    $out .= $this->buatParagrafWord($t, 'left', false, false, false, $fontName, $fontHalfPt, $lineSpacing, (int) ($ctx['indentTw'] ?? 0));
                 }
                 continue;
             }
@@ -2428,7 +2428,9 @@ class WorkspaceRuangTulisService
                     'italic' => $isSalam || str_contains($style, 'font-style: italic') || str_contains($style, 'font-style:italic'),
                     'underline' => ($isTitle && ! $isSkTitle) || str_contains($style, 'underline'),
                 ]);
-                $indentXml = $tag === 'blockquote' ? '<w:ind w:left="540"/>' : '';
+                $baseIndTw = (int) ($ctx['indentTw'] ?? 0);
+                $effIndTw = $tag === 'blockquote' ? max(540, $baseIndTw) : $baseIndTw;
+                $indentXml = $effIndTw > 0 ? '<w:ind w:left="'.$effIndTw.'"/>' : '';
                 $beforeTw = $isH2 ? 120 : ($isTitle ? 20 : 0);
                 $afterTw = ($isTitle || $isAuth || $isTentang) ? 20 : (str_contains($cls, ' l-no ') ? 140 : 80);
                 $lsUse = ($isTitle || $isAuth) ? 240 : $lineSpacing;
@@ -2449,6 +2451,31 @@ class WorkspaceRuangTulisService
                     }
                 }
                 $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indentXml.'<w:spacing w:before="'.$beforeTw.'" w:after="'.$afterTw.'" w:line="'.$lsUse.'" w:lineRule="'.$lsRule.'"/></w:pPr>'.$runs.'</w:p>';
+            } elseif ($tag === 'div') {
+                $padLeftCm = $this->parseCssCm($style, 'padding-left', 0.0);
+                $marLeftCm = $this->parseCssCm($style, 'margin-left', 0.0);
+                $extraIndTw = (int) round(max($padLeftCm, $marLeftCm) * 566.93);
+                $subCtx = $ctx;
+                $subCtx['indentTw'] = (int) ($ctx['indentTw'] ?? 0) + $extraIndTw;
+
+                $hasBlockChild = false;
+                foreach ($child->childNodes as $subCh) {
+                    if ($subCh instanceof DOMElement && in_array(strtolower($subCh->tagName), ['table', 'p', 'div', 'ul', 'ol', 'blockquote', 'hr', 'h1', 'h2', 'h3', 'h4'], true)) {
+                        $hasBlockChild = true;
+                        break;
+                    }
+                }
+                if ($hasBlockChild) {
+                    $out .= $this->konversiBlokKeWordXml($child, $subCtx, $media, $docPrId, $availWTw);
+                } else {
+                    $runs = $this->inlineKeWordRuns($child, $fontName, $fontHalfPt, [
+                        'bold' => str_contains($style, 'bold') || str_contains($style, '700'),
+                        'italic' => str_contains($style, 'italic'),
+                        'underline' => str_contains($style, 'underline'),
+                    ]);
+                    $indXml = $subCtx['indentTw'] > 0 ? '<w:ind w:left="'.$subCtx['indentTw'].'"/>' : '';
+                    $out .= '<w:p><w:pPr><w:jc w:val="'.$align.'"/>'.$indXml.'<w:spacing w:before="0" w:after="20" w:line="240" w:lineRule="auto"/></w:pPr>'.$runs.'</w:p>';
+                }
             } else {
                 $out .= $this->konversiBlokKeWordXml($child, $ctx, $media, $docPrId, $availWTw);
             }
@@ -2525,18 +2552,34 @@ class WorkspaceRuangTulisService
 
         $colWidths = [];
         if ($isClose && $maxCols === 2) {
-            $leftCm = 8.6;
+            $leftCm = 0.0;
             foreach ($table->childNodes as $ch) {
                 if ($ch instanceof DOMElement && strtolower($ch->tagName) === 'colgroup') {
                     $firstCol = $ch->getElementsByTagName('col')->item(0);
                     if ($firstCol) {
-                        $leftCm = $this->parseCssCm(strtolower($firstCol->getAttribute('style')), 'width', 8.6);
+                        $leftCm = $this->parseCssCm(strtolower($firstCol->getAttribute('style')), 'width', 0.0);
                     }
                 }
             }
-            $minRightTw = min(3850, (int) round($availWTw * 0.39));
-            $leftTw = max(2800, min($availWTw - $minRightTw, (int) round($leftCm * 566.93)));
-            $colWidths = [$leftTw, max(3500, $availWTw - $leftTw)];
+            if ($leftCm <= 0.0) {
+                foreach ($trs as $trTmp) {
+                    foreach ($trTmp->childNodes as $cTmp) {
+                        if ($cTmp instanceof DOMElement && str_contains(' '.strtolower($cTmp->getAttribute('class')).' ', ' l-cl ')) {
+                            $wTd = $this->parseCssCm(strtolower($cTmp->getAttribute('style')), 'width', 0.0);
+                            if ($wTd > 0.0) {
+                                $leftCm = $wTd;
+                                break 2;
+                            }
+                        }
+                    }
+                }
+            }
+            if ($leftCm <= 0.0) {
+                $leftCm = 9.8;
+            }
+            $minRightTw = min(1985, (int) round($availWTw * 0.22));
+            $leftTw = max(2000, min($availWTw - $minRightTw, (int) round($leftCm * 566.93)));
+            $colWidths = [$leftTw, max(1985, $availWTw - $leftTw)];
         } elseif ($isPenetapan) {
             // Hitung lebar kolom tetap proporsional (dxa) agar tanggal penetapan di Word tidak terpecah vertikal per huruf
             $maxLenPerCol = array_fill(0, $maxCols, 0);
@@ -2578,7 +2621,31 @@ class WorkspaceRuangTulisService
             $colWidths = [$c1, $c2, max(2000, $availWTw - $c1 - $c2)];
         } elseif ($isMeta && $maxCols >= 3) {
             if ($maxCols === 4) {
-                $colWidths = [1100, 200, max(2400, $availWTw - 4300), 3000];
+                $c0 = 0.0;
+                $c1 = 0.0;
+                $c2 = 0.0;
+                foreach ($table->childNodes as $ch) {
+                    if ($ch instanceof DOMElement && strtolower($ch->tagName) === 'colgroup') {
+                        $cols = $ch->getElementsByTagName('col');
+                        if ($cols->item(0)) {
+                            $c0 = $this->parseCssCm(strtolower($cols->item(0)->getAttribute('style')), 'width', 0.0);
+                        }
+                        if ($cols->item(1)) {
+                            $c1 = $this->parseCssCm(strtolower($cols->item(1)->getAttribute('style')), 'width', 0.0);
+                        }
+                        if ($cols->item(2)) {
+                            $c2 = $this->parseCssCm(strtolower($cols->item(2)->getAttribute('style')), 'width', 0.0);
+                        }
+                    }
+                }
+                if ($c0 > 0 && $c1 > 0 && $c2 > 0) {
+                    $w0 = max(700, (int) round($c0 * 566.93));
+                    $w1 = max(180, (int) round($c1 * 566.93));
+                    $w2 = max(1200, min($availWTw - $w0 - $w1 - 1985, (int) round($c2 * 566.93)));
+                    $colWidths = [$w0, $w1, $w2, max(1985, $availWTw - $w0 - $w1 - $w2)];
+                } else {
+                    $colWidths = [1100, 200, max(2400, $availWTw - 4300), 3000];
+                }
             } else {
                 $colWidths = [1100, 200, max(2000, $availWTw - 1300)];
             }

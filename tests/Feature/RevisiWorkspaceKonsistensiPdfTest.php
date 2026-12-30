@@ -907,4 +907,185 @@ class RevisiWorkspaceKonsistensiPdfTest extends TestCase
         $this->assertStringContainsString('PENGURUS KOMISARIAT HUMTEK UPB', $footerSetelahReset);
         $this->assertStringNotContainsString('PANITIA PELAKSANA LATIHAN KADER I', $footerSetelahReset);
     }
+
+    public function test_pdf_dan_word_konsisten_menjaga_koordinat_blok_kanan_tanggal_dan_pihak_berwenang(): void
+    {
+        $ws = app(WorkspaceService::class);
+        $rt = app(WorkspaceRuangTulisService::class);
+
+        $bodyHtml = <<<'HTML'
+<table class="l-meta l-meta-salam" style="margin-bottom:5.75em">
+<colgroup><col style="width:1.8cm"><col style="width:0.4cm"><col style="width:8.7cm"><col></colgroup>
+<tr><td class="l-mk" style="width:1.8cm">Nomor</td><td class="l-mc" style="width:0.4cm">:</td><td class="l-mv" style="width:8.7cm"><div style="padding-right:8pt">001/A/SEK/VII/1448</div></td><td class="l-mto"></td></tr>
+<tr><td class="l-mk" style="width:1.8cm">Perihal</td><td class="l-mc" style="width:0.4cm">:</td><td class="l-mv" style="width:8.7cm"><div style="padding-right:8pt"><b>PEMINJAMAN TEMPAT</b></div></td><td class="l-mto"><p>Kepada Yth.<br><b>Ketua Umum HMI</b></p></td></tr>
+</table>
+<div class="l-salam l-salam-buka" style="margin-left:1.8cm"><p>Assalamu'alaikum Wr. Wb.</p></div>
+<div class="l-body l-body-salam l-body-rata" style="margin-left:1.8cm"><p class="f-p">Teriring salam dan doa.</p></div>
+<table class="l-close l-close-salam" style="width:100%">
+<colgroup><col style="width:10.9cm"><col style="width:6.69cm"></colgroup>
+<tr><td class="l-cl" style="width:10.9cm"></td><td class="l-cr" style="width:6.69cm"><table class="l-penetapan l-sdate-t" style="width:100%"><tr><td class="l-pk" style="width:1%;white-space:nowrap">Bogor,</td><td class="l-pd l-pu" style="border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap">22 Rajab</td><td class="l-py l-pu" style="border-bottom:1px solid #000;padding-bottom:1.5pt;white-space:nowrap;text-align:right">1448 H</td></tr><tr><td class="l-pk"></td><td class="l-pd" style="white-space:nowrap">31 Desember</td><td class="l-py" style="text-align:right;white-space:nowrap">2026 M</td></tr></table></td></tr>
+<tr><td class="l-cl" style="width:10.9cm"></td><td class="l-cr" style="width:6.69cm"><div class="l-auth-wrap"><p class="l-auth">PANITIA PELAKSANA</p><p class="l-auth">KOMISARIAT HUMTEK UPB</p></div></td></tr>
+<tr><td class="l-cl" style="width:10.9cm"><div style="padding-left:2.4cm"><div class="l-sign-gap" style="height:2.8cm"></div></div></td><td class="l-cr" style="width:6.69cm"><div class="l-sign-gap" style="height:2.8cm"></div></td></tr>
+<tr><td class="l-cl" style="width:10.9cm"><div style="padding-left:2.4cm"><b style="font-weight:bold"><u style="text-decoration:underline">KETUA HUMTEK UPB</u></b></div></td><td class="l-cr" style="width:6.69cm"><b style="font-weight:bold"><u style="text-decoration:underline">SEKRETARIS HUMTEK UPB</u></b></td></tr>
+</table>
+HTML;
+
+        $san = $ws->sanitasiHtml($bodyHtml);
+        $viewHtml = view('pdf.workspace-dokumen', [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'hf' => ['tampilkan_kop' => false, 'bismillah_show' => false],
+            'konten' => [
+                'body_html' => $san,
+                'lampiran_html' => '',
+                'layout' => [
+                    'paper_size' => 'legal',
+                    'font_family' => 'tahoma',
+                    'font_size' => 11,
+                    'line_height' => 1.15,
+                    'margin_top' => 18,
+                    'margin_right' => 20,
+                    'margin_bottom' => 18,
+                    'margin_left' => 20,
+                ],
+            ],
+            'pakaiKop' => false,
+            'jenisDef' => [],
+        ])->render();
+
+        // 1. Verifikasi geometri aktual hasil render DomPDF (relatif terhadap margin kiri 2,00 cm)
+        $ptToCm = static fn (float $pt): float => round($pt / 28.3465, 2);
+        $posMto = null;
+        $posCrList = [];
+        $widthCrList = [];
+        $dompdf = new \Dompdf\Dompdf(['fontHeightRatio' => 0.95]);
+        $dompdf->setCallbacks([
+            'cek_posisi' => [
+                'event' => 'end_frame',
+                'f' => static function ($frame) use ($ptToCm, &$posMto, &$posCrList, &$widthCrList): void {
+                    $node = $frame->get_node();
+                    if (! $node instanceof \DOMElement) {
+                        return;
+                    }
+                    $cls = ' '.$node->getAttribute('class').' ';
+                    $box = $frame->get_border_box();
+                    $relX = round($ptToCm((float) $box['x']) - 2.0, 2);
+                    $w = $ptToCm((float) $box['w']);
+                    if ($node->tagName === 'td' && str_contains($cls, ' l-mto ')) {
+                        $posMto = $relX;
+                    }
+                    if ($node->tagName === 'td' && str_contains($cls, ' l-cr ')) {
+                        $posCrList[] = $relX;
+                        $widthCrList[] = $w;
+                    }
+                },
+            ],
+        ]);
+        $dompdf->setPaper([0, 0, 612.0, 1008.0], 'portrait');
+        $dompdf->loadHtml($viewHtml);
+        $dompdf->render();
+
+        $this->assertNotNull($posMto, 'Sel Kepada Yth. (l-mto) harus ter-render.');
+        $this->assertEqualsWithDelta(10.90, $posMto, 0.05, 'Kepada Yth. harus tepat di 10.90 cm sesuai Blok kanan.');
+        $this->assertNotEmpty($posCrList);
+        foreach ($posCrList as $idx => $relX) {
+            $this->assertEqualsWithDelta(10.90, $relX, 0.05, "Baris penutup #{$idx} (tanggal/wewenang/TTD kanan) harus sejajar di 10.90 cm.");
+            $this->assertEqualsWithDelta(6.69, $widthCrList[$idx], 0.05, "Lebar kolom kanan penutup #{$idx} harus 6.69 cm.");
+        }
+
+        // 2. Verifikasi Word (.docx) menjaga lebar kolom 10.9 cm (~6180 twips), indentasi TTD kiri, dan tebal+garis bawah penanda tangan kiri
+        $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_PERMOHONAN, [
+            'body_html' => $san,
+            'layout' => ['paper_size' => 'legal', 'font_family' => 'tahoma', 'font_size' => 11, 'margin_left' => 20, 'margin_right' => 20],
+        ], $ws->headerFooter(WorkspaceDokumen::UNIT_KOMISARIAT));
+
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'test_align_');
+        file_put_contents($tmpDocx, $docxBytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($tmpDocx) === true);
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmpDocx);
+
+        $this->assertStringContainsString('<w:gridCol w:w="6180"/>', $docXml);
+        $this->assertStringContainsString('w:left="1361"', $docXml);
+        $this->assertStringContainsString('KETUA HUMTEK UPB', $docXml);
+        $this->assertStringContainsString('<w:u w:val="single"/>', $docXml);
+    }
+
+    public function test_nama_file_ekspor_workspace_otomatis_dari_nomor_surat_dan_perihal_atau_perihal_saja_bila_tanpa_nomor(): void
+    {
+        $sa = $this->buatUser(User::ROLE_SUPER_ADMIN);
+
+        $payloadDenganNomor = [
+            'nomor' => '001/A/SEK/VII/1448',
+            'perihal' => 'PEMINJAMAN TEMPAT',
+            'body_html' => '<p class="f-p">Isi surat permohonan.</p>',
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+        ];
+
+        $resPdf = $this->actingAs($sa)->post(route('workspace.editor.pdf', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadDenganNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', (string) $resPdf->getContent());
+        $dispPdf = (string) $resPdf->headers->get('Content-Disposition');
+        $this->assertStringContainsString('filename="001-A-SEK-VII-1448 - PEMINJAMAN TEMPAT.pdf"', $dispPdf);
+        $this->assertStringNotContainsString('Workspace_PERMOHONAN_', $dispPdf);
+
+        $resDocx = $this->actingAs($sa)->post(route('workspace.editor.docx', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadDenganNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resDocx->assertOk();
+        $this->assertStringContainsString('filename="001-A-SEK-VII-1448 - PEMINJAMAN TEMPAT.docx"', (string) $resDocx->headers->get('Content-Disposition'));
+
+        $resCsv = $this->actingAs($sa)->post(route('workspace.editor.csv', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadDenganNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resCsv->assertOk();
+        $this->assertStringContainsString('filename="001-A-SEK-VII-1448 - PEMINJAMAN TEMPAT.csv"', (string) $resCsv->headers->get('Content-Disposition'));
+
+        $resTxt = $this->actingAs($sa)->post(route('workspace.editor.txt', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadDenganNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resTxt->assertOk();
+        $this->assertStringContainsString('filename="001-A-SEK-VII-1448 - PEMINJAMAN TEMPAT.txt"', (string) $resTxt->headers->get('Content-Disposition'));
+
+        // Tanpa nomor surat -> hanya perihal saja (termasuk untuk SK Kelulusan tanpa nomor)
+        $payloadTanpaNomor = [
+            'nomor' => '',
+            'perihal' => 'PEMINJAMAN TEMPAT',
+            'body_html' => '<p class="f-p">Isi surat tanpa nomor.</p>',
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+        ];
+        $resPdfTanpaNomor = $this->actingAs($sa)->post(route('workspace.editor.pdf', ['jenis' => WorkspaceDokumen::JENIS_PERMOHONAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadTanpaNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resPdfTanpaNomor->assertOk();
+        $this->assertSame('attachment; filename="PEMINJAMAN TEMPAT.pdf"', (string) $resPdfTanpaNomor->headers->get('Content-Disposition'));
+
+        $payloadSkKelulusanTanpaNomor = [
+            'nomor' => '(nomor belum diambil)',
+            'perihal' => '',
+            'tentang' => 'PENETAPAN KELULUSAN PESERTA LK I HUMTEK UPB',
+            'body_html' => '<p class="f-p">Isi SK Kelulusan.</p>',
+            'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'bpl'],
+        ];
+        $resSkTanpaNomor = $this->actingAs($sa)->post(route('workspace.editor.pdf', ['jenis' => WorkspaceDokumen::JENIS_SK_KELULUSAN]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_TEMPLATE,
+            'sumber_id' => 0,
+            'konten_json' => json_encode($payloadSkKelulusanTanpaNomor, JSON_THROW_ON_ERROR),
+        ]);
+        $resSkTanpaNomor->assertOk();
+        $this->assertSame('attachment; filename="PENETAPAN KELULUSAN PESERTA LK I HUMTEK UPB.pdf"', (string) $resSkTanpaNomor->headers->get('Content-Disposition'));
+    }
 }

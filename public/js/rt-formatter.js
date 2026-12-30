@@ -694,8 +694,8 @@ window.RTFormatter = (() => {
         parts.push(`<div class="l-sep" style="margin:${pt(SP.garisTentang)} 0 ${pt(SP.isiGaris)}"></div>`);
       }
     } else if (doc.salam) {
-      const vw = Math.max(2, salamFit(doc, S).rs - SALAM_K - SALAM_C);
-      const row = (k, v, right = '') => `<tr><td class="l-mk" style="width:${cm(SALAM_K)}">${k}</td><td class="l-mc" style="width:${cm(SALAM_C)}">:</td><td class="l-mv" style="width:${cm(vw)}">${v}</td><td class="l-mto">${right}</td></tr>`;
+      const vw = Math.max(2, Math.round((salamFit(doc, S).rs - SALAM_K - SALAM_C) * 100) / 100);
+      const row = (k, v, right = '') => `<tr><td class="l-mk" style="width:${cm(SALAM_K)}">${k}</td><td class="l-mc" style="width:${cm(SALAM_C)}">:</td><td class="l-mv" style="width:${cm(vw)}"><div style="padding-right:8pt">${v}</div></td><td class="l-mto">${right}</td></tr>`;
       const to = lines(doc.kepada).map(l => l.replace(/^(kepada\s*)?yth\.?\s*/i, '')).filter(Boolean);
       const toHtml = to.map(l => /^tempat\.?$/i.test(l) ? `<span class="l-to-place"><b style="font-weight:bold"><u style="text-decoration:underline">${inline(l)}</u></b></span>` : /^di$/i.test(l) ? inline(l) : `<b style="font-weight:bold">${inline(l)}</b>`).join('<br>');
       const gapLines = numOr(doc.salamGap, 5);

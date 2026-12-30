@@ -706,9 +706,12 @@
 
     const fmt = doc.format || {};
     const marginLeft = Number(fmt.left ?? 2);
+    const marginRight = Number(fmt.right ?? 2);
+    const contentW = Math.max(8, (F.paperOf(fmt).w || 21.59) - marginLeft - marginRight);
+    const maxRs = Math.min(14, Math.round((contentW - 3.5) * 10) / 10);
     const L = settings.template.signLayout;
     const SP = settings.template.spacing;
-    const rs = Math.round(Number(L.rightStart ?? 9.8) * 10) / 10;
+    const rs = Math.max(4, Math.min(maxRs, Math.round(Number(L.rightStart ?? 9.8) * 10) / 10));
     const li = Math.round(Number(L.leftIndent ?? 0) * 10) / 10;
     const gap = Math.round(Number(L.gap ?? 2.2) * 10) / 10;
     const salamGap = Number.isFinite(Number(doc.salamGap)) ? Math.round(Number(doc.salamGap)) : 5;
@@ -887,7 +890,8 @@
     ensureLayoutObjs();
 
     if (st.kind === 'right') {
-      const val = Math.max(4, Math.min(16, Math.round((st.origRight + dxCm) * 10) / 10));
+      const maxRs = Math.min(14, Math.round((st.contentW - 3.5) * 10) / 10);
+      const val = Math.max(4, Math.min(maxRs, Math.round((st.origRight + dxCm) * 10) / 10));
       const rightW = Math.max(3.5, Math.round((st.contentW - val) * 100) / 100);
       settings.template.signLayout.rightStart = val;
       setLiveDragInfo('Blok kanan: ' + val + ' cm');
@@ -1349,8 +1353,41 @@
     };
   }
 
-  window.addEventListener('beforeprint', () => renderPreview(true, true));
-  window.addEventListener('afterprint', () => renderPreview());
+  function exportBaseTitle() {
+    const clean = s => String(s || '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/[\/\\]+/g, '-')
+      .replace(/[<>:"|?*;]+/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/^[ .-]+|[ .-]+$/g, '');
+    const nomorRaw = String(doc.nomor || '').trim();
+    const punyaNomor = nomorRaw !== '' && nomorRaw !== '-' && !/belum|draf|draft|^\.{2,}$|^…+$/i.test(nomorRaw);
+    const nomorAman = punyaNomor ? clean(nomorRaw) : '';
+    const perihalKandidat = [doc.perihal, doc.title, doc.judul, doc.typeLabel];
+    let perihalAman = '';
+    for (const k of perihalKandidat) {
+      const t = String(k || '').trim();
+      if (!t || t === '-' || /^[\.…\s]+$/.test(t)) continue;
+      const c = clean(t);
+      if (c) { perihalAman = c; break; }
+    }
+    const base = nomorAman && perihalAman ? `${nomorAman} - ${perihalAman}` : (perihalAman || nomorAman || 'Dokumen Workspace');
+    return base.slice(0, 140).replace(/[ .-]+$/, '');
+  }
+
+  let savedDocTitle = null;
+  window.addEventListener('beforeprint', () => {
+    savedDocTitle = document.title;
+    document.title = exportBaseTitle();
+    renderPreview(true, true);
+  });
+  window.addEventListener('afterprint', () => {
+    if (savedDocTitle !== null) {
+      document.title = savedDocTitle;
+      savedDocTitle = null;
+    }
+    renderPreview();
+  });
 
   // Pastikan perubahan & PDF tersinkronisasi penuh sebelum keluar lewat tombol Kembali
   const btnBack = $('#btnBack') || document.querySelector('.ws-top a[href]');

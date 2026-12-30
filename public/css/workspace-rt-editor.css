@@ -441,7 +441,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .l-to-place { padding-left: 1cm; display: inline-block; }
 .l-meta-salam { table-layout: fixed; margin: 2pt 0 10pt; }
 .l-meta-salam .l-mk, .l-meta-salam .l-mc { width: auto; }
-.l-meta-salam .l-mv { padding-right: 8pt; }
+.l-meta-salam .l-mv { padding-right: 0; }
 .l-mto { text-align: left; }
 .l-mto p { margin: 0; }
 .l-salam p { font-weight: bold; font-style: italic; text-align: left; margin: 0; }
@@ -479,7 +479,7 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 .l-close.l-close-salam { table-layout: fixed; }
 .l-close-salam .l-sdate-t { width: 100%; }
 .l-close-center td.l-cr { text-align: center; }
-.f-letter .l-close, .f-letter .l-close td, .f-letter .l-close p, .f-letter .l-close div { line-height: 1 !important; }
+.f-letter .l-close, .f-letter .l-close td, .f-letter .l-close p:not(.l-auth), .f-letter .l-close div { line-height: 1 !important; }
 .l-penetapan { width: 100%; border-collapse: collapse; margin-bottom: 8pt; text-align: left; }
 .l-penetapan td { padding: 0; vertical-align: top; white-space: nowrap; }
 .l-pk { width: 1%; padding-right: 4pt !important; }

@@ -280,18 +280,21 @@
             border: 0; background: transparent; padding: 0 4pt 0 0; vertical-align: top;
         }
         .ws-rich .l-meta { width: 100%; margin-bottom: 10pt; }
-        .ws-rich .l-meta-salam { width: 100%; margin-bottom: 5.5em; line-height: 1.15; }
+        .ws-rich .l-meta-salam { width: 100%; margin-bottom: 5.5em; line-height: 1.15; table-layout: auto; }
         .ws-rich .l-mk { width: 1.55cm; white-space: nowrap; padding-right: 2pt !important; }
         .ws-rich .l-mc { width: 0.35cm; text-align: center; white-space: nowrap; padding: 0 2pt !important; }
-        .ws-rich .l-meta-salam td.l-mv { width: 6.4cm; padding-right: 8pt !important; }
-        .ws-rich .l-meta-salam td.l-mto { width: auto; padding-left: 4pt !important; }
+        .ws-rich .l-meta-salam td { padding: 0 !important; }
+        .ws-rich .l-meta-salam td.l-mk { width: 1.8cm; white-space: nowrap; padding: 0 !important; }
+        .ws-rich .l-meta-salam td.l-mc { width: 0.4cm; text-align: center; white-space: nowrap; padding: 0 !important; }
+        .ws-rich .l-meta-salam td.l-mv { width: 7.6cm; padding: 0 !important; }
+        .ws-rich .l-meta-salam td.l-mto { width: auto; padding: 0 !important; }
         .ws-rich .l-md { text-align: right; white-space: nowrap; }
         .ws-rich .l-to { margin: 0 0 10pt; }
         .ws-rich .l-to-place { padding-left: 1cm; }
         .ws-rich .l-salam p { font-weight: bold; font-style: italic; margin: 0; }
         .ws-rich .l-salam-buka { margin-bottom: 6pt; }
         .ws-rich .l-salam-tutup { margin-top: 6pt; }
-        .ws-rich .l-title { margin-top: 0 !important; }
+        .ws-rich .l-title { margin-top: 0; }
         .ws-rich .l-title p { text-align: center; font-weight: bold; text-decoration: underline; font-size: {{ $judulSize }}pt; margin: 0; line-height: 1.12; }
         .ws-rich .l-title-sk p { text-decoration: none; }
         .ws-rich > .l-meta:first-child, .ws-rich > .l-meta-salam:first-child { margin-top: 0 !important; }
@@ -315,16 +318,16 @@
         .ws-rich .f-table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; }
         .ws-rich .f-table th, .ws-rich .f-table td { border: 1px solid #000; padding: 3pt 6pt; vertical-align: top; }
         .ws-rich .f-table th { text-align: center; font-weight: bold; background: transparent; color: #000000; }
-        .ws-rich .l-close { width: 100%; border-collapse: collapse; margin-top: 12pt; line-height: 1; page-break-inside: avoid; }
+        .ws-rich .l-close { width: 100%; border-collapse: collapse; margin-top: 12pt; line-height: 1; page-break-inside: avoid; table-layout: auto; }
         .ws-rich .l-close td { padding: 0; vertical-align: top; text-align: left; position: relative; line-height: 1; }
         .ws-rich .l-close p, .ws-rich .l-close div { margin: 0; line-height: 1; }
-        .ws-rich .l-close-salam { table-layout: fixed; }
+        .ws-rich .l-close-salam { table-layout: auto; }
         .ws-rich .l-close-center .l-cr { text-align: center; }
-        .ws-rich .l-penetapan { width: 100% !important; border-collapse: collapse; margin: 0 0 5pt; }
+        .ws-rich .l-penetapan { width: 100% !important; border-collapse: collapse; margin: 0 0 6pt; }
         .ws-rich .l-penetapan td { border: 0; background: transparent; padding: 0 3pt 0 0; white-space: nowrap; line-height: 1.05; vertical-align: top; }
         .ws-rich .l-penetapan td.l-pk { width: 1%; white-space: nowrap; padding-right: 4pt; }
         .ws-rich .l-penetapan td.l-pc { width: 1%; white-space: nowrap; padding-right: 5pt; }
-        .ws-rich .l-penetapan td.l-pd { white-space: nowrap; padding-right: 6pt; }
+        .ws-rich .l-penetapan td.l-pd { white-space: nowrap; padding-right: 3pt; }
         .ws-rich .l-penetapan td.l-py { text-align: right !important; white-space: nowrap; padding-right: 0; padding-left: 6pt; }
         .ws-rich table.l-penetapan td.l-pu { border-bottom: 1px solid #000 !important; padding-bottom: 1pt !important; }
         .ws-rich .l-auth { font-weight: bold; margin: 0; line-height: 1.08; text-align: left; }
