@@ -932,3 +932,99 @@
     padding: 2px 8px 4px;
     font-size: 12px; font-weight: 600; color: var(--color-ink-500);
 }
+
+/* =========================================================================
+ * PRATINJAU INTERAKTIF POSISI TANDA TANGAN & STEMPEL (ADMIN SURAT → PEJABAT)
+ * ========================================================================= */
+.rt-ttd-stage-wrap {
+    position: relative; width: 100%; overflow: hidden;
+    background: var(--color-canvas); border: 1px solid var(--color-line-200);
+    border-radius: 12px; padding: 10px;
+}
+.rt-ttd-stage-viewport {
+    position: relative; width: 100%; overflow: hidden;
+}
+.rt-ttd-stage-paper {
+    position: absolute; top: 0; left: 0; transform-origin: top left;
+    width: 19cm; padding: 0.65cm 0.7cm; box-sizing: border-box;
+    background: #FFFFFF; color: #000000;
+    border: 1px solid var(--color-line-200); border-radius: 4px;
+    box-shadow: 0 4px 16px rgba(18, 33, 26, 0.08);
+    font-family: Tahoma, Verdana, sans-serif; font-size: 11pt; line-height: 1.15;
+}
+.rt-ttd-sign-box {
+    position: relative; height: 2.2cm; width: 100%;
+    border: 1px dashed var(--color-hmi-300); border-radius: 4px;
+    background: color-mix(in srgb, var(--color-hmi-50) 45%, transparent);
+    box-sizing: border-box;
+}
+.rt-ttd-sign-box-label {
+    position: absolute; right: 4px; top: 2px; pointer-events: none;
+    font-family: 'Poppins', system-ui, sans-serif; font-size: 9px; font-weight: 600;
+    color: var(--color-ink-500); opacity: 0.75; user-select: none;
+}
+.rt-ttd-mark {
+    position: absolute; box-sizing: border-box; cursor: move;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    border-radius: 4px; outline: 1.5px dashed color-mix(in srgb, var(--color-hmi-700) 55%, transparent);
+    outline-offset: 1px; transition: outline-color 0.12s ease, background-color 0.12s ease;
+}
+.rt-ttd-mark.is-sig { z-index: 20; }
+.rt-ttd-mark.is-stamp { z-index: 24; }
+.rt-ttd-mark:hover {
+    outline: 1.5px dashed var(--color-hmi-700);
+    background: color-mix(in srgb, var(--color-hmi-700) 6%, transparent);
+}
+.rt-ttd-mark.aktif, .rt-ttd-mark.dragging {
+    outline: 2px solid var(--color-hmi-700);
+    background: color-mix(in srgb, var(--color-hmi-700) 9%, transparent);
+    z-index: 35 !important;
+}
+.rt-ttd-mark img {
+    display: block; width: 100%; height: auto; pointer-events: none;
+    mix-blend-mode: multiply; -webkit-user-drag: none;
+}
+.rt-ttd-mark.is-stamp img { opacity: 0.92; }
+.rt-ttd-placeholder {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    width: 100%; padding: 6px; box-sizing: border-box;
+    border: 1px dashed var(--color-line-400); border-radius: 4px;
+    background: color-mix(in srgb, var(--color-taupe-100) 80%, transparent);
+    color: var(--color-ink-600); font-family: 'Poppins', system-ui, sans-serif;
+    font-size: 10px; font-weight: 600; line-height: 1.2; pointer-events: none;
+}
+.rt-ttd-corner {
+    position: absolute; width: 12px; height: 12px;
+    background: var(--color-hmi-700); border: 2px solid #FFFFFF; border-radius: 3px;
+    z-index: 40; touch-action: none;
+    box-shadow: 0 1px 4px rgba(10, 20, 16, 0.35);
+    opacity: 0; transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.rt-ttd-corner[data-corner="nw"] { top: -6px; left: -6px; cursor: nwse-resize; }
+.rt-ttd-corner[data-corner="ne"] { top: -6px; right: -6px; cursor: nesw-resize; }
+.rt-ttd-corner[data-corner="sw"] { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.rt-ttd-corner[data-corner="se"] { bottom: -6px; right: -6px; cursor: nwse-resize; opacity: 0.85; }
+.rt-ttd-mark:hover .rt-ttd-corner,
+.rt-ttd-mark.aktif .rt-ttd-corner,
+.rt-ttd-mark.dragging .rt-ttd-corner { opacity: 1; }
+.rt-ttd-corner:hover { transform: scale(1.16); background: var(--color-hmi-800); }
+.rt-ttd-pill-tabs {
+    display: flex; flex-wrap: wrap; gap: 6px;
+}
+.rt-ttd-pill-tab {
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    border: 1px solid var(--color-line-300); background: var(--color-surface);
+    color: var(--color-ink-700); cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.rt-ttd-pill-tab:hover { border-color: var(--color-hmi-700); color: var(--color-hmi-700); }
+.rt-ttd-pill-tab.aktif {
+    background: var(--color-hmi-700); border-color: var(--color-hmi-700); color: #FFFFFF;
+}
+.rt-ttd-coord-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+.rt-ttd-coord-grid label {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 12px; font-weight: 600; color: var(--color-ink-600);
+}

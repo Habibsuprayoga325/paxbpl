@@ -1984,13 +1984,13 @@ class WorkspaceService
         ) ?: $instansi;
 
         $imgTtdKetua = ! empty($hf['ttd_ketua_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'" alt="TTD Ketua" style="position: relative; z-index: 2; width: '.$ttdKetuaWidth.'px; height: auto; display: block; margin: 0;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_ketua_berkas_id']).'?trim=1" alt="TTD Ketua" style="position: relative; z-index: 2; width: '.$ttdKetuaWidth.'px; height: auto; display: block; margin: 0;">'
             : '<br><br><br>';
         $imgTtdSek = ! empty($hf['ttd_sekretaris_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'" alt="TTD Sekretaris" style="position: relative; z-index: 2; width: '.$ttdSekWidth.'px; height: auto; display: block; margin: 0 0 0 8px;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['ttd_sekretaris_berkas_id']).'?trim=1" alt="TTD Sekretaris" style="position: relative; z-index: 2; width: '.$ttdSekWidth.'px; height: auto; display: block; margin: 0 0 0 8px;">'
             : '<br><br><br>';
         $imgStempel = ! empty($hf['stempel_berkas_id'])
-            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.$stempelWidth.'px; height: '.$stempelHeightCss.'; opacity: 0.85; z-index: 1;">'
+            ? '<img src="/workspace/aset/'.((int) $hf['stempel_berkas_id']).'?trim=1" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.$stempelWidth.'px; height: '.$stempelHeightCss.'; opacity: 0.85; z-index: 1;">'
             : '';
 
         return <<<HTML
@@ -2287,9 +2287,37 @@ HTML;
             $ct = $esc((string) ($r['catatan'] ?? '-'));
             $trHtml .= '<tr><td style="width: 34px; text-align: center;">'.$no.'</td><td>'.$nm.'</td><td>'.$k2.'</td><td>'.$k3.'</td><td>'.$ct.'</td></tr>';
         }
-        $lampiran = $rows !== []
-            ? '<p class="f-h2" style="margin-top: 0;">Lampiran</p><p class="f-p" style="text-indent: 0;">'.$lampJudul.'</p><table class="f-table"><thead><tr><th style="width: 34px;">No</th><th>Nama</th><th>Konfirmasi / NIM</th><th>Status / Nilai</th><th>Catatan</th></tr></thead><tbody>'.$trHtml.'</tbody></table>'
-            : '';
+        $rtBa = app(WorkspaceRuangTulisService::class);
+        $defBa = $rtBa->detailJenis(WorkspaceDokumen::JENIS_BERITA_ACARA);
+        $pbBaRows = $rtBa->resolusiPihakBerwenang($defBa, $kopUnitBa, $komisariatId, $konten);
+        $pbBaTeks = trim((string) preg_replace('/\s+/', ' ', implode(' ', array_filter(array_map(
+            static fn (array $r): string => trim((string) ($r['teks'] ?? '')),
+            $pbBaRows
+        )))));
+        $nomorBaTeks = ($nomor !== '' && $nomor !== '-') ? 'Nomor: '.$nomor : '';
+        $kepalaBaGabung = trim((string) preg_replace('/\s{2,}/', ' ', trim(implode(' ', array_filter([
+            (string) ($konten['judul_dokumen'] ?? 'BERITA ACARA KEGIATAN'),
+            $nomorBaTeks,
+            $pbBaTeks,
+        ])))));
+        $headLampBa = '<table class="l-lamp-head" style="font-weight:bold;width:100%"><tr><td class="l-lk" style="white-space:nowrap;width:1%;padding-right:4pt">Lampiran</td><td class="l-lc" style="white-space:nowrap;width:1%;padding-right:6pt">:</td><td class="l-lv" style="text-align:left">'.$esc($kepalaBaGabung).'</td></tr></table>';
+
+        $teksLampBa = trim((string) ($konten['isi_lampiran_teks'] ?? ($konten['lampiran_text'] ?? '')));
+        $lampAktifBa = array_key_exists('lampiran_on', $konten)
+            ? (bool) $konten['lampiran_on']
+            : ($rows !== [] || $teksLampBa !== '');
+
+        $lampiran = '';
+        if ($lampAktifBa) {
+            if ($rows !== []) {
+                $lampiran = $headLampBa
+                    .'<div class="l-body l-body-rata"><p class="f-p" style="text-indent: 0;">'.$lampJudul.'</p>'
+                    .'<table class="f-table"><thead><tr><th style="width: 34px;">No</th><th>Nama</th><th>Konfirmasi / NIM</th><th>Status / Nilai</th><th>Catatan</th></tr></thead><tbody>'.$trHtml.'</tbody></table></div>';
+            } elseif ($teksLampBa !== '') {
+                $lampiran = $headLampBa
+                    .'<div class="l-body l-body-rata">'.$this->formatParagrafDanRincian($teksLampBa).'</div>';
+            }
+        }
 
         return ['body_html' => $body, 'lampiran_html' => $lampiran];
     }
@@ -2388,18 +2416,32 @@ HTML;
         $lampiranHtml = '';
         $lampRows = is_array($konten['lampiran_rows'] ?? null) ? $konten['lampiran_rows'] : [];
         $teksLampSumber = trim((string) ($konten['isi_lampiran_teks'] ?? ($konten['lampiran_text'] ?? '')));
-        if (! empty($def['pakai_lampiran']) || $teksLampSumber !== '' || $lampRows !== []) {
-            $kepalaLamp = (string) ($def['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}');
+        $lampiranAktif = array_key_exists('lampiran_on', $konten)
+            ? (bool) $konten['lampiran_on']
+            : (! empty($def['pakai_lampiran']) || $teksLampSumber !== '' || $lampRows !== []);
+        if ($lampiranAktif && (! empty($def['pakai_lampiran']) || $teksLampSumber !== '' || $lampRows !== [])) {
+            $isBa = $jenis === WorkspaceDokumen::JENIS_BERITA_ACARA;
+            $kepalaLamp = (string) ($def['kepala_lampiran'] ?? ($isBa ? '{judul} Nomor: {nomor} {pihak_berwenang}' : '{judul} Nomor: {nomor} Tentang {tentang}'));
             $kepalaLamp = (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', $kepalaLamp);
+            if ($isBa && (stripos($kepalaLamp, '{tentang}') !== false || stripos($kepalaLamp, '{perihal}') !== false)) {
+                $kepalaLamp = '{judul} Nomor: {nomor} {pihak_berwenang}';
+            }
             if ($jenis === WorkspaceDokumen::JENIS_SK_KELULUSAN && $nomor === '') {
                 $kepalaLamp = trim((string) preg_replace('/\s{2,}/', ' ', (string) preg_replace('/\s*Nomor\s*:?\s*\{nomor\}\s*/i', ' ', $kepalaLamp)));
             }
-            $kepalaLamp = 'Lampiran : '.strtr($kepalaLamp, [
+            $pbResolved = app(WorkspaceRuangTulisService::class)->resolusiPihakBerwenang($def, $unit, $komisariatId, $konten);
+            $pbSatuParagraf = trim((string) preg_replace('/\s+/', ' ', implode(' ', array_filter(array_map(
+                static fn (array $r): string => trim((string) ($r['teks'] ?? '')),
+                $pbResolved
+            )))));
+            $kepalaLamp = 'Lampiran : '.trim((string) preg_replace('/\s{2,}/', ' ', strtr($kepalaLamp, [
                 '{judul}' => (string) ($konten['judul_dokumen'] ?? WorkspaceDokumen::labelJenis($jenis)),
                 '{nomor}' => $nomor !== '' ? $nomor : '...',
                 '{tentang}' => (string) ($konten['tentang'] ?? ($konten['perihal'] ?? '...')),
+                '{perihal}' => (string) ($konten['perihal'] ?? ($konten['tentang'] ?? '...')),
+                '{pihak_berwenang}' => $pbSatuParagraf,
                 '{tanggal}' => (string) ($konten['tanggal_masehi'] ?? now()->translatedFormat('d F Y').' M'),
-            ]);
+            ])));
             if ($lampRows !== []) {
                 $lampJudul = trim((string) ($konten['lampiran_judul'] ?? ''));
                 $lampiranHtml = '<p style="font-weight: bold; margin: 0 0 6px;">'.$esc($kepalaLamp).'</p>';
@@ -2566,13 +2608,13 @@ HTML;
         $pakaiStempel = ! empty($def['bubuhkan_stempel']) && $stempelId;
 
         $imgTtd1 = $pakaiTtd1
-            ? '<img src="/workspace/aset/'.((int) $ttd1Id).'" alt="TTD 1" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_ketua_width'] ?? 130)).'px; height: auto; display: block; margin: 0;">'
+            ? '<img src="/workspace/aset/'.((int) $ttd1Id).'?trim=1" alt="TTD 1" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_ketua_width'] ?? 130)).'px; height: auto; display: block; margin: 0;">'
             : '<br><br><br>';
         $imgTtd2 = $pakaiTtd2
-            ? '<img src="/workspace/aset/'.((int) $ttd2Id).'" alt="TTD 2" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_sekretaris_width'] ?? 130)).'px; height: auto; display: block; margin: 0 0 0 8px;">'
+            ? '<img src="/workspace/aset/'.((int) $ttd2Id).'?trim=1" alt="TTD 2" style="position: relative; z-index: 2; width: '.((int) ($hf['ttd_sekretaris_width'] ?? 130)).'px; height: auto; display: block; margin: 0 0 0 8px;">'
             : '<br><br><br>';
         $imgStempel = $pakaiStempel
-            ? '<img src="/workspace/aset/'.((int) $stempelId).'" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.((int) ($hf['stempel_width'] ?? 96)).'px; height: auto; opacity: 0.85; z-index: 1;">'
+            ? '<img src="/workspace/aset/'.((int) $stempelId).'?trim=1" alt="Stempel" style="position: absolute; left: -24px; top: -20px; width: '.((int) ($hf['stempel_width'] ?? 96)).'px; height: auto; opacity: 0.85; z-index: 1;">'
             : '';
 
         $tempat = $esc((string) ($konten['tempat_tetap'] ?? $hf['kota'] ?? $hf['tempat_default'] ?? 'Kabupaten Bekasi'));
@@ -2682,10 +2724,10 @@ HTML;
                         continue;
                     }
 
-                    // Untuk tag <img>, hanya izinkan aset internal /workspace/aset/{id} atau data:image aman
+                    // Untuk tag <img>, hanya izinkan aset internal /workspace/aset/{id} (opsional ?trim=1) atau data:image aman
                     if ($tag === 'img') {
                         $src = trim((string) $child->getAttribute('src'));
-                        $srcAman = preg_match('#^/workspace/aset/\d+$#', $src) === 1
+                        $srcAman = preg_match('#^/workspace/aset/\d+(\?trim=1)?$#', $src) === 1
                             || preg_match('#^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$#', $src) === 1;
                         if (! $srcAman) {
                             $node->removeChild($child);
@@ -2813,9 +2855,13 @@ HTML;
         }
 
         return (string) preg_replace_callback(
-            '#src=["\']/workspace/aset/(\d+)["\']#i',
+            '#src=["\']/workspace/aset/(\d+)(\?trim=1)?["\']#i',
             function (array $m): string {
-                $dataUri = $this->gambarKeDataUri((int) $m[1]);
+                $id = (int) $m[1];
+                $pakaiTrim = ! empty($m[2]);
+                $dataUri = $pakaiTrim
+                    ? $this->gambarKeDataUriTrimmed($id)
+                    : $this->gambarKeDataUri($id);
 
                 return $dataUri ? 'src="'.$dataUri.'"' : 'src=""';
             },
@@ -3361,9 +3407,175 @@ HTML;
     }
 
     /**
+     * Pangkas ruang transparan/putih berlebih pada keempat sisi gambar (atas, bawah, kiri, kanan)
+     * untuk tanda tangan & stempel agar kotak bingkai pas di area tinta dan rata tengah 100% akurat.
+     */
+    public function pangkasTransparanSemuaSisi(string $rawBytes): string
+    {
+        if ($rawBytes === '' || ! function_exists('imagecreatefromstring')) {
+            return $rawBytes;
+        }
+
+        $src = @imagecreatefromstring($rawBytes);
+        if (! $src) {
+            return $rawBytes;
+        }
+
+        $w = imagesx($src);
+        $h = imagesy($src);
+        if ($w <= 4 || $h <= 4) {
+            imagedestroy($src);
+
+            return $rawBytes;
+        }
+
+        $step = ($w * $h) > 650000 ? 2 : 1;
+        $minX = $w;
+        $maxX = -1;
+        $minY = $h;
+        $maxY = -1;
+
+        for ($py = 0; $py < $h; $py += $step) {
+            for ($px = 0; $px < $w; $px += $step) {
+                $rgba = imagecolorat($src, $px, $py);
+                $alpha = ($rgba >> 24) & 0x7F;
+                if ($alpha >= 115) {
+                    continue;
+                }
+                $r = ($rgba >> 16) & 0xFF;
+                $g = ($rgba >> 8) & 0xFF;
+                $b = $rgba & 0xFF;
+                if ($r >= 246 && $g >= 246 && $b >= 246) {
+                    continue;
+                }
+                if ($px < $minX) {
+                    $minX = $px;
+                }
+                if ($px > $maxX) {
+                    $maxX = $px;
+                }
+                if ($py < $minY) {
+                    $minY = $py;
+                }
+                if ($py > $maxY) {
+                    $maxY = $py;
+                }
+            }
+        }
+
+        if ($maxX < $minX || $maxY < $minY) {
+            imagedestroy($src);
+
+            return $rawBytes;
+        }
+
+        // Beri padding 4px di sekeliling tinta agar goresan tidak terpotong
+        $pad = max(4, $step * 2);
+        $x0 = max(0, $minX - $pad);
+        $y0 = max(0, $minY - $pad);
+        $x1 = min($w - 1, $maxX + $pad);
+        $y1 = min($h - 1, $maxY + $pad);
+        $cw = $x1 - $x0 + 1;
+        $ch = $y1 - $y0 + 1;
+
+        if ($cw < 4 || $ch < 4 || ($cw >= (int) round($w * 0.94) && $ch >= (int) round($h * 0.94))) {
+            imagedestroy($src);
+
+            return $rawBytes;
+        }
+
+        $dst = imagecreatetruecolor($cw, $ch);
+        if (! $dst) {
+            imagedestroy($src);
+
+            return $rawBytes;
+        }
+
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+        imagefilledrectangle($dst, 0, 0, $cw, $ch, $transparent);
+        imagecopy($dst, $src, 0, 0, $x0, $y0, $cw, $ch);
+
+        ob_start();
+        imagepng($dst, null, 6);
+        $pngBytes = ob_get_clean();
+        imagedestroy($dst);
+        imagedestroy($src);
+
+        return (is_string($pngBytes) && strlen($pngBytes) > 32) ? $pngBytes : $rawBytes;
+    }
+
+    /**
+     * Ambil byte PNG gambar TTD/Stempel yang sudah dipangkas rapat di keempat sisinya (ber-cache disk lokal).
+     */
+    public function gambarTrimmedBytes(Berkas $berkas): ?string
+    {
+        if (! Storage::disk($berkas->disk)->exists($berkas->path)) {
+            return null;
+        }
+
+        $cacheDir = storage_path('app/private/trimmed_marks');
+        $cacheKey = $berkas->id.'_'.substr(md5($berkas->path.'|'.($berkas->ukuran ?? 0)), 0, 12).'.png';
+        $cachePath = $cacheDir.DIRECTORY_SEPARATOR.$cacheKey;
+
+        if (is_file($cachePath) && filesize($cachePath) > 32) {
+            $cached = @file_get_contents($cachePath);
+            if (is_string($cached) && $cached !== '') {
+                return $cached;
+            }
+        }
+
+        $raw = (string) Storage::disk($berkas->disk)->get($berkas->path);
+        if ($raw === '') {
+            return null;
+        }
+
+        $trimmed = $this->pangkasTransparanSemuaSisi($raw);
+
+        try {
+            if (! is_dir($cacheDir)) {
+                @mkdir($cacheDir, 0775, true);
+            }
+            if (is_dir($cacheDir) && is_writable($cacheDir)) {
+                @file_put_contents($cachePath, $trimmed);
+            }
+        } catch (\Throwable) {
+            // Abaikan error cache disk — tetap kembalikan hasil pangkas dari memori
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Data URI PNG hasil pangkas 4 sisi untuk TTD & Stempel (digunakan pada Admin Surat, Workspace, & PDF 1:1).
+     */
+    public function gambarKeDataUriTrimmed(?int $berkasId): ?string
+    {
+        if (! $berkasId || $berkasId <= 0) {
+            return null;
+        }
+
+        $berkas = Berkas::find($berkasId);
+        if (! $berkas) {
+            return null;
+        }
+
+        $bytes = $this->gambarTrimmedBytes($berkas);
+        if (! is_string($bytes) || $bytes === '') {
+            return $this->gambarKeDataUri($berkasId);
+        }
+
+        $info = @getimagesizefromstring($bytes);
+        $mime = is_array($info) && ! empty($info['mime']) ? (string) $info['mime'] : 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode($bytes);
+    }
+
+    /**
      * Hitung posisi (x, y) & lebar (w) dalam cm agar gambar tanda tangan atau stempel
-     * berada tepat di tengah kotak .l-sign-gap saat pertama kali dibuka (memperhitungkan
-     * rasio gambar dan area tinta non-transparan/non-putih agar tidak meluber menimpa nama).
+     * berada tepat di tengah kotak .l-sign-gap saat pertama kali dibuka (memakai gambar
+     * hasil pangkas 4 sisi sehingga kotak bingkai pas di area tinta dan tidak meluber menimpa nama).
      *
      * @return array{x: float, y: float, w: float, h: float, ratio: float}
      */
@@ -3380,22 +3592,18 @@ HTML;
         $isStamp = $jenis === 'stamp';
 
         $ratio = $isStamp ? 1.0 : 1.75;
-        $inkCenterX = 0.5;
-        $inkCenterY = 0.5;
-        $inkWFrac = 1.0;
-        $inkHFrac = 1.0;
 
         $raw = null;
         if ($berkasId && $berkasId > 0) {
             $berkas = Berkas::find($berkasId);
-            if ($berkas && Storage::disk($berkas->disk)->exists($berkas->path)) {
-                $raw = Storage::disk($berkas->disk)->get($berkas->path);
+            if ($berkas) {
+                $raw = $this->gambarTrimmedBytes($berkas);
             }
         } elseif ($dataUri && str_contains($dataUri, ',')) {
             [, $b64] = explode(',', $dataUri, 2);
             $decoded = base64_decode($b64, true);
             if ($decoded !== false && $decoded !== '') {
-                $raw = $decoded;
+                $raw = $this->pangkasTransparanSemuaSisi($decoded);
             }
         }
 
@@ -3404,87 +3612,31 @@ HTML;
             if (is_array($info) && ($info[0] ?? 0) > 0 && ($info[1] ?? 0) > 0) {
                 $ratio = max(0.25, min(6.0, ((float) $info[0]) / ((float) $info[1])));
             }
-            if (function_exists('imagecreatefromstring')) {
-                $gd = @imagecreatefromstring($raw);
-                if ($gd) {
-                    $pw = imagesx($gd);
-                    $ph = imagesy($gd);
-                    if ($pw > 2 && $ph > 2) {
-                        $ratio = max(0.25, min(6.0, $pw / $ph));
-                        $stepX = max(1, (int) floor($pw / 96));
-                        $stepY = max(1, (int) floor($ph / 96));
-                        $minX = $pw;
-                        $maxX = -1;
-                        $minY = $ph;
-                        $maxY = -1;
-                        for ($py = 0; $py < $ph; $py += $stepY) {
-                            for ($px = 0; $px < $pw; $px += $stepX) {
-                                $rgba = imagecolorat($gd, $px, $py);
-                                $alpha = ($rgba >> 24) & 0x7F;
-                                if ($alpha >= 115) {
-                                    continue;
-                                }
-                                $r = ($rgba >> 16) & 0xFF;
-                                $g = ($rgba >> 8) & 0xFF;
-                                $b = $rgba & 0xFF;
-                                if ($r >= 246 && $g >= 246 && $b >= 246) {
-                                    continue;
-                                }
-                                if ($px < $minX) {
-                                    $minX = $px;
-                                }
-                                if ($px > $maxX) {
-                                    $maxX = $px;
-                                }
-                                if ($py < $minY) {
-                                    $minY = $py;
-                                }
-                                if ($py > $maxY) {
-                                    $maxY = $py;
-                                }
-                            }
-                        }
-                        if ($maxX >= $minX && $maxY >= $minY) {
-                            $leftF = $minX / $pw;
-                            $rightF = min(1.0, ($maxX + $stepX) / $pw);
-                            $topF = $minY / $ph;
-                            $botF = min(1.0, ($maxY + $stepY) / $ph);
-                            $inkCenterX = ($leftF + $rightF) / 2;
-                            $inkCenterY = ($topF + $botF) / 2;
-                            $inkWFrac = max(0.22, min(1.0, $rightF - $leftF));
-                            $inkHFrac = max(0.22, min(1.0, $botF - $topF));
-                        }
-                    }
-                    imagedestroy($gd);
-                }
-            }
         }
 
         if ($isStamp) {
-            $targetMaxH = max(1.2, min(2.35, $boxH * 0.92));
+            $targetMaxH = max(1.2, min(2.15, $boxH * 0.94));
             $targetMaxW = max(1.4, min(2.45, $boxW * 0.44));
             $wMin = 1.4;
-            $wMax = 3.4;
+            $wMax = 3.2;
         } else {
-            $targetMaxH = max(1.0, min(2.0, $boxH * 0.84));
+            $targetMaxH = max(1.0, min(1.9, $boxH * 0.84));
             $targetMaxW = max(1.6, min(3.4, $boxW * 0.56));
             $wMin = 1.4;
-            $wMax = 4.6;
+            $wMax = 4.4;
         }
 
-        $wByInkW = $targetMaxW / $inkWFrac;
-        $wByInkH = ($targetMaxH / $inkHFrac) * $ratio;
-        $w = round(max($wMin, min($wMax, min($wByInkW, $wByInkH))), 2);
+        $w = round(max($wMin, min($wMax, min($targetMaxW, $targetMaxH * $ratio))), 2);
         $h = round($w / $ratio, 2);
 
         $targetCX = $boxW / 2;
         if ($isStamp && $bersamaTtdKanan) {
-            $targetCX = max(($targetMaxW / 2) + 0.15, ($boxW / 2) - 0.65);
+            $targetCX = max(($w / 2) + 0.1, ($boxW / 2) - 0.75);
         }
         $targetCY = $boxH / 2;
 
-        $x = round($targetCX - ($w * $inkCenterX), 2);
-        $y = round($targetCY - ($h * $inkCenterY), 2);
+        $x = round($targetCX - ($w / 2), 2);
+        $y = round($targetCY - ($h / 2), 2);
 
         return [
             'x' => $x,
@@ -3492,10 +3644,10 @@ HTML;
             'w' => $w,
             'h' => $h,
             'ratio' => round($ratio, 3),
-            'inkCenterX' => round($inkCenterX, 4),
-            'inkCenterY' => round($inkCenterY, 4),
-            'inkWFrac' => round($inkWFrac, 4),
-            'inkHFrac' => round($inkHFrac, 4),
+            'inkCenterX' => 0.5,
+            'inkCenterY' => 0.5,
+            'inkWFrac' => 1.0,
+            'inkHFrac' => 1.0,
         ];
     }
 

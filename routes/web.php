@@ -191,6 +191,8 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
 
         Route::post('/workspace/pihak-berwenang', [WorkspaceController::class, 'simpanPihakBerwenangUnit'])->name('workspace.pihak-berwenang.simpan');
         Route::post('/workspace/pihak-berwenang/reset', [WorkspaceController::class, 'resetPihakBerwenangUnit'])->name('workspace.pihak-berwenang.reset');
+        Route::post('/workspace/posisi-ttd', [WorkspaceController::class, 'simpanPosisiTtdUnit'])->name('workspace.posisi-ttd.simpan');
+        Route::post('/workspace/posisi-ttd/reset', [WorkspaceController::class, 'resetPosisiTtdUnit'])->name('workspace.posisi-ttd.reset');
 
         Route::post('/workspace/penomoran/pola', [WorkspaceController::class, 'simpanPolaPenomoran'])->name('workspace.penomoran.pola');
         Route::post('/workspace/penomoran/terakhir', [WorkspaceController::class, 'simpanNomorTerakhir'])->name('workspace.penomoran.terakhir');

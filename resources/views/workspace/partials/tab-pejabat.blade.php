@@ -143,20 +143,63 @@
     </form>
 </div>
 
-{{-- BAGIAN 2: PIHAK BERWENANG PER UNIT (DI BAWAH TANGGAL, DI ATAS TANDA TANGAN — AKTIF UNTUK SEMUA PERAN TERMASUK KOMISARIAT) --}}
+{{-- BAGIAN 2: PIHAK BERWENANG + PRATINJAU INTERAKTIF POSISI TANDA TANGAN & STEMPEL PER UNIT --}}
 @php
     $pbData = $pihakBerwenangUnit ?? ['baris' => [], 'kustom' => false];
     $pbBarisAwal = $pbData['baris'] ?? [];
     $pbKustom = (bool) ($pbData['kustom'] ?? false);
-    $p1Prv = $penandaTangan[0] ?? ['nama' => 'KETUA UMUM', 'jabatan' => 'KETUA UMUM'];
-    $p2Prv = $penandaTangan[1] ?? ['nama' => 'SEKRETARIS UMUM', 'jabatan' => 'SEKRETARIS UMUM'];
+    $p1Prv = $penandaTangan[0] ?? ['nama' => 'KETUA UMUM', 'jabatan' => 'KETUA UMUM', 'ttd_base64' => null];
+    $p2Prv = $penandaTangan[1] ?? ['nama' => 'SEKRETARIS UMUM', 'jabatan' => 'SEKRETARIS UMUM', 'ttd_base64' => null];
+    $stempelPrv = $stempelPrvUri ?? ($hf['stempel_base64'] ?? null);
+    $posAutoAwal = $posisiTtdAuto ?? [
+        'sig1' => ['x' => 3.2, 'y' => 0.15, 'w' => 3.2, 'ratio' => 1.75],
+        'sig2' => ['x' => 2.2, 'y' => 0.15, 'w' => 3.2, 'ratio' => 1.75],
+        'stamp' => ['x' => 1.4, 'y' => 0.05, 'w' => 2.1, 'ratio' => 1.0],
+    ];
+    $posUnitAwal = $posisiTtdUnit ?? array_merge(['kustom' => false], $posAutoAwal);
+    $posKustom = (bool) ($posUnitAwal['kustom'] ?? false);
 @endphp
 
-<div x-data="{
-        baris: @js($pbBarisAwal),
+<script>
+window.pabplPejabatPihakStage = function (cfg) {
+    const r2 = n => Math.round(Number(n || 0) * 100) / 100;
+    const clamp = (n, mn, mx) => Math.max(mn, Math.min(mx, n));
+    const normMark = (m, fb) => ({
+        x: r2(clamp(Number(m?.x ?? fb.x ?? 0), -6, 14)),
+        y: r2(clamp(Number(m?.y ?? fb.y ?? 0), -4, 6)),
+        w: r2(clamp(Number(m?.w ?? fb.w ?? 2.6), 0.8, 12)),
+    });
+    const autoDef = {
+        sig1: normMark(cfg?.marksAuto?.sig1, { x: 3.2, y: 0.15, w: 3.2 }),
+        sig2: normMark(cfg?.marksAuto?.sig2, { x: 2.2, y: 0.15, w: 3.2 }),
+        stamp: normMark(cfg?.marksAuto?.stamp, { x: 1.4, y: 0.05, w: 2.1 }),
+    };
+
+    return {
+        baris: Array.isArray(cfg?.barisAwal) ? cfg.barisAwal : [],
         openSpacingIdx: null,
+        marks: {
+            sig1: normMark(cfg?.marksAwal?.sig1, autoDef.sig1),
+            sig2: normMark(cfg?.marksAwal?.sig2, autoDef.sig2),
+            stamp: normMark(cfg?.marksAwal?.stamp, autoDef.stamp),
+        },
+        marksAuto: autoDef,
+        ratios: {
+            sig1: Math.max(0.25, Math.min(6, Number(cfg?.ratios?.sig1) || 1.75)),
+            sig2: Math.max(0.25, Math.min(6, Number(cfg?.ratios?.sig2) || 1.75)),
+            stamp: Math.max(0.25, Math.min(6, Number(cfg?.ratios?.stamp) || 1.0)),
+        },
+        aktifMark: 'sig1',
+        stageScale: 0.72,
+        stageHeight: 280,
+        dragState: null,
+        dragInfo: '',
+        _ro: null,
+        _onMove: null,
+        _onUp: null,
+
         normalisasiBaris(r) {
-            const sz = Number(r?.ukuran) > 0 ? Math.max(6, Math.min(40, Number(r.ukuran))) : 11;
+            const sz = Number(r?.ukuran) > 0 ? clamp(Number(r.ukuran), 6, 40) : 11;
             const lsRaw = Number(r?.line_spacing_pt ?? r?.lineSpacingPt ?? 0);
             const lsMultRaw = Number(r?.line_spacing_mult ?? r?.lineSpacingMult ?? 0);
             const lsModeIn = String(r?.line_spacing_mode ?? r?.lineSpacingMode ?? '').toLowerCase();
@@ -164,10 +207,10 @@
                 ? lsModeIn
                 : (lsMultRaw >= 0.8 ? 'multiple' : (lsRaw >= 6 ? 'exact' : 'auto'));
             const lsMult = lsMode === 'multiple'
-                ? Math.max(0.8, Math.min(4, Math.round((lsMultRaw >= 0.8 ? lsMultRaw : 1.15) * 100) / 100))
+                ? clamp(Math.round((lsMultRaw >= 0.8 ? lsMultRaw : 1.15) * 100) / 100, 0.8, 4)
                 : 0;
             const lsPt = (lsMode === 'exact' || lsMode === 'at_least')
-                ? Math.max(6, Math.min(72, Math.round((lsRaw >= 6 ? lsRaw : Math.round(sz * 1.2 * 2) / 2) * 10) / 10))
+                ? clamp(Math.round((lsRaw >= 6 ? lsRaw : Math.round(sz * 1.2 * 2) / 2) * 10) / 10, 6, 72)
                 : 0;
             return {
                 teks: String(r?.teks || ''),
@@ -179,8 +222,8 @@
                 line_spacing_mode: lsMode,
                 line_spacing_mult: lsMult,
                 line_spacing_pt: lsPt,
-                space_before_pt: Math.max(0, Math.min(36, Math.round((Number(r?.space_before_pt ?? r?.spaceBeforePt ?? 0) || 0) * 10) / 10)),
-                space_after_pt: Math.max(0, Math.min(36, Math.round((Number(r?.space_after_pt ?? r?.spaceAfterPt ?? 0) || 0) * 10) / 10)),
+                space_before_pt: clamp(Math.round((Number(r?.space_before_pt ?? r?.spaceBeforePt ?? 0) || 0) * 10) / 10, 0, 36),
+                space_after_pt: clamp(Math.round((Number(r?.space_after_pt ?? r?.spaceAfterPt ?? 0) || 0) * 10) / 10, 0, 36),
             };
         },
         init() {
@@ -189,9 +232,127 @@
             } else {
                 this.baris = this.baris.map(r => this.normalisasiBaris(r));
             }
+            this._onMove = e => this.onPointerMove(e);
+            this._onUp = () => this.endDrag();
+            window.addEventListener('pointermove', this._onMove);
+            window.addEventListener('pointerup', this._onUp);
+            window.addEventListener('pointercancel', this._onUp);
+            this.$nextTick(() => {
+                this.fitStage();
+                if (typeof ResizeObserver !== 'undefined' && this.$refs.stageViewport) {
+                    this._ro = new ResizeObserver(() => this.fitStage());
+                    this._ro.observe(this.$refs.stageViewport);
+                }
+            });
+        },
+        destroy() {
+            if (this._onMove) window.removeEventListener('pointermove', this._onMove);
+            if (this._onUp) {
+                window.removeEventListener('pointerup', this._onUp);
+                window.removeEventListener('pointercancel', this._onUp);
+            }
+            if (this._ro) this._ro.disconnect();
+        },
+        fitStage() {
+            const vp = this.$refs.stageViewport;
+            const paper = this.$refs.stagePaper;
+            if (!vp || !paper) return;
+            const avail = Math.max(240, vp.clientWidth);
+            const pw = Math.max(300, paper.offsetWidth || 718);
+            const sc = Math.min(1, avail / pw);
+            this.stageScale = Math.round(sc * 10000) / 10000;
+            const ph = Math.max(220, paper.offsetHeight || 320);
+            this.stageHeight = Math.ceil(ph * this.stageScale) + 6;
+        },
+        updateRatio(k, imgEl) {
+            if (imgEl && imgEl.naturalWidth > 0 && imgEl.naturalHeight > 0) {
+                this.ratios[k] = clamp(imgEl.naturalWidth / imgEl.naturalHeight, 0.25, 6);
+            }
+            this.$nextTick(() => this.fitStage());
+        },
+        markStyle(k) {
+            const m = this.marks[k] || { x: 0, y: 0, w: 2.5 };
+            return `left:${m.x}cm;top:${m.y}cm;width:${m.w}cm;`;
+        },
+        placeholderStyle(k) {
+            const ratio = this.ratios[k] || (k === 'stamp' ? 1.0 : 1.75);
+            const h = r2(Math.max(0.8, (this.marks[k]?.w || 2.5) / ratio));
+            return `height:${h}cm;`;
+        },
+        startDrag(e, k, corner) {
+            if (e.button && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            this.aktifMark = k;
+            const cur = this.marks[k];
+            this.dragState = {
+                k,
+                corner: corner || null,
+                x0: e.clientX,
+                y0: e.clientY,
+                orig: { x: cur.x, y: cur.y, w: cur.w },
+                ratio: this.ratios[k] || (k === 'stamp' ? 1.0 : 1.75),
+                moved: false,
+            };
+            document.body.style.userSelect = 'none';
+        },
+        onPointerMove(e) {
+            const d = this.dragState;
+            if (!d) return;
+            const dxPx = e.clientX - d.x0;
+            const dyPx = e.clientY - d.y0;
+            if (!d.moved && Math.hypot(dxPx, dyPx) < 2) return;
+            d.moved = true;
+            const pxPerCm = 37.795 * Math.max(0.2, this.stageScale || 0.72);
+            const dx = dxPx / pxPerCm;
+            const dy = dyPx / pxPerCm;
+            const m = this.marks[d.k];
+            if (d.corner) {
+                const signX = (d.corner === 'ne' || d.corner === 'se') ? 1 : -1;
+                const signY = (d.corner === 'sw' || d.corner === 'se') ? 1 : -1;
+                const deltaW = (Math.abs(dx) >= Math.abs(dy * d.ratio)) ? (signX * dx) : (signY * dy * d.ratio);
+                const newW = r2(clamp(d.orig.w + deltaW, 0.8, 12));
+                const actualDw = newW - d.orig.w;
+                const actualDh = actualDw / d.ratio;
+                m.w = newW;
+                m.x = signX < 0 ? r2(clamp(d.orig.x - actualDw, -6, 14)) : d.orig.x;
+                m.y = signY < 0 ? r2(clamp(d.orig.y - actualDh, -4, 6)) : d.orig.y;
+            } else {
+                m.x = r2(clamp(d.orig.x + dx, -6, 14));
+                m.y = r2(clamp(d.orig.y + dy, -4, 6));
+            }
+            const lbl = d.k === 'sig1' ? 'TTD 1' : (d.k === 'sig2' ? 'TTD 2' : 'Stempel');
+            this.dragInfo = `${lbl}: Lebar ${String(m.w).replace('.', ',')} cm (X ${String(m.x).replace('.', ',')} · Y ${String(m.y).replace('.', ',')} cm)`;
+        },
+        endDrag() {
+            const d = this.dragState;
+            if (!d) return;
+            this.dragState = null;
+            document.body.style.userSelect = '';
+            this.dragInfo = '';
+            if (d.moved) {
+                window.adminSuratTandaiDiubah?.();
+                this.$nextTick(() => this.fitStage());
+            }
+        },
+        ubahKoord(k, field, val) {
+            const n = Number(String(val ?? '').replace(',', '.'));
+            if (!Number.isFinite(n)) return;
+            if (field === 'w') this.marks[k].w = r2(clamp(n, 0.8, 12));
+            else if (field === 'x') this.marks[k].x = r2(clamp(n, -6, 14));
+            else if (field === 'y') this.marks[k].y = r2(clamp(n, -4, 6));
+            window.adminSuratTandaiDiubah?.();
+        },
+        pusatkanSemua() {
+            ['sig1', 'sig2', 'stamp'].forEach(k => {
+                this.marks[k] = { ...this.marksAuto[k] };
+            });
+            window.adminSuratTandaiDiubah?.();
+            this.$nextTick(() => this.fitStage());
         },
         tambahBaris() {
             this.baris.push(this.normalisasiBaris({ teks: '' }));
+            this.$nextTick(() => this.fitStage());
         },
         hapusBaris(idx) {
             if (this.baris.length <= 1) {
@@ -199,6 +360,7 @@
             } else {
                 this.baris.splice(idx, 1);
             }
+            this.$nextTick(() => this.fitStage());
         },
         geserBaris(idx, arah) {
             const target = idx + arah;
@@ -218,16 +380,18 @@
             } else {
                 pb.line_spacing_mult = 0;
                 if (!Number(pb.line_spacing_pt) || Number(pb.line_spacing_pt) < 6) {
-                    const sz = Math.max(6, Math.min(40, Number(pb.ukuran) || 11));
+                    const sz = clamp(Number(pb.ukuran) || 11, 6, 40);
                     pb.line_spacing_pt = Math.max(6, Math.round(sz * 1.2 * 2) / 2);
                 }
             }
+            this.$nextTick(() => this.fitStage());
         },
         pilihLineSpacingMult(pb, mult) {
             pb.line_spacing_mode = 'multiple';
             pb.line_spacing_mult = mult;
             pb.line_spacing_pt = 0;
             this.openSpacingIdx = null;
+            this.$nextTick(() => this.fitStage());
         },
         onLineSpacingInput(pb, el, commit = false) {
             const s = String(el?.value ?? '').trim();
@@ -237,16 +401,19 @@
                 if (commit && el) el.value = String(pb.line_spacing_pt);
                 return;
             }
-            pb.line_spacing_pt = Math.max(6, Math.min(72, Math.round(n * 10) / 10));
+            pb.line_spacing_pt = clamp(Math.round(n * 10) / 10, 6, 72);
             if (commit && el) el.value = String(pb.line_spacing_pt);
+            this.$nextTick(() => this.fitStage());
         },
         toggleSpaceBefore(pb) {
             pb.space_before_pt = Number(pb.space_before_pt) > 0 ? 0 : 6;
             this.openSpacingIdx = null;
+            this.$nextTick(() => this.fitStage());
         },
         toggleSpaceAfter(pb) {
             pb.space_after_pt = Number(pb.space_after_pt) > 0 ? 0 : 6;
             this.openSpacingIdx = null;
+            this.$nextTick(() => this.fitStage());
         },
         labelLineSpacing(pb) {
             if (pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) >= 0.8) {
@@ -258,9 +425,9 @@
             return '1.05 (Oto)';
         },
         gayaBaris(pb) {
-            const sz = Math.max(6, Math.min(40, Number(pb.ukuran) || 11));
-            const spBefore = Math.max(0, Math.min(36, Number(pb.space_before_pt) || 0));
-            const spAfter = Math.max(0, Math.min(36, Number(pb.space_after_pt) || 0));
+            const sz = clamp(Number(pb.ukuran) || 11, 6, 40);
+            const spBefore = clamp(Number(pb.space_before_pt) || 0, 0, 36);
+            const spAfter = clamp(Number(pb.space_after_pt) || 0, 0, 36);
             let lh = '1.25';
             if (pb.line_spacing_mode === 'multiple' && Number(pb.line_spacing_mult) >= 0.8) {
                 lh = String(Number(pb.line_spacing_mult));
@@ -276,8 +443,25 @@
             if (pb.italic) st += 'font-style:italic;';
             if (pb.underline) st += 'text-decoration:underline;';
             return st;
-        }
-    }" class="rt-grid-2 mt-4">
+        },
+    };
+};
+</script>
+
+<div x-data="window.pabplPejabatPihakStage({
+        barisAwal: @js($pbBarisAwal),
+        marksAwal: @js([
+            'sig1' => $posUnitAwal['sig1'] ?? $posAutoAwal['sig1'],
+            'sig2' => $posUnitAwal['sig2'] ?? $posAutoAwal['sig2'],
+            'stamp' => $posUnitAwal['stamp'] ?? $posAutoAwal['stamp'],
+        ]),
+        marksAuto: @js($posAutoAwal),
+        ratios: @js([
+            'sig1' => (float) ($posAutoAwal['sig1']['ratio'] ?? 1.75),
+            'sig2' => (float) ($posAutoAwal['sig2']['ratio'] ?? 1.75),
+            'stamp' => (float) ($posAutoAwal['stamp']['ratio'] ?? 1.0),
+        ]),
+    })" class="rt-grid-2 mt-4">
 
     {{-- KIRI: EDITOR BARIS PIHAK BERWENANG --}}
     <form method="POST" action="{{ route('workspace.pihak-berwenang.simpan') }}" data-admin-simpan="Pihak Berwenang" class="rt-card space-y-3" novalidate
@@ -445,54 +629,194 @@
         </div>
     </form>
 
-    {{-- KANAN: PRATINJAU LANGSUNG LETAK TANGGAL → PIHAK BERWENANG → TANDA TANGAN --}}
-    <div class="rt-card space-y-3">
+    {{-- KANAN: PRATINJAU INTERAKTIF & ATUR POSISI + UKURAN TANDA TANGAN & STEMPEL --}}
+    <form method="POST" action="{{ route('workspace.posisi-ttd.simpan') }}" data-admin-simpan="Posisi Tanda Tangan & Stempel" class="rt-card space-y-3" novalidate
+          @submit="const btn = $event.submitter; if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan…'; }">
+        @csrf
+        <input type="hidden" name="unit" value="{{ $unitAktif }}">
+        <input type="hidden" name="posisi_ttd_json" :value="JSON.stringify(marks)">
+
         <div class="rt-card-head" style="margin-bottom: 0;">
             <div>
-                <h2 class="rt-card-title">Pratinjau blok pengesahan</h2>
-                <span class="text-xs text-ink-500">Posisi tepat di bawah tanggal dan di atas tanda tangan</span>
+                <h2 class="rt-card-title">Pratinjau &amp; Atur Posisi TTD / Stempel</h2>
+                <span class="text-xs text-ink-500">Seret langsung gambar TTD/Stempel atau tarik 4 sudutnya untuk memperbesar/memperkecil. Otomatis dipakai di seluruh surat unit {{ $labelUnit }}.</span>
+            </div>
+            @if($posKustom)
+                <span class="fg-status berhasil">Posisi tersimpan</span>
+            @else
+                <span class="fg-status menunggu">Rata tengah otomatis</span>
+            @endif
+        </div>
+
+        <div class="rt-kop-hint-bar">
+            <span>Geser gambar di dalam kotak putus-putus, atau tarik kotak hijau di 4 sudut untuk ubah ukuran.</span>
+            <span class="font-semibold text-hmi-800 tabular-nums" x-show="dragInfo" x-text="dragInfo"></span>
+        </div>
+
+        {{-- KANVAS SKALA 1:1 (LEBAR KONTEN LEGAL 17,59 CM — IDENTIK WORKSPACE & PDF) --}}
+        <div class="rt-ttd-stage-wrap">
+            <div class="rt-ttd-stage-viewport" x-ref="stageViewport" :style="'height:' + stageHeight + 'px'">
+                <div class="rt-ttd-stage-paper" x-ref="stagePaper" :style="'transform:scale(' + stageScale + ')'">
+                    <table style="width: 17.59cm; border-collapse: collapse; table-layout: fixed;">
+                        <colgroup>
+                            <col style="width: 9.8cm;">
+                            <col style="width: 7.79cm;">
+                        </colgroup>
+                        <tr>
+                            <td style="width: 9.8cm;"></td>
+                            <td style="width: 7.79cm; vertical-align: top;">
+                                <table style="width: 100%; border-collapse: collapse; margin-bottom: 6pt;">
+                                    <tr>
+                                        <td style="white-space: nowrap; padding-right: 4pt; width: 1%;">{{ $hf['kota'] ?? 'Kabupaten Bekasi' }},</td>
+                                        <td style="border-bottom: 1px solid #000; padding-bottom: 1.5pt; white-space: nowrap;">{{ $hijriahHariIni['hari'] }} {{ $hijriahHariIni['bulan_nama'] }}</td>
+                                        <td style="border-bottom: 1px solid #000; padding-bottom: 1.5pt; text-align: right; white-space: nowrap;">{{ $hijriahHariIni['tahun'] }} H</td>
+                                    </tr>
+                                    <tr>
+                                        <td></td>
+                                        <td style="padding-top: 2pt; white-space: nowrap;">{{ now()->translatedFormat('j F') }}</td>
+                                        <td style="padding-top: 2pt; text-align: right; white-space: nowrap;">{{ now()->format('Y') }} M</td>
+                                    </tr>
+                                </table>
+                                <div style="margin: 4pt 0 4pt;">
+                                    <template x-for="(pb, idx) in baris" :key="'prv-' + idx">
+                                        <p x-show="String(pb.teks || '').trim() !== ''" :style="gayaBaris(pb)" x-text="pb.teks"></p>
+                                    </template>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            {{-- KOTAK TTD 1 (KIRI — LEBAR 9,8 CM × TINGGI 2,2 CM) --}}
+                            <td style="width: 9.8cm; vertical-align: top; padding-right: 0.2cm;">
+                                <div class="rt-ttd-sign-box">
+                                    <span class="rt-ttd-sign-box-label">Kotak TTD 1 (2,2 cm)</span>
+                                    <div class="rt-ttd-mark is-sig"
+                                         :class="{ aktif: aktifMark === 'sig1', dragging: dragState && dragState.k === 'sig1' }"
+                                         :style="markStyle('sig1')"
+                                         @pointerdown="startDrag($event, 'sig1', null)"
+                                         title="Seret untuk memindahkan TTD 1, tarik sudut untuk ubah ukuran">
+                                        @if(! empty($p1Prv['ttd_base64']))
+                                            <img src="{{ $p1Prv['ttd_base64'] }}" alt="TTD 1" @load="updateRatio('sig1', $event.target)">
+                                        @else
+                                            <div class="rt-ttd-placeholder" :style="placeholderStyle('sig1')">TTD 1<br>(belum diunggah)</div>
+                                        @endif
+                                        <span class="rt-ttd-corner" data-corner="nw" @pointerdown.stop="startDrag($event, 'sig1', 'nw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="ne" @pointerdown.stop="startDrag($event, 'sig1', 'ne')"></span>
+                                        <span class="rt-ttd-corner" data-corner="sw" @pointerdown.stop="startDrag($event, 'sig1', 'sw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="se" @pointerdown.stop="startDrag($event, 'sig1', 'se')"></span>
+                                    </div>
+                                </div>
+                            </td>
+
+                            {{-- KOTAK TTD 2 & STEMPEL (KANAN — LEBAR 7,79 CM × TINGGI 2,2 CM) --}}
+                            <td style="width: 7.79cm; vertical-align: top;">
+                                <div class="rt-ttd-sign-box">
+                                    <span class="rt-ttd-sign-box-label">Kotak TTD 2 &amp; Stempel</span>
+                                    <div class="rt-ttd-mark is-sig"
+                                         :class="{ aktif: aktifMark === 'sig2', dragging: dragState && dragState.k === 'sig2' }"
+                                         :style="markStyle('sig2')"
+                                         @pointerdown="startDrag($event, 'sig2', null)"
+                                         title="Seret untuk memindahkan TTD 2, tarik sudut untuk ubah ukuran">
+                                        @if(! empty($p2Prv['ttd_base64']))
+                                            <img src="{{ $p2Prv['ttd_base64'] }}" alt="TTD 2" @load="updateRatio('sig2', $event.target)">
+                                        @else
+                                            <div class="rt-ttd-placeholder" :style="placeholderStyle('sig2')">TTD 2<br>(belum diunggah)</div>
+                                        @endif
+                                        <span class="rt-ttd-corner" data-corner="nw" @pointerdown.stop="startDrag($event, 'sig2', 'nw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="ne" @pointerdown.stop="startDrag($event, 'sig2', 'ne')"></span>
+                                        <span class="rt-ttd-corner" data-corner="sw" @pointerdown.stop="startDrag($event, 'sig2', 'sw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="se" @pointerdown.stop="startDrag($event, 'sig2', 'se')"></span>
+                                    </div>
+
+                                    <div class="rt-ttd-mark is-stamp"
+                                         :class="{ aktif: aktifMark === 'stamp', dragging: dragState && dragState.k === 'stamp' }"
+                                         :style="markStyle('stamp')"
+                                         @pointerdown="startDrag($event, 'stamp', null)"
+                                         title="Seret untuk memindahkan Stempel, tarik sudut untuk ubah ukuran">
+                                        @if(! empty($stempelPrv))
+                                            <img src="{{ $stempelPrv }}" alt="Stempel Unit" @load="updateRatio('stamp', $event.target)">
+                                        @else
+                                            <div class="rt-ttd-placeholder" :style="placeholderStyle('stamp')">Stempel<br>(di tab Kop Surat)</div>
+                                        @endif
+                                        <span class="rt-ttd-corner" data-corner="nw" @pointerdown.stop="startDrag($event, 'stamp', 'nw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="ne" @pointerdown.stop="startDrag($event, 'stamp', 'ne')"></span>
+                                        <span class="rt-ttd-corner" data-corner="sw" @pointerdown.stop="startDrag($event, 'stamp', 'sw')"></span>
+                                        <span class="rt-ttd-corner" data-corner="se" @pointerdown.stop="startDrag($event, 'stamp', 'se')"></span>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td style="padding-top: 4pt; vertical-align: top;">
+                                <div style="font-weight: bold; text-decoration: underline;">{{ $p1Prv['nama'] }}</div>
+                                <div>{{ $p1Prv['jabatan'] }}</div>
+                            </td>
+                            <td style="padding-top: 4pt; vertical-align: top;">
+                                <div style="font-weight: bold; text-decoration: underline;">{{ $p2Prv['nama'] }}</div>
+                                <div>{{ $p2Prv['jabatan'] }}</div>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
             </div>
         </div>
-        <div style="background: #FFFFFF; border: 1px solid var(--color-line-200); border-radius: 12px; padding: 20px 24px; font-family: Tahoma, Verdana, sans-serif; color: #000000; font-size: 11pt;">
-            <table style="width: 100%; border-collapse: collapse;">
-                <tr>
-                    <td style="width: 46%;"></td>
-                    <td style="width: 54%; vertical-align: top;">
-                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 10px;">
-                            <tr>
-                                <td style="white-space: nowrap; padding-right: 6px;">{{ $hf['kota'] ?? 'Kabupaten Bekasi' }},</td>
-                                <td style="border-bottom: 1px solid #000; padding-bottom: 1px; white-space: nowrap;">{{ $hijriahHariIni['hari'] }} {{ $hijriahHariIni['bulan_nama'] }}</td>
-                                <td style="border-bottom: 1px solid #000; padding-bottom: 1px; text-align: right; white-space: nowrap;">{{ $hijriahHariIni['tahun'] }} H</td>
-                            </tr>
-                            <tr>
-                                <td></td>
-                                <td style="padding-top: 2px; white-space: nowrap;">{{ now()->translatedFormat('j F') }}</td>
-                                <td style="padding-top: 2px; text-align: right; white-space: nowrap;">{{ now()->format('Y') }} M</td>
-                            </tr>
-                        </table>
-                        <div style="margin: 6px 0 14px;">
-                            <template x-for="(pb, idx) in baris" :key="'prv-' + idx">
-                                <p x-show="String(pb.teks || '').trim() !== ''" :style="gayaBaris(pb)" x-text="pb.teks"></p>
-                            </template>
-                        </div>
-                    </td>
-                </tr>
-                <tr>
-                    <td style="padding-top: 36px; vertical-align: bottom;">
-                        <div style="font-weight: bold; text-decoration: underline;">{{ $p1Prv['nama'] }}</div>
-                        <div>{{ $p1Prv['jabatan'] }}</div>
-                    </td>
-                    <td style="padding-top: 36px; vertical-align: bottom;">
-                        <div style="font-weight: bold; text-decoration: underline;">{{ $p2Prv['nama'] }}</div>
-                        <div>{{ $p2Prv['jabatan'] }}</div>
-                    </td>
-                </tr>
-            </table>
+
+        {{-- KONTROL PRESISI KOORDINAT & UKURAN (CM) --}}
+        <div class="space-y-2.5 pt-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="rt-ttd-pill-tabs" role="tablist" aria-label="Pilih elemen yang diatur">
+                    <button type="button" @click="aktifMark = 'sig1'" :class="aktifMark === 'sig1' ? 'rt-ttd-pill-tab aktif' : 'rt-ttd-pill-tab'">TTD 1 ({{ \Illuminate\Support\Str::limit($p1Prv['nama'] ?? 'Kiri', 14) }})</button>
+                    <button type="button" @click="aktifMark = 'sig2'" :class="aktifMark === 'sig2' ? 'rt-ttd-pill-tab aktif' : 'rt-ttd-pill-tab'">TTD 2 ({{ \Illuminate\Support\Str::limit($p2Prv['nama'] ?? 'Kanan', 14) }})</button>
+                    <button type="button" @click="aktifMark = 'stamp'" :class="aktifMark === 'stamp' ? 'rt-ttd-pill-tab aktif' : 'rt-ttd-pill-tab'">Stempel Unit</button>
+                </div>
+                <button type="button" @click="pusatkanSemua()" class="rt-btn rt-btn-sm" title="Letakkan TTD 1, TTD 2, dan Stempel tepat di tengah kotak">
+                    Pusatkan di Tengah Kotak
+                </button>
+            </div>
+
+            <div class="rt-ttd-coord-grid">
+                <label>
+                    <span>Posisi Kiri / X (cm)</span>
+                    <input type="number" step="0.1" min="-6" max="14" @wheel.prevent
+                           :value="marks[aktifMark].x"
+                           @input="ubahKoord(aktifMark, 'x', $event.target.value)"
+                           class="rt-input tabular-nums">
+                </label>
+                <label>
+                    <span>Posisi Atas / Y (cm)</span>
+                    <input type="number" step="0.1" min="-4" max="6" @wheel.prevent
+                           :value="marks[aktifMark].y"
+                           @input="ubahKoord(aktifMark, 'y', $event.target.value)"
+                           class="rt-input tabular-nums">
+                </label>
+                <label>
+                    <span>Lebar Gambar (cm)</span>
+                    <input type="number" step="0.1" min="0.8" max="12" @wheel.prevent
+                           :value="marks[aktifMark].w"
+                           @input="ubahKoord(aktifMark, 'w', $event.target.value)"
+                           class="rt-input tabular-nums">
+                </label>
+            </div>
         </div>
-        <p class="text-xs text-ink-500">Anda juga dapat mengubah teks Pihak Berwenang khusus untuk 1 surat tertentu melalui tombol <strong>Data Surat</strong> di dalam editor Workspace.</p>
-    </div>
+
+        <div class="rt-form-footer">
+            <div>
+                @if($posKustom)
+                    <button type="button"
+                            @click="window.tampilKonfirmasi({ judul: 'Kembalikan Posisi TTD & Stempel', pesan: 'Kembalikan posisi tanda tangan dan stempel unit {{ $labelUnit }} ke posisi rata tengah otomatis?', tombol: 'Ya, Kembalikan', aksi: () => document.getElementById('formResetPosisiTtd').submit() })"
+                            class="rt-btn rt-btn-sm">
+                        Kembalikan Bawaan
+                    </button>
+                @endif
+            </div>
+            <button type="submit" class="rt-btn rt-btn-sm rt-btn-primary">Simpan Posisi TTD &amp; Stempel</button>
+        </div>
+    </form>
 
     <form id="formResetPihakBerwenang" method="POST" action="{{ route('workspace.pihak-berwenang.reset') }}" class="hidden">
+        @csrf
+        <input type="hidden" name="unit" value="{{ $unitAktif }}">
+    </form>
+    <form id="formResetPosisiTtd" method="POST" action="{{ route('workspace.posisi-ttd.reset') }}" class="hidden">
         @csrf
         <input type="hidden" name="unit" value="{{ $unitAktif }}">
     </form>

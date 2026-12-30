@@ -62,7 +62,15 @@
             <div class="editor-head">
                 <div class="src-row">
                     <div class="bab" id="babLabel">ISI {{ strtoupper($jenisDef['nama'] ?? \App\Models\WorkspaceDokumen::labelJenis($jenis)) }}</div>
+                    <div class="lamp-free-tabs" id="lampFreeTabs" hidden role="tablist" aria-label="Bagian dokumen Berita Acara">
+                        <button type="button" class="lamp-free-tab on" data-pane-tab="body" role="tab" aria-selected="true">Isi Berita Acara</button>
+                        <button type="button" class="lamp-free-tab" data-pane-tab="lampiran" role="tab" aria-selected="false">Lampiran (Edit Bebas)</button>
+                    </div>
                     <div class="src-actions">
+                        <label class="lamp-free-toggle" id="lampFreeToggleWrap" hidden title="Aktifkan atau sembunyikan halaman Lampiran">
+                            <input type="checkbox" id="lampFreeToggle">
+                            <span>Tampilkan Lampiran</span>
+                        </label>
                         <button type="button" class="lamp-note" id="lampNote" hidden title="Format lampiran dibakukan admin; di sini bagian bertanda .... yang diisi">
                             Isi lampiran <span class="data-badge" id="lampBadge" hidden></span>
                         </button>

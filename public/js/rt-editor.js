@@ -159,6 +159,7 @@
       lampiran_ket: doc.lampiran || '-',
       body_text: doc.body || '',
       lampiran_text: doc.lampiranIsi || '',
+      lampiran_on: Boolean(doc.lampiranOn),
       lampiran_fill: doc.lampiranFill || [],
       salam_gap: Number.isFinite(Number(doc.salamGap)) ? Math.max(0, Math.min(8, Math.round(Number(doc.salamGap) * 2) / 2)) : 5,
       rt_sign_layout: (settings.template && settings.template.signLayout) ? {
@@ -347,7 +348,7 @@
     }
     const cleanBody = (doc.body || '').trim();
     items.push({ label: 'Isi surat tidak ada titik-titik kosong (...)', ok: cleanBody.length > 0 && !/\.{3,}/.test(cleanBody) });
-    if (doc.lampiranOn) {
+    if (doc.lampiranOn && !doc.lampiranBebas) {
       const slots = F.lampSlots(doc.lampiranIsi, doc.lampiranFill || []).labels;
       const kosong = slots.filter((_, i) => !String((doc.lampiranFill || [])[i] || '').trim()).length;
       if (slots.length) items.push({ label: `Semua ${slots.length} bagian lampiran diisi`, ok: kosong === 0 });
@@ -558,10 +559,89 @@
     }
   };
 
-  // ---------- Lampiran: Isi slot "...." ----------
+  // ---------- Lampiran: Edit Bebas (Berita Acara) atau Isi Slot "...." (Surat Lain) ----------
+  let activePane = 'body';
+  const BODY_PLACEHOLDER = editor.getAttribute('placeholder') || '';
+  const LAMP_PLACEHOLDER = 'Tulis isi lampiran bebas di sini (daftar hadir, uraian dokumentasi, tabel, atau klik tombol Sisipkan Gambar di toolbar atas).\n\nContoh:\n[gambar: Dokumentasi kegiatan | img1 | lebar: 12]';
+
+  function syncActivePaneToDoc() {
+    if (doc.lampiranBebas && activePane === 'lampiran') doc.lampiranIsi = editor.value;
+    else doc.body = editor.value;
+  }
+
+  function switchPane(pane) {
+    if (!doc.lampiranBebas) return;
+    const next = pane === 'lampiran' ? 'lampiran' : 'body';
+    if (activePane !== next) {
+      syncActivePaneToDoc();
+      activePane = next;
+      editor.value = activePane === 'lampiran' ? (doc.lampiranIsi || '') : (doc.body || '');
+    }
+    if (activePane === 'lampiran' && !doc.lampiranOn) {
+      doc.lampiranOn = true;
+      const tg = $('#lampFreeToggle');
+      if (tg) tg.checked = true;
+      markDirty();
+      renderPreview();
+    }
+    document.querySelectorAll('#lampFreeTabs [data-pane-tab]').forEach(b => {
+      const isOn = b.dataset.paneTab === activePane;
+      b.classList.toggle('on', isOn);
+      b.setAttribute('aria-selected', isOn ? 'true' : 'false');
+    });
+    editor.setAttribute('placeholder', activePane === 'lampiran' ? LAMP_PLACEHOLDER : BODY_PLACEHOLDER);
+    editor.setAttribute('aria-label', activePane === 'lampiran' ? 'Isi lampiran Berita Acara' : 'Isi surat');
+    updateCounts();
+    const paneEl = $('#previewPane');
+    if (paneEl && getComputedStyle(paneEl).display !== 'none') {
+      if (activePane === 'lampiran') {
+        const lampPg = previewBox.querySelector('.f-lamp');
+        if (lampPg) lampPg.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        paneEl.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+  }
+
+  const lampFreeTabs = $('#lampFreeTabs');
+  if (lampFreeTabs) {
+    lampFreeTabs.addEventListener('click', e => {
+      const b = e.target.closest('[data-pane-tab]');
+      if (b) switchPane(b.dataset.paneTab);
+    });
+  }
+  const lampFreeToggle = $('#lampFreeToggle');
+  if (lampFreeToggle) {
+    lampFreeToggle.addEventListener('change', () => {
+      doc.lampiranOn = Boolean(lampFreeToggle.checked);
+      if (!doc.lampiranOn && activePane === 'lampiran') {
+        switchPane('body');
+      }
+      markDirty();
+      updateCounts();
+      renderPreview();
+      toast(doc.lampiranOn ? 'Halaman Lampiran ditampilkan' : 'Halaman Lampiran disembunyikan');
+    });
+  }
+
   function lampInfo() { return F.lampSlots(doc.lampiranIsi, doc.lampiranFill || []); }
   function updateLampBtn() {
     const btn = $('#lampNote');
+    const bab = $('#babLabel');
+    const freeTabs = $('#lampFreeTabs');
+    const freeToggleWrap = $('#lampFreeToggleWrap');
+    const freeToggle = $('#lampFreeToggle');
+    if (doc.lampiranBebas) {
+      if (bab) bab.hidden = true;
+      if (btn) btn.hidden = true;
+      if (freeTabs) freeTabs.hidden = false;
+      if (freeToggleWrap) freeToggleWrap.hidden = false;
+      if (freeToggle) freeToggle.checked = Boolean(doc.lampiranOn);
+      return;
+    }
+    if (bab) bab.hidden = false;
+    if (freeTabs) freeTabs.hidden = true;
+    if (freeToggleWrap) freeToggleWrap.hidden = true;
     const n = doc.lampiranOn ? lampInfo().labels.length : 0;
     btn.hidden = !doc.lampiranOn;
     const empty = n ? lampInfo().labels.filter((_, i) => !String((doc.lampiranFill || [])[i] || '').trim()).length : 0;
@@ -572,6 +652,11 @@
     b.textContent = empty;
   }
   function openLamp(focusIdx) {
+    if (doc.lampiranBebas) {
+      switchPane('lampiran');
+      editor.focus();
+      return;
+    }
     const labels = lampInfo().labels, fill = doc.lampiranFill || [];
     $('#lampFields').innerHTML = labels.length
       ? labels.map((l, i) => `<label class="lamp-slot"><span>${F.escapeHtml(l)}</span><input data-slot="${i}" value="${F.escapeHtml(fill[i] || '')}" placeholder="...."></label>`).join('')
@@ -603,12 +688,13 @@
 
   // ---------- Editor Input, Word Count, Toolbar, StyleBar ----------
   function updateCounts() {
-    const words = (doc.body || '').trim().split(/\s+/).filter(Boolean).length;
+    const combined = (doc.body || '') + ((doc.lampiranBebas && doc.lampiranOn) ? (' ' + (doc.lampiranIsi || '')) : '');
+    const words = combined.trim().split(/\s+/).filter(Boolean).length;
     $('#wcDoc').textContent = `${words.toLocaleString('id-ID')} kata`;
   }
 
   editor.addEventListener('input', () => {
-    doc.body = editor.value;
+    syncActivePaneToDoc();
     markDirty();
     updateCounts();
     schedulePreview();
@@ -1077,6 +1163,7 @@
     if (!forPrint) {
       bindLayoutHandles();
       bindMarkControls();
+      bindFigureControls();
     } else previewBox.classList.remove('handles-on');
     if (!visible) return;
     fitPreview();
@@ -1111,7 +1198,10 @@
   // Seret lebar kolom tabel di pratinjau
   let colDrag = null;
   function columnEdge(e) {
-    const cell = e.target.closest && e.target.closest('[data-src="body"] .f-table td, [data-src="body"] .f-table th');
+    const sel = (doc.lampiranBebas && activePane === 'lampiran')
+      ? '[data-src="lampiran"] .f-table td, [data-src="lampiran"] .f-table th'
+      : '[data-src="body"] .f-table td, [data-src="body"] .f-table th';
+    const cell = e.target.closest && e.target.closest(sel);
     if (!cell) return null;
     const table = cell.closest('.f-table');
     const r = cell.getBoundingClientRect();
@@ -1369,8 +1459,156 @@
     });
     markDirty();
     renderPreview();
-    toast('Posisi tanda tangan & stempel dikembalikan ke tengah kotak');
+    toast('Posisi tanda tangan & stempel dikembalikan ke pengaturan unit');
   });
+
+  // ---------- Ubah Ukuran Gambar Sisipan ([gambar:]) di Isi & Lampiran ----------
+  let figDrag = null;
+  const r1Fig = v => Math.round(Math.max(2, Math.min(17, v)) * 10) / 10;
+
+  function setFigureWidth(srcPane, lineIdx, widthCm) {
+    const targetIsLamp = srcPane === 'lampiran' && Boolean(doc.lampiranBebas);
+    const rawText = targetIsLamp ? (doc.lampiranIsi || '') : (doc.body || '');
+    const linesArr = rawText.replace(/\r/g, '').split('\n');
+    if (lineIdx < 0 || lineIdx >= linesArr.length) return;
+    const m = linesArr[lineIdx].trim().match(/^\[gambar\s*:?\s*([^\]]*)\]$/i);
+    if (!m) return;
+    const parts = m[1].split('|').map(x => x.trim());
+    const kept = [parts[0] || ''];
+    let foundW = false;
+    for (let j = 1; j < parts.length; j++) {
+      if (/^lebar\s*:/i.test(parts[j])) {
+        kept.push('lebar: ' + r1Fig(widthCm));
+        foundW = true;
+      } else if (parts[j] !== '') {
+        kept.push(parts[j]);
+      }
+    }
+    if (!foundW) kept.push('lebar: ' + r1Fig(widthCm));
+    linesArr[lineIdx] = `[gambar: ${kept.join(' | ')}]`;
+    const updated = linesArr.join('\n');
+    if (targetIsLamp) {
+      doc.lampiranIsi = updated;
+      if (activePane === 'lampiran') editor.value = updated;
+    } else {
+      doc.body = updated;
+      if (activePane === 'body') editor.value = updated;
+    }
+    markDirty();
+    renderPreview();
+  }
+
+  function bindFigureControls() {
+    previewBox.querySelectorAll('.f-figure > img.f-img').forEach(img => {
+      const fig = img.closest('.f-figure');
+      if (!fig || (img.parentElement && img.parentElement.classList.contains('rt-fig-wrap'))) return;
+      const srcPane = fig.dataset.src || 'body';
+      if (srcPane === 'lampiran' && !doc.lampiranBebas) return;
+      const lineIdx = Number(fig.dataset.line);
+      if (!Number.isInteger(lineIdx)) return;
+
+      const wrap = document.createElement('div');
+      wrap.className = 'rt-fig-wrap';
+      wrap.dataset.figLine = String(lineIdx);
+      wrap.dataset.figSrc = srcPane;
+
+      const attrW = parseFloat(fig.dataset.imgW || '');
+      const curW = Number.isFinite(attrW) && attrW >= 2 ? attrW : 10;
+      wrap.dataset.figW = String(curW);
+
+      fig.insertBefore(wrap, img);
+      wrap.appendChild(img);
+
+      const bar = document.createElement('div');
+      bar.className = 'rt-fig-bar';
+      bar.innerHTML = `<span data-fig-size>${fmtId(curW)} cm</span>`
+        + `<button type="button" class="rt-fig-bar-btn" data-fig-act="smaller" title="Perkecil (−1 cm)">−</button>`
+        + `<button type="button" class="rt-fig-bar-btn" data-fig-act="bigger" title="Perbesar (+1 cm)">+</button>`
+        + `<button type="button" class="rt-fig-bar-btn" data-fig-act="full" title="Lebar penuh halaman (15,5 cm)">Penuh</button>`;
+      wrap.appendChild(bar);
+
+      ['sw', 'se'].forEach(c => {
+        const h = document.createElement('span');
+        h.className = 'rt-fig-corner';
+        h.dataset.figCorner = c;
+        h.title = 'Tarik sudut untuk ubah ukuran gambar';
+        wrap.appendChild(h);
+      });
+    });
+  }
+
+  previewBox.addEventListener('pointerdown', e => {
+    const btn = e.target.closest && e.target.closest('.rt-fig-bar-btn');
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const wrap = btn.closest('.rt-fig-wrap');
+      if (!wrap) return;
+      const lineIdx = Number(wrap.dataset.figLine);
+      const srcPane = wrap.dataset.figSrc || 'body';
+      const img = wrap.querySelector('.f-img');
+      const curAttr = parseFloat(wrap.dataset.figW || '');
+      const curMeasured = img && img.offsetWidth > 20 ? (img.offsetWidth / 37.795) : 10;
+      const curW = Number.isFinite(curAttr) && curAttr >= 2 ? curAttr : curMeasured;
+      const act = btn.dataset.figAct;
+      const nextW = act === 'smaller' ? r1Fig(curW - 1) : (act === 'bigger' ? r1Fig(curW + 1) : 15.5);
+      setFigureWidth(srcPane, lineIdx, nextW);
+      toast('Ukuran gambar: ' + fmtId(nextW) + ' cm');
+      return;
+    }
+    const corner = e.target.closest && e.target.closest('.rt-fig-corner');
+    if (!corner || (e.button && e.button !== 0)) return;
+    const wrap = corner.closest('.rt-fig-wrap');
+    const img = wrap && wrap.querySelector('.f-img');
+    if (!wrap || !img) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const origW = Math.max(2, Math.min(17, Math.round((img.offsetWidth / 37.795) * 10) / 10));
+    figDrag = {
+      wrap,
+      img,
+      srcPane: wrap.dataset.figSrc || 'body',
+      lineIdx: Number(wrap.dataset.figLine),
+      signX: corner.dataset.figCorner === 'sw' ? -1 : 1,
+      x0: e.clientX,
+      origW,
+      curW: origW,
+      moved: false,
+    };
+    wrap.classList.add('resizing');
+    document.body.classList.add('rt-mark-dragging');
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!figDrag) return;
+    const d = figDrag;
+    const dxPx = e.clientX - d.x0;
+    if (!d.moved && Math.abs(dxPx) < 2) return;
+    d.moved = true;
+    const pxPerCm = 37.795 * Math.max(0.2, currentScale || 0.7);
+    // Karena gambar rata tengah (.f-figure text-align:center), tarikan 1 sisi mengubah lebar total ~2x dx
+    d.curW = r1Fig(d.origW + (d.signX * (dxPx / pxPerCm) * 1.6));
+    d.img.style.width = d.curW + 'cm';
+    d.img.style.maxWidth = '100%';
+    d.img.style.height = 'auto';
+    const sz = d.wrap.querySelector('[data-fig-size]');
+    if (sz) sz.textContent = fmtId(d.curW) + ' cm';
+    setLiveDragInfo('Lebar gambar: ' + fmtId(d.curW) + ' cm');
+  });
+
+  function endFigDrag() {
+    if (!figDrag) return;
+    const d = figDrag;
+    figDrag = null;
+    d.wrap.classList.remove('resizing');
+    document.body.classList.remove('rt-mark-dragging');
+    setLiveDragInfo('');
+    if (!d.moved) return;
+    setFigureWidth(d.srcPane, d.lineIdx, d.curW);
+    toast('Ukuran gambar: ' + fmtId(d.curW) + ' cm');
+  }
+  window.addEventListener('pointerup', endFigDrag);
+  window.addEventListener('pointercancel', endFigDrag);
 
   // ---------- Mode Tampilan & Fokus ----------
   function setMode(mode) {

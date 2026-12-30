@@ -201,7 +201,7 @@ window.RTFormatter = (() => {
   const ALIGN_TAG = /^\[(kiri|tengah|rata|kanan)\]\s*/i;
   const ALIGN_CLASS = { kiri: 'f-left', tengah: 'f-center', rata: 'f-justify', kanan: 'f-right' };
   const ALIGN_CSS = { kiri: 'left', tengah: 'center', rata: 'justify', kanan: 'right' };
-  const IMG_SRC_OK = /^(\/workspace\/aset\/\d+|data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$/;
+  const IMG_SRC_OK = /^(\/workspace\/aset\/\d+(\?trim=1)?|data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+)$/;
   const DETAIL_RE = /^([^:|\[>#\s][^:]{0,34}?)(?:\s+:\s*(.*)|:\s+(\S.*))$/;
   const detailMatch = line => { const m = line.match(DETAIL_RE); return m ? [m[0], m[1], m[2] != null ? m[2] : m[3]] : null; };
   const MARKER = /^([a-z]|\d{1,2})[.)]\s+(.*)$/;
@@ -277,11 +277,15 @@ window.RTFormatter = (() => {
         const { o, rest } = parseOpts(parts.slice(1));
         const cap = parts[0] || '', id = rest[0] || '';
         const img = id && images[id];
-        const border = o.bingkai && o.bingkai !== 'tanpa' ? `border:${(LINE[o.bingkai] || LINE.tipis)};padding:2px;` : '';
+        const rawW = parseFloat(String(o.lebar || '').replace(',', '.'));
+        const wCm = Number.isFinite(rawW) && rawW >= 2 && rawW <= 17 ? Math.round(rawW * 10) / 10 : 0;
+        const imgStyles = [];
+        if (o.bingkai && o.bingkai !== 'tanpa') imgStyles.push(`border:${LINE[o.bingkai] || LINE.tipis}`, 'padding:2px');
+        if (wCm > 0) imgStyles.push(`width:${cm(wCm)}`, 'max-width:100%', 'height:auto');
         const pic = img && IMG_SRC_OK.test(img.data || '')
-          ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}"${border ? ` style="${border}"` : ''}>`
+          ? `<img class="f-img" src="${img.data}" data-img="${escapeHtml(id)}" alt="${escapeHtml(cap)}"${imgStyles.length ? ` style="${imgStyles.join(';')}"` : ''}>`
           : `<div class="f-figbox">${id ? '[ gambar tidak ditemukan ]' : '[ tempat gambar ]'}</div>`;
-        out.push(`<div class="f-figure" data-line="${i}">${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
+        out.push(`<div class="f-figure" data-line="${i}" data-src="${escapeHtml(opts.src || 'body')}"${wCm > 0 ? ` data-img-w="${wCm}"` : ''}>${pic}${cap ? `<p class="f-caption">${inline(cap)}</p>` : ''}</div>`);
       } else if ((m = line.match(/^>\s?(.*)/))) {
         flushList(); flushDetail();
         if (para.length) { const q = quote; quote = []; flushPara(); quote = q; }
@@ -651,14 +655,32 @@ window.RTFormatter = (() => {
     const judul = doc.layout === 'naskah' ? lines(doc.judul || doc.typeLabel).join(' ') : (doc.typeLabel || 'Surat');
     const per = doc.perihal ? inline(lines(doc.perihal).join(' ')) : ph(doc.useTentang ? 'Tentang' : 'Perihal', plain);
     const tanpaNomor = !String(doc.nomor || '').trim() && isOptionalNomorDoc(doc);
-    const val = { judul: escapeHtml(judul), nomor: no, tentang: per, perihal: per, tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain), jenis: escapeHtml(doc.typeLabel || 'Surat') };
-    let t = String(doc.lampiranJudul || '').trim().replace(/^lampiran\s*:\s*/i, '') || `{judul} Nomor: {nomor} ${doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}'}`;
+    const authLines = Array.isArray(doc.authority)
+      ? doc.authority.map(r => String((r && (r.text ?? r.teks)) || '').trim()).filter(Boolean)
+      : lines(doc.authority);
+    const pbSatuParagraf = authLines.join(' ').replace(/\s+/g, ' ').trim();
+    const val = {
+      judul: escapeHtml(judul),
+      nomor: no,
+      tentang: per,
+      perihal: per,
+      pihak_berwenang: escapeHtml(pbSatuParagraf),
+      tanggal: escapeHtml(tanggal(doc.tanggal)) || ph('Tanggal', plain),
+      jenis: escapeHtml(doc.typeLabel || 'Surat'),
+    };
+    const isBa = doc.jenis === 'berita_acara' || Boolean(doc.lampiranBebas);
+    let t = String(doc.lampiranJudul || '').trim().replace(/^lampiran\s*:\s*/i, '');
+    if (isBa && (!t || /\{(tentang|perihal)\}/i.test(t))) {
+      t = '{judul} Nomor: {nomor} {pihak_berwenang}';
+    } else if (!t) {
+      t = `{judul} Nomor: {nomor} ${doc.useTentang ? 'Tentang {tentang}' : 'Perihal {perihal}'}`;
+    }
     if (tanpaNomor) {
       t = t.replace(/\s*Nomor\s*:?\s*\{nomor\}\s*/gi, ' ').replace(/\s{2,}/g, ' ').trim();
     }
     const keys = Object.keys(val);
     keys.forEach((k, i) => { t = t.split(`{${k}}`).join(`\u0003${i}\u0003`); });
-    return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]);
+    return inline(t).replace(/\u0003(\d+)\u0003/g, (m, i) => val[keys[i]]).replace(/\s{2,}/g, ' ').trim();
   }
 
   function detailKeyW(body, doc) {
@@ -744,7 +766,7 @@ window.RTFormatter = (() => {
     const salam = !naskah && !!doc.salam;
     const bs = [is, salam ? `margin-left:${cm(SALAM_K)}` : ''].filter(Boolean).join(';');
     const rata = salam || !!doc.rincianRata;
-    parts.push(`<div class="l-body${salam ? ' l-body-salam' : ''}${rata ? ' l-body-rata' : ''}" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {}, { dkW: detailKeyW(doc.body, doc) })}</div>`);
+    parts.push(`<div class="l-body${salam ? ' l-body-salam' : ''}${rata ? ' l-body-rata' : ''}" data-src="body"${bs ? ` style="${bs}"` : ''}>${renderBody(doc.body, doc.images || {}, { dkW: detailKeyW(doc.body, doc), src: 'body' })}</div>`);
     if (salam) {
       const st = lines(doc.salamTutup);
       if (st.length) parts.push(`<div class="l-salam l-salam-tutup"${sty2(ka, SALAM_K)}>${st.map(l => `<p>${inline(l)}</p>`).join('')}</div>`);
@@ -758,11 +780,18 @@ window.RTFormatter = (() => {
     if (doc.lampiranOn) {
       const bold = doc.lampiranTebal !== false ? 'font-weight:bold;' : '';
       const head = `<table class="l-lamp-head" style="${bold}width:100%"><tr><td class="l-lk" style="white-space:nowrap;width:1%;padding-right:4pt">Lampiran</td><td class="l-lc" style="white-space:nowrap;width:1%;padding-right:6pt">:</td><td class="l-lv" style="text-align:left">${lampHeadText(doc, plain, no)}</td></tr></table>`;
-      const filled = lampSlots(doc.lampiranIsi, doc.lampiranFill || [], !plain).text;
-      let lBody = String(doc.lampiranIsi || '').trim()
-        ? renderBody(filled, doc.images || {})
-        : `<p class="f-p">${ph('Isi lampiran belum diisi (Admin Surat → Jenis Surat → Lampiran)', plain)}</p>`;
-      lBody = lBody.replace(/\u0001(\d+)(f?)\u0002([^\u0004]*)\u0004/g, (m, i, f, t) => `<span class="l-slot${f ? ' l-slot-ok' : ''}" data-slot="${i}">${t}</span>`);
+      let lBody;
+      if (doc.lampiranBebas) {
+        lBody = String(doc.lampiranIsi || '').trim()
+          ? renderBody(doc.lampiranIsi, doc.images || {}, { dkW: detailKeyW(doc.lampiranIsi, doc), src: 'lampiran' })
+          : `<p class="f-p">${ph('Tulis isi lampiran atau sisipkan gambar/tabel di tab Lampiran (Edit Bebas).', plain)}</p>`;
+      } else {
+        const filled = lampSlots(doc.lampiranIsi, doc.lampiranFill || [], !plain).text;
+        lBody = String(doc.lampiranIsi || '').trim()
+          ? renderBody(filled, doc.images || {}, { src: 'lampiran' })
+          : `<p class="f-p">${ph('Isi lampiran belum diisi (Admin Surat → Jenis Surat → Lampiran)', plain)}</p>`;
+        lBody = lBody.replace(/\u0001(\d+)(f?)\u0002([^\u0004]*)\u0004/g, (m, i, f, t) => `<span class="l-slot${f ? ' l-slot-ok' : ''}" data-slot="${i}">${t}</span>`);
+      }
       lampInner = `${head}<div class="l-body${doc.rincianRata ? ' l-body-rata' : ''}" data-src="lampiran"${is ? ` style="${is}"` : ''}>${lBody}</div>`;
     }
 

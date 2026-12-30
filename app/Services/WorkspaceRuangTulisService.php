@@ -37,6 +37,8 @@ class WorkspaceRuangTulisService
 
     public const KUNCI_PIHAK_BERWENANG = 'WORKSPACE_PIHAK_BERWENANG';
 
+    public const KUNCI_POSISI_TTD = 'WORKSPACE_POSISI_TTD_UNIT';
+
     public const KUNCI_PENOMORAN = 'WORKSPACE_PENOMORAN';
 
     public const BULAN_HIJRIAH = [
@@ -587,6 +589,7 @@ class WorkspaceRuangTulisService
                 'sistem_inti' => true,
                 'blok_kanan_cm' => 10.6,
                 'pakai_lampiran' => true,
+                'kepala_lampiran' => '{judul} Nomor: {nomor} {pihak_berwenang}',
                 'baris_lampiran' => '1 (satu) berkas',
                 'judul_baris' => [['teks' => 'BERITA ACARA KEGIATAN', 'ukuran' => 14, 'warna' => '#000000', 'bold' => true, 'italic' => false, 'underline' => true]],
                 'isi_baku' => "Pada hari ini .... telah dilaksanakan kegiatan organisasi dengan rincian sebagai berikut:\n\nNama Kegiatan : ....\nHari / Tanggal : ....\nTempat : ....\nPimpinan / Pemateri : ....\n\nRingkasan hasil pembahasan dan tindak lanjut tercatat sebagaimana mestinya.",
@@ -871,7 +874,18 @@ class WorkspaceRuangTulisService
                 'isi' => round(max(0.0, min(36.0, (float) ($jarak['isi'] ?? 6))) * 2) / 2,
             ],
             'pakai_lampiran' => (bool) ($j['pakai_lampiran'] ?? false),
-            'kepala_lampiran' => (string) preg_replace('/^\s*lampiran\s*:\s*/i', '', (string) ($j['kepala_lampiran'] ?? '{judul} Nomor: {nomor} Tentang {tentang}')),
+            'kepala_lampiran' => (static function () use ($id, $j): string {
+                $defKepala = $id === WorkspaceDokumen::JENIS_BERITA_ACARA
+                    ? '{judul} Nomor: {nomor} {pihak_berwenang}'
+                    : '{judul} Nomor: {nomor} Tentang {tentang}';
+                $raw = trim((string) preg_replace('/^\s*lampiran\s*:\s*/i', '', (string) ($j['kepala_lampiran'] ?? $defKepala)));
+                if ($id === WorkspaceDokumen::JENIS_BERITA_ACARA
+                    && ($raw === '' || stripos($raw, '{tentang}') !== false || stripos($raw, '{perihal}') !== false)) {
+                    return '{judul} Nomor: {nomor} {pihak_berwenang}';
+                }
+
+                return $raw !== '' ? $raw : $defKepala;
+            })(),
             'tebal_kepala' => array_key_exists('tebal_kepala', $j) ? (bool) $j['tebal_kepala'] : true,
             'baris_lampiran' => (string) ($j['baris_lampiran'] ?? '-'),
             'isi_lampiran' => (string) ($j['isi_lampiran'] ?? ''),
@@ -1026,7 +1040,7 @@ class WorkspaceRuangTulisService
                 'nama' => (string) ($p['nama'] ?? ''),
                 'jabatan' => (string) ($p['jabatan'] ?? ''),
                 'ttd_berkas_id' => $berkasId,
-                'ttd_base64' => $this->berkasKeDataUri($berkasId),
+                'ttd_base64' => $berkasId ? app(WorkspaceService::class)->gambarKeDataUriTrimmed($berkasId) : null,
             ];
         }, $list));
     }
@@ -1093,7 +1107,7 @@ class WorkspaceRuangTulisService
         $semua[$unitKey] = array_values($list);
         $this->tulisPengaturan(self::KUNCI_PENANDA_TANGAN, $semua, $aktor);
 
-        return array_merge($record, ['ttd_base64' => $this->berkasKeDataUri($ttdId)]);
+        return array_merge($record, ['ttd_base64' => $ttdId ? app(WorkspaceService::class)->gambarKeDataUriTrimmed($ttdId) : null]);
     }
 
     public function hapusPenandaTangan(string $unit, string $id, User $aktor, ?int $komisariatId = null): bool
@@ -1339,6 +1353,117 @@ class WorkspaceRuangTulisService
         $semua = is_array($semua) ? $semua : [];
         unset($semua[$unitKey]);
         $this->tulisPengaturan(self::KUNCI_PIHAK_BERWENANG, $semua, $aktor);
+    }
+
+    // =========================================================================
+    // 4C. POSISI & UKURAN TANDA TANGAN & STEMPEL PER UNIT (ADMIN SURAT → WORKSPACE/PDF/WORD)
+    // =========================================================================
+
+    /**
+     * Normalisasi koordinat (x, y, w dalam cm) untuk sig1, sig2, dan stamp.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{x: float, y: float, w: float}>
+     */
+    public function normalisasiPosisiTtd(array $data): array
+    {
+        $out = [];
+        foreach (['sig1', 'sig2', 'stamp'] as $mk) {
+            if (! is_array($data[$mk] ?? null)) {
+                continue;
+            }
+            $m = $data[$mk];
+            $x = round(max(-6.0, min(14.0, (float) ($m['x'] ?? 0.0))), 2);
+            $y = round(max(-4.0, min(6.0, (float) ($m['y'] ?? 0.0))), 2);
+            $w = round(max(0.8, min(12.0, (float) ($m['w'] ?? ($mk === 'stamp' ? 2.2 : 3.2)))), 2);
+            $out[$mk] = ['x' => $x, 'y' => $y, 'w' => $w];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Ambil konfigurasi posisi TTD & Stempel kustom milik unit jika pernah disimpan (null jika belum).
+     *
+     * @return array<string, array{x: float, y: float, w: float}>|null
+     */
+    public function posisiTtdUnitKustom(string $unit = 'bpl', ?int $komisariatId = null): ?array
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $semua = Pengaturan::ambilNilai(self::KUNCI_POSISI_TTD, []);
+        $semua = is_array($semua) ? $semua : [];
+
+        $raw = is_array($semua[$unitKey] ?? null) ? $semua[$unitKey] : null;
+        if ($raw === null && $unitKey !== $unit && is_array($semua[$unit] ?? null)) {
+            $raw = $semua[$unit];
+        }
+        if ($raw === null) {
+            return null;
+        }
+        $clean = $this->normalisasiPosisiTtd($raw);
+
+        return $clean !== [] ? $clean : null;
+    }
+
+    /**
+     * Gabungkan posisi TTD & Stempel kustom unit dengan posisi rata-tengah otomatis bawaan.
+     *
+     * @param  array<string, array<string, mixed>>  $autoDefaults
+     * @return array{kustom: bool, sig1: array{x: float, y: float, w: float}, sig2: array{x: float, y: float, w: float}, stamp: array{x: float, y: float, w: float}}
+     */
+    public function posisiTtdUnit(string $unit = 'bpl', ?int $komisariatId = null, array $autoDefaults = []): array
+    {
+        $kustom = $this->posisiTtdUnitKustom($unit, $komisariatId);
+        $hasil = ['kustom' => $kustom !== null];
+
+        foreach (['sig1', 'sig2', 'stamp'] as $mk) {
+            $fallback = is_array($autoDefaults[$mk] ?? null)
+                ? [
+                    'x' => round((float) ($autoDefaults[$mk]['x'] ?? 0.0), 2),
+                    'y' => round((float) ($autoDefaults[$mk]['y'] ?? 0.0), 2),
+                    'w' => round((float) ($autoDefaults[$mk]['w'] ?? ($mk === 'stamp' ? 2.2 : 3.2)), 2),
+                ]
+                : ['x' => ($mk === 'stamp' ? 1.5 : 2.2), 'y' => 0.15, 'w' => ($mk === 'stamp' ? 2.2 : 3.2)];
+
+            $hasil[$mk] = ($kustom !== null && isset($kustom[$mk])) ? $kustom[$mk] : $fallback;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Simpan posisi & ukuran TTD & Stempel unit (BPL, Bidang Pembinaan Anggota, atau per-Komisariat).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{x: float, y: float, w: float}>
+     */
+    public function simpanPosisiTtdUnit(string $unit, array $data, User $aktor, ?int $komisariatId = null): array
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $clean = $this->normalisasiPosisiTtd($data);
+        $semua = Pengaturan::ambilNilai(self::KUNCI_POSISI_TTD, []);
+        $semua = is_array($semua) ? $semua : [];
+
+        if ($clean === []) {
+            unset($semua[$unitKey]);
+        } else {
+            $semua[$unitKey] = $clean;
+        }
+        $this->tulisPengaturan(self::KUNCI_POSISI_TTD, $semua, $aktor);
+
+        return $clean;
+    }
+
+    public function resetPosisiTtdUnit(string $unit, User $aktor, ?int $komisariatId = null): void
+    {
+        $unit = WorkspaceDokumen::normalisasiUnit($unit);
+        $unitKey = $this->kunciUnit($unit, $komisariatId);
+        $semua = Pengaturan::ambilNilai(self::KUNCI_POSISI_TTD, []);
+        $semua = is_array($semua) ? $semua : [];
+        unset($semua[$unitKey]);
+        $this->tulisPengaturan(self::KUNCI_POSISI_TTD, $semua, $aktor);
     }
 
     /**
@@ -2165,14 +2290,19 @@ class WorkspaceRuangTulisService
                     default => 'png',
                 };
             }
-        } elseif (preg_match('#^/workspace/aset/(\d+)$#', $src, $m) === 1) {
+        } elseif (preg_match('#^/workspace/aset/(\d+)(\?trim=1)?$#', $src, $m) === 1) {
             $berkas = Berkas::find((int) $m[1]);
             if ($berkas && Storage::disk($berkas->disk)->exists($berkas->path)) {
-                $raw = (string) Storage::disk($berkas->disk)->get($berkas->path);
-                $mime = strtolower((string) $berkas->mime);
-                $ext = str_contains($mime, 'jpeg') || str_contains($mime, 'jpg')
-                    ? 'jpg'
-                    : (str_contains($mime, 'webp') ? 'webp' : (str_contains($mime, 'gif') ? 'gif' : 'png'));
+                if (! empty($m[2])) {
+                    $raw = app(WorkspaceService::class)->gambarTrimmedBytes($berkas);
+                    $ext = 'png';
+                } else {
+                    $raw = (string) Storage::disk($berkas->disk)->get($berkas->path);
+                    $mime = strtolower((string) $berkas->mime);
+                    $ext = str_contains($mime, 'jpeg') || str_contains($mime, 'jpg')
+                        ? 'jpg'
+                        : (str_contains($mime, 'webp') ? 'webp' : (str_contains($mime, 'gif') ? 'gif' : 'png'));
+                }
             }
         }
 
@@ -2386,8 +2516,12 @@ class WorkspaceRuangTulisService
                 foreach ($child->getElementsByTagName('img') as $imgEl) {
                     $mItem = $this->tambahMediaDocx($imgEl->getAttribute('src'), $media);
                     if ($mItem) {
-                        $maxWcm = min(14.0, ($availWTw / 566.93) * 0.85);
-                        $wCm = min($maxWcm, max(2.0, $mItem['pxW'] / 37.795));
+                        $maxWcm = min(17.0, $availWTw / 566.93);
+                        $imgStyle = (string) $imgEl->getAttribute('style');
+                        $explicitW = $this->parseCssCm($imgStyle, 'width', 0.0);
+                        $wCm = $explicitW > 0.5
+                            ? min($maxWcm, max(2.0, $explicitW))
+                            : min(min(14.0, $maxWcm * 0.85), max(2.0, $mItem['pxW'] / 37.795));
                         [$cx, $cy] = $this->hitungEmuGambar($mItem['pxW'], $mItem['pxH'], $wCm, 0.0);
                         $out .= '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:before="60" w:after="40"/></w:pPr><w:r>'
                             .$this->xmlGambarInline($mItem['rId'], $cx, $cy, 'Gambar', $docPrId).'</w:r></w:p>';

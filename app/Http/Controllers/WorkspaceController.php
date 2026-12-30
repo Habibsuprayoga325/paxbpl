@@ -324,6 +324,39 @@ class WorkspaceController extends Controller
         $daftarJenis = $this->rt->daftarJenisSurat();
         $penandaTangan = $this->rt->daftarPenandaTangan($unitAktif, $komisariatId);
         $pihakBerwenangUnit = $this->rt->pihakBerwenangUnit($unitAktif, $komisariatId);
+        $p1Admin = $penandaTangan[0] ?? null;
+        $p2Admin = $penandaTangan[1] ?? null;
+        $stempelBerkasAdminId = ! empty($hf['stempel_berkas_id']) ? (int) $hf['stempel_berkas_id'] : null;
+        $stempelPrvUri = $stempelBerkasAdminId
+            ? $this->workspace->gambarKeDataUriTrimmed($stempelBerkasAdminId)
+            : ($hf['stempel_base64'] ?? null);
+        $posisiTtdAuto = [
+            'sig1' => $this->workspace->hitungPosisiTengahMark(
+                ! empty($p1Admin['ttd_berkas_id']) ? (int) $p1Admin['ttd_berkas_id'] : null,
+                $p1Admin['ttd_base64'] ?? null,
+                9.8,
+                2.2,
+                'sig',
+                false
+            ),
+            'sig2' => $this->workspace->hitungPosisiTengahMark(
+                ! empty($p2Admin['ttd_berkas_id']) ? (int) $p2Admin['ttd_berkas_id'] : null,
+                $p2Admin['ttd_base64'] ?? null,
+                7.79,
+                2.2,
+                'sig',
+                false
+            ),
+            'stamp' => $this->workspace->hitungPosisiTengahMark(
+                $stempelBerkasAdminId,
+                $stempelPrvUri,
+                7.79,
+                2.2,
+                'stamp',
+                ! empty($p2Admin['ttd_base64']) || ! empty($p2Admin['ttd_berkas_id'])
+            ),
+        ];
+        $posisiTtdUnit = $this->rt->posisiTtdUnit($unitAktif, $komisariatId, $posisiTtdAuto);
         $kandidatPejabat = $tampilan === 'pejabat'
             ? $this->hydrator->kandidatPenandaTangan($unitAktif, $user, $peran)
             : [];
@@ -409,6 +442,9 @@ class WorkspaceController extends Controller
             'daftarJenis',
             'penandaTangan',
             'pihakBerwenangUnit',
+            'posisiTtdUnit',
+            'posisiTtdAuto',
+            'stempelPrvUri',
             'kandidatPejabat',
             'penomoran',
             'hijriahHariIni',
@@ -1082,6 +1118,47 @@ class WorkspaceController extends Controller
             ->with('sukses', 'Pihak Berwenang unit '.WorkspaceDokumen::labelUnit($unit).' dikembalikan ke format bawaan.');
     }
 
+    public function simpanPosisiTtdUnit(Request $request): RedirectResponse
+    {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
+        $val = $request->validate([
+            'unit' => ['required', 'in:bpl,pa,komisariat'],
+            'posisi_ttd_json' => ['required', 'string', 'max:5000'],
+        ]);
+        $unit = WorkspaceDokumen::normalisasiUnit($val['unit']);
+        $this->pastikanBolehKelolaUnit($peran, $unit);
+
+        $decoded = json_decode((string) $val['posisi_ttd_json'], true);
+        if (! is_array($decoded)) {
+            return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+                ->with('galat', 'Format data posisi tanda tangan & stempel tidak valid.');
+        }
+
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $saved = $this->rt->simpanPosisiTtdUnit($unit, $decoded, $request->user(), $komId);
+        $this->audit->catat($request, 'Memperbarui Posisi & Ukuran TTD/Stempel Unit ('.strtoupper($unit).')', json_encode($saved));
+
+        return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+            ->with('sukses', 'Posisi & ukuran tanda tangan serta stempel unit '.WorkspaceDokumen::labelUnit($unit).' berhasil disimpan dan langsung tersinkron ke Workspace, PDF, & Word.');
+    }
+
+    public function resetPosisiTtdUnit(Request $request): RedirectResponse
+    {
+        $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
+        $val = $request->validate([
+            'unit' => ['required', 'in:bpl,pa,komisariat'],
+        ]);
+        $unit = WorkspaceDokumen::normalisasiUnit($val['unit']);
+        $this->pastikanBolehKelolaUnit($peran, $unit);
+
+        $komId = $this->komisariatIdKonteks($request->user(), $peran);
+        $this->rt->resetPosisiTtdUnit($unit, $request->user(), $komId);
+        $this->audit->catat($request, 'Mengembalikan Posisi TTD/Stempel Unit ke Rata Tengah Bawaan ('.strtoupper($unit).')', $unit);
+
+        return redirect()->route('workspace.admin', ['tab' => 'pejabat', 'unit' => $unit])
+            ->with('sukses', 'Posisi tanda tangan & stempel unit '.WorkspaceDokumen::labelUnit($unit).' dikembalikan ke posisi rata tengah otomatis.');
+    }
+
     public function simpanPolaPenomoran(Request $request): RedirectResponse
     {
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
@@ -1393,10 +1470,24 @@ class WorkspaceController extends Controller
         ]);
     }
 
-    public function aset(Berkas $berkas): StreamedResponse
+    public function aset(Request $request, Berkas $berkas): StreamedResponse|Response
     {
         if (! str_starts_with((string) $berkas->mime, 'image/')) {
             abort(404);
+        }
+
+        if ($request->boolean('trim')) {
+            $bytes = $this->workspace->gambarTrimmedBytes($berkas);
+            if (is_string($bytes) && $bytes !== '') {
+                $info = @getimagesizefromstring($bytes);
+                $mime = is_array($info) && ! empty($info['mime']) ? (string) $info['mime'] : 'image/png';
+
+                return response($bytes, 200, [
+                    'Content-Type' => $mime,
+                    'Cache-Control' => 'private, max-age=86400',
+                    'Content-Disposition' => 'inline; filename="mark-'.$berkas->id.'.png"',
+                ]);
+            }
         }
 
         return $this->berkasService->responStream($berkas, false);
@@ -1974,11 +2065,11 @@ class WorkspaceController extends Controller
             'ttd_base64' => $hf['ttd_sekretaris_base64'] ?? null,
         ]);
 
-        $p1Img = ! empty($p1['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p1['ttd_berkas_id']) : ($p1['ttd_base64'] ?? null);
-        $p2Img = ! empty($p2['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p2['ttd_berkas_id']) : ($p2['ttd_base64'] ?? null);
-        $stempelImg = ! empty($hf['stempel_berkas_id']) ? '/workspace/aset/'.((int) $hf['stempel_berkas_id']) : ($hf['stempel_base64'] ?? null);
+        $p1Img = ! empty($p1['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p1['ttd_berkas_id']).'?trim=1' : ($p1['ttd_base64'] ?? null);
+        $p2Img = ! empty($p2['ttd_berkas_id']) ? '/workspace/aset/'.((int) $p2['ttd_berkas_id']).'?trim=1' : ($p2['ttd_base64'] ?? null);
+        $stempelImg = ! empty($hf['stempel_berkas_id']) ? '/workspace/aset/'.((int) $hf['stempel_berkas_id']).'?trim=1' : ($hf['stempel_base64'] ?? null);
 
-        // Hitung posisi default TTD & Stempel tepat di tengah kotak .l-sign-gap
+        // Hitung posisi default TTD & Stempel tepat di tengah kotak .l-sign-gap (hasil pangkas 4 sisi), lalu lapis dengan konfigurasi unit di Admin Surat
         $paperWMap = ['Legal' => 21.59, 'A4' => 21.0, 'F4' => 21.5];
         $paperW = $paperWMap[$paperCode] ?? 21.59;
         $contentW = max(8.0, $paperW - (float) $formatDoc['left'] - (float) $formatDoc['right']);
@@ -2002,10 +2093,11 @@ class WorkspaceController extends Controller
             : ((bool) ($jenisDef['bubuhkan_ttd_1'] ?? true) && ! empty($p1Img));
         $autoStamp = $this->workspace->hitungPosisiTengahMark($stempelBerkasId, $hf['stempel_base64'] ?? null, $rightBoxW, $effGap, 'stamp', $adaTtdBersamaStamp);
 
+        $posisiUnitKustom = $this->rt->posisiTtdUnitKustom($kopTipe, $komisariatId);
         $markAutoDefaults = [
-            'sig1' => $autoSig1,
-            'sig2' => $autoSig2,
-            'stamp' => $autoStamp,
+            'sig1' => $posisiUnitKustom['sig1'] ?? $autoSig1,
+            'sig2' => $posisiUnitKustom['sig2'] ?? $autoSig2,
+            'stamp' => $posisiUnitKustom['stamp'] ?? $autoStamp,
         ];
 
         $marksSaved = is_array($konten['rt_marks'] ?? null) ? $konten['rt_marks'] : [];
@@ -2295,8 +2387,19 @@ class WorkspaceController extends Controller
                 'showKop' => (bool) ($jenisDef['pakai_kop'] ?? true) && (bool) ($hf['tampilkan_kop'] ?? true),
                 'sifat' => (string) ($jenisDef['sifat'] ?? 'Biasa'),
                 'lampiran' => (string) ($konten['baris_lampiran'] ?? ($konten['lampiran_ket'] ?? ($jenisDef['baris_lampiran'] ?? '-'))),
-                'lampiranOn' => (bool) ($jenisDef['pakai_lampiran'] ?? false) || trim($lampiranText) !== '',
-                'lampiranJudul' => (string) ($jenisDef['kepala_lampiran'] ?? ''),
+                'lampiranBebas' => $jenis === WorkspaceDokumen::JENIS_BERITA_ACARA,
+                'lampiranOn' => array_key_exists('lampiran_on', $konten)
+                    ? (bool) $konten['lampiran_on']
+                    : ((bool) ($jenisDef['pakai_lampiran'] ?? false) || trim($lampiranText) !== ''),
+                'lampiranJudul' => (static function () use ($jenis, $jenisDef): string {
+                    $kj = trim((string) ($jenisDef['kepala_lampiran'] ?? ''));
+                    if ($jenis === WorkspaceDokumen::JENIS_BERITA_ACARA
+                        && ($kj === '' || stripos($kj, '{tentang}') !== false || stripos($kj, '{perihal}') !== false)) {
+                        return '{judul} Nomor: {nomor} {pihak_berwenang}';
+                    }
+
+                    return $kj;
+                })(),
                 'lampiranTebal' => (bool) ($jenisDef['tebal_kepala'] ?? true),
                 'lampiranKiri' => 0,
                 'lampiranIsi' => $lampiranText,
@@ -2947,6 +3050,9 @@ class WorkspaceController extends Controller
         if (array_key_exists('lampiran_text', $decoded)) {
             $hasil['lampiran_text'] = mb_substr((string) $decoded['lampiran_text'], 0, 60000);
             $hasil['isi_lampiran_teks'] = $hasil['lampiran_text'];
+        }
+        if (array_key_exists('lampiran_on', $decoded)) {
+            $hasil['lampiran_on'] = (bool) $decoded['lampiran_on'];
         }
         if (is_array($decoded['lampiran_fill'] ?? null)) {
             $hasil['lampiran_fill'] = array_values(array_map(

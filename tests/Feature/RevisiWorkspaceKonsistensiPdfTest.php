@@ -1573,4 +1573,178 @@ HTML;
         $this->assertStringContainsString('getOrInsertComputed:function', $pdfLib);
         $this->assertStringContainsString('getOrInsertComputed:function', $pdfWorker);
     }
+
+    public function test_auto_trim_4_sisi_ttd_stempel_dan_pratinjau_posisi_admin_surat_sinkron_ke_workspace(): void
+    {
+        $kom = Komisariat::create(['nomor' => 86, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+        $ws = app(WorkspaceService::class);
+
+        // 1. Buat PNG 240x320 dengan 75% ruang transparan kosong (meniru aset live BERKAS#30)
+        $im = imagecreatetruecolor(240, 320);
+        imagealphablending($im, false);
+        imagesavealpha($im, true);
+        imagefilledrectangle($im, 0, 0, 240, 320, imagecolorallocatealpha($im, 0, 0, 0, 127));
+        imagefilledrectangle($im, 70, 220, 170, 280, imagecolorallocatealpha($im, 15, 25, 20, 0));
+        ob_start();
+        imagepng($im);
+        $rawBytes = (string) ob_get_clean();
+        imagedestroy($im);
+
+        $trimmedBytes = $ws->pangkasTransparanSemuaSisi($rawBytes);
+        $infoTrim = @getimagesizefromstring($trimmedBytes);
+        $this->assertIsArray($infoTrim);
+        $this->assertLessThan(130, $infoTrim[0], 'Lebar hasil pangkas harus rapat mengikuti tinta.');
+        $this->assertLessThan(90, $infoTrim[1], 'Tinggi hasil pangkas harus rapat mengikuti tinta.');
+
+        // Simpan berkas lalu pastikan endpoint /workspace/aset/{id}?trim=1 mengembalikan PNG hasil pangkas
+        $berkasTtd = app(\App\Services\BerkasService::class)->simpanDariKonten($rawBytes, 'ttd-margin-besar.png', 'image/png', 'ttd_pejabat', $userKom);
+        $resAset = $this->actingAs($userKom)->get('/workspace/aset/'.$berkasTtd->id.'?trim=1');
+        $resAset->assertOk();
+        $resInfo = @getimagesizefromstring((string) $resAset->getContent());
+        $this->assertIsArray($resInfo);
+        $this->assertLessThan(130, $resInfo[0]);
+        $this->assertLessThan(90, $resInfo[1]);
+
+        // Hitung posisi tengah mark: harus x >= 0, y >= 0, y + h <= 2.2cm (tidak lagi negatif / menimpa nama!)
+        $pos = $ws->hitungPosisiTengahMark($berkasTtd->id, null, 7.79, 2.2, 'sig', false);
+        $this->assertGreaterThanOrEqual(0.0, $pos['x']);
+        $this->assertGreaterThanOrEqual(0.0, $pos['y']);
+        $this->assertLessThanOrEqual(2.25, $pos['y'] + $pos['h']);
+
+        // 2. Tab Penanda Tangan & Pihak Berwenang memuat box pratinjau interaktif posisi TTD & Stempel
+        $this->actingAs($userKom)
+            ->get(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']))
+            ->assertOk()
+            ->assertSee('Pratinjau &amp; Atur Posisi TTD / Stempel', false)
+            ->assertSee('Simpan Posisi TTD &amp; Stempel', false)
+            ->assertSee('Pusatkan di Tengah Kotak')
+            ->assertSee(route('workspace.posisi-ttd.simpan'), false);
+
+        // 3. Simpan posisi kustom di Admin Surat dan pastikan Workspace Editor langsung mewarisi koordinat tersebut
+        $posisiKustom = [
+            'sig1' => ['x' => 2.45, 'y' => 0.18, 'w' => 3.55],
+            'sig2' => ['x' => 2.10, 'y' => 0.12, 'w' => 3.40],
+            'stamp' => ['x' => 0.85, 'y' => -0.05, 'w' => 2.65],
+        ];
+        $this->actingAs($userKom)
+            ->post(route('workspace.posisi-ttd.simpan'), [
+                'unit' => 'komisariat',
+                'posisi_ttd_json' => json_encode($posisiKustom, JSON_THROW_ON_ERROR),
+            ])
+            ->assertRedirect(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']));
+
+        $resBuat = $this->actingAs($userKom)->post(route('workspace.surat-baru'), [
+            'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+            'unit' => 'komisariat',
+        ]);
+        $resBuat->assertRedirect();
+        $doc = WorkspaceDokumen::where('created_by', $userKom->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($userKom)
+            ->get(route('workspace.editor', [
+                'jenis' => WorkspaceDokumen::JENIS_PERMOHONAN,
+                'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+                'id' => $doc->sumber_id,
+            ]))
+            ->assertOk()
+            ->assertSee('"w":3.55', false)
+            ->assertSee('"w":2.65', false)
+            ->assertSee('"x":2.45', false);
+
+        // 4. Reset posisi TTD & Stempel mengembalikan flag kustom menjadi false
+        $this->actingAs($userKom)
+            ->post(route('workspace.posisi-ttd.reset'), ['unit' => 'komisariat'])
+            ->assertRedirect(route('workspace.admin', ['tab' => 'pejabat', 'unit' => 'komisariat']));
+        $rt = app(WorkspaceRuangTulisService::class);
+        $this->assertNull($rt->posisiTtdUnitKustom('komisariat', $kom->id));
+    }
+
+    public function test_berita_acara_lampiran_edit_bebas_insert_picture_resize_dan_header_halaman_2_terpadu(): void
+    {
+        $kom = Komisariat::create(['nomor' => 87, 'nama' => 'KOMISARIAT HUMTEK UPB', 'kampus' => 'UPB']);
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, $kom->id);
+        $ws = app(WorkspaceService::class);
+        $rt = app(WorkspaceRuangTulisService::class);
+
+        // 1. Berita Acara di Editor Workspace membuka mode lampiranBebas=true & header lampiran gabungan {judul} Nomor: {nomor} {pihak_berwenang} (tanpa Tentang Perihal)
+        $resBuat = $this->actingAs($userKom)->post(route('workspace.surat-baru'), [
+            'jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA,
+            'unit' => 'komisariat',
+        ]);
+        $resBuat->assertRedirect();
+        $doc = WorkspaceDokumen::where('created_by', $userKom->id)->latest('id')->firstOrFail();
+
+        $resEd = $this->actingAs($userKom)->get(route('workspace.editor', [
+            'jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA,
+            'sumber' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'id' => $doc->sumber_id,
+        ]));
+        $resEd->assertOk()
+            ->assertSee('"lampiranBebas":true', false)
+            ->assertSee('Lampiran (Edit Bebas)')
+            ->assertSee('{judul} Nomor: {nomor} {pihak_berwenang}', false)
+            ->assertDontSee('"lampiranJudul":"{judul} Nomor: {nomor} Tentang {tentang}"', false);
+
+        // 2. Fallback server bangunHtmlDariStruktur menghasilkan 1 paragraf gabungan Judul + Nomor + Pihak Berwenang tanpa "Tentang Perihal"
+        $built = $ws->bangunHtmlDariStruktur(WorkspaceDokumen::JENIS_BERITA_ACARA, [
+            'nomor' => '002/A/SEK/III/1448',
+            'judul_dokumen' => 'BERITA ACARA PENGENALAN HMI',
+            'body_text' => 'Kegiatan pengenalan HMI telah terlaksana.',
+            'lampiran_text' => 'Dokumentasi kegiatan pengenalan HMI.',
+            'lampiran_on' => true,
+            'layout' => ['kop_tipe' => WorkspaceDokumen::UNIT_KOMISARIAT],
+        ], $kom->id);
+        $this->assertStringContainsString('BERITA ACARA PENGENALAN HMI Nomor: 002/A/SEK/III/1448', $built['lampiran_html']);
+        $this->assertStringContainsString('PENGURUS KOMISARIAT HUMTEK UPB', $built['lampiran_html']);
+        $this->assertStringNotContainsString('Tentang', $built['lampiran_html']);
+
+        // 3. Simpan gambar sisipan pada lampiran bebas dengan lebar khusus 11.5 cm dan pastikan PDF + Word (.docx) menjaga lebar presisi 11.5 cm
+        $im = imagecreatetruecolor(400, 250);
+        imagefilledrectangle($im, 0, 0, 400, 250, imagecolorallocate($im, 0, 117, 58));
+        ob_start();
+        imagepng($im);
+        $pngBytes = (string) ob_get_clean();
+        imagedestroy($im);
+        $berkasFoto = app(\App\Services\BerkasService::class)->simpanDariKonten($pngBytes, 'dokumentasi-ba.png', 'image/png', 'workspace_gambar', $userKom);
+
+        $lampHtml = '<table class="l-lamp-head" style="font-weight:bold;width:100%"><tr><td class="l-lk">Lampiran</td><td class="l-lc">:</td><td class="l-lv">BERITA ACARA PENGENALAN HMI Nomor: 002/A/SEK/III/1448 PENGURUS KOMISARIAT HUMTEK UPB HMI CABANG (P) KABUPATEN BEKASI</td></tr></table>'
+            .'<div class="l-body" data-src="lampiran"><div class="f-figure" data-line="0" data-src="lampiran" data-img-w="11.5">'
+            .'<img class="f-img" src="/workspace/aset/'.$berkasFoto->id.'" alt="Dokumentasi Pengenalan" style="width:11.5cm;max-width:100%;height:auto">'
+            .'<p class="f-caption">Dokumentasi Pengenalan</p></div></div>';
+
+        $this->actingAs($userKom)->postJson(route('workspace.editor.simpan', ['jenis' => WorkspaceDokumen::JENIS_BERITA_ACARA]), [
+            'sumber_tipe' => WorkspaceDokumen::SUMBER_MANDIRI,
+            'sumber_id' => $doc->sumber_id,
+            'konten_json' => json_encode([
+                'nomor' => '002/A/SEK/III/1448',
+                'judul_dokumen' => 'BERITA ACARA PENGENALAN HMI',
+                'body_text' => 'Kegiatan terlaksana dengan baik.',
+                'body_html' => '<p class="f-p">Kegiatan terlaksana dengan baik.</p>',
+                'lampiran_on' => true,
+                'lampiran_text' => '[gambar: Dokumentasi Pengenalan | imgDoc1 | lebar: 11.5]',
+                'lampiran_html' => $lampHtml,
+                'rt_images' => ['imgDoc1' => ['data' => '/workspace/aset/'.$berkasFoto->id, 'w' => 400, 'h' => 250]],
+                'layout' => ['paper_size' => 'legal', 'kop_tipe' => 'komisariat'],
+            ], JSON_THROW_ON_ERROR),
+        ])->assertOk();
+
+        $doc->refresh();
+        $this->assertTrue((bool) ($doc->konten['lampiran_on'] ?? false));
+        $this->assertStringContainsString('lebar: 11.5', (string) ($doc->konten['lampiran_text'] ?? ''));
+        $this->assertStringContainsString('width: 11.5cm', (string) ($doc->konten['lampiran_html'] ?? ''));
+
+        // Verifikasi Word (.docx) menghasilkan lebar gambar 11.5 cm = 4140000 EMU
+        $docxBytes = $rt->bangunDocxBytes(WorkspaceDokumen::JENIS_BERITA_ACARA, $doc->konten, $ws->headerFooter('komisariat', $kom->id));
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'test_ba_img_');
+        file_put_contents($tmpDocx, $docxBytes);
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($tmpDocx) === true);
+        $docXml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($tmpDocx);
+
+        $this->assertStringContainsString('cx="4140000"', $docXml, 'Gambar sisipan 11.5 cm di Word harus tepat 4140000 EMU.');
+        $this->assertStringContainsString('Dokumentasi Pengenalan', $docXml);
+    }
 }

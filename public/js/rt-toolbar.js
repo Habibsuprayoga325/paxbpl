@@ -331,7 +331,7 @@ window.RTToolbar = (() => {
       });
     }
 
-    async function addImage(file, caption) {
+    async function addImage(file, caption, lebarCm) {
       try {
         if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
           return toast('Gunakan gambar PNG, JPG, WebP, atau GIF');
@@ -343,8 +343,10 @@ window.RTToolbar = (() => {
         const id = 'img' + Math.random().toString(36).slice(2, 8);
         doc.images[id] = { data: uploaded.url, w: uploaded.w || 600, h: uploaded.h || 400 };
         const cap = (caption || '').trim();
-        insertBlock(`[gambar: ${cap} | ${id}]`, 9, cap.length);
-        toast('Gambar disisipkan');
+        const rawW = parseFloat(String(lebarCm ?? '10').replace(',', '.'));
+        const w = Number.isFinite(rawW) && rawW >= 2 && rawW <= 17 ? Math.round(rawW * 10) / 10 : 10;
+        insertBlock(`[gambar: ${cap} | ${id} | lebar: ${w}]`, 9, cap.length);
+        toast('Gambar disisipkan (lebar ' + String(w).replace('.', ',') + ' cm)');
       } catch (err) {
         toast(err.message || 'Gagal menyisipkan gambar');
       }
@@ -354,12 +356,13 @@ window.RTToolbar = (() => {
       openPop(btn, `<form class="tb-form">
         <b>Sisipkan gambar</b>
         <label>Berkas gambar (PNG/JPG/WebP)<input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
-        <label>Keterangan (boleh kosong)<input name="cap" placeholder="Denah lokasi / Dokumentasi"></label>
+        <label>Keterangan (boleh kosong)<input name="cap" placeholder="Dokumentasi kegiatan / Denah lokasi"></label>
+        <label>Lebar gambar di kertas (cm)<input name="lebar" type="number" min="2" max="17" step="0.5" value="10" placeholder="10"></label>
         <div class="tb-actions">
           <button class="btn btn-primary btn-sm">Sisipkan</button>
           <button type="button" class="btn btn-sm" data-empty>Tempat gambar kosong</button>
         </div>
-        <small>Bisa juga tempel (Ctrl+V) atau seret gambar langsung ke editor.</small>
+        <small>Ukuran gambar dapat diubah langsung di pratinjau dengan menarik sudut gambar atau tombol − / +. Bisa juga tempel (Ctrl+V) atau seret gambar ke editor.</small>
       </form>`, () => {
         const f = pop.querySelector('form');
         f.querySelector('[data-empty]').onclick = () => {
@@ -372,8 +375,9 @@ window.RTToolbar = (() => {
           const file = f.file.files[0];
           if (!file) return toast('Pilih berkas gambar dulu');
           const cap = f.cap.value.trim();
+          const lebar = f.lebar ? f.lebar.value : '10';
           closePop();
-          addImage(file, cap);
+          addImage(file, cap, lebar);
         };
       });
     }
