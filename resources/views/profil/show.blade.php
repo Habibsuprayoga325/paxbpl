@@ -77,15 +77,15 @@
                     </div>
 
                     <div>
-                        <label for="profil-show-hp" class="fg-label">No. HP / WhatsApp</label>
-                        <input id="profil-show-hp" name="hp" type="text" value="{{ old('hp', $kader->hp) }}" placeholder="08..."
+                        <label for="profil-show-hp" class="fg-label">No. HP / WhatsApp *</label>
+                        <input id="profil-show-hp" name="hp" type="tel" required value="{{ old('hp', $kader->hp) }}" placeholder="08..."
                                class="fg-input">
                         @error('hp')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
                     </div>
 
                     <div>
-                        <label for="profil-show-email" class="fg-label">Email</label>
-                        <input id="profil-show-email" name="email" type="email" value="{{ old('email', $kader->email) }}" placeholder="nama@email.com"
+                        <label for="profil-show-email" class="fg-label">Email *</label>
+                        <input id="profil-show-email" name="email" type="email" required value="{{ old('email', $kader->email) }}" placeholder="nama@email.com"
                                class="fg-input">
                         @error('email')<p class="mt-1 text-xs font-medium text-danger-700">{{ $message }}</p>@enderror
                     </div>

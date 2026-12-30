@@ -506,10 +506,11 @@ class PenilaianLk1Controller extends Controller
                             'jenis_kelamin' => $pd->jenis_kelamin,
                             'alamat' => $pd->alamat ?? '-',
                             'hp' => $pd->hp,
+                            'email' => $pd->email ?: null,
                             'kampus' => FormatTeks::titleCasePuebi($pd->kampus) ?: ($pd->kampus ?? '-'),
                             'fakultas' => FormatTeks::titleCasePuebi($pd->fakultas) ?: ($pd->fakultas ?? '-'),
                             'jurusan' => FormatTeks::titleCasePuebi($pd->jurusan) ?: ($pd->jurusan ?? '-'),
-                            'angkatan' => (int) date('Y'),
+                            'angkatan' => $pd->angkatan ?: (int) date('Y'),
                             'komisariat_id' => $pengajuan->komisariat_id,
                             'status' => 'aktif',
                         ]);
@@ -522,8 +523,23 @@ class PenilaianLk1Controller extends Controller
                             'username' => $dibuat['user']->username,
                             'sandi' => $dibuat['sandi_sementara'],
                         ];
-                    } elseif (! $kader->nik && $pd->nik) {
-                        $kader->update(['nik' => $pd->nik]);
+                    } else {
+                        $lengkapi = [];
+                        if (! $kader->nik && $pd->nik) {
+                            $lengkapi['nik'] = $pd->nik;
+                        }
+                        if (! $kader->email && $pd->email) {
+                            $lengkapi['email'] = $pd->email;
+                        }
+                        if (! $kader->hp && $pd->hp) {
+                            $lengkapi['hp'] = $pd->hp;
+                        }
+                        if (! $kader->angkatan && $pd->angkatan) {
+                            $lengkapi['angkatan'] = $pd->angkatan;
+                        }
+                        if ($lengkapi !== []) {
+                            $kader->update($lengkapi);
+                        }
                     }
                     $kaderId = $kader->id;
                     $pd->update(['kader_id' => $kaderId]);

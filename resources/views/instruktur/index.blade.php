@@ -16,6 +16,10 @@
             <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <span class="px-2.5 py-1 rounded-lg border border-hmi-200 bg-hmi-50 text-hmi-800">Aktif: {{ $ringkasan['aktif'] }}</span>
                 <span class="px-2.5 py-1 rounded-lg border border-danger-200 bg-danger-50 text-danger-700">Nonaktif: {{ $ringkasan['nonaktif'] }}</span>
+                <a href="{{ route('profil-bidang.index', ['tab' => 'direktori']) }}"
+                   class="fg-btn-secondary">
+                    Direktori &amp; Bagan Publik
+                </a>
                 <a href="{{ route('instruktur.ekspor', $tahun ? ['tahun' => $tahun] : []) }}"
                    class="fg-btn-primary">
                     Unduh Laporan (.xlsx)

@@ -292,10 +292,12 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
             'nim' => '2611001',
             'jenis_kelamin' => 'L',
             'hp' => '081211112222',
+            'email' => 'peserta.lulus@contoh.id',
             'alamat' => 'Cikarang',
             'kampus' => 'UPB',
             'fakultas' => 'FT',
             'jurusan' => 'TI',
+            'angkatan' => 2024,
             'semester' => 2,
         ])->assertRedirect();
         $pd = PendaftarLk1::where('nim', '2611001')->firstOrFail();
@@ -507,6 +509,9 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
             'nim' => '2401001',
             'jenis_kelamin' => 'L',
             'alamat' => 'Cikarang Barat',
+            'hp' => '081211110001',
+            'email' => 'kader.kom1@contoh.id',
+            'angkatan' => 2024,
             'kampus' => 'UPB',
             'fakultas' => 'FT',
             'jurusan' => 'TI',
@@ -546,9 +551,9 @@ class RevisiLk1SpreadsheetNikBplTest extends TestCase
         $ws = $ss->getActiveSheet();
         $ws->setTitle('Data Kader');
         $ws->fromArray([
-            ['Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat'],
-            ['Kader Impor Kom1', "'3216012222040002", '2401002', 'P', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA'],
-            ['Kader Ilmiah Gagal', '3.21601E+15', '2401099', 'L', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA'],
+            ['Nama', 'NIK', 'NIM', 'Jenis Kelamin', 'Alamat', 'Jurusan', 'Fakultas', 'Kampus', 'Komisariat', 'No HP', 'Email', 'Angkatan'],
+            ['Kader Impor Kom1', "'3216012222040002", '2401002', 'P', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA', '081222220002', 'impor.kom1@contoh.id', '2024'],
+            ['Kader Ilmiah Gagal', '3.21601E+15', '2401099', 'L', 'Cikarang', 'TI', 'FT', 'UPB', 'KOMISARIAT DUA', '081222220099', 'ilmiah@contoh.id', '2024'],
         ]);
         $tmpXlsx = tempnam(sys_get_temp_dir(), 'imp_kom_').'.xlsx';
         (new Xlsx($ss))->save($tmpXlsx);

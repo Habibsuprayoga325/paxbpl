@@ -243,10 +243,12 @@ class Revisi16PoinTest extends TestCase
             'nim' => 'HTK-2026-01',
             'jenis_kelamin' => 'L',
             'hp' => '081234567890',
+            'email' => 'calon.humtek@contoh.id',
             'alamat' => 'Cikarang Pusat',
             'jurusan' => 'Hukum',
             'fakultas' => 'Hukum & Teknik',
             'kampus' => 'Universitas Pelita Bangsa',
+            'angkatan' => 2024,
             'semester' => 3,
         ])->assertRedirect();
 
@@ -258,10 +260,12 @@ class Revisi16PoinTest extends TestCase
             'nim' => 'htk-2026-01',
             'jenis_kelamin' => 'L',
             'hp' => '081234567891',
+            'email' => 'duplikat.humtek@contoh.id',
             'alamat' => 'Cikarang',
             'jurusan' => 'Hukum',
             'fakultas' => 'Hukum',
             'kampus' => 'UPB',
+            'angkatan' => 2024,
             'semester' => 3,
         ])->assertRedirect()->assertSessionHas('galat_publik');
         $this->assertSame(1, PendaftarLk1::where('pengajuan_id', $pengajuanHumtek->id)->count());

@@ -43,12 +43,15 @@ class ProfilController extends Controller
         // Kader boleh memperbarui NIK (16 digit) serta informasi kontak & alamat domisili
         $data = $request->validate([
             'nik' => ['nullable', 'digits:16', Rule::unique('kader', 'nik')->ignore($kader->id)],
-            'hp' => ['nullable', 'string', 'max:30'],
-            'email' => ['nullable', 'email', 'max:120'],
+            'hp' => ['required', 'string', 'max:30'],
+            'email' => ['required', 'email', 'max:120'],
             'alamat' => ['required', 'string', 'max:500'],
         ], [
             'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka sesuai KTP.',
             'nik.unique' => 'NIK tersebut sudah terdaftar pada data kader lain.',
+            'hp.required' => 'No. HP / WhatsApp wajib diisi.',
+            'email.required' => 'Email aktif wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
             'alamat.required' => 'Alamat domisili wajib diisi.',
         ]);
 

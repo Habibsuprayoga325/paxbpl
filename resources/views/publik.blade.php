@@ -66,7 +66,7 @@
 
     $tanyaJawab = [
         ['Apakah Saya Perlu Membuat Akun?', 'Tidak. Pilih jadwal di halaman ini, lalu isi formulirnya. Akun hanya dipakai pengurus, instruktur, dan kader.'],
-        ['Apa Saja yang Perlu Disiapkan?', 'NIK (16 digit sesuai KTP), NIM, nama kampus, fakultas, program studi, semester, alamat domisili, dan nomor WhatsApp yang aktif.'],
+        ['Apa Saja yang Perlu Disiapkan?', 'NIK (16 digit sesuai KTP), NIM, angkatan kuliah, nama kampus, fakultas, program studi, semester, alamat domisili, email aktif, dan nomor WhatsApp yang aktif.'],
         ['Kapan Pendaftaran Ditutup?', 'Setelah hari pertama pelatihan. Sebaiknya daftar lebih awal supaya panitia sempat memeriksa data Anda.'],
         ['Bagaimana Saya Tahu Hasilnya?', 'Masukkan NIM di kolom Cek Status. Jika pendaftaran ditolak, hubungi komisariat pelaksana untuk penjelasannya.'],
         ['Apakah Data Saya Terlihat Orang Lain?', 'Tidak. Cek Status hanya menampilkan hasil dan jadwal LK I, tanpa nama atau data pribadi Anda.'],
@@ -78,8 +78,8 @@
         '#tentang-lk1' => 'Tentang LK I',
         '#jadwal-kegiatan' => 'Jadwal',
         '#profil' => 'Profil',
-        '#surat-permohonan' => 'Bantuan & Surat',
         '#galeri-kegiatan' => 'Galeri',
+        '#surat-permohonan' => 'Bantuan & Surat',
     ];
 @endphp
 
@@ -130,7 +130,7 @@
                 <figure class="pb-sambutan">
                     <img src="{{ asset('images/lambang-hmi.png') }}" alt="Lambang HMI" width="150" height="406">
                     <div>
-                        <h2 id="judul-sambutan">Sambutan Ihsan Nur Hidayatullah</h2>
+                        <h2 id="judul-sambutan">Sambutan</h2>
                         <blockquote>
                             @if(! empty($kontakPublik['sambutan_ketum']))
                                 <p style="white-space: pre-line">{{ $kontakPublik['sambutan_ketum'] }}</p>
@@ -290,16 +290,62 @@
                     <div class="pb-jenjang-kepala">
                         <div>
                             <h3>Setelah LK I, Perjalanannya Berlanjut</h3>
-                            <p>Materi LK I diperdalam lewat Follow Up dan Upgrading sebelum naik ke jenjang berikutnya.</p>
+                            <p>Materi LK I diperdalam lewat Follow Up dan Upgrading sebelum naik ke jenjang berikutnya. Ketuk masing-masing kategori untuk melihat rincian jenjang pelatihan.</p>
                         </div>
                         <img src="{{ asset('images/3d/toga.webp') }}" alt="" width="460" height="323" loading="lazy">
                     </div>
-                    <ol>
-                        <li class="kini"><span>Mulai di Sini</span><h4>LK I</h4><p>Latihan Kader I (Basic Training) yang diadakan oleh Komisariat</p></li>
-                        <li><span>Jenjang Menengah</span><h4>LK II</h4><p>Latihan Kader II (Intermediate Training) yang diadakan oleh Cabang</p></li>
-                        <li><span>Jenjang Lanjutan</span><h4>LK III</h4><p>Latihan Kader III (Advance Training) yang diadakan oleh Badan Koordinasi (BADKO)</p></li>
-                    </ol>
-                    <p class="pb-jenjang-lain">Ada juga pelatihan khusus: <strong>Senior Course</strong> untuk calon instruktur, <strong>Latihan Khusus Kohati</strong> untuk kader perempuan, dan pelatihan <strong>Lembaga Pengembangan Profesi</strong>.</p>
+
+                    <div class="pb-jenjang-grup">
+                        <details class="pb-jenjang-lipat">
+                            <summary>
+                                <div>
+                                    <strong>Training Formal</strong>
+                                    <span class="pb-kecil">Jenjang berurutan: LK I, LK II, dan LK III</span>
+                                </div>
+                                <span class="pb-lipat-ikon" aria-hidden="true">
+                                    <svg class="pb-ikon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+                                </span>
+                            </summary>
+                            <div class="pb-jenjang-isi">
+                                <ol>
+                                    <li class="kini"><span>Mulai di Sini</span><h4>LK I</h4><p>Latihan Kader I (Basic Training) yang diadakan oleh Komisariat</p></li>
+                                    <li><span>Jenjang Menengah</span><h4>LK II</h4><p>Latihan Kader II (Intermediate Training) yang diadakan oleh Cabang</p></li>
+                                    <li><span>Jenjang Lanjutan</span><h4>LK III</h4><p>Latihan Kader III (Advance Training) yang diadakan oleh Badan Koordinasi (BADKO)</p></li>
+                                </ol>
+                            </div>
+                        </details>
+
+                        <details class="pb-jenjang-lipat">
+                            <summary>
+                                <div>
+                                    <strong>Latihan Non-Formal</strong>
+                                    <span class="pb-kecil">Pelatihan khusus: SC, LKK, dan LPP</span>
+                                </div>
+                                <span class="pb-lipat-ikon" aria-hidden="true">
+                                    <svg class="pb-ikon" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+                                </span>
+                            </summary>
+                            <div class="pb-jenjang-isi">
+                                <ol class="pb-nonformal">
+                                    <li>
+                                        <span>Senior Course</span>
+                                        <h4>SC</h4>
+                                        <p>Pelatihan untuk mencetak pengelola latihan dan pemateri agar mampu menyusun serta menyampaikan kurikulum perkaderan sesuai pedoman.</p>
+                                    </li>
+                                    <li>
+                                        <span>Latihan Khusus Kohati</span>
+                                        <h4>LKK</h4>
+                                        <p>Training berjenjang khusus kader perempuan (HMI-Wati) yang berfokus pada kepemimpinan, analisis gender, dan peran keperempuanan.</p>
+                                    </li>
+                                    <li>
+                                        <span>Lembaga Pengembangan Profesi</span>
+                                        <h4>LPP</h4>
+                                        <p>Badan khusus di dalam tubuh HMI yang berfungsi mewadahi serta mengembangkan minat, bakat, keilmuan, dan keahlian profesional kader sesuai bidang spesifiknya.</p>
+                                    </li>
+                                </ol>
+                            </div>
+                        </details>
+                    </div>
                 </div>
             </div>
         </section>
@@ -376,120 +422,114 @@
         <section id="profil" class="pb-bagian pb-putih" aria-labelledby="judul-profil">
             <div class="pb-wadah">
                 <h2 id="judul-profil">Siapa yang Mendampingi Anda</h2>
-                <p class="pb-pengantar">Pusat Data Struktural Bidang Pembinaan Anggota dan Badan Pengelola Latihan (BPL), Rekam Jejak Jenjang Training, serta Direktori Sindikat Keahlian Instruktur HMI Cabang (P) Kabupaten Bekasi.</p>
+                <p class="pb-pengantar">Pusat Data Struktural Bidang Pembinaan Anggota dan Badan Pengelola Latihan (BPL), Rekam Jejak Jenjang Training, serta Direktori Spesialisasi Materi Sindikat Instruktur HMI Cabang (P) Kabupaten Bekasi.</p>
 
-                {{-- Statistik Ringkas (4 Kartu) --}}
-                <div class="pb-dir-stats" aria-label="Ringkasan statistik kepengurusan dan instruktur">
-                    <div class="pb-dir-stat">
-                        <strong class="tabular-nums">{{ $direktori['statistik']['total_instruktur'] }}</strong>
-                        <span>Instruktur Aktif</span>
-                        <small>Korps Instruktur BPL Cabang</small>
-                    </div>
-                    <div class="pb-dir-stat">
-                        <strong class="tabular-nums">{{ $direktori['statistik']['total_sindikat'] }}</strong>
-                        <span>Sindikat Keahlian</span>
-                        <small>Materi Perkaderan HMI</small>
-                    </div>
-                    <div class="pb-dir-stat">
-                        <strong class="tabular-nums">{{ $direktori['statistik']['total_jenjang'] }}</strong>
-                        <span>Jenjang Training</span>
-                        <small>LK II, LKK, LK III, SC</small>
-                    </div>
-                    <div class="pb-dir-stat">
-                        <strong class="tabular-nums">{{ $direktori['statistik']['total_struktural'] }}</strong>
-                        <span>Struktural Inti</span>
-                        <small>Bidang Pembinaan Anggota &amp; BPL</small>
-                    </div>
-                </div>
-
-                {{-- 3 Tombol Navigasi Utama (tanpa tombol Ajukan Pemateri) --}}
-                <div class="pb-dir-nav" role="navigation" aria-label="Navigasi cepat profil dan instruktur">
-                    <a href="#section-struktural" class="pb-dir-nav-btn">
-                        <span class="pb-dir-nav-ikon" aria-hidden="true"><svg class="pb-ikon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="4" rx="1"/><rect x="3" y="17" width="6" height="4" rx="1"/><rect x="15" y="17" width="6" height="4" rx="1"/><path d="M12 7v5M6 17v-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/></svg></span>
-                        <span><strong>Bagan Struktural</strong><small>Susunan Bidang Pembinaan Anggota &amp; BPL</small></span>
-                    </a>
-                    <a href="#section-direktori" class="pb-dir-nav-btn">
-                        <span class="pb-dir-nav-ikon" aria-hidden="true"><svg class="pb-ikon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.2 0 4 1.3 4 3.5"/></svg></span>
-                        <span><strong>Direktori Instruktur</strong><small>Daftar profil, jenjang training, dan sindikat</small></span>
-                    </a>
-                    <button type="button" class="pb-dir-nav-btn" @click="fokusFilterSindikat()">
-                        <span class="pb-dir-nav-ikon" aria-hidden="true"><svg class="pb-ikon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></span>
-                        <span><strong>Cari per Sindikat</strong><small>Saring instruktur sesuai materi perkaderan</small></span>
-                    </button>
-                </div>
-
-                {{-- Bagan Struktural Kolaborasi Bidang Pembinaan Anggota & BPL --}}
+                {{-- Bagan Struktural Hierarki Bidang Pembinaan Anggota & BPL --}}
                 <div id="section-struktural" class="pb-bagan-wrap">
                     <div class="pb-subkepala">
                         <h3>Bagan Struktural Bidang Pembinaan Anggota &amp; BPL</h3>
-                        <p class="pb-kecil">Klik kartu pengurus untuk melihat detail rekam jejak jenjang training dan sindikat keahliannya.</p>
+                        <p class="pb-kecil">Klik kartu pengurus untuk melihat detail rekam jejak jenjang training dan spesialisasi materi sindikatnya.</p>
                     </div>
 
-                    <div class="pb-bidang-grid">
-                        {{-- Kolom 1: Bidang Pembinaan Anggota --}}
-                        <article class="pb-bidang pb-kartu">
-                            <div>
-                                <h3>Bidang Pembinaan Anggota</h3>
-                                <p class="pb-kecil">Periode {{ $profilPa?->periode ?? '2026–2027' }}</p>
-                                @if($teksProfil($profilPa))<p>{{ $teksProfil($profilPa) }}</p>@endif
+                    <div class="pb-org-stack">
+                        {{-- BAGAN 1: BIDANG PEMBINAAN ANGGOTA --}}
+                        @php($baganPa = $direktori['bagan_pa'])
+                        <article class="pb-kartu pb-org-panel" aria-label="Bagan Struktural Bidang Pembinaan Anggota">
+                            <div class="pb-org-header">
+                                <div>
+                                    <h3>Bidang Pembinaan Anggota</h3>
+                                    <p class="pb-kecil">Periode {{ $profilPa?->periode ?? '2026–2027' }}</p>
+                                </div>
+                                @if($teksProfil($profilPa))<p class="pb-org-desc">{{ $teksProfil($profilPa) }}</p>@endif
                             </div>
-                            @if(! empty($direktori['struktural_pa']))
-                                <div class="pb-bagan-list" role="list" aria-label="Struktur Bidang Pembinaan Anggota">
-                                    @foreach($direktori['struktural_pa'] as $node)
-                                        @if($node['profil_id'])
-                                            <button type="button" class="pb-bagan-node {{ $node['level'] <= 1 ? 'puncak' : '' }}" @click="bukaProfil({{ (int) $node['profil_id'] }})">
-                                                @if($node['foto'])
-                                                    <img src="{{ $node['foto'] }}" alt="" class="pb-foto" width="56" height="56" loading="lazy">
-                                                @else
-                                                    <span class="pb-foto" aria-hidden="true">{{ $node['inisial'] }}</span>
-                                                @endif
-                                                <span class="pb-bagan-teks">
-                                                    <strong>{{ $node['nama'] }}</strong>
-                                                    <span>{{ $node['jabatan'] }}</span>
-                                                    <small>Lihat profil &amp; rekam jejak &rarr;</small>
-                                                </span>
-                                            </button>
-                                        @else
-                                            <div class="pb-bagan-node statis {{ $node['level'] <= 1 ? 'puncak' : '' }}">
-                                                @if($node['foto'])
-                                                    <img src="{{ $node['foto'] }}" alt="" class="pb-foto" width="56" height="56" loading="lazy">
-                                                @else
-                                                    <span class="pb-foto" aria-hidden="true">{{ $node['inisial'] }}</span>
-                                                @endif
-                                                <span class="pb-bagan-teks">
-                                                    <strong>{{ $node['nama'] }}</strong>
-                                                    @if($node['nama'] !== $node['jabatan'])<span>{{ $node['jabatan'] }}</span>@endif
-                                                </span>
-                                            </div>
-                                        @endif
-                                    @endforeach
+
+                            @if($baganPa['ketua'] || ! empty($baganPa['inti']) || ! empty($baganPa['anggota']))
+                                <div class="pb-org-tree pb-org-tree-pa">
+                                    @if($baganPa['ketua'])
+                                        <div class="pb-org-tier pb-org-tier-root">
+                                            <x-publik.org-node :node="$baganPa['ketua']" puncak sub="Lihat profil & rekam jejak" />
+                                        </div>
+                                    @endif
+
+                                    @if(! empty($baganPa['inti']))
+                                        <div class="pb-org-stem" aria-hidden="true"></div>
+                                        <div class="pb-org-branch-row {{ count($baganPa['inti']) === 1 ? 'tunggal' : '' }}">
+                                            @foreach($baganPa['inti'] as $nodeInti)
+                                                <div class="pb-org-branch-col">
+                                                    <x-publik.org-node :node="$nodeInti" sub="Lihat profil & rekam jejak" />
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    @if(! empty($baganPa['anggota']))
+                                        <div class="pb-org-stem" aria-hidden="true"></div>
+                                        <div class="pb-org-branch-row {{ count($baganPa['anggota']) === 1 ? 'tunggal' : '' }}">
+                                            @foreach($baganPa['anggota'] as $nodeAng)
+                                                <div class="pb-org-branch-col">
+                                                    <x-publik.org-node :node="$nodeAng" sub="Lihat profil & rekam jejak" />
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 </div>
                             @endif
                         </article>
 
-                        {{-- Kolom 2: Badan Pengelola Latihan (BPL) --}}
-                        <article class="pb-bidang pb-kartu">
-                            <div>
-                                <h3>Badan Pengelola Latihan (BPL)</h3>
-                                <p class="pb-kecil">Periode {{ $profilBpl?->periode ?? '2026–2027' }}</p>
-                                @if($teksProfil($profilBpl))<p>{{ $teksProfil($profilBpl) }}</p>@endif
+                        {{-- BAGAN 2: BADAN PENGELOLA LATIHAN (BPL) --}}
+                        @php($baganBpl = $direktori['bagan_bpl'])
+                        <article class="pb-kartu pb-org-panel" aria-label="Bagan Struktural Badan Pengelola Latihan (BPL)">
+                            <div class="pb-org-header">
+                                <div>
+                                    <h3>Badan Pengelola Latihan (BPL)</h3>
+                                    <p class="pb-kecil">Periode {{ $profilBpl?->periode ?? '2026–2027' }}</p>
+                                </div>
+                                @if($teksProfil($profilBpl))<p class="pb-org-desc">{{ $teksProfil($profilBpl) }}</p>@endif
                             </div>
-                            @if(! empty($direktori['struktural_bpl']))
-                                <div class="pb-bagan-list pb-bagan-dua" role="list" aria-label="Struktur Badan Pengelola Latihan (BPL)">
-                                    @foreach($direktori['struktural_bpl'] as $node)
-                                        <button type="button" class="pb-bagan-node {{ $node['level'] <= 2 ? 'puncak' : '' }}" @click="bukaProfil({{ (int) ($node['profil_id'] ?? 0) }})">
-                                            @if($node['foto'])
-                                                <img src="{{ $node['foto'] }}" alt="" class="pb-foto" width="56" height="56" loading="lazy">
-                                            @else
-                                                <span class="pb-foto" aria-hidden="true">{{ $node['inisial'] }}</span>
-                                            @endif
-                                            <span class="pb-bagan-teks">
-                                                <strong>{{ $node['nama'] }}</strong>
-                                                <span>{{ $node['jabatan'] }}</span>
-                                                <small>Lihat profil &amp; sindikat &rarr;</small>
-                                            </span>
-                                        </button>
-                                    @endforeach
+
+                            @if($baganBpl['ketua'] || ! empty($baganBpl['inti']) || ! empty($baganBpl['cabang']))
+                                <div class="pb-org-tree pb-org-tree-bpl">
+                                    {{-- Tingkat 1: Ketua Umum BPL --}}
+                                    @if($baganBpl['ketua'])
+                                        <div class="pb-org-tier pb-org-tier-root">
+                                            <x-publik.org-node :node="$baganBpl['ketua']" puncak />
+                                        </div>
+                                    @endif
+
+                                    {{-- Tingkat 2: Pengurus Harian (Sekretaris Umum & Bendahara Umum) --}}
+                                    @if(! empty($baganBpl['inti']))
+                                        <div class="pb-org-stem" aria-hidden="true"></div>
+                                        <div class="pb-org-branch-row pb-org-inti {{ count($baganBpl['inti']) === 1 ? 'tunggal' : '' }}">
+                                            @foreach($baganBpl['inti'] as $nodeInti)
+                                                <div class="pb-org-branch-col">
+                                                    <x-publik.org-node :node="$nodeInti" />
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+
+                                    {{-- Tingkat 3 & 4: Cabang Bidang (Ketua Bidang -> Wakil Sekretaris Bidang) --}}
+                                    @if(! empty($baganBpl['cabang']))
+                                        <div class="pb-org-stem" aria-hidden="true"></div>
+                                        <div class="pb-org-branch-row pb-org-cabang-row {{ count($baganBpl['cabang']) === 1 ? 'tunggal' : '' }}">
+                                            @foreach($baganBpl['cabang'] as $cabang)
+                                                <div class="pb-org-branch-col pb-org-cabang-col">
+                                                    <div class="pb-org-bidang-pill">{{ $cabang['label'] }}</div>
+                                                    @if($cabang['ketua'])
+                                                        <x-publik.org-node :node="$cabang['ketua']" />
+                                                    @endif
+                                                    @if(! empty($cabang['wakil']))
+                                                        <div class="pb-org-substem" aria-hidden="true"></div>
+                                                        <div class="pb-org-sublist">
+                                                            @foreach($cabang['wakil'] as $wasek)
+                                                                <x-publik.org-node :node="$wasek" />
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 </div>
                             @endif
                         </article>
@@ -499,8 +539,8 @@
                 {{-- Pencarian & Filter Pintar Real-Time --}}
                 <div id="section-filter" class="pb-filter-box">
                     <div class="pb-subkepala">
-                        <h3>Direktori Instruktur &amp; Filter Sindikat</h3>
-                        <p class="pb-kecil">Saring instruktur berdasarkan nama, cabang pelaksana training, jenjang, atau sindikat keahlian secara langsung.</p>
+                        <h3>Direktori Instruktur &amp; Spesialisasi Materi Sindikat</h3>
+                        <p class="pb-kecil">Saring instruktur berdasarkan nama, cabang pelaksana training, jenjang, atau spesialisasi materi sindikat secara langsung.</p>
                     </div>
 
                     <div class="pb-filter-cari">
@@ -600,8 +640,42 @@
             </div>
         </section>
 
-        {{-- ================= BANTUAN: KONTAK & SURAT ================= --}}
-        <section id="surat-permohonan" class="pb-bagian">
+        {{-- ================= GALERI KEGIATAN ================= --}}
+        @if(! empty($galeriPublik))
+            <section id="galeri-kegiatan" class="pb-bagian" aria-labelledby="judul-galeri">
+                <div class="pb-wadah">
+                    <h2 id="judul-galeri">Galeri Kegiatan</h2>
+                    <p class="pb-pengantar">Dokumentasi foto dan video kegiatan perkaderan Bidang Pembinaan Anggota serta Badan Pengelola Latihan (BPL) HMI Cabang (P) Kabupaten Bekasi.</p>
+
+                    <div class="pb-galeri-grid">
+                        @foreach($galeriPublik as $media)
+                            <figure class="pb-galeri-item">
+                                @if($media['tipe'] === 'video' && ! empty($media['embed_url']))
+                                    <div class="pb-galeri-bingkai">
+                                        <iframe src="{{ $media['embed_url'] }}" title="{{ $media['judul'] }}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                                    </div>
+                                @elseif($media['tipe'] === 'video' && ! empty($media['video_langsung']))
+                                    <div class="pb-galeri-bingkai">
+                                        <video src="{{ $media['url'] }}" controls preload="metadata"></video>
+                                    </div>
+                                @else
+                                    <button type="button" class="pb-galeri-bingkai pb-galeri-tombol" @click="bukaGaleri(@js($media['url']), @js($media['judul']))" aria-label="Perbesar foto {{ $media['judul'] }}">
+                                        <img src="{{ $media['url'] }}" alt="{{ $media['judul'] }}" loading="lazy">
+                                    </button>
+                                @endif
+                                <figcaption>
+                                    <span class="pb-galeri-tipe">{{ $media['tipe'] === 'video' ? 'Video' : 'Foto' }}</span>
+                                    <strong>{{ $media['judul'] }}</strong>
+                                </figcaption>
+                            </figure>
+                        @endforeach
+                    </div>
+                </div>
+            </section>
+        @endif
+
+        {{-- ================= BANTUAN: KONTAK & SURAT (SEBELUM FOOTER) ================= --}}
+        <section id="surat-permohonan" class="pb-bagian pb-putih">
             <div class="pb-wadah">
                 <h2>Butuh Bantuan?</h2>
                 <div class="pb-bantuan-grid">
@@ -635,40 +709,6 @@
                 </div>
             </div>
         </section>
-
-        {{-- ================= GALERI KEGIATAN (PALING BAWAH DI ATAS FOOTER) ================= --}}
-        @if(! empty($galeriPublik))
-            <section id="galeri-kegiatan" class="pb-bagian pb-putih" aria-labelledby="judul-galeri">
-                <div class="pb-wadah">
-                    <h2 id="judul-galeri">Galeri Kegiatan</h2>
-                    <p class="pb-pengantar">Dokumentasi foto dan video kegiatan perkaderan Bidang Pembinaan Anggota serta Badan Pengelola Latihan (BPL) HMI Cabang (P) Kabupaten Bekasi.</p>
-
-                    <div class="pb-galeri-grid">
-                        @foreach($galeriPublik as $media)
-                            <figure class="pb-galeri-item">
-                                @if($media['tipe'] === 'video' && ! empty($media['embed_url']))
-                                    <div class="pb-galeri-bingkai">
-                                        <iframe src="{{ $media['embed_url'] }}" title="{{ $media['judul'] }}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-                                    </div>
-                                @elseif($media['tipe'] === 'video' && ! empty($media['video_langsung']))
-                                    <div class="pb-galeri-bingkai">
-                                        <video src="{{ $media['url'] }}" controls preload="metadata"></video>
-                                    </div>
-                                @else
-                                    <button type="button" class="pb-galeri-bingkai pb-galeri-tombol" @click="bukaGaleri(@js($media['url']), @js($media['judul']))" aria-label="Perbesar foto {{ $media['judul'] }}">
-                                        <img src="{{ $media['url'] }}" alt="{{ $media['judul'] }}" loading="lazy">
-                                    </button>
-                                @endif
-                                <figcaption>
-                                    <span class="pb-galeri-tipe">{{ $media['tipe'] === 'video' ? 'Video' : 'Foto' }}</span>
-                                    <strong>{{ $media['judul'] }}</strong>
-                                </figcaption>
-                            </figure>
-                        @endforeach
-                    </div>
-                </div>
-            </section>
-        @endif
     </main>
 
     {{-- ================= TOMBOL CEPAT DI HP ================= --}}
@@ -745,7 +785,8 @@
                         </div>
                         @if(old('_form') === 'daftar_lk1') @error('jenis_kelamin')<p class="pb-galat">{{ $message }}</p>@enderror @endif
                     </div>
-                    <x-publik.kolom form="daftar_lk1" nama="hp" label="Nomor WhatsApp" jenis="tel" maxlength="30" autocomplete="tel" inputmode="tel" bantuan="Panitia menghubungi Anda lewat nomor ini. Contoh: 081234567890." />
+                    <x-publik.kolom form="daftar_lk1" nama="hp" label="Nomor WhatsApp / HP" jenis="tel" maxlength="30" autocomplete="tel" inputmode="tel" bantuan="Wajib diisi. Contoh: 081234567890." />
+                    <x-publik.kolom form="daftar_lk1" nama="email" label="Email aktif" jenis="email" maxlength="120" autocomplete="email" bantuan="Wajib diisi untuk data kader dan pemberitahuan." lebar />
                     <x-publik.kolom form="daftar_lk1" nama="alamat" label="Alamat domisili" baris="2" maxlength="400" autocomplete="street-address" lebar />
                 </fieldset>
 
@@ -756,6 +797,7 @@
                     <x-publik.kolom form="daftar_lk1" nama="fakultas" label="Fakultas" maxlength="150" />
                     <x-publik.kolom form="daftar_lk1" nama="jurusan" label="Program studi" maxlength="150" />
                     <x-publik.kolom form="daftar_lk1" nama="nim" label="NIM" maxlength="50" autocomplete="off" spellcheck="false" bantuan="Dipakai untuk mengecek status." />
+                    <x-publik.kolom form="daftar_lk1" nama="angkatan" label="Angkatan (tahun masuk kuliah)" jenis="text" inputmode="numeric" maxlength="4" pattern="(199[0-9]|20[0-3][0-9])" autocomplete="off" bantuan="Wajib diisi (4 digit, contoh: 2024)." oninput="this.value=this.value.replace(/\D/g,'').slice(0,4)" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" />
                     <x-publik.kolom form="daftar_lk1" nama="semester" label="Semester" jenis="text" inputmode="numeric" maxlength="2" pattern="([1-9]|1[0-4])" autocomplete="off" bantuan="Angka 1–14." oninput="this.value=this.value.replace(/\D/g,'').slice(0,2); if (this.value === '0') this.value = ''; if (Number(this.value) > 14) this.value = '14';" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" />
                 </fieldset>
 
@@ -1032,7 +1074,7 @@
             },
             susunRingkasan() {
                 const f = this.$refs.formDaftar;
-                const daftar = [['nama', 'Nama', 1], ['jenis_kelamin', 'Jenis kelamin', 1], ['hp', 'WhatsApp', 1], ['alamat', 'Alamat', 1], ['kampus', 'Kampus', 2], ['fakultas', 'Fakultas', 2], ['jurusan', 'Program studi', 2], ['nim', 'NIM', 2], ['semester', 'Semester', 2]];
+                const daftar = [['nama', 'Nama', 1], ['jenis_kelamin', 'Jenis kelamin', 1], ['hp', 'WhatsApp / HP', 1], ['email', 'Email', 1], ['alamat', 'Alamat', 1], ['kampus', 'Kampus', 2], ['fakultas', 'Fakultas', 2], ['jurusan', 'Program studi', 2], ['nim', 'NIM', 2], ['angkatan', 'Angkatan', 2], ['semester', 'Semester', 2]];
                 this.ringkasan = daftar.map(([nama, label, langkah]) => {
                     const isi = f.elements[nama].value;
                     return { nama, label, langkah, isi: nama === 'jenis_kelamin' ? ({ L: 'Laki-laki', P: 'Perempuan' }[isi] || '') : isi };

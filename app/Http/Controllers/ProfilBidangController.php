@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DirektoriInstruktur;
 use App\Models\Kader;
 use App\Models\Pengaturan;
 use App\Models\Pengurus;
@@ -31,8 +32,18 @@ class ProfilBidangController extends Controller
         $peran = (string) $request->attributes->get('peran_aktif', $request->user()->role);
         $bidang = $peran === User::ROLE_ADMIN_BPL ? 'bpl' : 'pa';
         $tab = (string) $request->query('tab', 'profil');
-        if (! in_array($tab, ['profil', 'galeri'], true)) {
+        $tabValid = $bidang === 'bpl' ? ['profil', 'direktori', 'galeri'] : ['profil', 'galeri'];
+        if (! in_array($tab, $tabValid, true)) {
             $tab = 'profil';
+        }
+
+        $direktoriList = collect();
+        if ($bidang === 'bpl') {
+            DirektoriInstruktur::seedBawaanJikaKosong();
+            $direktoriList = DirektoriInstruktur::with(['kader.foto', 'foto'])
+                ->orderBy('urutan')
+                ->orderBy('nama')
+                ->get();
         }
 
         $profil = ProfilBidang::firstOrCreate(
@@ -53,7 +64,7 @@ class ProfilBidangController extends Controller
         $kontakPublik = Pengaturan::where('kunci', 'KONTAK_PUBLIK')->first()?->nilai ?? [];
         $galeriItems = $this->galeriPublik->semua();
 
-        return view('profil_bidang.index', compact('bidang', 'tab', 'profil', 'pengurusList', 'kandidat', 'kontakPublik', 'galeriItems'));
+        return view('profil_bidang.index', compact('bidang', 'tab', 'profil', 'pengurusList', 'kandidat', 'kontakPublik', 'galeriItems', 'direktoriList'));
     }
 
     public function updateProfil(Request $request): RedirectResponse

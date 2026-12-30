@@ -1,20 +1,20 @@
 <?php
 
 /**
- * Katalog referensi Struktural & 13 Instruktur BPL HMI Cabang (P) Kabupaten Bekasi
- * (bersumber dari folder STRUKTURAL BPL & dokumen rekapitulasi Jenjang Training + Sindikat).
- *
- * Dipakai oleh DirektoriPublikService untuk memperkaya data database secara dinamis:
- * apabila kader/pengurus sudah diinput di database, data database (foto, sertifikat,
- * spesialisasi, jabatan) tetap menjadi prioritas utama tanpa duplikasi.
+ * Katalog bawaan 14 Instruktur & Pengurus Struktural BPL HMI Cabang (P) Kabupaten Bekasi
+ * untuk pengisian awal tabel database `direktori_instruktur`.
+ * Setelah tabel terisi, seluruh perubahan dikelola langsung dari dashboard Admin BPL
+ * (menu Profil & Struktur -> tab Direktori & Bagan BPL).
  */
 return [
     'instruktur_bpl' => [
         [
             'nama' => 'Faris Muammar',
             'jabatan' => 'Ketua Umum BPL',
+            'kelompok_bagan' => 'ketua_umum',
             'level' => 1,
             'urutan' => 1,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/faris-muammar.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Lebak', 'tahun' => null],
@@ -29,8 +29,10 @@ return [
         [
             'nama' => 'Nabila Syahara Afianti',
             'jabatan' => 'Sekretaris Umum BPL',
+            'kelompok_bagan' => 'sekretaris_umum',
             'level' => 2,
             'urutan' => 2,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/nabila-syahara-afianti.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Karawang', 'tahun' => null],
@@ -43,10 +45,28 @@ return [
             ],
         ],
         [
+            'nama' => 'Sirojudin Rumadedey',
+            'jabatan' => 'Bendahara Umum BPL',
+            'kelompok_bagan' => 'bendahara_umum',
+            'level' => 2,
+            'urutan' => 3,
+            'tampil_bagan' => true,
+            'foto' => 'images/struktural-bpl/sirojudin-rumadedey.jpg',
+            'jenjang' => [
+                ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Cirebon', 'tahun' => null],
+                ['jenjang' => 'SC', 'pelaksana' => 'Cabang Bekasi', 'tahun' => null],
+            ],
+            'sindikat' => [
+                'Nilai-nilai Dasar Perjuangan (NDP)',
+            ],
+        ],
+        [
             'nama' => 'Arman Wijaya',
             'jabatan' => 'Ketua Bidang Pembinaan Instruktur dan Kurikulum',
+            'kelompok_bagan' => 'bidang_pik',
             'level' => 3,
-            'urutan' => 3,
+            'urutan' => 4,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/arman-wijaya.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Karawang', 'tahun' => null],
@@ -61,8 +81,10 @@ return [
         [
             'nama' => 'Yogi Ananda',
             'jabatan' => 'Wakil Sekretaris Bidang Pembinaan Instruktur dan Kurikulum',
+            'kelompok_bagan' => 'bidang_pik',
             'level' => 4,
-            'urutan' => 4,
+            'urutan' => 5,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/yogi-ananda.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Serang', 'tahun' => null],
@@ -76,8 +98,10 @@ return [
         [
             'nama' => 'Fitria Wahyuningsih',
             'jabatan' => 'Ketua Bidang Hubungan Antar Lembaga',
+            'kelompok_bagan' => 'bidang_hal',
             'level' => 3,
-            'urutan' => 5,
+            'urutan' => 6,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/fitria-wahyuningsih.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Salatiga', 'tahun' => null],
@@ -92,8 +116,10 @@ return [
         [
             'nama' => 'Husni Kurniawan',
             'jabatan' => 'Wakil Sekretaris Bidang Hubungan Antar Lembaga',
+            'kelompok_bagan' => 'bidang_hal',
             'level' => 4,
-            'urutan' => 6,
+            'urutan' => 7,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/husni-kurniawan.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Tasikmalaya', 'tahun' => null],
@@ -106,8 +132,10 @@ return [
         [
             'nama' => 'Kanaya Oktaviani',
             'jabatan' => 'Ketua Bidang Informasi dan Digitalisasi',
+            'kelompok_bagan' => 'bidang_id',
             'level' => 3,
-            'urutan' => 7,
+            'urutan' => 8,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/kanaya-oktaviani.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Karawang', 'tahun' => null],
@@ -122,8 +150,10 @@ return [
         [
             'nama' => 'Mutiara Pertiwi',
             'jabatan' => 'Wakil Sekretaris Bidang Informasi dan Digitalisasi',
+            'kelompok_bagan' => 'bidang_id',
             'level' => 4,
-            'urutan' => 8,
+            'urutan' => 9,
+            'tampil_bagan' => true,
             'foto' => 'images/struktural-bpl/mutiara-pertiwi.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Garut', 'tahun' => null],
@@ -138,8 +168,10 @@ return [
         [
             'nama' => 'Faisal Rizki',
             'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
             'level' => 5,
-            'urutan' => 9,
+            'urutan' => 10,
+            'tampil_bagan' => false,
             'foto' => 'images/struktural-bpl/faisal-rizki.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Karawang', 'tahun' => null],
@@ -152,8 +184,10 @@ return [
         [
             'nama' => 'Yazid Ilham Zaky',
             'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
             'level' => 5,
-            'urutan' => 10,
+            'urutan' => 11,
+            'tampil_bagan' => false,
             'foto' => 'images/struktural-bpl/yazid-ilham-zaky.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Bekasi', 'tahun' => null],
@@ -168,8 +202,10 @@ return [
         [
             'nama' => 'Hafiz Firdaus',
             'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
             'level' => 5,
-            'urutan' => 11,
+            'urutan' => 12,
+            'tampil_bagan' => false,
             'foto' => 'images/struktural-bpl/hafiz-firdaus.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Jakarta Selatan', 'tahun' => null],
@@ -182,8 +218,10 @@ return [
         [
             'nama' => 'Ade Nurdin',
             'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
             'level' => 5,
-            'urutan' => 12,
+            'urutan' => 13,
+            'tampil_bagan' => false,
             'foto' => 'images/struktural-bpl/ade-nurdin.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Tasikmalaya', 'tahun' => null],
@@ -196,8 +234,10 @@ return [
         [
             'nama' => 'Syafiq Fawwas Dzaki',
             'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
             'level' => 5,
-            'urutan' => 13,
+            'urutan' => 14,
+            'tampil_bagan' => false,
             'foto' => 'images/struktural-bpl/syafiq-fawwas-dzaki.jpg',
             'jenjang' => [
                 ['jenjang' => 'LK II', 'pelaksana' => 'Cabang Kabupaten Bandung', 'tahun' => null],

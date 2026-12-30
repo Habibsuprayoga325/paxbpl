@@ -20,11 +20,13 @@ class PendaftarLk1 extends Model
         'nik',
         'jenis_kelamin',
         'hp',
+        'email',
         'alamat',
         'jurusan',
         'fakultas',
         'kampus',
         'semester',
+        'angkatan',
         'status',
         'alasan_tolak',
     ];
@@ -33,6 +35,7 @@ class PendaftarLk1 extends Model
     {
         return [
             'semester' => 'integer',
+            'angkatan' => 'integer',
         ];
     }
 

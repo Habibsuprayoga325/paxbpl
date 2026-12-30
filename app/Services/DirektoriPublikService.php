@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DirektoriInstruktur;
 use App\Models\Kader;
 use App\Models\Pengurus;
 use App\Support\FormatTeks;
@@ -9,8 +10,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Menyusun data Direktori Instruktur & Bagan Struktural Bidang Pembinaan Anggota × BPL
- * secara dinamis dari database, diperkaya dengan katalog foto & referensi STRUKTURAL BPL
- * agar data terbaru dari dashboard selalu menjadi prioritas tanpa duplikasi.
+ * secara dinamis dari tabel database `direktori_instruktur`, `kader`, dan `pengurus`.
+ * Pengaturan penuh Direktori & Bagan BPL dikelola langsung oleh Admin BPL.
  */
 class DirektoriPublikService
 {
@@ -24,40 +25,110 @@ class DirektoriPublikService
      */
     public function susun(Collection $pengurusPa, Collection $pengurusBpl): array
     {
-        $katalog = collect(config('struktural_bpl.instruktur_bpl', []));
+        // Pastikan tabel direktori_instruktur terisi 14 data bawaan BPL saat pertama kali dipakai
+        DirektoriInstruktur::seedBawaanJikaKosong();
+
         $normNama = static fn (string $s): string => mb_strtolower(trim(preg_replace('/\s+/', ' ', $s) ?? ''));
 
-        $katalogByNama = [];
-        foreach ($katalog as $item) {
-            $katalogByNama[$normNama((string) ($item['nama'] ?? ''))] = $item;
-        }
+        $entriDb = DirektoriInstruktur::with([
+            'foto',
+            'kader.foto',
+            'kader.sertifikat',
+            'kader.spesialisasi',
+            'kader.riwayatPengelolaan' => fn ($q) => $q->where('status', 'diverifikasi')->orderByDesc('tanggal_mulai')->limit(6),
+        ])
+            ->where('aktif', true)
+            ->orderBy('urutan')
+            ->orderBy('nama')
+            ->get();
 
-        // Pengurus BPL & Bidang Pembinaan Anggota dari database (dinamis)
-        $jabatanDbByKaderId = [];
-        $jabatanDbByNama = [];
-        foreach ($pengurusBpl->concat($pengurusPa) as $p) {
-            $bidangLabel = $p->bidang === 'bpl' ? 'Badan Pengelola Latihan (BPL)' : 'Bidang Pembinaan Anggota';
-            $entry = [
-                'jabatan' => trim((string) $p->jabatan),
-                'bidang' => $p->bidang,
-                'bidang_label' => $bidangLabel,
-                'pengurus_id' => $p->id,
-                'urutan' => (int) $p->urutan,
-                'foto_url' => ($p->foto_berkas_id || $p->kader?->foto_berkas_id)
-                    ? route('publik.pengurus.foto', $p)
-                    : null,
+        $profilList = [];
+        $sudahKaderId = [];
+        $sudahNama = [];
+        $nextId = 1;
+
+        foreach ($entriDb as $entri) {
+            $kader = $entri->kader;
+            $nama = FormatTeks::titleCasePuebi($entri->nama) ?: $entri->nama;
+            $key = $normNama($nama);
+            $sudahNama[$key] = true;
+            if ($entri->kader_id) {
+                $sudahKaderId[(int) $entri->kader_id] = true;
+            }
+
+            // Gabungkan jenjang dari tabel direktori_instruktur + sertifikat kader (jika tertaut)
+            $jenjangMap = [];
+            foreach ((array) ($entri->jenjang_training ?? []) as $jj) {
+                $kode = trim((string) ($jj['jenjang'] ?? ''));
+                $pel = trim((string) ($jj['pelaksana'] ?? ''));
+                if ($kode === '' || $pel === '') {
+                    continue;
+                }
+                $jenjangMap[$kode] = [
+                    'jenjang' => $kode,
+                    'pelaksana' => $this->rapikanPelaksana($pel),
+                    'tahun' => ! empty($jj['tahun']) ? (int) $jj['tahun'] : null,
+                ];
+            }
+            if ($kader) {
+                foreach ($kader->sertifikat as $s) {
+                    if (! in_array($s->jenjang, self::JENJANG_DIREKTORI, true)) {
+                        continue;
+                    }
+                    if (! isset($jenjangMap[$s->jenjang])) {
+                        $jenjangMap[$s->jenjang] = [
+                            'jenjang' => $s->jenjang,
+                            'pelaksana' => $this->rapikanPelaksana($s->pelaksana),
+                            'tahun' => $s->tahun ? (int) $s->tahun : null,
+                        ];
+                    }
+                }
+            }
+            $jenjangTerurut = $this->urutkanJenjang(array_values($jenjangMap));
+
+            // Gabungkan sindikat dari direktori_instruktur + spesialisasi kader jika direktori kosong
+            $sindikatRaw = (array) ($entri->sindikat ?? []);
+            if ($sindikatRaw === [] && $kader) {
+                $sindikatRaw = $kader->spesialisasi->pluck('nama')->all();
+            }
+            $sindikat = collect($sindikatRaw)
+                ->map(fn ($m) => FormatTeks::normalisasiSindikat((string) $m))
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $riwayat = $kader
+                ? $kader->riwayatPengelolaan->map(fn ($rw) => trim(
+                    $rw->jenjang.($rw->sebagai ? ' ('.$rw->sebagai.')' : '')
+                    .' — '.($rw->penyelenggara ?: 'HMI Cabang (P) Kabupaten Bekasi')
+                    .($rw->tanggal_mulai ? ' · '.$rw->tanggal_mulai->format('Y') : '')
+                ))->values()->all()
+                : [];
+
+            $profilList[] = [
+                'id' => $nextId++,
+                'direktori_id' => $entri->id,
+                'kader_id' => $entri->kader_id,
+                'nama' => $nama,
+                'inisial' => $entri->inisial(),
+                'foto' => $entri->fotoUrl(),
+                'jabatan' => $entri->jabatan,
+                'kelompok_bagan' => $entri->kelompok_bagan,
+                'tampil_bagan' => (bool) $entri->tampil_bagan,
+                'bidang' => 'bpl',
+                'peran_lengkap' => [$entri->jabatan.' — Badan Pengelola Latihan (BPL)'],
+                'level' => (int) $entri->level,
+                'urutan' => (int) $entri->urutan,
+                'jenjang' => $jenjangTerurut,
+                'sindikat' => $sindikat,
+                'riwayat' => $riwayat,
+                'status' => 'Aktif',
             ];
-            if ($p->kader_id) {
-                $jabatanDbByKaderId[(int) $p->kader_id][] = $entry;
-            }
-            $namaPeng = $p->nama_manual ?: ($p->kader?->nama ?? '');
-            if ($namaPeng !== '') {
-                $jabatanDbByNama[$normNama($namaPeng)][] = $entry;
-            }
         }
 
-        // Instruktur aktif dari database
-        $instrukturDb = Kader::with([
+        // Lengkapi otomatis bila ada instruktur aktif baru di tabel kader yang belum masuk direktori_instruktur
+        $instrukturTambahan = Kader::with([
             'foto',
             'sertifikat',
             'spesialisasi',
@@ -68,32 +139,14 @@ class DirektoriPublikService
             ->orderBy('nama')
             ->get();
 
-        $profilList = [];
-        $sudahMasukNama = [];
-        $nextId = 1;
-
-        foreach ($instrukturDb as $kader) {
+        foreach ($instrukturTambahan as $kader) {
             $nama = FormatTeks::titleCasePuebi($kader->nama) ?: $kader->nama;
-            $key = $normNama($kader->nama);
-            $sudahMasukNama[$key] = true;
-            $ref = $katalogByNama[$key] ?? null;
-
-            $jabatanEntries = $jabatanDbByKaderId[(int) $kader->id]
-                ?? $jabatanDbByNama[$key]
-                ?? [];
-
-            $jabatanUtama = $jabatanEntries[0]['jabatan']
-                ?? ($ref['jabatan'] ?? 'Instruktur BPL');
-            $daftarPeran = collect($jabatanEntries)
-                ->map(fn ($e) => $e['jabatan'].' — '.$e['bidang_label'])
-                ->unique()
-                ->values()
-                ->all();
-            if ($daftarPeran === []) {
-                $daftarPeran[] = $jabatanUtama.' — Badan Pengelola Latihan (BPL)';
+            $key = $normNama($nama);
+            if (isset($sudahKaderId[(int) $kader->id]) || isset($sudahNama[$key])) {
+                continue;
             }
+            $sudahNama[$key] = true;
 
-            // Gabungkan sertifikat DB + referensi (prioritas DB agar perubahan di dashboard langsung tampil)
             $jenjangMap = [];
             foreach ($kader->sertifikat as $s) {
                 if (! in_array($s->jenjang, self::JENJANG_DIREKTORI, true)) {
@@ -105,40 +158,13 @@ class DirektoriPublikService
                     'tahun' => $s->tahun ? (int) $s->tahun : null,
                 ];
             }
-            if ($ref && ! empty($ref['jenjang'])) {
-                foreach ($ref['jenjang'] as $rj) {
-                    if (! isset($jenjangMap[$rj['jenjang']])) {
-                        $jenjangMap[$rj['jenjang']] = [
-                            'jenjang' => $rj['jenjang'],
-                            'pelaksana' => $this->rapikanPelaksana((string) $rj['pelaksana']),
-                            'tahun' => $rj['tahun'] ?? null,
-                        ];
-                    }
-                }
-            }
-            $jenjangTerurut = $this->urutkanJenjang(array_values($jenjangMap));
 
-            // Gabungkan spesialisasi DB + referensi sindikat (dinormalisasi)
-            $sindikatRaw = $kader->spesialisasi->pluck('nama')->all();
-            if ($sindikatRaw === [] && $ref && ! empty($ref['sindikat'])) {
-                $sindikatRaw = $ref['sindikat'];
-            }
-            $sindikat = collect($sindikatRaw)
+            $sindikat = $kader->spesialisasi->pluck('nama')
                 ->map(fn ($m) => FormatTeks::normalisasiSindikat((string) $m))
                 ->filter()
                 ->unique()
                 ->values()
                 ->all();
-
-            // Foto: prioritas foto DB kader -> foto pengurus DB -> foto resmi folder STRUKTURAL BPL
-            $fotoUrl = null;
-            if ($kader->foto_berkas_id) {
-                $fotoUrl = route('publik.instruktur.foto', $kader).'?v='.$kader->foto_berkas_id;
-            } elseif (! empty($jabatanEntries[0]['foto_url'])) {
-                $fotoUrl = $jabatanEntries[0]['foto_url'];
-            } elseif ($ref && ! empty($ref['foto']) && is_file(public_path($ref['foto']))) {
-                $fotoUrl = asset($ref['foto']);
-            }
 
             $riwayat = $kader->riwayatPengelolaan->map(fn ($rw) => trim(
                 $rw->jenjang.($rw->sebagai ? ' ('.$rw->sebagai.')' : '')
@@ -148,78 +174,37 @@ class DirektoriPublikService
 
             $profilList[] = [
                 'id' => $nextId++,
+                'direktori_id' => null,
                 'kader_id' => $kader->id,
                 'nama' => $nama,
                 'inisial' => $kader->inisial(),
-                'foto' => $fotoUrl,
-                'jabatan' => $jabatanUtama,
-                'bidang' => $jabatanEntries[0]['bidang'] ?? 'bpl',
-                'peran_lengkap' => $daftarPeran,
-                'level' => $this->tentukanLevelJabatan($jabatanUtama, $ref['level'] ?? 5),
-                'urutan' => $jabatanEntries[0]['urutan'] ?? ($ref['urutan'] ?? 50),
-                'jenjang' => $jenjangTerurut,
+                'foto' => $kader->foto_berkas_id ? route('publik.instruktur.foto', $kader).'?v='.$kader->foto_berkas_id : null,
+                'jabatan' => 'Anggota Instruktur',
+                'kelompok_bagan' => 'anggota',
+                'tampil_bagan' => false,
+                'bidang' => 'bpl',
+                'peran_lengkap' => ['Anggota Instruktur — Badan Pengelola Latihan (BPL)'],
+                'level' => 5,
+                'urutan' => 100,
+                'jenjang' => $this->urutkanJenjang(array_values($jenjangMap)),
                 'sindikat' => $sindikat,
                 'riwayat' => $riwayat,
                 'status' => 'Aktif',
             ];
         }
 
-        // Lengkapi dari katalog STRUKTURAL BPL untuk instruktur yang belum sempat diinput ke tabel kader
-        foreach ($katalog as $ref) {
-            $key = $normNama((string) ($ref['nama'] ?? ''));
-            if ($key === '' || isset($sudahMasukNama[$key])) {
-                continue;
-            }
-            $sudahMasukNama[$key] = true;
-
-            $jabatanEntries = $jabatanDbByNama[$key] ?? [];
-            $jabatanUtama = $jabatanEntries[0]['jabatan'] ?? (string) ($ref['jabatan'] ?? 'Anggota Instruktur');
-            $fotoUrl = ! empty($jabatanEntries[0]['foto_url'])
-                ? $jabatanEntries[0]['foto_url']
-                : (! empty($ref['foto']) && is_file(public_path($ref['foto'])) ? asset($ref['foto']) : null);
-
-            $jenjangTerurut = $this->urutkanJenjang(array_map(fn ($j) => [
-                'jenjang' => $j['jenjang'],
-                'pelaksana' => $this->rapikanPelaksana((string) $j['pelaksana']),
-                'tahun' => $j['tahun'] ?? null,
-            ], (array) ($ref['jenjang'] ?? [])));
-
-            $sindikat = collect((array) ($ref['sindikat'] ?? []))
-                ->map(fn ($m) => FormatTeks::normalisasiSindikat((string) $m))
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-
-            $profilList[] = [
-                'id' => $nextId++,
-                'kader_id' => null,
-                'nama' => (string) $ref['nama'],
-                'inisial' => $this->buatInisial((string) $ref['nama']),
-                'foto' => $fotoUrl,
-                'jabatan' => $jabatanUtama,
-                'bidang' => $jabatanEntries[0]['bidang'] ?? 'bpl',
-                'peran_lengkap' => [$jabatanUtama.' — Badan Pengelola Latihan (BPL)'],
-                'level' => (int) ($ref['level'] ?? 5),
-                'urutan' => (int) ($ref['urutan'] ?? 50),
-                'jenjang' => $jenjangTerurut,
-                'sindikat' => $sindikat,
-                'riwayat' => [],
-                'status' => 'Aktif',
-            ];
-        }
-
-        // Susun urutan direktori: struktural puncak dulu, lalu nama A-Z
         usort($profilList, fn ($a, $b) => [$a['urutan'], $a['nama']] <=> [$b['urutan'], $b['nama']]);
 
-        // Indeks profil berdasarkan nama untuk menghubungkan kotak Bagan Struktural -> Modal Detail
         $profilByNama = [];
         foreach ($profilList as $pr) {
             $profilByNama[$normNama($pr['nama'])] = $pr;
         }
 
-        // Bangun daftar node Struktural Bidang Pembinaan Anggota (dinamis dari tabel pengurus PA)
-        $strukturalPa = [];
+        // ================= BAGAN STRUKTURAL BIDANG PEMBINAAN ANGGOTA =================
+        $paKet = [];
+        $paInti = [];
+        $paAnggota = [];
+
         foreach ($pengurusPa as $p) {
             $namaTampil = $p->namaTampil();
             $namaAsli = $p->nama_manual ?: ($p->kader?->nama ?? '');
@@ -229,7 +214,6 @@ class DirektoriPublikService
                 : ($profilCocok['foto'] ?? null);
 
             $profilId = $profilCocok['id'] ?? null;
-            // Jika pengurus Bidang Pembinaan Anggota bukan instruktur BPL, tetap siapkan data modal profilnya
             if ($profilId === null && $namaAsli !== '') {
                 $profilId = $nextId++;
                 $jenjangPa = [];
@@ -245,11 +229,14 @@ class DirektoriPublikService
                 }
                 $profilList[] = [
                     'id' => $profilId,
+                    'direktori_id' => null,
                     'kader_id' => $p->kader_id,
                     'nama' => FormatTeks::titleCasePuebi($namaAsli) ?: $namaAsli,
                     'inisial' => $p->inisial(),
                     'foto' => $fotoUrl,
                     'jabatan' => $p->jabatan,
+                    'kelompok_bagan' => 'pa',
+                    'tampil_bagan' => true,
                     'bidang' => 'pa',
                     'peran_lengkap' => [$p->jabatan.' — Bidang Pembinaan Anggota'],
                     'level' => $this->tentukanLevelJabatan($p->jabatan, 2),
@@ -262,84 +249,40 @@ class DirektoriPublikService
                 ];
             }
 
-            $strukturalPa[] = [
+            $levelPa = $this->tentukanLevelJabatan($p->jabatan, (int) $p->urutan <= 1 ? 1 : 2);
+            $nodePa = [
                 'profil_id' => $profilId,
                 'nama' => $namaTampil,
                 'jabatan' => $p->jabatan,
                 'inisial' => $p->inisial(),
                 'foto' => $fotoUrl,
-                'level' => $this->tentukanLevelJabatan($p->jabatan, (int) $p->urutan <= 1 ? 1 : 2),
+                'level' => $levelPa,
             ];
+
+            if ($levelPa <= 1 && count($paKet) === 0) {
+                $paKet[] = $nodePa;
+            } elseif ($levelPa === 2) {
+                $paInti[] = $nodePa;
+            } else {
+                $paAnggota[] = $nodePa;
+            }
         }
 
-        // Bangun daftar node Struktural BPL (pengurus inti level 1–4; jika DB punya pengurus BPL bertaut kader, tampilkan juga)
-        $strukturalBpl = [];
-        $bplSudahNama = [];
-        foreach ($pengurusBpl as $p) {
-            $namaAsli = $p->nama_manual ?: ($p->kader?->nama ?? '');
-            if ($namaAsli === '') {
-                continue;
-            }
-            $key = $normNama($namaAsli);
-            $bplSudahNama[$key] = true;
-            $pr = $profilByNama[$key] ?? null;
-            $fotoUrl = $pr['foto'] ?? (($p->foto_berkas_id || $p->kader?->foto_berkas_id) ? route('publik.pengurus.foto', $p) : null);
-            $profilId = $pr['id'] ?? null;
+        // ================= BAGAN STRUKTURAL BPL (POHON HIERARKI) =================
+        $bplKetua = null;
+        $bplInti = [];
+        $cabangMap = [
+            'bidang_pik' => ['label' => 'Pembinaan Instruktur & Kurikulum', 'ketua' => null, 'wakil' => []],
+            'bidang_hal' => ['label' => 'Hubungan Antar Lembaga', 'ketua' => null, 'wakil' => []],
+            'bidang_id' => ['label' => 'Informasi & Digitalisasi', 'ketua' => null, 'wakil' => []],
+            'bidang_lain' => ['label' => 'Bidang / Divisi Lainnya', 'ketua' => null, 'wakil' => []],
+        ];
 
-            if ($profilId === null) {
-                $profilId = $nextId++;
-                $jenjangBpl = [];
-                if ($p->kader) {
-                    $p->kader->loadMissing('sertifikat');
-                    foreach ($p->kader->sertifikat as $s) {
-                        $jenjangBpl[] = [
-                            'jenjang' => $s->jenjang,
-                            'pelaksana' => $this->rapikanPelaksana($s->pelaksana),
-                            'tahun' => $s->tahun ? (int) $s->tahun : null,
-                        ];
-                    }
-                }
-                $profilList[] = [
-                    'id' => $profilId,
-                    'kader_id' => $p->kader_id,
-                    'nama' => FormatTeks::titleCasePuebi($namaAsli) ?: $namaAsli,
-                    'inisial' => $p->inisial(),
-                    'foto' => $fotoUrl,
-                    'jabatan' => $p->jabatan,
-                    'bidang' => 'bpl',
-                    'peran_lengkap' => [$p->jabatan.' — Badan Pengelola Latihan (BPL)'],
-                    'level' => $this->tentukanLevelJabatan($p->jabatan, (int) $p->urutan),
-                    'urutan' => (int) $p->urutan,
-                    'jenjang' => $this->urutkanJenjang($jenjangBpl),
-                    'sindikat' => [],
-                    'riwayat' => [],
-                    'status' => 'Aktif',
-                    'hanya_struktural' => true,
-                ];
-            }
-
-            $strukturalBpl[] = [
-                'profil_id' => $profilId,
-                'nama' => $pr['nama'] ?? $p->namaTampil(),
-                'jabatan' => $p->jabatan,
-                'inisial' => $pr['inisial'] ?? $p->inisial(),
-                'foto' => $fotoUrl,
-                'level' => $this->tentukanLevelJabatan($p->jabatan, (int) $p->urutan),
-            ];
-        }
         foreach ($profilList as $pr) {
-            if (($pr['bidang'] ?? '') !== 'bpl' || ! empty($pr['hanya_struktural'])) {
+            if (! empty($pr['hanya_struktural']) || empty($pr['tampil_bagan'])) {
                 continue;
             }
-            if (($pr['level'] ?? 5) > 4) {
-                continue; // Anggota Instruktur tampil di direktori kartu, bukan menumpuk bagan struktural inti
-            }
-            $key = $normNama($pr['nama']);
-            if (isset($bplSudahNama[$key])) {
-                continue;
-            }
-            $bplSudahNama[$key] = true;
-            $strukturalBpl[] = [
+            $node = [
                 'profil_id' => $pr['id'],
                 'nama' => $pr['nama'],
                 'jabatan' => $pr['jabatan'],
@@ -347,9 +290,27 @@ class DirektoriPublikService
                 'foto' => $pr['foto'],
                 'level' => $pr['level'],
             ];
+            $kel = $pr['kelompok_bagan'] ?? 'anggota';
+
+            if ($kel === 'ketua_umum' && $bplKetua === null) {
+                $bplKetua = $node;
+            } elseif (in_array($kel, ['sekretaris_umum', 'bendahara_umum'], true)) {
+                $bplInti[] = $node;
+            } elseif (isset($cabangMap[$kel])) {
+                if ((int) $pr['level'] <= 3 && $cabangMap[$kel]['ketua'] === null) {
+                    $cabangMap[$kel]['ketua'] = $node;
+                } else {
+                    $cabangMap[$kel]['wakil'][] = $node;
+                }
+            }
         }
 
-        // Khusus direktori instruktur (tidak termasuk pengurus non-instruktur)
+        $bplCabang = array_values(array_filter(
+            $cabangMap,
+            fn ($c) => $c['ketua'] !== null || $c['wakil'] !== []
+        ));
+
+        // Khusus direktori kartu instruktur (tanpa pengurus PA non-instruktur)
         $direktoriInstruktur = array_values(array_filter($profilList, fn ($p) => empty($p['hanya_struktural'])));
 
         // Hitung statistik jenjang & daftar sindikat unik
@@ -367,21 +328,8 @@ class DirektoriPublikService
             }
         }
 
-        // Urutan baku sindikat
-        $urutanSindikat = [
-            'Nilai-nilai Dasar Perjuangan (NDP)',
-            'Mission HMI',
-            'Konstitusi HMI',
-            'Sejarah Peradaban Islam dan Sejarah Perjuangan HMI (SPI/SPH)',
-            'Kepemimpinan, Manajemen, dan Organisasi (KMO)',
-            'Pedoman Perkaderan',
-            'Wawasan Nusantara',
-            'Teori Perubahan Sosial (TPS)',
-            'Ideopolitorstratak',
-            'Studi Gerakan Islam',
-        ];
         $daftarSindikat = [];
-        foreach ($urutanSindikat as $namaSk) {
+        foreach (DirektoriInstruktur::SINDIKAT_BAKU as $namaSk) {
             if (isset($semuaSindikat[$namaSk])) {
                 $daftarSindikat[] = $namaSk;
             }
@@ -394,14 +342,18 @@ class DirektoriPublikService
 
         return [
             'statistik' => [
-                'total_instruktur' => count($direktoriInstruktur),
-                'total_sindikat' => count($daftarSindikat),
-                'total_jenjang' => count(self::JENJANG_DIREKTORI),
-                'total_struktural' => count($strukturalPa) + count($strukturalBpl),
                 'hitung_jenjang' => $hitungJenjang,
             ],
-            'struktural_pa' => $strukturalPa,
-            'struktural_bpl' => $strukturalBpl,
+            'bagan_pa' => [
+                'ketua' => $paKet[0] ?? null,
+                'inti' => $paInti,
+                'anggota' => $paAnggota,
+            ],
+            'bagan_bpl' => [
+                'ketua' => $bplKetua,
+                'inti' => $bplInti,
+                'cabang' => $bplCabang,
+            ],
             'instruktur' => $direktoriInstruktur,
             'semua_profil' => $profilList,
             'daftar_sindikat' => $daftarSindikat,
@@ -435,27 +387,16 @@ class DirektoriPublikService
         if (str_contains($low, 'ketua umum') || str_contains($low, 'ketua bidang pembinaan anggota') || str_contains($low, 'ketua bidang pa')) {
             return 1;
         }
-        if (str_contains($low, 'sekretaris umum') || str_contains($low, 'sekretaris bidang pa') || str_contains($low, 'sekretaris bidang pembinaan')) {
+        if (str_contains($low, 'sekretaris umum') || str_contains($low, 'bendahara') || str_contains($low, 'sekretaris bidang pa') || str_contains($low, 'sekretaris bidang pembinaan')) {
             return 2;
         }
-        if (str_contains($low, 'ketua bidang') || str_contains($low, 'bendahara')) {
+        if (str_contains($low, 'ketua bidang') || str_contains($low, 'kepala departemen')) {
             return 3;
         }
-        if (str_contains($low, 'wakil sekretaris') || str_contains($low, 'divisi')) {
+        if (str_contains($low, 'wakil') || str_contains($low, 'divisi') || str_contains($low, 'departemen')) {
             return 4;
         }
 
         return $default;
-    }
-
-    private function buatInisial(string $nama): string
-    {
-        $bagian = preg_split('/\s+/', trim($nama)) ?: [];
-        $inisial = '';
-        foreach (array_slice($bagian, 0, 2) as $kata) {
-            $inisial .= mb_strtoupper(mb_substr($kata, 0, 1));
-        }
-
-        return $inisial ?: 'IN';
     }
 }

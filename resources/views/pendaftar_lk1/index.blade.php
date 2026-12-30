@@ -184,11 +184,13 @@
                                 <option value="P" @selected(old('jenis_kelamin') === 'P')>Perempuan</option>
                             </select>
                         </div>
-                        <div><label for="pendaftar_lk1-hp" class="fg-label">No. HP / WhatsApp *</label><input id="pendaftar_lk1-hp" name="hp" type="text" required value="{{ old('hp') }}" class="fg-input"></div>
+                        <div><label for="pendaftar_lk1-hp" class="fg-label">No. HP / WhatsApp *</label><input id="pendaftar_lk1-hp" name="hp" type="tel" required value="{{ old('hp') }}" placeholder="0812xxxxxxxx" class="fg-input"></div>
+                        <div><label for="pendaftar_lk1-email" class="fg-label">Email Aktif *</label><input id="pendaftar_lk1-email" name="email" type="email" required value="{{ old('email') }}" placeholder="nama@email.com" class="fg-input"></div>
                         <div><label for="pendaftar_lk1-kampus" class="fg-label">Kampus *</label><input id="pendaftar_lk1-kampus" name="kampus" type="text" required value="{{ old('kampus', auth()->user()->komisariat?->kampus) }}" class="fg-input"></div>
                         <div><label for="pendaftar_lk1-fakultas" class="fg-label">Fakultas *</label><input id="pendaftar_lk1-fakultas" name="fakultas" type="text" required value="{{ old('fakultas') }}" class="fg-input"></div>
                         <div><label for="pendaftar_lk1-jurusan" class="fg-label">Program Studi / Jurusan *</label><input id="pendaftar_lk1-jurusan" name="jurusan" type="text" required value="{{ old('jurusan') }}" class="fg-input"></div>
-                        <div><label for="pendaftar_lk1-semester" class="fg-label">Semester *</label><input id="pendaftar_lk1-semester" name="semester" type="number" min="1" max="14" required value="{{ old('semester', 1) }}" class="fg-input"></div>
+                        <div><label for="pendaftar_lk1-angkatan" class="fg-label">Angkatan *</label><input id="pendaftar_lk1-angkatan" name="angkatan" type="number" min="1990" max="{{ date('Y') + 1 }}" required value="{{ old('angkatan', date('Y')) }}" placeholder="{{ date('Y') }}" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" class="fg-input"></div>
+                        <div><label for="pendaftar_lk1-semester" class="fg-label">Semester *</label><input id="pendaftar_lk1-semester" name="semester" type="number" min="1" max="14" required value="{{ old('semester', 1) }}" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" class="fg-input"></div>
                         <div class="sm:col-span-2"><label for="pendaftar_lk1-alamat" class="fg-label">Alamat Domisili *</label><textarea id="pendaftar_lk1-alamat" name="alamat" rows="2" required class="fg-input">{{ old('alamat') }}</textarea></div>
                         <div class="sm:col-span-2">
                             <label for="pendaftar_lk1-status_awal" class="fg-label">Status Awal</label>

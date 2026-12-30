@@ -14,7 +14,12 @@
     </div>
 
     <div class="fg-tabs mb-5">
-        @foreach(['profil' => 'Profil & Struktur', 'galeri' => 'Galeri Kegiatan Publik'] as $kodeTab => $labelTab)
+        @php
+            $daftarTab = $bidang === 'bpl'
+                ? ['profil' => 'Profil & Struktur', 'direktori' => 'Direktori & Bagan BPL', 'galeri' => 'Galeri Kegiatan Publik']
+                : ['profil' => 'Profil & Struktur', 'galeri' => 'Galeri Kegiatan Publik'];
+        @endphp
+        @foreach($daftarTab as $kodeTab => $labelTab)
             <a href="{{ route('profil-bidang.index', ['tab' => $kodeTab]) }}"
                class="fg-tab {{ ($tab ?? 'profil') === $kodeTab ? 'aktif' : '' }}"
                @if(($tab ?? 'profil') === $kodeTab) aria-current="page" @endif>
@@ -25,6 +30,8 @@
 
     @if(($tab ?? 'profil') === 'galeri')
         <x-galeri-cms :items="$galeriItems ?? []" />
+    @elseif($bidang === 'bpl' && ($tab ?? 'profil') === 'direktori')
+        @include('profil_bidang.partials.tab-direktori-bpl')
     @else
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {{-- Profil & Informasi Publik --}}

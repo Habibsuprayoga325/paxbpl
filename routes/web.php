@@ -8,6 +8,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\BerkasController;
+use App\Http\Controllers\DirektoriInstrukturController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\GaleriPublikController;
 use App\Http\Controllers\InstrukturController;
@@ -43,6 +44,9 @@ Route::get('/publik/pengurus/{pengurus}/foto', [BerkasController::class, 'fotoPe
 Route::get('/publik/instruktur/{kader}/foto', [BerkasController::class, 'fotoInstrukturPublik'])
     ->whereNumber('kader')
     ->name('publik.instruktur.foto');
+Route::get('/publik/direktori/{direktori}/foto', [BerkasController::class, 'fotoDirektoriPublik'])
+    ->whereNumber('direktori')
+    ->name('publik.direktori.foto');
 Route::post('/daftar-lk1', [PendaftarLk1Controller::class, 'daftarPublik'])
     ->middleware('throttle:15,1')
     ->name('publik.daftar-lk1');
@@ -276,6 +280,11 @@ Route::middleware(['auth', 'aktif', 'nocache'])->group(function () {
         Route::post('/instruktur/{kader}/toggle-status', [InstrukturController::class, 'toggleStatus'])->whereNumber('kader')->name('instruktur.toggle');
         Route::post('/instruktur/{kader}/riwayat', [RiwayatPengelolaanController::class, 'storeAdminBpl'])->whereNumber('kader')->name('instruktur.riwayat.store');
         Route::get('/instruktur/ekspor', [RiwayatPengelolaanController::class, 'eksporRekap'])->name('instruktur.ekspor');
+
+        // Pengelolaan Direktori Instruktur, Spesialisasi Sindikat & Bagan BPL Publik (khusus Admin BPL)
+        Route::post('/direktori-instruktur', [DirektoriInstrukturController::class, 'store'])->name('direktori-instruktur.store');
+        Route::put('/direktori-instruktur/{direktori}', [DirektoriInstrukturController::class, 'update'])->whereNumber('direktori')->name('direktori-instruktur.update');
+        Route::delete('/direktori-instruktur/{direktori}', [DirektoriInstrukturController::class, 'destroy'])->whereNumber('direktori')->name('direktori-instruktur.destroy');
 
         Route::get('/surat-masuk', [SuratMasukController::class, 'index'])->name('surat-masuk.index');
         Route::post('/surat-masuk/{suratMasuk}/tindaklanjuti', [SuratMasukController::class, 'tindaklanjuti'])

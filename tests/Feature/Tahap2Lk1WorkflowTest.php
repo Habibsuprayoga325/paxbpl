@@ -104,10 +104,12 @@ class Tahap2Lk1WorkflowTest extends TestCase
             'nim' => '2601999',
             'jenis_kelamin' => 'L',
             'hp' => '08123456789',
+            'email' => 'calon.kader@contoh.id',
             'alamat' => 'Cikarang Utara',
             'kampus' => 'Universitas Pelita Bangsa',
             'fakultas' => 'Teknik',
             'jurusan' => 'Informatika',
+            'angkatan' => 2024,
             'semester' => 3,
         ])->assertRedirect();
 

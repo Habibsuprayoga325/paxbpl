@@ -70,43 +70,113 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
 
     public function test_halaman_publik_memuat_teks_revisi_direktori_struktural_dan_galeri_di_atas_footer(): void
     {
+        Pengurus::create(['bidang' => 'pa', 'jabatan' => 'Ketua Bidang Pembinaan Anggota', 'nama' => 'Ketua PA Uji', 'urutan' => 1]);
+        Pengurus::create(['bidang' => 'pa', 'jabatan' => 'Sekretaris Bidang Pembinaan Anggota', 'nama' => 'Sekretaris PA Uji', 'urutan' => 2]);
+
         $res = $this->get('/');
         $res->assertOk()
-            // Poin 1: Materi LK I, Jenjang, Jenis Kegiatan, Sambutan
+            // Poin 1 & 2: Materi LK I, Sambutan "Sambutan", Follow Up revisi, Jenjang Formal & Non-Formal
+            ->assertSee('<h2 id="judul-sambutan">Sambutan</h2>', false)
+            ->assertSee('Ihsan Nur Hidayatullah')
             ->assertSee('Nilai-nilai Dasar Perjuangan (NDP)')
             ->assertSee('Sejarah Peradaban Islam dan Sejarah Perjuangan HMI (SPI/SPH)')
             ->assertSee('Kepemimpinan, Manajemen, dan Organisasi (KMO)')
-            ->assertSee('Kerangka nilai keislaman fundamental yang menjadi landasan teologis')
+            ->assertSee('Training Formal')
+            ->assertSee('Latihan Non-Formal')
             ->assertSee('Latihan Kader I (Basic Training) yang diadakan oleh Komisariat')
             ->assertSee('Latihan Kader II (Intermediate Training) yang diadakan oleh Cabang')
             ->assertSee('Latihan Kader III (Advance Training) yang diadakan oleh Badan Koordinasi (BADKO)')
-            ->assertSee('Agenda pembinaan lanjutan pasca-Latihan Kader I (LK I)')
-            ->assertSee('Kegiatan peningkatan kapasitas, wawasan, atau keterampilan spesifik kader')
-            ->assertSee('Ruang dialektika rutin antar-kader untuk membedah isu keislaman')
-            ->assertSee('Sambutan Ihsan Nur Hidayatullah')
-            // Poin 2: Direktori Instruktur & Struktural BPL (tanpa tombol Ajukan sebagai Pemateri)
-            ->assertSee('Bagan Struktural')
-            ->assertSee('Direktori Instruktur')
-            ->assertSee('Cari per Sindikat')
+            ->assertSee('Pelatihan untuk mencetak pengelola latihan dan pemateri agar mampu menyusun serta menyampaikan kurikulum perkaderan sesuai pedoman.')
+            ->assertSee('Training berjenjang khusus kader perempuan (HMI-Wati) yang berfokus pada kepemimpinan, analisis gender, dan peran keperempuanan.')
+            ->assertSee('Badan khusus di dalam tubuh HMI yang berfungsi mewadahi serta mengembangkan minat, bakat, keilmuan, dan keahlian profesional kader sesuai bidang spesifiknya.')
+            ->assertSee('Agenda pembinaan lanjutan pasca-Training untuk menjaga kesinambungan pemahaman materi.')
+            // Poin 3, 6, 7: Tanpa card statistik/navigasi, bagan pohon PA & BPL, Sirojudin Rumadedey, judul baru
+            ->assertDontSee('class="pb-dir-stats"', false)
+            ->assertDontSee('class="pb-dir-nav"', false)
+            ->assertSee('pb-org-tree-pa', false)
+            ->assertSee('pb-org-tree-bpl', false)
+            ->assertSee('Direktori Instruktur &amp; Spesialisasi Materi Sindikat', false)
             ->assertSee('Faris Muammar')
+            ->assertSee('Sirojudin Rumadedey')
+            ->assertSee('Bendahara Umum BPL')
             ->assertSee('Nabila Syahara Afianti')
             ->assertSee('Husni Kurniawan')
             ->assertDontSee('Ajukan sebagai Pemateri')
             ->assertDontSee('Buka dashboard')
-            // Poin 4: Galeri Kegiatan Publik
+            // Poin 4: Galeri Kegiatan hadir dan ditukar di atas Butuh Bantuan (sebelum footer)
             ->assertSee('id="galeri-kegiatan"', false)
             ->assertSee('Galeri Kegiatan');
 
-        // Pastikan Galeri Kegiatan berada di bawah #surat-permohonan dan tepat di atas <footer
+        // Poin 4: Pastikan urutan #profil -> #galeri-kegiatan -> #surat-permohonan -> footer
         $html = (string) $res->getContent();
-        $posBantuan = strpos($html, 'id="surat-permohonan"');
+        $posProfil = strpos($html, 'id="profil"');
         $posGaleri = strpos($html, 'id="galeri-kegiatan"');
+        $posBantuan = strpos($html, 'id="surat-permohonan"');
         $posFooter = strpos($html, '<footer class="pb-kaki"');
-        $this->assertNotFalse($posBantuan);
+        $this->assertNotFalse($posProfil);
         $this->assertNotFalse($posGaleri);
+        $this->assertNotFalse($posBantuan);
         $this->assertNotFalse($posFooter);
-        $this->assertLessThan($posGaleri, $posBantuan);
-        $this->assertLessThan($posFooter, $posGaleri);
+        $this->assertLessThan($posGaleri, $posProfil);
+        $this->assertLessThan($posBantuan, $posGaleri);
+        $this->assertLessThan($posFooter, $posBantuan);
+    }
+
+    public function test_admin_bpl_kelola_direktori_instruktur_di_database_dan_rbac(): void
+    {
+        Storage::fake('private_docs');
+        [$kom, $sa, $pa, $bpl, $komUser] = $this->buatPenggunaDasar();
+
+        // Admin BPL melihat tab Direktori & Bagan BPL dengan 14 data bawaan termasuk Sirojudin Rumadedey
+        $this->actingAs($bpl)->get('/profil-struktur?tab=direktori')
+            ->assertOk()
+            ->assertSee('Direktori &amp; Bagan BPL', false)
+            ->assertSee('Sirojudin Rumadedey')
+            ->assertSee('Bendahara Umum BPL');
+
+        // Admin Pembinaan Anggota & Komisariat dilarang mengubah direktori BPL (403)
+        $this->actingAs($pa)->post('/direktori-instruktur', ['nama' => 'Ditolak'])->assertForbidden();
+        $this->actingAs($komUser)->post('/direktori-instruktur', ['nama' => 'Ditolak'])->assertForbidden();
+
+        // Admin BPL tambah entri baru dengan foto & langsung tampil di halaman publik
+        $jpg = UploadedFile::fake()->createWithContent('instruktur.jpg', "\xFF\xD8\xFF\xE0".str_repeat('X', 64));
+        $this->actingAs($bpl)->post('/direktori-instruktur', [
+            'nama' => 'rahmad hidayat',
+            'jabatan' => 'Anggota Instruktur',
+            'kelompok_bagan' => 'anggota',
+            'urutan' => 20,
+            'tampil_bagan' => '0',
+            'aktif' => '1',
+            'jenjang_lk2' => 'cabang bandung',
+            'jenjang_sc' => 'cabang bekasi',
+            'sindikat' => ['Nilai-nilai Dasar Perjuangan (NDP)'],
+            'foto' => $jpg,
+        ])->assertRedirect('/profil-struktur?tab=direktori');
+
+        $this->assertDatabaseHas('direktori_instruktur', [
+            'nama' => 'Rahmad Hidayat',
+            'jabatan' => 'Anggota Instruktur',
+        ]);
+
+        $entri = \App\Models\DirektoriInstruktur::where('nama', 'Rahmad Hidayat')->firstOrFail();
+        $this->get('/')->assertOk()->assertSee('Rahmad Hidayat')->assertSee('Cabang Bandung');
+        $this->get(route('publik.direktori.foto', $entri))->assertOk();
+
+        // Admin BPL ubah & hapus
+        $this->actingAs($bpl)->put("/direktori-instruktur/{$entri->id}", [
+            'nama' => 'Rahmad Hidayat',
+            'jabatan' => 'Wakil Bendahara Umum BPL',
+            'kelompok_bagan' => 'bendahara_umum',
+            'urutan' => 4,
+            'tampil_bagan' => '1',
+            'aktif' => '1',
+            'jenjang_lk2' => 'Cabang Bandung',
+            'sindikat' => ['Konstitusi HMI'],
+        ])->assertRedirect('/profil-struktur?tab=direktori');
+        $this->assertDatabaseHas('direktori_instruktur', ['id' => $entri->id, 'jabatan' => 'Wakil Bendahara Umum BPL', 'tampil_bagan' => true]);
+
+        $this->actingAs($bpl)->delete("/direktori-instruktur/{$entri->id}")->assertRedirect('/profil-struktur?tab=direktori');
+        $this->assertDatabaseMissing('direktori_instruktur', ['id' => $entri->id]);
     }
 
     public function test_foto_instruktur_publik_hanya_terbuka_untuk_instruktur_aktif(): void
@@ -256,7 +326,20 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
 
         $this->assertSame('Admin Pembinaan Anggota', User::labelPeran(User::ROLE_ADMIN_PA));
 
-        // Input kader dengan huruf kecil tidak seragam otomatis diseragamkan PUEBI saat disimpan
+        // Validasi wajib angkatan, email, dan no HP pada tambah data kader
+        $this->actingAs($pa)->post('/kader', [
+            'nama' => 'tanpa kontak',
+            'nik' => '3216000000000098',
+            'nim' => 'NIM99000',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Cikarang',
+            'kampus' => 'UPB',
+            'fakultas' => 'Teknik',
+            'jurusan' => 'Teknik Informatika',
+            'komisariat_id' => $kom->id,
+        ])->assertSessionHasErrors(['angkatan', 'hp', 'email']);
+
+        // Input kader lengkap dengan huruf kecil tidak seragam otomatis diseragamkan PUEBI saat disimpan
         $this->actingAs($pa)->post('/kader', [
             'nama' => 'achmad rasyid',
             'nik' => '3216000000000099',
@@ -264,6 +347,9 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
             'jenis_kelamin' => 'L',
             'tempat_lahir' => 'kab. bekasi',
             'alamat' => 'Cikarang Barat',
+            'hp' => '081299001122',
+            'email' => 'achmad.rasyid@contoh.id',
+            'angkatan' => 2023,
             'kampus' => 'universitas pelita bangsa (upb)',
             'fakultas' => 'fakultas teknik dan ilmu komputer',
             'jurusan' => 'teknik informatika',
@@ -275,6 +361,9 @@ class RevisiPublikDirektoriGaleriAkunPdfTest extends TestCase
             'nim' => 'NIM99001',
             'nama' => 'Achmad Rasyid',
             'tempat_lahir' => 'Kab. Bekasi',
+            'hp' => '081299001122',
+            'email' => 'achmad.rasyid@contoh.id',
+            'angkatan' => 2023,
             'kampus' => 'Universitas Pelita Bangsa (UPB)',
             'fakultas' => 'Fakultas Teknik dan Ilmu Komputer',
             'jurusan' => 'Teknik Informatika',

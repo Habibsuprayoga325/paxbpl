@@ -53,7 +53,7 @@ class ExcelService
         $contoh = [
             'Dewi Lestari', '3216014502030001', '23011001', 'P', 'Cikarang Utara, Kab. Bekasi',
             'Teknik Informatika', 'Fakultas Teknik', $komPertama?->kampus ?? 'Universitas Pelita Bangsa',
-            $komPertama?->nama ?? 'KOMISARIAT HUMTEK UPB', '081234567890', '', '2023',
+            $komPertama?->nama ?? 'KOMISARIAT HUMTEK UPB', '081234567890', 'dewi.lestari@contoh.id', '2023',
         ];
         foreach ($contoh as $i => $val) {
             $ws->setCellValueExplicit([$i + 1, 2], $val, DataType::TYPE_STRING);
@@ -82,7 +82,7 @@ class ExcelService
         $petunjuk = [
             'Petunjuk Impor Data Kader — Sistem Integrasi Kaderisasi dan Administrasi Elektronik HMI Cabang (P) Kabupaten Bekasi',
             '1. Isi data pada sheet "Data Kader" mulai baris ke-2 (hapus baris contoh terlebih dahulu).',
-            '2. Kolom wajib: Nama, NIM, Jenis Kelamin (isi L atau P), Alamat, Jurusan, Fakultas, Kampus, Komisariat.',
+            '2. Kolom wajib: Nama, NIM, Jenis Kelamin (isi L atau P), Alamat, Jurusan, Fakultas, Kampus, Komisariat, No HP, Email, Angkatan.',
             '3. Kolom NIK (kolom B), NIM (kolom C), dan No HP (kolom J) sudah disetel ke format Teks (@) sehingga 16 digit NIK tidak akan berubah menjadi nol atau notasi ilmiah di Excel.',
             '4. Jika menyalin NIK dari file lain, tempel sebagai nilai (Paste Values) agar format Teks tetap terjaga. NIK wajib 16 digit angka dan tidak boleh ganda.',
             '5. Kolom Komisariat boleh diisi nama komisariat persis seperti sheet "Daftar Komisariat" atau nomor komisariatnya.',
@@ -193,7 +193,18 @@ class ExcelService
             }
 
             $errors = [];
-            $wajibKol = ['nama' => 'Nama', 'nim' => 'NIM', 'jk' => 'Jenis Kelamin', 'alamat' => 'Alamat', 'jurusan' => 'Jurusan', 'fakultas' => 'Fakultas', 'kampus' => 'Kampus'];
+            $wajibKol = [
+                'nama' => 'Nama',
+                'nim' => 'NIM',
+                'jk' => 'Jenis Kelamin',
+                'alamat' => 'Alamat',
+                'jurusan' => 'Jurusan',
+                'fakultas' => 'Fakultas',
+                'kampus' => 'Kampus',
+                'hp' => 'No HP',
+                'email' => 'Email',
+                'angkatan' => 'Angkatan',
+            ];
             if (! $komisariatPaksa) {
                 $wajibKol['komisariat'] = 'Komisariat';
             }

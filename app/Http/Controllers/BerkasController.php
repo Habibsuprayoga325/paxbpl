@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Agenda;
 use App\Models\BalasanDelegasiLk1;
 use App\Models\Berkas;
+use App\Models\DirektoriInstruktur;
 use App\Models\DokumenTahap;
 use App\Models\Kader;
 use App\Models\PengajuanLk1;
@@ -67,6 +68,18 @@ class BerkasController extends Controller
         }
 
         return $this->berkasService->responStream($kader->foto, download: false);
+    }
+
+    /**
+     * Foto profil entri Direktori Instruktur BPL yang diunggah Admin BPL untuk halaman publik.
+     */
+    public function fotoDirektoriPublik(DirektoriInstruktur $direktori): StreamedResponse
+    {
+        if (! $direktori->aktif || ! $direktori->foto) {
+            abort(404);
+        }
+
+        return $this->berkasService->responStream($direktori->foto, download: false);
     }
 
     public function sertifikat(Request $request, Sertifikat $sertifikat): StreamedResponse

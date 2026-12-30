@@ -368,6 +368,7 @@ HTML;
         $this->actingAs($uKader)->put('/profil/kontak', [
             'nik' => '3216015505040001',
             'hp' => '081234567890',
+            'email' => 'kader.nik@contoh.id',
             'alamat' => 'Cikarang Selatan',
         ])->assertRedirect('/profil');
 
@@ -387,6 +388,9 @@ HTML;
             'nim' => $kader->nim,
             'jenis_kelamin' => $kader->jenis_kelamin,
             'alamat' => $kader->alamat,
+            'hp' => '081234567890',
+            'email' => 'kader.nik@contoh.id',
+            'angkatan' => 2023,
             'kampus' => $kader->kampus,
             'fakultas' => $kader->fakultas,
             'jurusan' => $kader->jurusan,

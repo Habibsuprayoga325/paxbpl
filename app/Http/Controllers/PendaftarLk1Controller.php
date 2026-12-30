@@ -37,14 +37,20 @@ class PendaftarLk1Controller extends Controller
             'nim' => ['required', 'string', 'max:50', 'regex:/^[0-9A-Za-z.\-\/]+$/'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'hp' => ['required', 'string', 'max:30'],
+            'email' => ['required', 'email', 'max:120'],
             'alamat' => ['required', 'string', 'max:400'],
             'jurusan' => ['required', 'string', 'max:150'],
             'fakultas' => ['required', 'string', 'max:150'],
             'kampus' => ['required', 'string', 'max:150'],
             'semester' => ['required', 'integer', 'min:1', 'max:14'],
+            'angkatan' => ['required', 'integer', 'min:1990', 'max:'.((int) date('Y') + 1)],
         ], [
             'nik.required' => 'NIK wajib diisi (16 digit sesuai KTP).',
             'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
+            'hp.required' => 'Nomor WhatsApp / HP wajib diisi.',
+            'email.required' => 'Email aktif wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'angkatan.required' => 'Angkatan (tahun masuk kuliah) wajib diisi.',
         ]);
 
         $pengajuan = PengajuanLk1::with('komisariat')->findOrFail($val['pengajuan_id']);
@@ -75,11 +81,13 @@ class PendaftarLk1Controller extends Controller
             'nim' => $nimTrim,
             'jenis_kelamin' => $val['jenis_kelamin'],
             'hp' => trim($val['hp']),
+            'email' => mb_strtolower(trim($val['email'])),
             'alamat' => trim($val['alamat']),
             'jurusan' => FormatTeks::titleCasePuebi($val['jurusan']) ?: trim($val['jurusan']),
             'fakultas' => FormatTeks::titleCasePuebi($val['fakultas']) ?: trim($val['fakultas']),
             'kampus' => FormatTeks::titleCasePuebi($val['kampus']) ?: trim($val['kampus']),
             'semester' => (int) $val['semester'],
+            'angkatan' => (int) $val['angkatan'],
             'status' => 'menunggu',
         ]);
 
@@ -174,14 +182,20 @@ class PendaftarLk1Controller extends Controller
             'nim' => ['required', 'string', 'max:50', 'regex:/^[0-9A-Za-z.\-\/]+$/'],
             'jenis_kelamin' => ['required', Rule::in(['L', 'P'])],
             'hp' => ['required', 'string', 'max:30'],
+            'email' => ['required', 'email', 'max:120'],
             'alamat' => ['required', 'string', 'max:400'],
             'jurusan' => ['required', 'string', 'max:150'],
             'fakultas' => ['required', 'string', 'max:150'],
             'kampus' => ['required', 'string', 'max:150'],
             'semester' => ['required', 'integer', 'min:1', 'max:14'],
+            'angkatan' => ['required', 'integer', 'min:1990', 'max:'.((int) date('Y') + 1)],
             'status_awal' => ['nullable', Rule::in(['menunggu', 'diterima'])],
         ], [
             'nik.digits' => 'NIK harus terdiri dari tepat 16 digit angka.',
+            'hp.required' => 'Nomor HP / WhatsApp wajib diisi.',
+            'email.required' => 'Email aktif wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+            'angkatan.required' => 'Angkatan wajib diisi.',
         ]);
 
         $nim = trim($val['nim']);
@@ -206,11 +220,13 @@ class PendaftarLk1Controller extends Controller
                 'nim' => $nim,
                 'jenis_kelamin' => $val['jenis_kelamin'],
                 'hp' => trim($val['hp']),
+                'email' => mb_strtolower(trim($val['email'])),
                 'alamat' => trim($val['alamat']),
                 'jurusan' => FormatTeks::titleCasePuebi($val['jurusan']) ?: trim($val['jurusan']),
                 'fakultas' => FormatTeks::titleCasePuebi($val['fakultas']) ?: trim($val['fakultas']),
                 'kampus' => FormatTeks::titleCasePuebi($val['kampus']) ?: trim($val['kampus']),
                 'semester' => (int) $val['semester'],
+                'angkatan' => (int) $val['angkatan'],
                 'status' => $statusAwal,
             ]);
 

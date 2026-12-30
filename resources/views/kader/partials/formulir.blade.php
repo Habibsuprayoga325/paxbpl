@@ -40,9 +40,9 @@
             <option value="nonaktif" @selected($isi('status') === 'nonaktif')>Nonaktif</option>
         </x-padat.kolom>
     @endif
-    <x-padat.kolom label="Angkatan (opsional)" name="angkatan" jenis="number" min="1990" :max="date('Y') + 1" :nilai="$isi('angkatan')" placeholder="2024" />
-    <x-padat.kolom label="No. HP / WhatsApp (opsional)" name="hp" jenis="tel" :nilai="$isi('hp')" />
-    <x-padat.kolom label="Email (opsional)" name="email" jenis="email" :nilai="$isi('email')" />
+    <x-padat.kolom label="Angkatan" name="angkatan" jenis="number" min="1990" :max="date('Y') + 1" :nilai="$isi('angkatan')" placeholder="2024" onwheel="event.preventDefault(); this.blur();" onkeydown="if(event.key==='ArrowUp'||event.key==='ArrowDown')event.preventDefault()" wajib />
+    <x-padat.kolom label="No. HP / WhatsApp" name="hp" jenis="tel" :nilai="$isi('hp')" placeholder="0812xxxxxxxx" wajib />
+    <x-padat.kolom label="Email" name="email" jenis="email" :nilai="$isi('email')" placeholder="nama@email.com" wajib />
     <x-padat.kolom label="Alamat domisili" name="alamat" jenis="textarea" rows="2" :nilai="$isi('alamat')" pembungkus="sm:col-span-2" wajib />
     <x-padat.kolom :label="$kader ? 'Ganti foto (opsional)' : 'Foto profil (opsional)'" name="foto" jenis="file" accept=".jpg,.jpeg,.png,.webp" petunjuk="JPG, PNG, atau WEBP. Maksimal 5 MB." pembungkus="sm:col-span-2" />
 </div>
