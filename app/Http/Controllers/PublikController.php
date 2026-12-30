@@ -55,7 +55,7 @@ class PublikController extends Controller
         // Jadwal Kegiatan Publik: terhubung ke seluruh agenda kegiatan aktif/mendatang (Admin PA, Admin BPL, Komisariat, & Instruktur disetujui BPL; mengecualikan rapat internal)
         $hariIni = now()->toDateString();
         $awalBulanIni = now()->startOfMonth()->toDateString();
-        $jadwalKegiatan = Agenda::with(['pemateriKader', 'pembuat'])
+        $jadwalKegiatan = Agenda::with(['pemateriKader', 'pembuat.komisariat', 'pengajuanLk1.komisariat'])
             ->whereIn('status', [Agenda::STATUS_TERBIT, Agenda::STATUS_SELESAI])
             ->whereNotIn('jenis', [Agenda::JENIS_RAPAT_HARIAN, Agenda::JENIS_RAPAT_KOORDINASI])
             ->where(function ($sub) use ($hariIni, $awalBulanIni) {

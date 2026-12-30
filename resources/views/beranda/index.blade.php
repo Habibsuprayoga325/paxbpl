@@ -356,6 +356,9 @@
                                     <span class="min-w-0 flex-1">
                                         <span class="line-clamp-2 text-sm font-semibold leading-snug text-ink-950">{{ $ag->judul }}</span>
                                         <span class="block text-[13px] text-ink-600 truncate">{{ collect([$ag->jam_mulai ? substr((string) $ag->jam_mulai, 0, 5).' WIB' : null, $ag->tempat])->filter()->implode(' · ') }}</span>
+                                        @if($ag->namaPenyelenggara() !== '-')
+                                            <span class="block text-xs font-medium text-ink-700 truncate">Penyelenggara: {{ $ag->namaPenyelenggara() }}</span>
+                                        @endif
                                         <span class="mt-1 flex flex-wrap items-center gap-1.5">
                                             <span class="text-xs font-medium text-hmi-700">{{ $ag->labelJenis() }}</span>
                                             <x-ui.status :nada="$nadaAg" class="text-[11px]! py-0.5! px-2!">{{ $katAg['label'] }}</x-ui.status>

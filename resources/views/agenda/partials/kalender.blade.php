@@ -20,6 +20,7 @@
             'jenis' => $ag->labelJenis(),
             'status' => $ag->labelStatus(),
             'kategori' => $ag->kategoriKalender()['label'],
+            'penyelenggara' => $ag->namaPenyelenggara(),
             'tanggal' => $ag->tanggal?->format('d/m/Y') ?? '-',
             'jam' => $ag->jam_mulai.'–'.$ag->jam_selesai.' WIB',
             'tempat' => $ag->tempat,
@@ -84,7 +85,7 @@
                             @php($kat = $ag->kategoriKalender())
                             <button type="button" @click="bukaKalender(@js($rincian($ag)))"
                                     class="fg-status {{ $nadaKategori[$kat['kode']] ?? '' }} block! w-full! cursor-pointer px-2! text-left hover:underline {{ $kat['kode'] === 'batal' ? 'line-through' : '' }}"
-                                    title="{{ $kat['label'] }}: {{ $ag->judul }} ({{ $ag->jam_mulai }} WIB)">
+                                    title="{{ $kat['label'] }}: {{ $ag->judul }} ({{ $ag->jam_mulai }} WIB) — {{ $ag->namaPenyelenggara() }}">
                                 <span class="block tabular-nums">{{ $ag->jam_mulai }}</span>
                                 <span class="line-clamp-2 break-words font-medium">{{ $ag->judul }}</span>
                             </button>
@@ -111,7 +112,7 @@
                         <span class="w-11 shrink-0 text-sm font-semibold tabular-nums text-ink-950">{{ $ag->jam_mulai }}</span>
                         <span class="min-w-0 flex-1">
                             <span class="block text-sm font-semibold leading-snug text-ink-950 {{ $kat['kode'] === 'batal' ? 'line-through' : '' }}">{{ $ag->judul }}</span>
-                            <span class="mt-0.5 block break-words text-[13px] text-ink-600">{{ $ag->tempat }}</span>
+                            <span class="mt-0.5 block break-words text-[13px] text-ink-600">{{ collect([$ag->namaPenyelenggara() !== '-' ? $ag->namaPenyelenggara() : null, $ag->tempat])->filter()->implode(' · ') }}</span>
                         </span>
                         <span class="fg-status shrink-0 {{ $nadaKategori[$kat['kode']] ?? '' }}">{{ $kat['label'] }}</span>
                     </button>
@@ -126,7 +127,7 @@
 {{-- Dialog rincian agenda dari kalender --}}
 <x-padat.modal tampil="modalKalender" tutup="modalKalender = false" judulX="kalItem.judul" keteranganX="kalItem.jenis + ' · ' + kalItem.kategori" class="sm:max-w-md">
     <dl class="fg-list text-sm">
-        @foreach(['status' => 'Status', 'tanggal' => 'Tanggal', 'jam' => 'Jam', 'tempat' => 'Tempat', 'pemateri' => 'Pemateri', 'ringkasan_hadir' => 'Kehadiran'] as $kunci => $lbl)
+        @foreach(['status' => 'Status', 'penyelenggara' => 'Penyelenggara', 'tanggal' => 'Tanggal', 'jam' => 'Jam', 'tempat' => 'Tempat', 'pemateri' => 'Pemateri', 'ringkasan_hadir' => 'Kehadiran'] as $kunci => $lbl)
             <div class="flex justify-between gap-4" x-show="kalItem.{{ $kunci }} && kalItem.{{ $kunci }} !== '-'">
                 <dt class="shrink-0 text-ink-600">{{ $lbl }}</dt>
                 <dd class="min-w-0 break-words text-right font-medium text-ink-950" x-text="kalItem.{{ $kunci }}"></dd>

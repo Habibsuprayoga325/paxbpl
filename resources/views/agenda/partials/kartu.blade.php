@@ -78,6 +78,9 @@
             <h2 class="mt-2 text-base font-semibold leading-snug text-ink-950">{{ $a->judul }}</h2>
             <p class="mt-1 text-[13px] leading-relaxed text-ink-700">
                 <span class="tabular-nums"><span class="sr-only">{{ $a->tanggal?->format('d/m/Y') }}, </span>{{ $a->jam_mulai }}–{{ $a->jam_selesai }} WIB</span> &middot; <span class="break-words">{{ $a->tempat }}</span>
+                @if($a->namaPenyelenggara() !== '-')
+                    <br>Penyelenggara: <span class="font-medium text-ink-900">{{ $a->namaPenyelenggara() }}</span>
+                @endif
                 @if($a->namaPemateri() !== '-')
                     <br>Pemateri: {{ $a->namaPemateri() }}
                 @endif

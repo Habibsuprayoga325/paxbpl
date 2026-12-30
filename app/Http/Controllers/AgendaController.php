@@ -45,7 +45,7 @@ class AgendaController extends Controller
             : 'daftar';
 
         $query = Agenda::queryTerlihatUntuk($user, $peran)
-            ->with(['pembuat', 'pemateriKader', 'lampiran', 'beritaAcara', 'penerima.kader'])
+            ->with(['pembuat.komisariat', 'pengajuanLk1.komisariat', 'pemateriKader', 'lampiran', 'beritaAcara', 'penerima.kader'])
             ->orderBy('tanggal')
             ->orderBy('jam_mulai');
 
@@ -609,7 +609,10 @@ class AgendaController extends Controller
 
     private function kirimNotifikasiPenerima(Agenda $agenda): void
     {
-        $pesan = "Agenda baru: {$agenda->judul} ({$agenda->tanggal?->format('d/m/Y')} {$agenda->jam_mulai} WIB di {$agenda->tempat}).";
+        $agenda->loadMissing(['pembuat.komisariat', 'pengajuanLk1.komisariat']);
+        $penyelenggara = $agenda->namaPenyelenggara();
+        $asalTeks = $penyelenggara !== '-' ? " dari {$penyelenggara}" : '';
+        $pesan = "Agenda baru{$asalTeks}: {$agenda->judul} ({$agenda->tanggal?->format('d/m/Y')} {$agenda->jam_mulai} WIB di {$agenda->tempat}).";
         $kaderIds = $agenda->penerima()
             ->whereNotNull('kader_id')
             ->when($agenda->pemateri_kader_id, fn ($q) => $q->where('kader_id', '!=', $agenda->pemateri_kader_id))
@@ -636,7 +639,8 @@ class AgendaController extends Controller
         if ($agenda->pemateri_kader_id) {
             $pemateriUser = User::where('kader_id', $agenda->pemateri_kader_id)->first();
             if ($pemateriUser && (int) $pemateriUser->id !== (int) $agenda->pembuat_id) {
-                $this->notifikasi->kirimKeUser($pemateriUser->id, "Anda ditunjuk sebagai pemateri pada agenda \"{$agenda->judul}\" ({$agenda->tanggal?->format('d/m/Y')}).", '/jadwal-memandu');
+                $olehTeks = $penyelenggara !== '-' ? " oleh {$penyelenggara}" : '';
+                $this->notifikasi->kirimKeUser($pemateriUser->id, "Anda ditunjuk sebagai pemateri{$olehTeks} pada agenda \"{$agenda->judul}\" ({$agenda->tanggal?->format('d/m/Y')}).", '/jadwal-memandu');
             }
         }
     }

@@ -412,7 +412,9 @@
                                             <h3>{{ $ag->judul }}</h3>
                                             <p class="pb-rincian">
                                                 {{ $ag->tanggal?->translatedFormat('l') }}, {{ substr((string) $ag->jam_mulai, 0, 5) }}–{{ substr((string) $ag->jam_selesai, 0, 5) }} WIB<br>
-                                                {{ $ag->tempat }}@if($ag->namaPemateri() !== '-') &middot; Pemateri: {{ $ag->namaPemateri() }}@endif
+                                                {{ $ag->tempat }}
+                                                @if($ag->namaPenyelenggara() !== '-')<br>Penyelenggara: {{ $ag->namaPenyelenggara() }}@endif
+                                                @if($ag->namaPemateri() !== '-') &middot; Pemateri: {{ $ag->namaPemateri() }}@endif
                                             </p>
                                         </div>
                                     </li>

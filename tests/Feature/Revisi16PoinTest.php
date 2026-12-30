@@ -553,4 +553,98 @@ class Revisi16PoinTest extends TestCase
         Mail::assertSentCount(2);
         $this->assertSame('terkirim', $surat->fresh()->balasan_status);
     }
+
+    public function test_agenda_menampilkan_penyelenggara_di_menu_agenda_kalender_beranda_publik_dan_notifikasi(): void
+    {
+        $kom = Komisariat::create([
+            'nomor' => 3,
+            'nama' => 'KOMISARIAT HUMTEK UPB',
+            'kampus' => 'Universitas Pelita Bangsa',
+            'aktif' => true,
+        ]);
+
+        $userKom = $this->buatUser(User::ROLE_KOMISARIAT, [
+            'nama' => 'KOMISARIAT HUMTEK UPB',
+            'komisariat_id' => $kom->id,
+        ]);
+
+        $kader = Kader::create([
+            'nama' => 'Habib Suprayoga',
+            'nim' => '312310608',
+            'jenis_kelamin' => 'L',
+            'alamat' => 'Cikarang',
+            'jurusan' => 'Informatika',
+            'fakultas' => 'Teknik',
+            'kampus' => 'Universitas Pelita Bangsa',
+            'komisariat_id' => $kom->id,
+            'status' => 'aktif',
+        ]);
+        $userKader = $this->buatUser(User::ROLE_KADER, [
+            'nama' => 'Habib Suprayoga',
+            'kader_id' => $kader->id,
+        ]);
+
+        $tglAgenda = now()->addDays(2)->format('Y-m-d');
+
+        // Komisariat HUMTEK menerbitkan agenda Diskusi Publik
+        $this->actingAs($userKom)->post('/agenda', [
+            'jenis' => Agenda::JENIS_DISKUSI,
+            'judul' => 'Diskusi Publik',
+            'tanggal' => $tglAgenda,
+            'jam_mulai' => '14:00',
+            'jam_selesai' => '21:00',
+            'tempat' => 'Kampus Universitas Pelita Bangsa',
+            'minta_konfirmasi' => 1,
+        ])->assertRedirect('/agenda');
+
+        $agenda = Agenda::where('judul', 'Diskusi Publik')->firstOrFail();
+        $this->assertSame('KOMISARIAT HUMTEK UPB', $agenda->namaPenyelenggara());
+
+        // 1. Notifikasi kader mencantumkan nama penyelenggara
+        $notif = \App\Models\Notifikasi::where('user_id', $userKader->id)->latest()->first();
+        $this->assertNotNull($notif);
+        $this->assertStringContainsString('KOMISARIAT HUMTEK UPB', $notif->pesan);
+
+        // 2. Menu Agenda (tab Aktif) di dashboard Kader menampilkan Penyelenggara
+        $this->actingAs($userKader)->get('/agenda')
+            ->assertOk()
+            ->assertSee('Diskusi Publik')
+            ->assertSee('Penyelenggara:')
+            ->assertSee('KOMISARIAT HUMTEK UPB');
+
+        // 3. Menu Agenda (tab Kalender) di dashboard Kader memuat Penyelenggara pada rincian kalender
+        $this->actingAs($userKader)->get('/agenda?tampilan=kalender&bulan='.substr($tglAgenda, 0, 7))
+            ->assertOk()
+            ->assertSee('Penyelenggara')
+            ->assertSee('KOMISARIAT HUMTEK UPB');
+
+        // 4. Beranda Kader (Agenda terdekat) menampilkan Penyelenggara
+        $this->actingAs($userKader)->get('/beranda')
+            ->assertOk()
+            ->assertSee('Diskusi Publik')
+            ->assertSee('Penyelenggara: KOMISARIAT HUMTEK UPB');
+
+        // 5. Halaman Publik (Jadwal Kegiatan) juga menampilkan Penyelenggara
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Diskusi Publik')
+            ->assertSee('Penyelenggara: KOMISARIAT HUMTEK UPB');
+
+        // 6. Cek label penyelenggara untuk peran lainnya (Admin PA, Admin BPL, Instruktur)
+        $pa = $this->buatUser(User::ROLE_ADMIN_PA);
+        $bpl = $this->buatUser(User::ROLE_ADMIN_BPL);
+        $ins = $this->buatUser(User::ROLE_KADER, ['nama' => 'Fajar Ramadhan']);
+
+        $agPa = new Agenda(['pembuat_id' => $pa->id, 'pembuat_role' => User::ROLE_ADMIN_PA]);
+        $agPa->setRelation('pembuat', $pa);
+        $this->assertSame('Bidang Pembinaan Anggota', $agPa->namaPenyelenggara());
+
+        $agBpl = new Agenda(['pembuat_id' => $bpl->id, 'pembuat_role' => User::ROLE_ADMIN_BPL]);
+        $agBpl->setRelation('pembuat', $bpl);
+        $this->assertSame('Badan Pengelola Latihan (BPL)', $agBpl->namaPenyelenggara());
+
+        $agIns = new Agenda(['pembuat_id' => $ins->id, 'pembuat_role' => User::ROLE_INSTRUKTUR]);
+        $agIns->setRelation('pembuat', $ins);
+        $this->assertSame('Fajar Ramadhan (Instruktur)', $agIns->namaPenyelenggara());
+    }
 }

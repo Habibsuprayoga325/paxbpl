@@ -131,6 +131,46 @@ class Agenda extends Model
         return '-';
     }
 
+    /**
+     * Nama penyelenggara / pembuat agenda yang ditampilkan pada daftar, kalender, beranda, publik, dan notifikasi.
+     */
+    public function namaPenyelenggara(): string
+    {
+        if ($this->jenis === self::JENIS_LK1 && $this->pengajuanLk1?->komisariat?->nama) {
+            return (string) $this->pengajuanLk1->komisariat->nama;
+        }
+
+        if ($this->pembuat_role === User::ROLE_KOMISARIAT) {
+            $komNama = $this->pembuat?->komisariat?->nama;
+            if (! empty($komNama)) {
+                return (string) $komNama;
+            }
+
+            return (string) ($this->pembuat?->nama ?: 'Komisariat');
+        }
+
+        if ($this->pembuat_role === User::ROLE_ADMIN_PA) {
+            return 'Bidang Pembinaan Anggota';
+        }
+
+        if ($this->pembuat_role === User::ROLE_ADMIN_BPL) {
+            return 'Badan Pengelola Latihan (BPL)';
+        }
+
+        if ($this->pembuat_role === User::ROLE_INSTRUKTUR) {
+            $nama = trim((string) ($this->pembuat?->nama ?? ''));
+
+            return $nama !== '' ? "{$nama} (Instruktur)" : 'Instruktur BPL';
+        }
+
+        $nama = trim((string) ($this->pembuat?->nama ?? ''));
+        if ($nama !== '') {
+            return $nama;
+        }
+
+        return $this->pembuat_role ? User::labelPeran($this->pembuat_role) : '-';
+    }
+
     public function labelStatus(): string
     {
         return match ($this->status) {
@@ -258,6 +298,7 @@ class Agenda extends Model
         $hariIni = now()->toDateString();
 
         return self::queryTerlihatUntuk($user, $peran)
+            ->with(['pembuat.komisariat', 'pengajuanLk1.komisariat'])
             ->whereNotIn('status', [self::STATUS_DIBATALKAN, self::STATUS_DITOLAK])
             ->where(function ($sub) use ($hariIni) {
                 $sub->whereDate('tanggal', '>=', $hariIni)

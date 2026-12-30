@@ -20,7 +20,7 @@
         notAgenda: { id: 0, judul: '', jenis: '', ringkasan: '', poin_penting: '', tindak_lanjut: '', pimpinan: '', notulis: '', hadir_lainnya: '' },
         bukaNotulensi(a) { this.notAgenda = a; this.modalNotulensi = true; },
         modalKalender: false,
-        kalItem: { judul: '', jenis: '', status: '', kategori: '', tanggal: '', jam: '', tempat: '', pemateri: '', ringkasan_hadir: '' },
+        kalItem: { judul: '', jenis: '', status: '', kategori: '', penyelenggara: '', tanggal: '', jam: '', tempat: '', pemateri: '', ringkasan_hadir: '' },
         bukaKalender(k) { this.kalItem = k; this.modalKalender = true; }
     }">
         <x-ui.kepala-halaman judul="Agenda Kegiatan" gambar="kalender" keterangan="Jadwal kegiatan dan konfirmasi kehadiran.">
